@@ -22,3 +22,11 @@ regexes = [
   '''BPk3cbBvDbN0R6k1x8Yw''',
   '''c2VjcmV0LWF1dGg''',
 ]
+
+[[allowlists]]
+description = "Mots de passe FICTIFS des tests (serveur et E2E, base temporaire) : détectés comme « clé d'API générique » à cause de leur entropie ; aucun n'est utilisé ailleurs"
+regexTarget = "match"
+regexes = [
+  '''alice-1234567''',
+  '''e2e-Nouvelle-Phrase-Secrete-7''',
+]
