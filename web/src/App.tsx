@@ -7,7 +7,12 @@ import { OfflineBanner, PageSpinner, ToastProvider, useToast } from './component
 import { consumeUpdateFlag, setupPwa } from './lib/pwa';
 import { AppLayout } from './pages/AppLayout';
 import { JournalPage } from './pages/JournalPage';
+import { AddFoodPage } from './pages/journal/AddFoodPage';
+import { NutritionDetailsPage } from './pages/journal/NutritionDetailsPage';
 import { LoginPage } from './pages/LoginPage';
+import { MealFavoritesPage } from './pages/nutrition/MealFavoritesPage';
+import { RecipeEditorPage } from './pages/nutrition/RecipeEditorPage';
+import { RecipesPage } from './pages/nutrition/RecipesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ProfileGoalsPage } from './pages/ProfileGoalsPage';
 import { ProfilePage } from './pages/ProfilePage';
@@ -67,9 +72,11 @@ export function AppRoutes() {
       <Route path="/connexion" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
         <Route path="/bienvenue" element={<WelcomePage />} />
+        <Route path="/journal/ajouter" element={<AddFoodPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<TodayPage />} />
           <Route path="/journal" element={<JournalPage />} />
+          <Route path="/journal/:date/details" element={<NutritionDetailsPage />} />
           <Route path="/entrainement" element={<TrainingPage />} />
           <Route
             path="/progres"
@@ -82,6 +89,10 @@ export function AppRoutes() {
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/profil/objectifs" element={<ProfileGoalsPage />} />
           <Route path="/profil/a-propos" element={<AboutPage />} />
+          <Route path="/profil/recettes" element={<RecipesPage />} />
+          <Route path="/profil/recettes/nouvelle" element={<RecipeEditorPage />} />
+          <Route path="/profil/recettes/:id" element={<RecipeEditorPage />} />
+          <Route path="/profil/favoris" element={<MealFavoritesPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
