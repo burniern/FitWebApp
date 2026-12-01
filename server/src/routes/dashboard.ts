@@ -5,7 +5,7 @@ import { all, get, type Db } from '../db/index';
 import { isoDateSchema, localDate } from '../services/dates';
 import { totalsForDate } from '../services/diary';
 import { effectiveTargets, latestWeight } from '../services/profile';
-import { parseDays } from '../services/programs';
+import { nextProgramDay } from '../services/programs';
 import { workoutSummary, type WorkoutRow } from '../services/workouts';
 
 const querySchema = z.object({ date: isoDateSchema.optional() });
@@ -32,18 +32,6 @@ function weightTrend(db: Db, latest: { date: string; weight_kg: number } | undef
     addDays(latest.date, -7),
   );
   return ref ? Math.round((latest.weight_kg - ref.weight_kg) * 100) / 100 : null;
-}
-
-function nextProgramDay(db: Db): Dashboard['next_program_day'] {
-  const p = get<{ id: number; name: string; days: string; next_day_index: number }>(
-    db,
-    'SELECT id, name, days, next_day_index FROM programs WHERE active = 1 ORDER BY updated_at DESC LIMIT 1',
-  );
-  if (!p) return null;
-  const days = parseDays(p.days);
-  if (days.length === 0) return null;
-  const idx = ((p.next_day_index % days.length) + days.length) % days.length;
-  return { program_id: p.id, program_name: p.name, day_index: idx, day_name: days[idx]?.name ?? `Jour ${idx + 1}` };
 }
 
 export async function dashboardRoutes(app: FastifyInstance): Promise<void> {

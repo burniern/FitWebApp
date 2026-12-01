@@ -303,7 +303,7 @@ describe('minuteur de repos (stockage)', () => {
     const rows = all<{ kind: string; fire_at: string; payload: string; sent: number }>(ctx.db, 'SELECT * FROM scheduled_pushes');
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ kind: 'rest_timer', fire_at: '2026-12-01T10:07:00.000Z', sent: 0 });
-    expect(JSON.parse(rows[0]!.payload)).toMatchObject({ title: 'Repos terminé', tag: 'rest-timer' });
+    expect(JSON.parse(rows[0]!.payload)).toMatchObject({ title: 'Repos terminé 💪', body: 'Place à la série suivante !', tag: 'rest-timer' });
 
     for (const bad of [{ seconds: 5 }, { seconds: 901 }, { seconds: 'x' }, {}]) {
       expect((await ctx.api('POST', '/api/push/rest-timer', bad)).statusCode).toBe(400);

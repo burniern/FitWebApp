@@ -10,6 +10,8 @@ import { ensureSecrets } from './secrets';
 import { scheduleBackups } from './services/backup';
 import { ExerciseImageDownloader } from './services/exerciseImages';
 import { seedPrograms } from './services/programs';
+import { seedDefaultReminders } from './services/reminders';
+import { startScheduler } from './services/scheduler';
 import { seedExercises } from './services/seedExercises';
 import { seedSwissFoods } from './services/seedFoods';
 import type { PushSender } from './types';
@@ -40,11 +42,17 @@ async function main(): Promise<void> {
   const exercises = seedExercises(db);
   const exercisesMs = Date.now() - t1;
   const programs = seedPrograms(db, new Date().toISOString());
+  const defaultReminders = seedDefaultReminders(db);
 
   webpush.setVapidDetails(config.vapidSubject, secrets.vapidPublicKey, secrets.vapidPrivateKey);
   const push: PushSender = {
-    async send(target, payload) {
-      await webpush.sendNotification(target, payload, { TTL: 3600 });
+    async send(target, payload, options) {
+      // Les erreurs WebPushError portent `statusCode` (404/410 : abonnement expiré, supprimé par l'appelant).
+      await webpush.sendNotification(target, payload, {
+        TTL: options?.ttl ?? 3600,
+        ...(options?.urgency ? { urgency: options.urgency } : {}),
+        timeout: 10_000,
+      });
     },
   };
   const claude = config.anthropicApiKey ? new Anthropic({ apiKey: config.anthropicApiKey }) : null;
@@ -71,9 +79,16 @@ async function main(): Promise<void> {
     app.log.info({ count: exercises.imported, version: exercises.version, ms: exercisesMs }, 'Exercices importés');
   }
   if (programs.inserted || programs.updated) app.log.info(programs, 'Programmes tout faits importés');
+  if (defaultReminders) app.log.info({ count: defaultReminders }, 'Rappels par défaut créés (désactivés)');
   if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
 
   scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));
+  const stopScheduler = startScheduler({
+    db,
+    push,
+    tz: config.tz,
+    log: (msg, extra) => app.log.warn(extra ?? {}, msg),
+  });
 
   let closing = false;
   const shutdown = async (signal: string) => {
@@ -81,6 +96,7 @@ async function main(): Promise<void> {
     closing = true;
     app.log.info(`${signal} reçu, arrêt en cours…`);
     images.stop();
+    stopScheduler();
     try {
       await app.close();
     } finally {
