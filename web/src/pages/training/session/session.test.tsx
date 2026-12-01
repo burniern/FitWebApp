@@ -118,7 +118,7 @@ describe('useStartWorkout', () => {
     render(
       <QueryClientProvider client={createQueryClient()}>
         <ToastProvider>
-          <MemoryRouter initialEntries={['/depart']} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+          <MemoryRouter initialEntries={['/depart']}>
             <Routes>
               <Route element={<WorkoutRuntime />}>
                 <Route path="/depart" element={<Starter />} />

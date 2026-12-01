@@ -564,6 +564,7 @@ export function AuditList({ entries, showUser }: { entries: AuditEntry[]; showUs
             <p className="text-sm text-muted">
               {formatDateTime(e.at)}
               {showUser && e.username ? ` · ${e.username}` : ''}
+              {showUser && e.actor_username && e.actor_id !== e.user_id ? ` · par ${e.actor_username}` : ''}
               {e.ip ? ` · ${e.ip}` : ''}
             </p>
             {details && <p className="break-words text-xs text-muted">{details}</p>}

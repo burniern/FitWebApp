@@ -7,7 +7,7 @@ import { bodyOf, mockApi } from '../../test/mockApi';
 import { fakeWebAuthn, headersOf, meFixture, REAUTH, UNAUTH, userFixture } from '../../test/accountFixtures';
 import { setWebAuthnDriver } from '../../lib/passkey';
 import { memoryKV, workoutStore } from '../../lib/workoutStore';
-import { LAST_METHOD_MESSAGE } from './SecurityPage';
+import { AuditList, LAST_METHOD_MESSAGE } from './SecurityPage';
 
 vi.mock('../../lib/pwa', () => ({ setupPwa: vi.fn(), consumeUpdateFlag: () => false }));
 
@@ -278,6 +278,69 @@ describe('Invitation', () => {
   });
 });
 
+describe('Réinitialisation', () => {
+  const resetPreview = (remove_2fa: boolean) => ({
+    valid: true,
+    username: 'lea',
+    display_name: 'Léa',
+    remove_2fa,
+    expires_at: '2099-01-01T00:00:00Z',
+  });
+
+  it('2FA conservée : nouveau mot de passe seulement, aucune session, message puis page de connexion', async () => {
+    fakeWebAuthn();
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => ({ status: 401, body: UNAUTH }),
+      'GET /api/reset/rst-1': () => ({ status: 200, body: resetPreview(false) }),
+      'POST /api/reset/accept': () => ({ status: 200, body: { status: 'password_reset' } }),
+      'POST /api/auth/passkey/login/options': () => ({ status: 200, body: { options: {}, flow: 'f' } }),
+    });
+    renderAt('/reinitialisation#rst-1');
+    const pwd = await screen.findByTestId('reset-password');
+    expect(window.location.href).not.toContain('rst-1');
+    // Aucun choix de passkey : le lien ne sert qu'au mot de passe.
+    expect(screen.queryByTestId('inv-choose-passkey')).not.toBeInTheDocument();
+    expect(screen.getByText(/double authentification est conservée/)).toBeInTheDocument();
+    await userEvent.type(pwd, 'court');
+    await userEvent.click(screen.getByTestId('reset-submit'));
+    expect(calls(fetchMock, 'POST /api/reset/accept')).toHaveLength(0);
+    await userEvent.clear(pwd);
+    await userEvent.type(pwd, 'une phrase de passe solide');
+    await userEvent.click(screen.getByTestId('reset-submit'));
+    expect(await screen.findByText('Mot de passe modifié, connectez-vous avec votre nouvelle méthode.')).toBeInTheDocument();
+    expect(bodyOf(calls(fetchMock, 'POST /api/reset/accept')[0]?.[1] as RequestInit)).toEqual({
+      token: 'rst-1',
+      password: 'une phrase de passe solide',
+    });
+    await waitFor(() => expect(window.location.pathname).toBe('/connexion'));
+    expect(await screen.findByTestId('login-passkey')).toBeInTheDocument();
+    expect(sessionStorage.getItem('fw-reset-token')).toBeNull();
+  });
+
+  it('2FA retirée : choix de la méthode puis session restreinte → configuration de la 2FA', async () => {
+    fakeWebAuthn();
+    let me: MeResponse | null = null;
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => (me ? { status: 200, body: me } : { status: 401, body: UNAUTH }),
+      'GET /api/reset/rst-2': () => ({ status: 200, body: resetPreview(true) }),
+      'POST /api/reset/accept': () => {
+        me = meFixture({ needs_2fa_setup: true, user: { passkey_count: 0, totp_enabled: false, recovery_codes_left: 0 } });
+        return { status: 200, body: me };
+      },
+    });
+    renderAt('/reinitialisation#rst-2');
+    expect(await screen.findByText(/ont été retirées/)).toBeInTheDocument();
+    await userEvent.click(screen.getByTestId('inv-choose-password'));
+    await userEvent.type(screen.getByTestId('inv-password'), 'une phrase de passe solide');
+    await userEvent.click(screen.getByTestId('inv-submit'));
+    await waitFor(() => expect(window.location.pathname).toBe('/securite/configurer'));
+    expect(bodyOf(calls(fetchMock, 'POST /api/reset/accept')[0]?.[1] as RequestInit)).toEqual({
+      token: 'rst-2',
+      password: 'une phrase de passe solide',
+    });
+  });
+});
+
 describe('Sécurité du compte', () => {
   const sessions: SessionInfo[] = [
     {
@@ -325,8 +388,8 @@ describe('Sécurité du compte', () => {
       'GET /api/account/audit': () => ({
         status: 200,
         body: [
-          { id: 2, at: '2026-12-01T10:00:00Z', event: 'login_failure', user_id: 1, actor_id: null, username: 'lea', ip: '1.2.3.4', details: {} },
-          { id: 1, at: '2026-12-01T09:00:00Z', event: 'passkey_added', user_id: 1, actor_id: null, username: 'lea', ip: null, details: { name: '<b>x</b>' } },
+          { id: 2, at: '2026-12-01T10:00:00Z', event: 'login_failure', user_id: 1, actor_id: null, username: 'lea', actor_username: null, ip: '1.2.3.4', details: {} },
+          { id: 1, at: '2026-12-01T09:00:00Z', event: 'passkey_added', user_id: 1, actor_id: null, username: 'lea', actor_username: null, ip: null, details: { name: '<b>x</b>' } },
         ],
       }),
       ...extra,
@@ -504,6 +567,25 @@ describe('Déconnexion', () => {
     expect(wipe).toHaveBeenCalled();
     const logoutCall = calls(fetchMock, 'POST /api/auth/logout')[0];
     expect(headersOf(logoutCall?.[1] as RequestInit).get('X-FW-Requested-With')).toBe('fitwebapp');
+  });
+});
+
+describe('Journal d’audit (admin)', () => {
+  it('affiche « par <admin> » quand l’auteur diffère du compte concerné', () => {
+    render(
+      <AuditList
+        showUser
+        entries={[
+          { id: 3, at: '2026-12-01T10:00:00Z', event: 'user_disabled', user_id: 2, actor_id: 1, username: 'marc', actor_username: 'chef', ip: null, details: {} },
+          { id: 2, at: '2026-12-01T09:00:00Z', event: 'user_reset', user_id: 2, actor_id: null, username: 'marc', actor_username: null, ip: null, details: {} },
+          { id: 1, at: '2026-12-01T08:00:00Z', event: 'login_success', user_id: 1, actor_id: 1, username: 'chef', actor_username: 'chef', ip: null, details: {} },
+        ]}
+      />,
+    );
+    const items = screen.getAllByTestId('audit-item');
+    expect(items[0]).toHaveTextContent('marc · par chef');
+    expect(items[1]).not.toHaveTextContent('par ');
+    expect(items[2]).not.toHaveTextContent('par ');
   });
 });
 

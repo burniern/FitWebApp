@@ -86,6 +86,13 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
         working-directory: web
 
+      # Outils de développement et de test aussi (test d'intrusion V1 : vitest/tinypool, workbox-build…).
+      - name: npm audit complet (server, web, e2e)
+        run: |
+          npm audit --audit-level=high --prefix server
+          npm audit --audit-level=high --prefix web
+          npm audit --audit-level=high --prefix e2e
+
   test:
     name: Tests, typecheck et build
     runs-on: ubuntu-latest

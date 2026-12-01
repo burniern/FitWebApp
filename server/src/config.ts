@@ -7,8 +7,12 @@ const optionalString = z
   .optional()
   .transform((v) => (v === undefined || v.trim() === '' ? undefined : v.trim()));
 
-/** Réseaux privés utilisés par Docker (et boucle locale) : proxys de confiance par défaut. */
-export const DEFAULT_TRUSTED_PROXIES = ['172.16.0.0/12', '10.0.0.0/8', '192.168.0.0/16', '127.0.0.1/32', '::1/128'];
+/**
+ * Proxys de confiance par défaut : boucle locale uniquement. Le réseau local et les réseaux Docker ne sont jamais
+ * crus d'office (un appareil du LAN pourrait sinon falsifier `CF-Connecting-IP`) ; `docker-compose.yml` fixe
+ * l'adresse de `cloudflared` (172.30.97.2) et la passe explicitement dans `TRUSTED_PROXIES`.
+ */
+export const DEFAULT_TRUSTED_PROXIES = ['127.0.0.1/32', '::1/128'];
 const DEV_PUBLIC_URL = 'http://localhost:3000';
 /** En développement (PUBLIC_URL non défini) : serveur Vite. */
 const DEV_EXTRA_ORIGINS = ['http://localhost:5173'];

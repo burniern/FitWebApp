@@ -1,7 +1,8 @@
 /**
  * Adresse IP cliente et protocole (docs/SECURITE.md §4) : `trustProxy` générique désactivé. `CF-Connecting-IP`
  * (et `X-Forwarded-Proto`) ne sont crus que si la connexion provient d'un proxy de confiance (`TRUSTED_PROXIES`,
- * par défaut les réseaux privés Docker où se trouve `cloudflared`) ; sinon l'IP de la socket fait foi.
+ * par défaut la boucle locale seulement ; en production l'adresse fixe de `cloudflared`, 172.30.97.2, donnée par
+ * docker-compose.yml) ; sinon l'IP de la socket fait foi.
  */
 import { BlockList, isIP } from 'node:net';
 import type { FastifyInstance, FastifyRequest } from 'fastify';

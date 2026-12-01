@@ -54,6 +54,7 @@ interface AuditRow {
   user_id: number | null;
   actor_id: number | null;
   username: string | null;
+  actor_username: string | null;
   ip: string | null;
   details: string;
 }
@@ -65,6 +66,7 @@ const toEntry = (r: AuditRow): AuditEntry => ({
   user_id: r.user_id,
   actor_id: r.actor_id,
   username: r.username,
+  actor_username: r.actor_username,
   ip: r.ip,
   details: JSON.parse(r.details) as AuditEntry['details'],
 });
@@ -81,18 +83,21 @@ export function listAudit(db: Db, q: AuditQuery): AuditEntry[] {
   const where: string[] = [];
   const params: Array<string | number> = [];
   if (q.event) {
-    where.push('event = ?');
+    where.push('a.event = ?');
     params.push(q.event);
   }
   if (q.userId !== undefined) {
-    where.push('user_id = ?');
+    where.push('a.user_id = ?');
     params.push(q.userId);
   }
   if (q.before !== undefined) {
-    where.push('id < ?');
+    where.push('a.id < ?');
     params.push(q.before);
   }
-  const sql = `SELECT * FROM audit_log ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT ?`;
+  // Nom de l'auteur par jointure (null si aucun auteur ou compte supprimé : actor_id est alors détaché).
+  const sql = `SELECT a.*, actor.username AS actor_username
+    FROM audit_log a LEFT JOIN users actor ON actor.id = a.actor_id
+    ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY a.id DESC LIMIT ?`;
   return all<AuditRow>(db, sql, ...params, q.limit).map(toEntry);
 }
 

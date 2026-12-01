@@ -24,6 +24,11 @@ services:
     init: true
     env_file:
       - .env
+    environment:
+      # Seul proxy de confiance : le conteneur cloudflared (adresse fixe ci-dessous). Son en-tête
+      # CF-Connecting-IP (IP réelle du visiteur) est cru ; celui de tout autre client (LAN…) est ignoré.
+      # Prioritaire sur une éventuelle valeur de .env.
+      TRUSTED_PROXIES: 172.30.97.2/32
     volumes:
       - ./data:/data
     networks:
@@ -81,7 +86,10 @@ services:
       # Serveur de métriques limité au conteneur lui-même (utilisé par le contrôle de santé).
       TUNNEL_METRICS: 127.0.0.1:20241
     networks:
-      - fitwebapp_net
+      fitwebapp_net:
+        # Adresse fixe : c'est la seule source dont l'application croit l'en-tête CF-Connecting-IP
+        # (TRUSTED_PROXIES du service fitwebapp).
+        ipv4_address: 172.30.97.2
     depends_on:
       fitwebapp:
         condition: service_healthy
@@ -149,6 +157,12 @@ networks:
   # Réseau dédié à l'application et au tunnel. Il n'est pas « internal » : l'application doit
   # joindre Open Food Facts, Anthropic et les serveurs push d'Apple, et cloudflared doit
   # joindre Cloudflare (connexions sortantes uniquement).
+  # Sous-réseau fixe pour que l'adresse de cloudflared (172.30.97.2) soit stable. Si ce sous-réseau
+  # entre en conflit avec un autre réseau du NAS, le changer ici, dans ipv4_address et dans TRUSTED_PROXIES.
   fitwebapp_net:
     name: fitwebapp_net
     driver: bridge
+    ipam:
+      config:
+        - subnet: 172.30.97.0/24
+          gateway: 172.30.97.1

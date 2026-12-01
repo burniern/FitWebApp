@@ -208,4 +208,22 @@ describe('journal global', () => {
     expect((await call('GET', '/api/admin/audit?event=inconnu')).statusCode).toBe(400);
     expect((await call('GET', '/api/admin/audit?limit=1000')).statusCode).toBe(400);
   });
+
+  it('nom de l’auteur (actor_username) par jointure, null sans auteur ou après suppression de l’auteur', async () => {
+    ctx = await makeApp();
+    const { account, call } = await admin();
+    const second = await createAccount(ctx, { username: 'adjoint', role: 'admin' });
+    const bob = await createAccount(ctx, { username: 'bob' });
+    expect((await call('PATCH', `/api/admin/users/${bob.id}`, { ai_daily_limit: 5 })).statusCode).toBe(200);
+    const entries = (await call('GET', '/api/admin/audit')).json<AuditEntry[]>();
+    const changed = entries.find((e) => e.event === 'ai_limit_changed')!;
+    expect(changed).toMatchObject({ user_id: bob.id, actor_id: account.id, username: 'bob', actor_username: 'chef' });
+    expect(entries.find((e) => e.event === 'login_success')!.actor_username).toBeNull();
+    // L'auteur est supprimé (par le second admin) : l'entrée reste, sans nom d'auteur.
+    const cookie2 = await loginFull(ctx, second);
+    const call2 = request(ctx.app, cookie2);
+    expect((await call2('DELETE', `/api/admin/users/${account.id}`)).statusCode).toBe(204);
+    const after = (await call2('GET', '/api/admin/audit?event=ai_limit_changed')).json<AuditEntry[]>();
+    expect(after[0]).toMatchObject({ username: 'bob', actor_id: null, actor_username: null });
+  });
 });

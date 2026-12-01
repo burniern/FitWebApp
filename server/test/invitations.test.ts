@@ -202,17 +202,39 @@ describe('réinitialisation', () => {
     expect(login.json()).toMatchObject({ status: 'ok', me: { needs_2fa_setup: true } });
   });
 
-  it('sans retrait de la 2FA : session ouverte sans mode sensible ; lien expiré après 24 h ; nouveau lien invalide l’ancien', async () => {
+  it('sans retrait de la 2FA : mot de passe exigé, sessions révoquées, aucune session ouverte, connexion normale avec la 2FA', async () => {
     ctx = await makeApp();
     const alice = await createAccount(ctx, { username: 'alice' });
+    const old = createSession(ctx.db, ctx.clock.now, { userId: alice.id, authMethod: 'passkey' });
     const first = createReset(ctx.db, ctx.clock.now, { userId: alice.id, remove2fa: false, createdBy: null });
     const second = createReset(ctx.db, ctx.clock.now, { userId: alice.id, remove2fa: false, createdBy: null });
     expect((await ctx.app.inject({ url: `/api/reset/${first.token}` })).statusCode).toBe(404);
-    const res = await post(ctx, '/api/reset/accept', { token: second.token });
-    expect(res.statusCode).toBe(200);
-    expect(res.json<MeResponse>()).toMatchObject({ needs_2fa_setup: false, reauth_until: null, user: { totp_enabled: true } });
+    // Sans mot de passe : refusé, le lien reste valable.
+    const missing = await post(ctx, '/api/reset/accept', { token: second.token });
+    expect(missing.statusCode).toBe(400);
+    expect(errorOf(missing).message).toMatch(/mot de passe/i);
+    expect((await ctx.app.inject({ url: `/api/reset/${second.token}` })).json<ResetPreview>().remove_2fa).toBe(false);
+    const res = await post(ctx, '/api/reset/accept', { token: second.token, password: 'nouvelle phrase secrète' });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json()).toEqual({ status: 'password_reset' });
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect((await ctx.app.inject({ url: '/api/auth/me', cookies: { fw_session: old } })).statusCode).toBe(401);
+    expect(get(ctx.db, 'SELECT status, totp_secret_enc IS NOT NULL AS totp FROM users WHERE id = ?', alice.id)).toEqual({ status: 'active', totp: 1 });
+    expect(get(ctx.db, "SELECT details FROM audit_log WHERE event = 'user_reset'")).toEqual({
+      details: '{"step":"accepted","remove_2fa":false,"changed":"password"}',
+    });
+    expect((await post(ctx, '/api/reset/accept', { token: second.token, password: 'encore une autre phrase' })).statusCode).toBe(404);
+    // Ancien mot de passe refusé ; nouveau mot de passe → étape TOTP (2FA existante) → session complète.
+    expect((await post(ctx, '/api/auth/login', { username: 'alice', password: STRONG_PASSWORD })).statusCode).toBe(401);
+    const login = await post(ctx, '/api/auth/login', { username: 'alice', password: 'nouvelle phrase secrète' });
+    const step = login.json<{ status: string; ticket: string }>();
+    expect(step.status).toBe('totp_required');
+    const totp = await post(ctx, '/api/auth/login/totp', { ticket: step.ticket, code: totpCode(ctx, alice.totpSecret!) });
+    expect(totp.statusCode, totp.body).toBe(200);
+    expect(totp.json<MeResponse>()).toMatchObject({ needs_2fa_setup: false, user: { totp_enabled: true } });
+    // Lien expiré après 24 h.
     const third = createReset(ctx.db, ctx.clock.now, { userId: alice.id, remove2fa: false, createdBy: null });
     advance(ctx, 24 * 3600_000 + 1);
-    expect((await post(ctx, '/api/reset/accept', { token: third.token })).statusCode).toBe(404);
+    expect((await post(ctx, '/api/reset/accept', { token: third.token, password: 'troisième phrase secrète' })).statusCode).toBe(404);
   });
 });

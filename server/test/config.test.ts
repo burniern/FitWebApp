@@ -42,7 +42,9 @@ describe('loadConfig', () => {
       aiDailyLimit: 40,
       webDistDir: null,
     });
-    expect(DEFAULT_TRUSTED_PROXIES).toEqual(expect.arrayContaining(['172.16.0.0/12', '10.0.0.0/8', '192.168.0.0/16', '127.0.0.1/32']));
+    // Aucun réseau privé (LAN, Docker) n'est cru par défaut : boucle locale uniquement.
+    expect(DEFAULT_TRUSTED_PROXIES).toEqual(['127.0.0.1/32', '::1/128']);
+    expect(loadConfig({ ...base, TRUSTED_PROXIES: '' }).trustedProxies).toEqual(['127.0.0.1/32', '::1/128']);
     expect(c.version).toMatch(/^\d+\.\d+\.\d+/);
   });
 
@@ -65,9 +67,9 @@ describe('loadConfig', () => {
   });
 
   it('listes d’adresses : CF_ACCESS_EXEMPT_CIDRS et TRUSTED_PROXIES validés', () => {
-    const c = loadConfig({ ...base, CF_ACCESS_EXEMPT_CIDRS: '100.64.0.0/10, fd7a:115c:a1e0::/48', TRUSTED_PROXIES: '172.18.0.2' });
+    const c = loadConfig({ ...base, CF_ACCESS_EXEMPT_CIDRS: '100.64.0.0/10, fd7a:115c:a1e0::/48', TRUSTED_PROXIES: '172.30.97.2/32' });
     expect(c.cfAccessExemptCidrs).toEqual(['100.64.0.0/10', 'fd7a:115c:a1e0::/48']);
-    expect(c.trustedProxies).toEqual(['172.18.0.2']);
+    expect(c.trustedProxies).toEqual(['172.30.97.2/32']);
     expect(() => loadConfig({ ...base, TRUSTED_PROXIES: '10.0.0.0/33' })).toThrow(/TRUSTED_PROXIES/);
     expect(() => loadConfig({ ...base, CF_ACCESS_EXEMPT_CIDRS: 'abc' })).toThrow(/CF_ACCESS_EXEMPT_CIDRS/);
   });

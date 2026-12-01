@@ -9,6 +9,7 @@ import {
   CSRF_HEADERS,
   expireReauth,
   localISO,
+  loginWithPasswordUi,
   newIphoneContext,
   nextTotp,
   pathOf,
@@ -28,7 +29,7 @@ import {
  * Phase 7 : comptes multi-utilisateurs (docs/SECURITE.md §5.8). Scénario enchaîné sur deux « iPhone » :
  * amorçage de l'administrateur (passkey sous Chromium avec un authentificateur WebAuthn virtuel ; mot de passe +
  * TOTP sous WebKit, sans WebAuthn virtuel), invitation d'un utilisateur, isolation des données, réauthentification,
- * sessions, désactivation, accès admin refusé, XSS.
+ * sessions, désactivation, accès admin refusé, XSS, réinitialisation du mot de passe (2FA conservée).
  */
 test.describe.configure({ mode: 'serial' });
 
@@ -451,6 +452,64 @@ test('l’administrateur désactive le compte 2 → sa session est rejetée ; jo
   const ctx = await newIphoneContext(admin.context().browser()!);
   const me = await apiLogin(ctx.request, userAccount, USER2_KEY);
   expect(me.user.username).toBe(userAccount.username);
+  await ctx.close();
+});
+
+test('réinitialisation sans retrait de la 2FA : nouveau mot de passe seulement, puis connexion avec le code TOTP', async ({
+  browser,
+}) => {
+  // L'admin crée le lien (2FA conservée : case décochée).
+  expireReauth(adminAccount.username);
+  await admin.goto('/admin');
+  await confirmIdentity(admin, adminAccount, authenticator ? { passkey: true } : { key: ADMIN_KEY });
+  const row = admin.getByTestId('admin-user-item').filter({ hasText: userAccount.username });
+  await row.click();
+  await expect(admin.getByTestId('admin-user-reset-remove2fa')).not.toBeChecked();
+  await expect(admin.getByTestId('admin-user-reset-hint')).toContainText('nouveau mot de passe');
+  await admin.getByTestId('admin-user-reset').click();
+  const urlBox = admin.getByTestId('admin-reset-url');
+  await expect(urlBox).toBeVisible();
+  const url = (await urlBox.textContent())!.trim();
+  expect(url).toMatch(/\/reinitialisation#[A-Za-z0-9_-]{43}$/);
+  await admin.keyboard.press('Escape');
+
+  // Journal : l'auteur de l'action est affiché (« par <admin> »).
+  await admin.getByTestId('admin-tab-audit').click();
+  await expect(
+    admin.getByTestId('audit-item').filter({ hasText: 'réinitialisation' }).filter({ hasText: `par ${adminAccount.username}` }).first(),
+  ).toBeVisible();
+
+  // L'utilisateur 2 (sessions révoquées par la création du lien) ouvre le lien sur un nouvel iPhone.
+  const ctx = await newIphoneContext(browser, ctxOptions);
+  const page = await ctx.newPage();
+  await page.goto(pathOf(url));
+  await expect(page.getByRole('heading', { name: 'Nouveau mot de passe' })).toBeVisible();
+  await expect(page).toHaveURL(/\/reinitialisation$/);
+  await expect(page.getByTestId('inv-choose-passkey')).toHaveCount(0);
+  await expect(page.getByText(/double authentification est conservée/)).toBeVisible();
+  const newPassword = 'e2e-Nouvelle-Phrase-Secrete-7';
+  await page.getByTestId('reset-password').fill(newPassword);
+  await shot(page, '14-reinitialisation-mot-de-passe');
+  await page.getByTestId('reset-submit').click();
+  await expect(page.getByText('Mot de passe modifié, connectez-vous avec votre nouvelle méthode.')).toBeVisible();
+  await expect(page).toHaveURL(/\/connexion$/);
+  // Aucune session ouverte par le lien.
+  expect((await page.request.get('/api/auth/me')).status()).toBe(401);
+
+  // Ancien mot de passe refusé ; nouveau mot de passe → code TOTP exigé (2FA existante) → connecté.
+  const old = await page.request.post('/api/auth/login', {
+    headers: CSRF_HEADERS,
+    data: { username: userAccount.username, password: PASSWORD },
+  });
+  expect(old.status()).toBe(401);
+  userAccount.password = newPassword;
+  saveAccount(USER2_KEY, userAccount);
+  await loginWithPasswordUi(page, userAccount, USER2_KEY);
+  await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
+  const me = await meOf(page);
+  expect(me).toMatchObject({ needs_2fa_setup: false, user: { username: userAccount.username, totp_enabled: true } });
+  // Le lien est à usage unique.
+  expect((await page.request.get(`/api/reset/${tokenOf(url)}`)).status()).toBe(404);
   await ctx.close();
 });
 

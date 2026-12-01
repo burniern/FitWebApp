@@ -300,7 +300,7 @@ Modèle commenté : [`.env.example`](.env.example). Syntaxe `NOM=valeur`, sans e
 | `CF_ACCESS_TEAM_DOMAIN` | recommandé | *(vide)* | Domaine d'équipe Zero Trust, ex. `monequipe.cloudflareaccess.com`. Avec `CF_ACCESS_AUD`, active la vérification du jeton Access sur chaque requête |
 | `CF_ACCESS_AUD` | recommandé | *(vide)* | Tag AUD de l'application Access (64 caractères hexadécimaux). Sans ces deux variables, un avertissement est journalisé au démarrage |
 | `EXTRA_ORIGINS` | non | *(vide)* | Origines supplémentaires séparées par des virgules, ex. l'adresse Tailscale de secours. Les passkeys n'y fonctionnent pas (mot de passe + TOTP uniquement) |
-| `TRUSTED_PROXIES` | non | réseaux Docker privés | Proxys dont l'en-tête `CF-Connecting-IP` (IP réelle du visiteur) est cru. Laisser vide |
+| `TRUSTED_PROXIES` | non | `127.0.0.1/32,::1/128` | Proxys dont l'en-tête `CF-Connecting-IP` (IP réelle du visiteur) est cru. Ne pas le mettre dans `.env` : `docker-compose.yml` l'impose à `172.30.97.2/32`, l'adresse fixe du conteneur `cloudflared` (le réseau local n'est jamais cru) |
 | `ANTHROPIC_API_KEY` | non | *(vide)* | Clé API Anthropic (`sk-ant-…`). Active l'analyse photo, la génération de programmes et la traduction des consignes. Vide : fonctions IA masquées |
 | `AI_DAILY_LIMIT` | non | `40` | Appels IA maximum par jour et par utilisateur (modifiable compte par compte par l'admin) |
 | `CLAUDE_MODEL` | non | `claude-opus-5-5` | Modèle Claude utilisé (doit accepter les images et les sorties structurées) |
@@ -405,7 +405,7 @@ Vous pouvez ajouter plusieurs passkeys (iPhone, Mac…), les renommer et les sup
 |---|---|
 | iPhone perdu ou remplacé, passkey synchronisée par iCloud | Connexion par passkey sur le nouvel appareil (même identifiant Apple) |
 | Plus de passkey, mais mot de passe connu | Mot de passe + code TOTP, ou mot de passe + **code de secours** si l'application TOTP est perdue ; puis reconfigurez la 2FA et régénérez les codes |
-| Plus aucun moyen de connexion | Un **admin** crée un lien de réinitialisation (24 h, usage unique), avec l'option « retirer la 2FA et les passkeys » pour un appareil perdu |
+| Plus aucun moyen de connexion | Un **admin** crée un lien de réinitialisation (24 h, usage unique). Sans option : le lien permet seulement de choisir un nouveau mot de passe, puis on se connecte normalement avec sa passkey, son code à 6 chiffres ou un code de secours. Avec l'option « retirer la 2FA et les passkeys » (appareil perdu) : nouvelle méthode de connexion puis nouvelle 2FA |
 | Le seul admin a tout perdu | En SSH : `sudo docker exec fitwebapp node dist/cli.js invite --role admin` |
 | Compte compromis | L'admin le **désactive** (toutes ses sessions sont révoquées), puis le réinitialise |
 
@@ -579,7 +579,7 @@ Le modèle de sécurité complet, **normatif**, est décrit dans [docs/SECURITE.
 
 - Aucun port publié sur le NAS : `cloudflared` établit une connexion sortante vers Cloudflare et joint l'app par un réseau Docker interne.
 - Trois barrières successives : **Cloudflare Access** (liste d'e-mails autorisés), **vérification du jeton Access par le serveur** (signature, audience, émetteur, expiration ; 403 sinon), puis **le compte FitWebApp**.
-- L'adresse IP réelle du visiteur (`CF-Connecting-IP`) n'est crue que si la requête vient d'un proxy de confiance (`TRUSTED_PROXIES`).
+- L'adresse IP réelle du visiteur (`CF-Connecting-IP`) n'est crue que si la requête vient d'un proxy de confiance (`TRUSTED_PROXIES`) : uniquement le conteneur `cloudflared`, à l'adresse fixe `172.30.97.2` du réseau `fitwebapp_net` (`172.30.97.0/24`). Un appareil du réseau local ne peut donc pas usurper une adresse IP pour contourner la limitation des tentatives. Si ce sous-réseau est déjà utilisé sur votre NAS, changez-le aux trois endroits de `docker-compose.yml` (sous-réseau, `ipv4_address`, `TRUSTED_PROXIES`).
 
 **Comptes et sessions**
 

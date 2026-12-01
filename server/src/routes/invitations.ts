@@ -5,7 +5,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { InvitationPreview, MeResponse, ResetPreview } from '../../../shared/types';
+import type { InvitationPreview, MeResponse, ResetAcceptResponse, ResetPreview } from '../../../shared/types';
 import { run, transaction } from '../db/index';
 import { AppError, badRequest, notFound } from '../errors';
 import { accessEmailMatches, accessEmailMismatch } from '../plugins/access';
@@ -159,7 +159,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
     return resetPreview(db, row);
   });
 
-  app.post('/api/reset/accept', async (request, reply): Promise<MeResponse> => {
+  app.post('/api/reset/accept', async (request, reply): Promise<ResetAcceptResponse> => {
     throwIfLimited(app, reply, tokenKey(request.clientIp));
     const body = acceptResetSchema.parse(request.body ?? {});
     const reset = findValidReset(db, app.deps.now(), body.token);
@@ -168,6 +168,9 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       throw invalidReset();
     }
     const user = getUserRow(db, reset.user_id)!;
+    const keeps2fa = reset.remove_2fa !== 1;
+    // 2FA conservée : le lien ne sert qu'à définir un nouveau mot de passe (aucune session n'est ouverte).
+    if (keeps2fa && body.password === undefined) throw badRequest('Choisissez un nouveau mot de passe.');
     checkPassword(body.password, user.username);
     if (!accessEmailMatches(app, request, user.access_email)) {
       accessEmailMismatch(app, request, user.id);
@@ -192,9 +195,11 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       ip: request.clientIp,
       details: { step: 'accepted', remove_2fa: reset.remove_2fa === 1, changed: passwordHash !== null ? 'password' : 'none' },
     });
+    // 2FA conservée : aucune session ; l'utilisateur se connecte ensuite avec son nouveau mot de passe ET sa 2FA
+    // existante (passkey, TOTP ou code de secours). Le lien seul ne doit jamais suffire à contourner la 2FA.
+    if (keeps2fa) return { status: 'password_reset' };
+    // 2FA retirée : session restreinte (configuration d'une nouvelle 2FA obligatoire avant tout accès).
     const restricted = !hasSecondFactor(db, getUserRow(db, user.id)!);
-    // Sans 2FA : session restreinte. Avec 2FA conservée : session ouverte, mais sans mode sensible (les actions
-    // sensibles exigent une réauthentification par la 2FA existante).
     const sessionId = startSession(app, request, reply, { userId: user.id, authMethod: 'reset', restricted, reauth: false });
     return buildMe(app.deps, user.id, sessionId);
   });

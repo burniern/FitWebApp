@@ -145,7 +145,7 @@ export function App({ queryClient = createQueryClient() }: { queryClient?: Query
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
-        <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+        <BrowserRouter>
           <ReauthProvider>
             <AuthRedirector />
             <PwaUpdates />

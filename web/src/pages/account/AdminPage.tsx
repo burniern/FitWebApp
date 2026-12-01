@@ -326,6 +326,11 @@ function UserActions({ user, isSelf, onDeleted }: { user: AdminUser; isSelf: boo
               />
               <span className="text-sm">Retirer la 2FA et les passkeys (appareil perdu)</span>
             </label>
+            <p className="text-xs text-muted" data-testid="admin-user-reset-hint">
+              {remove2fa
+                ? 'Le lien permet de choisir une nouvelle méthode de connexion puis de configurer une nouvelle 2FA.'
+                : 'Le lien permet seulement de choisir un nouveau mot de passe ; la 2FA actuelle reste exigée à la connexion.'}
+            </p>
             <Button
               variant="secondary"
               block

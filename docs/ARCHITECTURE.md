@@ -35,7 +35,7 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | Backend | Fastify 5, `@fastify/cookie`, `@fastify/static`, `@fastify/multipart`, `zod` (validation), `web-push`, `@anthropic-ai/sdk` |
 | Base de données | SQLite via le module intégré `node:sqlite` (`DatabaseSync`), WAL, FTS5 pour la recherche d'aliments/exercices. Aucune dépendance native → build multi-arch simple |
 | Build backend | `esbuild` (bundle unique `server/dist/index.js`) ; dev avec `tsx watch` |
-| Frontend | React 18 + TypeScript + Vite 6, `react-router-dom` 6, `@tanstack/react-query` 5, Tailwind CSS 3.4, `vite-plugin-pwa` (stratégie `injectManifest`, service worker maison), `recharts` (graphiques), `@zxing/browser` (codes-barres), `idb-keyval` (stockage local hors ligne) |
+| Frontend | React 18 + TypeScript + Vite 6, `react-router-dom` 7, `@tanstack/react-query` 5, Tailwind CSS 3.4, `vite-plugin-pwa` (stratégie `injectManifest`, service worker maison), `recharts` (graphiques), `@zxing/browser` (codes-barres), `idb-keyval` (stockage local hors ligne) |
 | Tests | Vitest (unitaires + intégration backend via `fastify.inject`, base SQLite en mémoire), Playwright (E2E, appareil « iPhone 14 », WebKit et Chromium) |
 | CI/CD | GitHub Actions → tests → `docker buildx` (linux/amd64 + linux/arm64) → GHCR (privé) |
 | Mises à jour NAS | `nickfedor/watchtower` (fork maintenu de Watchtower) |
@@ -92,7 +92,7 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | `EXTRA_ORIGINS` | non | — (en dev sans `PUBLIC_URL` : `http://localhost:5173`) | origines supplémentaires acceptées (accès de secours Tailscale : mot de passe + TOTP seulement) |
 | `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` | non (recommandé) | — | vérification du JWT Cloudflare Access sur chaque requête (voir `docs/CLOUDFLARE.md`) |
 | `CF_ACCESS_EXEMPT_CIDRS` | non | — | sources dispensées du JWT Access (accès de secours) |
-| `TRUSTED_PROXIES` | non | réseaux privés Docker + boucle locale | proxys dont `CF-Connecting-IP` est cru |
+| `TRUSTED_PROXIES` | non | `127.0.0.1/32,::1/128` (Compose : `172.30.97.2/32`, adresse fixe de `cloudflared`) | proxys dont `CF-Connecting-IP` est cru |
 | `AI_DAILY_LIMIT` | non | `40` | appels IA par jour et par utilisateur (surchargeable par l'admin) |
 | `ANTHROPIC_API_KEY` | non | — | active les fonctions IA (photo, programmes, traduction) |
 | `CLAUDE_MODEL` | non | `claude-opus-5-5` | modèle Claude |

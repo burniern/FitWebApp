@@ -113,7 +113,7 @@ Dans `/volume1/docker/fitwebapp/.env` (voir [`.env.example`](../.env.example) et
 | `CF_ACCESS_AUD` | 64 caractères hexadécimaux | § 1.6 |
 | `APP_ENCRYPTION_KEY` | résultat de `openssl rand -base64 32` | à générer une fois sur le NAS (README § 5.5) |
 | `EXTRA_ORIGINS` | facultatif, par ex. `https://nas.tailxxxx.ts.net` | uniquement si vous gardez l'accès Tailscale de secours (§ 6) |
-| `TRUSTED_PROXIES` | laisser vide | défaut : réseaux Docker privés, où se trouve `cloudflared` |
+| `TRUSTED_PROXIES` | ne pas définir | imposé par `docker-compose.yml` : `172.30.97.2/32`, adresse fixe de `cloudflared` sur `fitwebapp_net` (`172.30.97.0/24`). Défaut du serveur hors Compose : boucle locale seulement |
 
 Puis : **Container Manager › Projet › fitwebapp › Action › Construire** (ou `cd /volume1/docker/fitwebapp && sudo docker compose up -d` en SSH). Le conteneur `fitwebapp-cloudflared` ne démarre qu'une fois `fitwebapp` **sain** (*healthy*). Si le fichier `tunnel.env` est absent, Compose refuse de démarrer ; s'il est vide, le conteneur `cloudflared` s'arrête en erreur.
 
@@ -218,6 +218,8 @@ Tailscale n'est plus nécessaire. Vous pouvez le garder comme **accès de secour
 2. Sur le NAS : `sudo tailscale serve --bg --https=443 http://127.0.0.1:3000` (README § 7).
 3. Dans `.env` : `EXTRA_ORIGINS=https://nas.tailxxxx.ts.net` (votre adresse Tailscale).
 4. Reconstruisez le projet.
+
+Par cet accès, les requêtes arrivent par la passerelle Docker (`172.30.97.1`), qui n'est pas un proxy de confiance : tous les appareils Tailscale partagent donc la même adresse pour la limitation des tentatives (comportement voulu, rien à régler).
 
 Limites : **les passkeys ne fonctionnent pas** sur cette adresse (elles sont liées à `PUBLIC_URL`) : connexion par mot de passe + code TOTP uniquement. Et si `CF_ACCESS_TEAM_DOMAIN`/`CF_ACCESS_AUD` sont définis, les requêtes arrivant par Tailscale ne portent pas de jeton Access : vérifiez auprès de la version installée si cet accès est accepté (sinon, videz temporairement ces deux variables le temps du dépannage, puis remettez-les).
 

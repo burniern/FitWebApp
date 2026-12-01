@@ -157,6 +157,7 @@ export interface AuditEntry {
   user_id: number | null; // compte concerné
   actor_id: number | null; // auteur (admin) si différent
   username: string | null;
+  actor_username: string | null; // nom de l'auteur (null si aucun ou compte supprimé)
   ip: string | null;
   details: Record<string, string | number | boolean | null>;
 }
@@ -211,11 +212,18 @@ export interface ResetPreview {
   remove_2fa?: boolean;
   expires_at?: ISODateTime;
 }
-/** POST /api/reset/accept { token, password? } → MeResponse (session restreinte si 2FA retirée). */
+/**
+ * POST /api/reset/accept { token, password? }
+ * - lien avec retrait de la 2FA (`remove_2fa`) : `password` facultatif (passkey seule possible) → MeResponse
+ *   (session restreinte : nouvelle 2FA à configurer) ;
+ * - lien sans retrait de la 2FA : `password` **obligatoire**, sessions révoquées, **aucune session ouverte** →
+ *   `{ status: 'password_reset' }` ; l'utilisateur se connecte ensuite normalement (mot de passe + 2FA existante).
+ */
 export interface ResetAcceptRequest {
   token: string;
   password?: string;
 }
+export type ResetAcceptResponse = MeResponse | { status: 'password_reset' };
 /** GET /api/admin/audit?event=&user_id=&before=<id>&limit=50 → AuditEntry[] (récents d'abord). GET /api/account/audit idem pour soi. */
 /** POST /api/invitations/accept → MeResponse (session restreinte : 2FA à configurer). DELETE /api/account : sans corps, réauth requise → 204. */
 
