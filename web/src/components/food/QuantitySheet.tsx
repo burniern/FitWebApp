@@ -114,7 +114,7 @@ function QuantityForm({
             type="button"
             onClick={() => setQty(s.grams)}
             className={cn(
-              'min-h-[44px] rounded-full border px-4 text-sm font-medium',
+              'min-h-[48px] rounded-full border px-4 text-sm font-medium',
               qty === s.grams ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text',
             )}
           >

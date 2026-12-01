@@ -121,6 +121,18 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
               </button>
             </li>
           ))}
+          {results.hasNextPage && (
+            <li className="pt-2">
+              <Button
+                variant="secondary"
+                block
+                loading={results.isFetchingNextPage}
+                onClick={() => void results.fetchNextPage()}
+              >
+                Afficher plus d’exercices
+              </Button>
+            </li>
+          )}
         </ul>
       )}
     </BottomSheet>

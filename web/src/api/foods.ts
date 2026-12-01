@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { Food, FoodInput, FoodSearchResponse, PhotoAnalysis, Recipe } from '@shared/types';
+import type { Food, FoodInput, FoodSearchResponse, PhotoAnalysis } from '@shared/types';
 import { api } from './client';
 
 export const foodKeys = {
@@ -8,13 +8,12 @@ export const foodKeys = {
   recent: ['foods', 'recent'] as const,
   favorites: ['foods', 'favorites'] as const,
   detail: (id: number) => ['foods', 'detail', id] as const,
-  /** Liste des recettes (GET /api/recipes renvoie un tableau). */
-  recipes: ['recipes'] as const,
 };
 
 /** Longueur minimale de la requête avant d'interroger l'API. */
 export const SEARCH_MIN_CHARS = 2;
 
+/** Recherche d'aliments (base locale + Open Food Facts). Utilisée par l'ajout au journal et l'éditeur de recette. */
 export function useFoodSearch(q: string) {
   const query = q.trim();
   return useQuery<FoodSearchResponse>({
@@ -71,11 +70,6 @@ export function useToggleFoodFavorite() {
       qc.setQueryData<Food[]>(foodKeys.recent, (old) => old?.map((f) => (f.id === food.id ? food : f)));
     },
   });
-}
-
-/** Recettes (lecture seule ici ; la gestion est dans les pages Recettes). */
-export function useRecipeList() {
-  return useQuery<Recipe[]>({ queryKey: foodKeys.recipes, queryFn: () => api<Recipe[]>('GET', '/api/recipes') });
 }
 
 /** Analyse IA d'une photo de repas (multipart, champ « photo »). */

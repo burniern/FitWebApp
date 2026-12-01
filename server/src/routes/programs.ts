@@ -104,8 +104,10 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/api/programs/:id/activate', async (request): Promise<Program> => {
     const { id } = idParamSchema.parse(request.params);
-    requireProgram(db, id);
+    const current = requireProgram(db, id);
     const now = app.deps.now().toISOString();
+    // Réactiver le programme déjà actif ne remet pas la rotation à zéro (double tap, rejeu).
+    if (current.active === 1) return rowToProgram(current);
     transaction(db, () => {
       run(db, 'UPDATE programs SET active = 0 WHERE active = 1 AND id <> ?', id);
       run(db, 'UPDATE programs SET active = 1, next_day_index = 0, updated_at = ? WHERE id = ?', now, id);

@@ -130,8 +130,8 @@ export interface ExerciseSearch {
 
 /**
  * Recherche : plein texte (nom fr/en, muscles ; insensible aux accents, préfixes) + filtres par clés.
- * Tri : pertinence (nom commençant par le premier mot cherché, puis bm25 avec le nom français pondéré),
- * puis nom ; sans texte, tri par nom. Le filtre « body only » inclut les exercices sans matériel indiqué.
+ * Tri : proximité du nom (commence par la recherche, puis premier mot), exercice courant d'abord (voir
+ * `commonness`), nom le plus court, bm25 (nom français pondéré), puis nom ; sans texte, tri par nom. Le filtre « body only » inclut les exercices sans matériel indiqué.
  */
 export function searchExercises(db: Db, s: ExerciseSearch): ExerciseRow[] {
   const where: string[] = [];
@@ -165,18 +165,78 @@ export function searchExercises(db: Db, s: ExerciseSearch): ExerciseRow[] {
     match,
     ...params,
   );
-  const first = fold(s.q ?? '').split(/[^\p{L}\p{N}]+/u).find(Boolean) ?? '';
-  const tier = (r: ExerciseRow): number => {
-    const words = fold(displayName(r)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    if (words[0] === first) return 0;
-    if (words[0]?.startsWith(first)) return 1;
-    return 2;
-  };
-  return rows
-    .map((r) => ({ r, t: tier(r) }))
-    .sort((a, b) => a.t - b.t || a.r.rank - b.r.rank || a.r.sort_name.localeCompare(b.r.sort_name) || a.r.id.localeCompare(b.r.id))
+  const terms = fold(s.q ?? '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const phrase = terms.join(' ');
+  const usage = exerciseUsage(db);
+  const scored = rows.map((r) => ({ r, t: matchTier(r, terms, phrase), c: commonness(r, usage), len: displayName(r).length }));
+  return scored
+    .sort(
+      (a, b) =>
+        a.t - b.t ||
+        b.c - a.c ||
+        a.len - b.len ||
+        a.r.rank - b.r.rank ||
+        a.r.sort_name.localeCompare(b.r.sort_name) ||
+        a.r.id.localeCompare(b.r.id),
+    )
     .slice(s.offset, s.offset + s.limit)
     .map((x) => x.r);
+}
+
+/**
+ * Proximité du nom avec la recherche : 0 = le nom commence par la phrase cherchée (« squat » → « Squat à la barre »),
+ * 1 = premier mot identique au premier terme, 2 = premier mot commençant par le premier terme, 3 = ailleurs.
+ */
+function matchTier(r: ExerciseRow, terms: string[], phrase: string): number {
+  const words = fold(displayName(r)).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const first = terms[0] ?? '';
+  if (!first) return 3;
+  const name = words.join(' ');
+  if (name === phrase || name.startsWith(`${phrase} `)) return 0;
+  if (words[0] === first) return 1;
+  if (words[0]?.startsWith(first)) return 2;
+  return 3;
+}
+
+const COMMON_EQUIPMENT = new Set(['barbell', 'dumbbell', 'body only', 'machine', 'cable', 'kettlebells']);
+
+interface ExerciseUsage {
+  /** Exercices déjà pratiqués (séances) ou utilisés dans les modèles de l'utilisateur. */
+  mine: Set<string>;
+  /** Exercices présents dans un programme (tout fait, IA ou perso). */
+  programs: Set<string>;
+}
+
+function exerciseUsage(db: Db): ExerciseUsage {
+  const ids = (sql: string) => new Set(all<{ id: string | null }>(db, sql).flatMap((r) => (r.id ? [r.id] : [])));
+  return {
+    mine: ids(
+      `SELECT DISTINCT exercise_id AS id FROM workout_sets
+       UNION SELECT DISTINCT json_extract(e.value, '$.exercise_id') FROM workout_templates t, json_each(t.exercises) e`,
+    ),
+    programs: ids(
+      `SELECT DISTINCT json_extract(e.value, '$.exercise_id') AS id
+         FROM programs p, json_each(p.days) d, json_each(d.value, '$.exercises') e`,
+    ),
+  };
+}
+
+/**
+ * Score « exercice courant » (plus haut = plus courant) : exercices perso ou déjà pratiqués, présents dans les
+ * programmes, musculation, polyarticulaire, niveau débutant (puis intermédiaire), matériel usuel, avec images.
+ * Les variantes exotiques (powerlifting avec chaînes, haltérophilie, niveau expert…) descendent.
+ */
+function commonness(r: ExerciseRow, usage: ExerciseUsage): number {
+  let score = 0;
+  if (r.custom === 1 || usage.mine.has(r.id)) score += 8;
+  if (usage.programs.has(r.id)) score += 3;
+  if ((r.category ?? 'strength') === 'strength') score += 2;
+  if (r.mechanic === 'compound') score += 1;
+  if (r.level === 'beginner') score += 2;
+  else if (r.level === 'intermediate') score += 1;
+  if (r.equipment && COMMON_EQUIPMENT.has(r.equipment)) score += 1;
+  if (parseStringArray(r.images).length > 0) score += 1;
+  return score;
 }
 
 /** Vérifie que tous les identifiants d'exercices existent (400 VALIDATION sinon). */

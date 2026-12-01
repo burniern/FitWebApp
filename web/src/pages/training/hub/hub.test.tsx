@@ -144,7 +144,8 @@ describe('Programmes', () => {
     window.history.pushState({}, '', '/entrainement');
     window.dispatchEvent(new PopStateEvent('popstate'));
     const startBtn = await screen.findByTestId('training-start-program-day');
-    expect(startBtn).toHaveTextContent('Démarrer Jour A');
+    expect(startBtn).toHaveTextContent('Démarrer cette séance');
+    expect(startBtn).toHaveAccessibleName('Démarrer Jour A');
     expect(within(screen.getByTestId('training-active-program')).getByText('Développé couché')).toBeInTheDocument();
     expect(screen.getByTestId('training-start-empty')).toBeInTheDocument();
     expect(screen.getByTestId('training-start-template')).toBeInTheDocument();

@@ -237,6 +237,24 @@ describe('POST /api/workouts/:id/finish', () => {
     expect(dash.next_program_day).toEqual({ program_id: fb.id, program_name: 'Full body 3×/semaine', day_index: 0, day_name: fb.days[0]!.name });
   });
 
+  it('un ancien état « en cours » rejoué après la fin ne rouvre pas la séance', async () => {
+    ctx = await makeTrainingApp();
+    const active = workoutBody(ID1, [
+      { exercise_id: SQUAT, reps: 5, weight_kg: 60 },
+      { exercise_id: SQUAT, reps: 5, weight_kg: 60, done: false },
+    ]);
+    await ctx.api('PUT', `/api/workouts/${ID1}`, active);
+    const done = { ...active, status: 'done' as const, ended_at: '2026-12-01T09:00:00.000Z', sets: active.sets.slice(0, 1) };
+    expect((await ctx.api('PUT', `/api/workouts/${ID1}`, done)).statusCode).toBe(200);
+    expect((await ctx.api('POST', `/api/workouts/${ID1}/finish`)).statusCode).toBe(200);
+    const stale = await ctx.api('PUT', `/api/workouts/${ID1}`, active);
+    expect(stale.statusCode).toBe(200);
+    const w = stale.json<Workout>();
+    expect(w).toMatchObject({ status: 'done', ended_at: '2026-12-01T09:00:00.000Z' });
+    expect(w.sets).toHaveLength(1);
+    expect((await ctx.api('GET', '/api/workouts/active')).json()).toBeNull();
+  });
+
   it('GET /api/records → records de tous les exercices pratiqués, triés par nom', async () => {
     ctx = await makeTrainingApp();
     expect((await ctx.api('GET', '/api/records')).json()).toEqual([]);

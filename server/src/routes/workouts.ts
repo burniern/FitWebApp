@@ -132,6 +132,10 @@ export async function workoutRoutes(app: FastifyInstance): Promise<void> {
     if (input.id && input.id !== id) {
       throw new AppError(400, 'VALIDATION', 'L’identifiant de la séance ne correspond pas à l’URL.');
     }
+    // Une séance terminée ne repasse pas « en cours » : un ancien état rejoué (file hors ligne, requête
+    // retardée) après la fin de séance est ignoré au lieu de rouvrir la séance.
+    const existing = getWorkoutRow(db, id);
+    if (existing?.status === 'done' && input.status === 'active') return loadWorkout(db, id)!;
     upsertWorkout(db, id, input, app.deps.now().toISOString());
     return loadWorkout(db, id)!;
   });

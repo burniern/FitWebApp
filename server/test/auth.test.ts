@@ -173,6 +173,17 @@ describe('routes protégées', () => {
     const res = await ctx.app.inject({ method: 'GET', url: '/media/exercises/x/0.jpg' });
     expect(res.statusCode).toBe(401);
   });
+
+  it('chemins encodés (%xx) : pas de contournement de la session', async () => {
+    ctx = await makeApp();
+    for (const url of ['/%61pi/profile', '/%61%70%69/auth/me', '/%6Dedia/exercises/x/0.jpg', '/media%2fexercises/x/0.jpg']) {
+      const res = await ctx.app.inject({ method: 'GET', url });
+      expect(res.statusCode, url).toBe(401);
+    }
+    const cookie = await login(ctx.app);
+    const ok = await ctx.app.inject({ method: 'GET', url: '/%61pi/profile', cookies: { fw_session: cookie } });
+    expect(ok.statusCode).toBe(200);
+  });
 });
 
 describe('POST /api/auth/logout', () => {

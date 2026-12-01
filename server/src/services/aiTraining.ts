@@ -251,8 +251,10 @@ export async function generateProgram(
   if (data.days.length < req.days_per_week) {
     throw new AppError(502, 'AI_ERROR', 'Le programme proposé par l’IA est incomplet. Réessayez.');
   }
+  // Seuls les exercices proposés au modèle (existants, matériel et niveau compatibles) sont conservés.
   const ids = data.days.flatMap((d) => d.exercises.map((e) => e.exercise_id));
-  const known = existingExerciseIds(deps.db, [...new Set(ids)]);
+  const allowedIds = new Set(allowed.map((e) => e.id));
+  const known = new Set([...existingExerciseIds(deps.db, [...new Set(ids)])].filter((id) => allowedIds.has(id)));
 
   const days: ProgramDay[] = data.days.slice(0, req.days_per_week).map((d) => {
     const exercises: TemplateExercise[] = d.exercises

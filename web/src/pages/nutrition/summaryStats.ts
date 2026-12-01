@@ -49,3 +49,11 @@ export function nutritionStats(summary: ReadonlyArray<DiarySummaryDay>, targetKc
     onTargetDays: targetKcal && targetKcal > 0 ? logged.filter((d) => isOnTarget(d.kcal, targetKcal)).length : null,
   };
 }
+
+/** Graduations régulières de l'axe des calories (5 valeurs, pas « rond »), objectif et max compris avec 10 % de marge. */
+export function kcalTicks(maxY: number): number[] {
+  const raw = (Math.max(maxY, 100) * 1.1) / 4;
+  const steps = [25, 50, 100, 200, 250, 500, 750, 1000, 1500, 2000, 2500, 5000];
+  const step = steps.find((s) => s >= raw) ?? Math.ceil(raw / 1000) * 1000;
+  return [0, step, step * 2, step * 3, step * 4];
+}

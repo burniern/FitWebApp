@@ -5,12 +5,13 @@
 
 - **Phase 2 — Profil & objectifs** (fusionnée) : onboarding en 4 étapes, calcul Mifflin-St Jeor + activité + objectif, macros, objectifs automatiques (suivent la dernière pesée) ou manuels, pesées et mensurations avec graphiques (tendance 7 jours), écran À propos (sources).
 
+- **Phase 3 — Nutrition** (fusionnée) : base suisse (1246 aliments) importée au démarrage, Open Food Facts (code-barres, recherche, cache local), recherche plein texte sans accents, journal par repas, eau, saisie manuelle et ajout rapide, scan ZXing, analyse photo par Claude (corrigeable), repas favoris, recettes par portion, micronutriments, tableau de bord du jour, historique nutrition.
+
 ## En cours
-- Phase 3 — Nutrition (backend)
+- Phase 4 — Entraînement (relecture)
+- Phase 5 — Notifications
 
 ## Reste à faire
-- Phase 4 — Entraînement
-- Phase 5 — Notifications
 - Phase 6 — Finitions
 
 ## Limites connues

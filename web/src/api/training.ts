@@ -8,7 +8,7 @@
  * - `['workouts', 'history']` (pages), `['workouts', 'detail', id]` (préfixe commun `['workouts']`) ;
  * - `['records']`.
  */
-import { useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   Exercise,
   ExerciseInput,
@@ -84,10 +84,12 @@ function exerciseQueryString(f: ExerciseFilters, offset: number): string {
   return p.toString();
 }
 
-/** Recherche paginée (« Charger plus » via `fetchNextPage`). */
-export function useExerciseSearch(filters: ExerciseFilters) {
+/** Recherche paginée (« Charger plus » via `fetchNextPage`) — partagée par la bibliothèque et le sélecteur d'exercice. */
+export function useExerciseSearch(filters: ExerciseFilters, enabled = true) {
   return useInfiniteQuery({
     queryKey: trainingKeys.exerciseList(filters),
+    enabled,
+    placeholderData: keepPreviousData,
     queryFn: ({ pageParam, signal }) =>
       api<ExerciseSummary[]>('GET', `/api/exercises?${exerciseQueryString(filters, pageParam)}`, undefined, { signal }),
     initialPageParam: 0,

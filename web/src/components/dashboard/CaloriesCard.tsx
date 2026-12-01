@@ -48,7 +48,9 @@ export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
           </div>
           <div className="rounded-xl bg-surface2 px-3 py-2">
             <dt className="text-xs text-muted">Objectif</dt>
-            <dd className="text-lg font-semibold tabular-nums">{formatNumber(targets.kcal, 0)}&nbsp;kcal</dd>
+            <dd className="text-lg font-semibold tabular-nums">
+              <span data-testid="targets-kcal">{formatNumber(targets.kcal, 0)}</span>&nbsp;kcal
+            </dd>
           </div>
         </dl>
       </div>

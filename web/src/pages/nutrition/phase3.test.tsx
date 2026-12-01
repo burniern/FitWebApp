@@ -111,7 +111,7 @@ describe('Tableau de bord', () => {
     expect(remaining).toHaveTextContent('+120');
     expect(remaining).toHaveClass('text-danger');
     expect(screen.getByText('kcal de trop')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Reprendre la séance/ })).toHaveAttribute('href', '/entrainement');
+    expect(screen.getByRole('link', { name: /Reprendre la séance/ })).toHaveAttribute('href', '/entrainement/seance');
   });
 
   it('invite à configurer le profil sans objectifs', async () => {

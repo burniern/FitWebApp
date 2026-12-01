@@ -26,7 +26,8 @@ export function photoErrorMessage(e: unknown): string {
       case 'NETWORK':
         return 'Pas de connexion réseau : l’analyse photo nécessite d’être en ligne.';
       case 'AI_ERROR':
-        return 'L’analyse a échoué. Réessayez dans un instant.';
+        // Message précis du serveur (clé refusée, service indisponible, réponse invalide…).
+        return e.message || 'L’analyse a échoué. Réessayez dans un instant.';
       default:
         return e.message;
     }
@@ -159,7 +160,6 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
         ref={inputRef}
         type="file"
         accept="image/*"
-        capture="environment"
         className="sr-only"
         tabIndex={-1}
         aria-label="Photo du repas"
@@ -208,8 +208,9 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
           block
           icon={<IconCamera size={20} />}
           onClick={() => inputRef.current?.click()}
+          data-testid="photo-pick"
         >
-          {previewUrl ? 'Reprendre une photo' : 'Prendre une photo'}
+          {previewUrl ? 'Changer de photo' : 'Prendre ou choisir une photo'}
         </Button>
       )}
 
