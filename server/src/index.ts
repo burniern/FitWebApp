@@ -7,7 +7,10 @@ import { ConfigError, loadConfig, type Config } from './config';
 import { openDb } from './db/index';
 import { migrate } from './db/migrate';
 import { ensureSecrets } from './secrets';
+import { purgeAudit } from './services/audit';
 import { scheduleBackups } from './services/backup';
+import { bootstrapBanner, ensureBootstrapInvitation } from './services/invitations';
+import { purgeExpiredAuthData } from './services/maintenance';
 import { ExerciseImageDownloader } from './services/exerciseImages';
 import { seedPrograms } from './services/programs';
 import { seedDefaultRemindersForAll } from './services/reminders';
@@ -71,7 +74,13 @@ async function main(): Promise<void> {
     claude,
     push,
     exerciseImages: images,
-    logger: { level: process.env.LOG_LEVEL ?? 'info' },
+    logger: {
+      level: process.env.LOG_LEVEL ?? 'info',
+      // Les jetons d'invitation / de réinitialisation présents dans le chemin ne sont jamais journalisés.
+      serializers: {
+        req: (req: { method: string; url: string }) => ({ method: req.method, url: redactUrl(req.url) }),
+      },
+    },
   });
   if (applied.length) app.log.info({ applied }, 'Migrations appliquées');
   if (!swiss.skipped) app.log.info({ count: swiss.imported, version: swiss.version, ms: swissMs }, 'Base suisse des aliments importée');
@@ -81,6 +90,31 @@ async function main(): Promise<void> {
   if (programs.inserted || programs.updated) app.log.info(programs, 'Programmes tout faits importés');
   if (defaultReminders) app.log.info({ count: defaultReminders }, 'Rappels par défaut créés (désactivés)');
   if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
+  if (config.production && !config.cfAccess) {
+    app.log.warn(
+      'Cloudflare Access n’est pas vérifié par le serveur (CF_ACCESS_TEAM_DOMAIN et CF_ACCESS_AUD absents) : configuration fortement recommandée en production (docs/CLOUDFLARE.md).',
+    );
+  }
+  const bootstrapUrl = ensureBootstrapInvitation(db, config.publicUrl, new Date());
+  if (bootstrapUrl) {
+    // Journal structuré + cadre en texte brut (lisible tel quel dans `docker logs`).
+    app.log.warn({ invitation_url: bootstrapUrl }, 'Aucun administrateur actif : invitation administrateur d’amorçage créée (1 h)');
+    process.stderr.write(`${bootstrapBanner(bootstrapUrl)}\n`);
+  }
+
+  // Purge quotidienne : journal d'audit (> 365 j), échecs, défis, tickets et sessions expirés.
+  const purge = () => {
+    try {
+      const now = new Date();
+      purgeAudit(db, now);
+      purgeExpiredAuthData(db, now);
+    } catch (err) {
+      app.log.error({ err }, 'Purge des données d’authentification impossible');
+    }
+  };
+  purge();
+  const purgeTimer = setInterval(purge, 24 * 60 * 60 * 1000);
+  purgeTimer.unref();
 
   scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));
   const stopScheduler = startScheduler({
@@ -97,6 +131,7 @@ async function main(): Promise<void> {
     app.log.info(`${signal} reçu, arrêt en cours…`);
     images.stop();
     stopScheduler();
+    clearInterval(purgeTimer);
     try {
       await app.close();
     } finally {
@@ -111,6 +146,11 @@ async function main(): Promise<void> {
 
   // Images d'exercices : en tâche de fond, après le démarrage (n'empêche pas l'écoute).
   images.start().catch((err: unknown) => app.log.error({ err }, 'Téléchargement des images d’exercices interrompu'));
+}
+
+/** Masque les jetons d'invitation et de réinitialisation d'une URL journalisée. */
+function redactUrl(url: string): string {
+  return url.replace(/^(\/api\/(?:invitations|reset)\/)(?!accept\b)[^/?#]+/, '$1[masqué]');
 }
 
 main().catch((err: unknown) => {

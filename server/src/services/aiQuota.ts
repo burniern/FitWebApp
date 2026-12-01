@@ -7,6 +7,7 @@
 import { all, get, type Db } from '../db/index';
 import { AppError } from '../errors';
 import type { AppDeps } from '../types';
+import { audit } from './audit';
 import { localDate } from './dates';
 
 export function aiDailyLimitFor(db: Db, userId: number, defaultLimit: number): number {
@@ -43,6 +44,18 @@ export function aiQuotaDeps(deps: AppDeps): AiQuotaDeps {
   return { db: deps.db, now: deps.now, tz: deps.config.tz, defaultLimit: deps.config.aiDailyLimit };
 }
 
+/** Journal d'audit : un événement `ai_quota_exceeded` au plus par utilisateur et par jour (date locale). */
+function auditQuotaExceeded(deps: AiQuotaDeps, userId: number, limit: number): void {
+  const now = deps.now();
+  const last = get<{ at: string }>(
+    deps.db,
+    "SELECT at FROM audit_log WHERE event = 'ai_quota_exceeded' AND user_id = ? ORDER BY id DESC LIMIT 1",
+    userId,
+  );
+  if (last && localDate(new Date(last.at), deps.tz) === localDate(now, deps.tz)) return;
+  audit(deps.db, now, { event: 'ai_quota_exceeded', userId, details: { limit } });
+}
+
 const inFlight = new WeakMap<Db, Map<number, number>>();
 
 export const aiQuotaError = (limit: number) =>
@@ -60,7 +73,10 @@ export async function withAiQuota<T>(deps: AiQuotaDeps, userId: number, fn: () =
   }
   const limit = aiDailyLimitFor(deps.db, userId, deps.defaultLimit);
   const pending = byUser.get(userId) ?? 0;
-  if (aiUsedToday(deps.db, userId, deps.now(), deps.tz) + pending >= limit) throw aiQuotaError(limit);
+  if (aiUsedToday(deps.db, userId, deps.now(), deps.tz) + pending >= limit) {
+    auditQuotaExceeded(deps, userId, limit);
+    throw aiQuotaError(limit);
+  }
   byUser.set(userId, pending + 1);
   try {
     return await fn();

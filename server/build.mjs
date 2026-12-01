@@ -1,5 +1,5 @@
 // Build de production du backend.
-// - bundle src/index.ts (+ shared/ importé par chemin relatif) → dist/index.js
+// - bundle src/index.ts (+ shared/ importé par chemin relatif) → dist/index.js, src/cli.ts → dist/cli.js
 // - les dépendances npm restent externes (installées dans l'image via npm ci --omit=dev)
 // - les ressources lues à l'exécution (migrations SQL, données d'amorçage) sont copiées
 //   dans dist/ en conservant la même arborescence relative que src/ :
@@ -18,8 +18,9 @@ rmSync(dist, { recursive: true, force: true });
 mkdirSync(dist, { recursive: true });
 
 await build({
-  entryPoints: [join(root, 'src/index.ts')],
-  outfile: join(dist, 'index.js'),
+  // index.js : serveur ; cli.js : commandes d'administration de secours (invitation, liste, désactivation).
+  entryPoints: { index: join(root, 'src/index.ts'), cli: join(root, 'src/cli.ts') },
+  outdir: dist,
   bundle: true,
   platform: 'node',
   target: 'node22',

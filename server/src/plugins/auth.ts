@@ -1,11 +1,27 @@
-import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+/**
+ * Sessions et garde d'authentification (docs/SECURITE.md §3).
+ * - Jeton opaque 256 bits, seul son SHA-256 est stocké (`auth_sessions`) ; inactivité 30 j, absolue 90 j.
+ * - Cookie `__Host-fw_session` (Secure, httpOnly, SameSite=Lax, Path=/) dès que PUBLIC_URL ou la requête est en
+ *   HTTPS ; `fw_session` uniquement en développement HTTP.
+ * - Toute route /api/* (sauf routes publiques) et /media/* exige une session d'un compte non désactivé (401).
+ * - Session restreinte (2FA à configurer) : seules les routes de configuration de la 2FA, /me et /logout sont
+ *   permises (403 FORBIDDEN sinon).
+ * - Si Cloudflare Access est actif et que le compte a un `access_email`, il doit correspondre au JWT (403).
+ */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
-import { get, run, type Db } from '../db/index';
-import { unauthorized } from '../errors';
+import type { AuthMethod } from '../../../shared/types';
+import { all, get, run, type Db } from '../db/index';
+import { AppError, unauthorized } from '../errors';
+import { randomToken, sha256Hex } from '../services/crypto';
+import { REAUTH_WINDOW_MS } from '../services/users';
 import type { RequestUser } from '../types';
+import { accessEmailMatches, accessEmailMismatch } from './access';
 import { sendError } from './errors';
 
+export { sha256Hex };
+
 export const SESSION_COOKIE = 'fw_session';
+export const SECURE_SESSION_COOKIE = '__Host-fw_session';
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Expiration absolue d'une session (docs/SECURITE.md §3). */
 export const SESSION_ABSOLUTE_MS = 90 * DAY_MS;
@@ -14,33 +30,49 @@ export const SESSION_IDLE_MS = 30 * DAY_MS;
 /** La prolongation glissante n'écrit en base qu'une fois par jour au plus. */
 const REFRESH_INTERVAL_MS = DAY_MS;
 
-/** Routes accessibles sans session. */
-const PUBLIC_PATHS = new Set(['/api/health', '/api/auth/login']);
+/** Motifs de routes accessibles sans session. */
+export const PUBLIC_ROUTES = new Set([
+  '/api/health',
+  '/api/auth/login',
+  '/api/auth/login/totp',
+  '/api/auth/passkey/login/options',
+  '/api/auth/passkey/login/verify',
+  '/api/invitations/:token',
+  '/api/invitations/accept',
+  '/api/reset/:token',
+  '/api/reset/accept',
+]);
 
-export const sha256 = (value: string): Buffer => createHash('sha256').update(value, 'utf8').digest();
-export const sha256Hex = (value: string): string => sha256(value).toString('hex');
-
-/** Comparaison en temps constant (les deux empreintes ont toujours 32 octets). */
-export function passwordMatches(candidate: string, expected: string): boolean {
-  return timingSafeEqual(sha256(candidate), sha256(expected));
-}
+/** Routes permises à une session restreinte (configuration de la 2FA). */
+export const RESTRICTED_ALLOWED = new Set([
+  'GET /api/auth/me',
+  'HEAD /api/auth/me',
+  'POST /api/auth/logout',
+  'GET /api/account',
+  'HEAD /api/account',
+  'POST /api/account/totp/setup',
+  'POST /api/account/totp/enable',
+  'POST /api/account/passkeys/options',
+  'POST /api/account/passkeys/verify',
+]);
 
 function pathOf(url: string): string {
   const q = url.indexOf('?');
   return q === -1 ? url : url.slice(0, q);
 }
 
-function isProtectedPath(path: string): boolean {
-  if (PUBLIC_PATHS.has(path)) return false;
-  return path === '/api' || path.startsWith('/api/') || path === '/media' || path.startsWith('/media/');
-}
+const isApiOrMedia = (path: string) =>
+  path === '/api' || path.startsWith('/api/') || path === '/media' || path.startsWith('/media/');
 
 /**
- * Le routeur décode les « %xx » du chemin (`/%61pi/profile` atteint `/api/profile`) : la décision porte sur le
- * chemin décodé et, s'il est connu, sur le motif de la route atteinte. Chemin indécodable → session exigée.
+ * Le routeur décode les « %xx » du chemin (`/%61pi/profile` atteint `/api/profile`) : si une route est atteinte,
+ * la décision porte sur son motif ; sinon sur le chemin brut et décodé. Chemin indécodable → session exigée.
  */
 export function requiresAuth(url: string, routePattern?: string): boolean {
-  if (routePattern !== undefined && isProtectedPath(routePattern)) return true;
+  if (routePattern !== undefined && routePattern !== '' && !routePattern.includes('*')) {
+    return isApiOrMedia(routePattern) && !PUBLIC_ROUTES.has(routePattern);
+  }
+  if (routePattern !== undefined && isApiOrMedia(routePattern)) return true;
   const raw = pathOf(url);
   let path: string;
   try {
@@ -48,54 +80,64 @@ export function requiresAuth(url: string, routePattern?: string): boolean {
   } catch {
     return true;
   }
-  return isProtectedPath(raw) || isProtectedPath(path);
+  return isApiOrMedia(raw) || isApiOrMedia(path);
 }
 
-export function isSecureRequest(app: FastifyInstance, request: FastifyRequest): boolean {
-  const mode = app.deps.config.cookieSecure;
-  if (mode === 'true') return true;
-  if (mode === 'false') return false;
-  return request.protocol === 'https'; // trustProxy : tient compte de X-Forwarded-Proto
+// ───────────── Cookie ─────────────
+
+/** Le cookie de session doit être `Secure` (`__Host-`) : PUBLIC_URL en HTTPS ou requête HTTPS. */
+export function secureCookies(app: FastifyInstance, request: FastifyRequest): boolean {
+  return app.deps.config.publicUrl.startsWith('https://') || request.isHttps;
+}
+
+export function sessionCookieName(app: FastifyInstance, request: FastifyRequest): string {
+  return secureCookies(app, request) ? SECURE_SESSION_COOKIE : SESSION_COOKIE;
+}
+
+/** Jeton de session de la requête (seul le nom de cookie applicable est lu). */
+export function sessionToken(app: FastifyInstance, request: FastifyRequest): string | undefined {
+  return request.cookies[sessionCookieName(app, request)];
 }
 
 export function setSessionCookie(app: FastifyInstance, request: FastifyRequest, reply: FastifyReply, token: string) {
-  reply.setCookie(SESSION_COOKIE, token, {
+  const secure = secureCookies(app, request);
+  reply.setCookie(secure ? SECURE_SESSION_COOKIE : SESSION_COOKIE, token, {
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
     maxAge: SESSION_ABSOLUTE_MS / 1000,
-    secure: isSecureRequest(app, request),
+    secure,
   });
 }
 
 export function clearSessionCookie(app: FastifyInstance, request: FastifyRequest, reply: FastifyReply) {
-  reply.clearCookie(SESSION_COOKIE, {
-    httpOnly: true,
-    sameSite: 'lax',
-    path: '/',
-    secure: isSecureRequest(app, request),
-  });
+  const secure = secureCookies(app, request);
+  reply.clearCookie(secure ? SECURE_SESSION_COOKIE : SESSION_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/', secure });
 }
+
+// ───────────── Sessions ─────────────
 
 export interface NewSession {
   userId: number;
-  authMethod: string;
+  authMethod: AuthMethod;
   userAgent?: string | undefined;
   ip?: string | null;
   restricted?: boolean;
+  /** Authentification forte récente (connexion complète) : ouvre le mode sensible. */
+  reauth?: boolean;
 }
 
 /** Crée une session pour un utilisateur, renvoie le jeton en clair (seul son sha256 est stocké). */
 export function createSession(db: Db, now: Date, s: NewSession): string {
-  const token = randomBytes(32).toString('base64url');
+  const token = randomToken();
   const iso = now.toISOString();
   run(
     db,
     `INSERT INTO auth_sessions (id, public_id, user_id, created_at, last_seen_at, expires_at, idle_expires_at, ip,
        user_agent, auth_method, reauth_at, restricted)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     sha256Hex(token),
-    randomBytes(16).toString('base64url'),
+    randomToken().slice(0, 22),
     s.userId,
     iso,
     iso,
@@ -104,6 +146,7 @@ export function createSession(db: Db, now: Date, s: NewSession): string {
     s.ip?.slice(0, 64) ?? null,
     s.userAgent?.slice(0, 300) ?? null,
     s.authMethod,
+    s.reauth && !s.restricted ? iso : null,
     s.restricted ? 1 : 0,
   );
   run(db, 'DELETE FROM auth_sessions WHERE expires_at <= ? OR idle_expires_at <= ?', iso, iso);
@@ -114,41 +157,100 @@ export function deleteSession(db: Db, sessionId: string): void {
   run(db, 'DELETE FROM auth_sessions WHERE id = ?', sessionId);
 }
 
-/** Limitation des échecs de connexion : `max` échecs par fenêtre glissante, par IP. */
-export class LoginRateLimiter {
-  private failures = new Map<string, number[]>();
-  constructor(
-    private readonly now: () => Date,
-    readonly max = 5,
-    readonly windowMs = 15 * 60 * 1000,
-  ) {}
+/** Révoque toutes les sessions d'un utilisateur, sauf `exceptId`. Renvoie le nombre de sessions révoquées. */
+export function revokeUserSessions(db: Db, userId: number, exceptId?: string | null): number {
+  return run(db, 'DELETE FROM auth_sessions WHERE user_id = ? AND id <> ?', userId, exceptId ?? '').changes;
+}
 
-  private recent(ip: string): number[] {
-    const t = this.now().getTime();
-    const list = (this.failures.get(ip) ?? []).filter((ts) => t - ts < this.windowMs);
-    if (list.length) this.failures.set(ip, list);
-    else this.failures.delete(ip);
-    return list;
-  }
+/**
+ * Rotation du jeton de la session courante (élévation : réauthentification, fin de configuration de la 2FA).
+ * `reauth` ouvre le mode sensible, `unrestrict` lève la restriction. Pose le nouveau cookie.
+ */
+export function rotateSession(
+  app: FastifyInstance,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  changes: { reauth?: boolean; unrestrict?: boolean },
+): string {
+  const old = request.sessionId;
+  if (!old) throw unauthorized('Session absente ou expirée. Veuillez vous reconnecter.');
+  const token = randomToken();
+  const id = sha256Hex(token);
+  const iso = app.deps.now().toISOString();
+  run(
+    app.deps.db,
+    `UPDATE auth_sessions SET id = ?, last_seen_at = ?,
+       reauth_at = CASE WHEN ? THEN ? ELSE reauth_at END,
+       restricted = CASE WHEN ? THEN 0 ELSE restricted END
+     WHERE id = ?`,
+    id,
+    iso,
+    changes.reauth ? 1 : 0,
+    iso,
+    changes.unrestrict ? 1 : 0,
+    old,
+  );
+  request.sessionId = id;
+  if (request.user && changes.unrestrict) request.user = { ...request.user, restricted: false };
+  setSessionCookie(app, request, reply, token);
+  return id;
+}
 
-  /** Secondes avant de pouvoir réessayer, 0 si autorisé. */
-  retryAfterS(ip: string): number {
-    const list = this.recent(ip);
-    if (list.length < this.max) return 0;
-    const oldest = list[list.length - this.max]!;
-    return Math.max(1, Math.ceil((oldest + this.windowMs - this.now().getTime()) / 1000));
-  }
+/**
+ * Ouvre une nouvelle session après une authentification (connexion, invitation, réinitialisation) : la session
+ * éventuellement présente dans le cookie est supprimée (rotation), le nouveau cookie est posé.
+ * Renvoie l'identifiant (sha256) de la nouvelle session.
+ */
+export function startSession(
+  app: FastifyInstance,
+  request: FastifyRequest,
+  reply: FastifyReply,
+  s: Omit<NewSession, 'ip' | 'userAgent'>,
+): string {
+  const { db, now } = app.deps;
+  const previous = sessionToken(app, request);
+  if (previous) deleteSession(db, sha256Hex(previous));
+  const token = createSession(db, now(), { ...s, ip: request.clientIp, userAgent: request.headers['user-agent'] });
+  run(db, 'UPDATE users SET last_login_at = ? WHERE id = ?', now().toISOString(), s.userId);
+  setSessionCookie(app, request, reply, token);
+  const id = sha256Hex(token);
+  request.sessionId = id;
+  return id;
+}
 
-  fail(ip: string): void {
-    const list = this.recent(ip);
-    list.push(this.now().getTime());
-    this.failures.set(ip, list);
-  }
-
-  reset(ip: string): void {
-    this.failures.delete(ip);
+/** Réauthentification récente (< 10 min) de la session courante, sinon 403 REAUTH_REQUIRED. */
+export function requireRecentReauth(app: FastifyInstance, request: FastifyRequest): void {
+  const row = request.sessionId
+    ? get<{ reauth_at: string | null }>(app.deps.db, 'SELECT reauth_at FROM auth_sessions WHERE id = ?', request.sessionId)
+    : undefined;
+  const at = row?.reauth_at ? Date.parse(row.reauth_at) : NaN;
+  const now = app.deps.now().getTime();
+  if (!(Number.isFinite(at) && now - at < REAUTH_WINDOW_MS && at <= now + 60_000)) {
+    throw new AppError(403, 'REAUTH_REQUIRED', 'Confirmez votre identité pour effectuer cette action.');
   }
 }
+
+/** Sessions actives d'un utilisateur (liste « Mes sessions »). */
+export function listSessions(db: Db, userId: number, nowIso: string) {
+  return all<{
+    id: string;
+    public_id: string;
+    created_at: string;
+    last_seen_at: string;
+    ip: string | null;
+    user_agent: string | null;
+    auth_method: AuthMethod;
+  }>(
+    db,
+    `SELECT id, public_id, created_at, last_seen_at, ip, user_agent, auth_method FROM auth_sessions
+      WHERE user_id = ? AND expires_at > ? AND idle_expires_at > ? ORDER BY last_seen_at DESC`,
+    userId,
+    nowIso,
+    nowIso,
+  );
+}
+
+// ───────────── Garde ─────────────
 
 interface SessionLookup {
   id: string;
@@ -157,14 +259,9 @@ interface SessionLookup {
   expires_at: string;
   restricted: number;
   role: 'admin' | 'user';
+  access_email: string | null;
 }
 
-/**
- * Authentification par cookie de session : toute route /api/* (sauf santé et connexion) et /media/*
- * exige une session valide d'un utilisateur non désactivé, sinon 401 UNAUTHORIZED. La session résolue
- * fournit `request.user` ({ id, role, restricted }) : le rôle est toujours lu en base, jamais dans la requête.
- * Prolongation glissante de l'expiration d'inactivité au plus une fois par jour, bornée par l'expiration absolue.
- */
 export function registerAuth(app: FastifyInstance): void {
   app.decorateRequest('sessionId', null);
   app.decorateRequest('user', null);
@@ -172,13 +269,13 @@ export function registerAuth(app: FastifyInstance): void {
   app.addHook('onRequest', async (request, reply) => {
     if (!requiresAuth(request.url, request.routeOptions.url)) return;
     const { db, now } = app.deps;
-    const token = request.cookies[SESSION_COOKIE];
+    const token = sessionToken(app, request);
     if (token) {
       const current = now();
       const iso = current.toISOString();
       const session = get<SessionLookup>(
         db,
-        `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, s.restricted, u.role
+        `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, s.restricted, u.role, u.access_email
            FROM auth_sessions s JOIN users u ON u.id = s.user_id
           WHERE s.id = ? AND s.expires_at > ? AND s.idle_expires_at > ? AND u.status <> 'disabled'`,
         sha256Hex(token),
@@ -186,6 +283,10 @@ export function registerAuth(app: FastifyInstance): void {
         iso,
       );
       if (session) {
+        if (!accessEmailMatches(app, request, session.access_email)) {
+          accessEmailMismatch(app, request, session.user_id);
+          return sendError(reply, 403, 'ACCESS_DENIED', 'Ce compte n’est pas associé à votre identité Cloudflare Access.');
+        }
         request.sessionId = session.id;
         request.user = { id: session.user_id, role: session.role, restricted: session.restricted === 1 };
         if (current.getTime() - Date.parse(session.last_seen_at) >= REFRESH_INTERVAL_MS) {
@@ -196,6 +297,14 @@ export function registerAuth(app: FastifyInstance): void {
             iso,
             new Date(idle).toISOString(),
             session.id,
+          );
+        }
+        if (session.restricted === 1 && !RESTRICTED_ALLOWED.has(`${request.method} ${request.routeOptions.url ?? ''}`)) {
+          return sendError(
+            reply,
+            403,
+            'FORBIDDEN',
+            'Configurez d’abord la double authentification (passkey ou application d’authentification).',
           );
         }
         return;

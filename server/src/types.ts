@@ -2,6 +2,7 @@ import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai
 import type { HealthResponse } from '../../shared/types';
 import type { Config } from './config';
 import type { Db } from './db/index';
+import type { PasswordHasher } from './services/passwords';
 
 /**
  * Sous-ensemble du client Anthropic utilisé par l'app (simulable dans les tests) : `client.beta.messages.create`
@@ -61,13 +62,15 @@ export interface AppDeps {
   push: PushSender | null;
   now: () => Date;
   exerciseImages: ExerciseImagesStatus | null;
+  /** Hachage des mots de passe (scrypt, coût réduit dans les tests). */
+  passwords: PasswordHasher;
 }
 
 /** Utilisateur authentifié de la requête (résolu depuis la session ; le rôle vient toujours de la base). */
 export interface RequestUser {
   id: number;
   role: 'admin' | 'user';
-  /** Session restreinte : configuration de la 2FA uniquement (appliqué par la suite de la phase 7). */
+  /** Session restreinte : configuration de la 2FA uniquement. */
   restricted: boolean;
 }
 

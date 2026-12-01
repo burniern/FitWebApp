@@ -23,6 +23,7 @@ import type {
   WorkoutTemplate,
 } from '../../shared/types';
 import { all, get } from '../src/db/index';
+import { createInvitation } from '../src/services/invitations';
 import { seedPrograms } from '../src/services/programs';
 import { tick } from '../src/services/scheduler';
 import { seedExercises } from '../src/services/seedExercises';
@@ -73,6 +74,10 @@ interface Ids {
   workout: string;
   set: string;
   reminder: number;
+  passkey: string;
+  session: string;
+  user: number;
+  invitation: number;
 }
 
 let ctx: TestContext;
@@ -177,6 +182,13 @@ async function createResourcesOfA(): Promise<Ids> {
   await ok(A('POST', `/api/foods/${SWISS_ID}/favorite`, { favorite: true }));
   await ok(A('POST', '/api/push/subscribe', { endpoint: APPLE, keys: KEYS }), 201);
   await ok(A('POST', '/api/push/rest-timer', { seconds: 60, exercise_name: MARK }));
+  // Passkey et session de A (identifiants publics), invitation (créée par un admin fictif).
+  const uidA = userIdByName(ctx.db, 'alice');
+  ctx.db
+    .prepare(`INSERT INTO passkeys (id, user_id, public_key, name, created_at) VALUES ('cred-de-alice', ?, x'00', ?, ?)`)
+    .run(uidA, `${MARK} iPhone`, DATE);
+  const session = get<{ public_id: string }>(ctx.db, 'SELECT public_id FROM auth_sessions WHERE user_id = ?', uidA)!.public_id;
+  const invitation = createInvitation(ctx.db, ctx.clock.now, { role: 'user', suggestedName: MARK }).row.id;
   return {
     weight: weight.id,
     measurement: measurement.id,
@@ -192,6 +204,10 @@ async function createResourcesOfA(): Promise<Ids> {
     workout: workoutId,
     set: setId,
     reminder: reminder.id,
+    passkey: 'cred-de-alice',
+    session,
+    user: uidA,
+    invitation,
   };
 }
 
@@ -234,13 +250,15 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     out[url] = res.json();
   }
   const uid = userIdByName(ctx.db, 'alice');
-  for (const t of ['push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage']) {
+  out.user = get(ctx.db, 'SELECT * FROM users WHERE id = ?', uid);
+  out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
   return out;
 }
 
-type Method = 'GET' | 'PUT' | 'POST' | 'DELETE';
+type Method = 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
 interface Attempt {
   url: (ids: Ids) => string;
   body?: (ids: Ids) => object;
@@ -303,6 +321,15 @@ const MATRIX: Record<string, Attempt> = {
   'DELETE /api/workouts/:id': { url: (i) => `/api/workouts/${i.workout}` },
   'PUT /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}`, body: () => ({ ...REMINDER, label: 'Piraté' }) },
   'DELETE /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}` },
+  // Mon compte : passkeys et sessions d'autrui.
+  'PATCH /api/account/passkeys/:id': { url: (i) => `/api/account/passkeys/${i.passkey}`, body: () => ({ name: 'Piraté' }) },
+  'DELETE /api/account/passkeys/:id': { url: (i) => `/api/account/passkeys/${i.passkey}` },
+  'DELETE /api/account/sessions/:id': { url: (i) => `/api/account/sessions/${i.session}` },
+  // Administration : B (non admin) reçoit 404 sur toute route /api/admin/*.
+  'PATCH /api/admin/users/:id': { url: (i) => `/api/admin/users/${i.user}`, body: () => ({ status: 'disabled' }) },
+  'POST /api/admin/users/:id/reset': { url: (i) => `/api/admin/users/${i.user}/reset`, body: () => ({ remove_2fa: true }) },
+  'DELETE /api/admin/users/:id': { url: (i) => `/api/admin/users/${i.user}` },
+  'DELETE /api/admin/invitations/:id': { url: (i) => `/api/admin/invitations/${i.invitation}` },
 };
 
 /**
@@ -314,6 +341,9 @@ const EXCLUDED: Record<string, string> = {
   'GET /api/foods/barcode/:code': 'catalogue partagé',
   // Paramètre = date : renvoie toujours le journal de l'utilisateur courant (test « listes de B »).
   'GET /api/diary/:date': 'journal de l’utilisateur courant',
+  // Routes publiques à jeton aléatoire de 256 bits (pas un identifiant énumérable) : tests dédiés (auth).
+  'GET /api/invitations/:token': 'jeton d’invitation (public)',
+  'GET /api/reset/:token': 'jeton de réinitialisation (public)',
 };
 
 beforeAll(async () => {
@@ -330,7 +360,8 @@ beforeAll(async () => {
       .run(DATE, DATE).lastInsertRowid,
   );
   A = request(ctx.app, await createUserWithSession(ctx.app, { username: 'alice' }));
-  bCookie = await createUserWithSession(ctx.app, { username: 'bob' });
+  // B est en mode sensible (réauthentifié) : le 404 vient bien du contrôle de propriété, pas de la réauthentification.
+  bCookie = await createUserWithSession(ctx.app, { username: 'bob', reauth: true });
   B = request(ctx.app, bCookie);
   ids = await createResourcesOfA();
 });
@@ -404,6 +435,12 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await getB('/api/workouts/active')).toBeNull();
     expect(await getB('/api/records')).toEqual([]);
     expect(await getB('/api/reminders')).toEqual([]);
+    expect(await getB('/api/account/passkeys')).toEqual([]);
+    const sessions = await getB<Array<{ id: string; current: boolean }>>('/api/account/sessions');
+    expect(sessions.map((x) => x.current)).toEqual([true]);
+    expect(sessions[0]!.id).not.toBe(ids.session);
+    await getB('/api/account/audit');
+    await getB('/api/account');
     expect(await getB(`/api/exercises?q=${MARK}`)).toEqual([]);
     const allEx = await getB<ExerciseSummary[]>('/api/exercises?limit=200&category=strength&q=curl');
     expect(allEx.some((e) => e.custom)).toBe(false);

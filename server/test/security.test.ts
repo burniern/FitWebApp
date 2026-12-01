@@ -6,7 +6,21 @@ import { CONTENT_SECURITY_POLICY } from '../src/plugins/security';
 import { createUserWithSession, makeApp } from './helpers';
 import { registeredRoutes } from './routes.helpers';
 
-const PUBLIC = new Set(['GET /api/health', 'HEAD /api/health', 'POST /api/auth/login']);
+/** Routes publiques (docs/SECURITE.md) : santé, connexion, invitations et réinitialisations par jeton. */
+const PUBLIC = new Set([
+  'GET /api/health',
+  'HEAD /api/health',
+  'POST /api/auth/login',
+  'POST /api/auth/login/totp',
+  'POST /api/auth/passkey/login/options',
+  'POST /api/auth/passkey/login/verify',
+  'GET /api/invitations/:token',
+  'HEAD /api/invitations/:token',
+  'POST /api/invitations/accept',
+  'GET /api/reset/:token',
+  'HEAD /api/reset/:token',
+  'POST /api/reset/accept',
+]);
 
 function concrete(path: string): string {
   return path
@@ -16,7 +30,7 @@ function concrete(path: string): string {
 }
 
 describe('sécurité : toutes les routes protégées', () => {
-  it('chaque route /api enregistrée (hors santé et connexion) répond 401 sans session', async () => {
+  it('chaque route /api enregistrée (hors routes publiques listées) répond 401 sans session', async () => {
     const { app } = await makeApp();
     await app.ready();
     const routes = registeredRoutes(app).filter((r) => r.path.startsWith('/api'));

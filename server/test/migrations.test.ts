@@ -80,7 +80,7 @@ function legacyDb() {
 describe('migration 006 (multi-utilisateur) sur une base existante', () => {
   it('rattache toutes les données à l’utilisateur n° 1, catalogue partagé, intégrité des clés étrangères', () => {
     const { db, ids } = legacyDb();
-    expect(migrate(db)).toEqual(['006_multi_user.sql']);
+    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql']);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);

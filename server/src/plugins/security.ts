@@ -30,15 +30,34 @@ export const SECURITY_HEADERS: Readonly<Record<string, string>> = {
   'X-Frame-Options': 'DENY',
   'Content-Security-Policy': CONTENT_SECURITY_POLICY,
   'Cross-Origin-Opener-Policy': 'same-origin',
-  'Permissions-Policy': 'camera=(self), microphone=(), geolocation=()',
+  'Permissions-Policy':
+    'camera=(self), microphone=(), geolocation=(), publickey-credentials-get=(self), publickey-credentials-create=(self)',
 };
 
-/** En-têtes de sécurité ajoutés à toutes les réponses (API, fichiers statiques, erreurs). */
+export const HSTS = 'max-age=31536000; includeSubDomains';
+
+function isApiPath(url: string): boolean {
+  const q = url.indexOf('?');
+  let path = q === -1 ? url : url.slice(0, q);
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    return true;
+  }
+  return path === '/api' || path.startsWith('/api/');
+}
+
+/**
+ * En-têtes de sécurité ajoutés à toutes les réponses (API, fichiers statiques, erreurs) ; HSTS si la requête est
+ * en HTTPS ; `Cache-Control: no-store` sur toute réponse de l'API (données personnelles).
+ */
 export function registerSecurityHeaders(app: FastifyInstance): void {
-  app.addHook('onSend', async (_request, reply, payload) => {
+  app.addHook('onSend', async (request, reply, payload) => {
     for (const [name, value] of Object.entries(SECURITY_HEADERS)) {
       if (!reply.hasHeader(name)) reply.header(name, value);
     }
+    if (request.isHttps) reply.header('Strict-Transport-Security', HSTS);
+    if (isApiPath(request.url)) reply.header('Cache-Control', 'no-store');
     return payload;
   });
 }
