@@ -1,0 +1,21 @@
+# Journal des décisions
+
+| Date | Décision | Raison |
+|---|---|---|
+| 2026-12-01 | Monodépôt avec trois packages npm indépendants (`server/`, `web/`, `e2e/`) + dossier `shared/` sans dépendance importé par chemin relatif | Évite la complexité des workspaces et les conflits de lockfile quand plusieurs agents travaillent en parallèle ; `shared/` garantit un contrat d'API unique |
+| 2026-12-01 | Backend Fastify 5 + TypeScript, bundle esbuild | Rapide, validation et injection (`app.inject`) natives pour les tests d'intégration |
+| 2026-12-01 | SQLite via le module intégré `node:sqlite` (Node 24) au lieu de `better-sqlite3` | Aucun module natif à compiler → build Docker multi-arch (amd64/arm64) simple et rapide sous QEMU ; FTS5 disponible (vérifié) |
+| 2026-12-01 | Frontend React 18 + Vite + Tailwind 3.4 + React Query + vite-plugin-pwa (`injectManifest`) | Pile demandée ; service worker personnalisé nécessaire pour Web Push |
+| 2026-12-01 | Base d'aliments génériques : **Base de données suisse des valeurs nutritives V 7.1** (OSAV, naehrwertdaten.ch) | Licence vérifiée : téléchargement gratuit, usage y compris commercial autorisé « sous réserve de mentionner la source ». Convertie en JSON embarqué (≈ 1450 aliments, en français). Source mentionnée dans l'écran « À propos » et le README |
+| 2026-12-01 | Produits emballés : API Open Food Facts v2 interrogée par le backend, résultats mis en cache dans la table `foods` | Couverture des codes-barres ; licence ODbL (attribution) ; le cache permet de retrouver les produits hors ligne |
+| 2026-12-01 | Exercices : free-exercise-db (yuhonas), licence **Unlicense** (domaine public), 873 exercices. Métadonnées embarquées, noms traduits en français dans le dépôt, images téléchargées au premier démarrage sur le NAS (volume `/data/exercises`) | Libre de droits ; images stockées localement comme demandé ; l'image Docker reste légère ; si GitHub est injoignable, l'app fonctionne sans images et réessaie au démarrage suivant |
+| 2026-12-01 | Consignes des exercices en anglais d'origine, traduction française à la demande via Claude (mise en cache en base) | Traduire 873 × ~5 consignes dans le dépôt serait long et peu fiable ; les noms, muscles et matériel sont traduits statiquement |
+| 2026-12-01 | Modèle Claude : `claude-opus-5-5` (configurable par `CLAUDE_MODEL`) | Modèle recommandé par défaut par la documentation officielle (platform.claude.com, « Models overview », consultée le 2026-12-01) ; vision prise en charge, images en base64 |
+| 2026-12-01 | Sorties structurées (`output_config.format` + schéma JSON) validées par zod | Réponse JSON fiable pour l'analyse photo et la génération de programmes |
+| 2026-12-01 | Mises à jour automatiques : **nickfedor/watchtower** (fork maintenu de Watchtower) | `containrrr/watchtower` n'est plus maintenu (dernière image 2023) ; le fork nickfedor publie des versions régulières (1.24.x, nov. 2026), multi-arch, compatible avec la même configuration et l'authentification registre via `config.json` Docker. Surveillance limitée au conteneur étiqueté |
+| 2026-12-01 | Image publiée sur GHCR en `linux/amd64` + `linux/arm64` via `docker buildx` + QEMU | Compatibilité avec tous les NAS Synology x86 et ARM64 |
+| 2026-12-01 | Authentification : mot de passe unique (`APP_PASSWORD`), cookie de session opaque httpOnly de 180 jours stocké (haché) en base, prolongé à l'usage, limitation des tentatives de connexion | Mono-utilisateur ; session longue durée demandée ; révocable |
+| 2026-12-01 | Clés VAPID générées automatiquement au premier démarrage et stockées en base (surcharge possible par variables d'environnement) | Une étape de configuration de moins pour l'utilisateur |
+| 2026-12-01 | Séance en cours : identifiants UUID générés côté client, état dans IndexedDB, synchronisation par `PUT` idempotent | Survit au rechargement et aux coupures réseau, sans conflit |
+| 2026-12-01 | Exposition via `tailscale serve --https=443 http://127.0.0.1:3000` sur le NAS | Certificat HTTPS valide (*.ts.net) sans ouvrir de port sur Internet ; nécessaire pour caméra et notifications sur iPhone |
+| 2026-12-01 | Photos de repas non conservées sur le serveur | Vie privée et espace disque ; seule l'analyse est enregistrée |
