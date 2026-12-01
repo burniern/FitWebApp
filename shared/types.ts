@@ -1,0 +1,569 @@
+/**
+ * Contrat d'API FitWebApp — source de vérité partagée entre server/ et web/.
+ * Unités : g, kg, ml, cm, kcal. Dates jour : 'YYYY-MM-DD'. Horodatages : ISO 8601 UTC.
+ * Aucun import externe autorisé dans ce fichier.
+ */
+
+// ───────────────────────── Généralités ─────────────────────────
+
+export type ISODate = string; // 'YYYY-MM-DD'
+export type ISODateTime = string; // ISO 8601
+
+export type ErrorCode =
+  | 'UNAUTHORIZED'
+  | 'VALIDATION'
+  | 'NOT_FOUND'
+  | 'CONFLICT'
+  | 'RATE_LIMITED'
+  | 'AI_DISABLED'
+  | 'AI_QUOTA'
+  | 'AI_UNRECOGNIZED'
+  | 'AI_ERROR'
+  | 'UPSTREAM_UNAVAILABLE'
+  | 'PUSH_DISABLED'
+  | 'INTERNAL';
+
+export interface ApiError {
+  error: { code: ErrorCode; message: string; details?: unknown };
+}
+
+export interface HealthResponse {
+  ok: true;
+  version: string;
+  aiEnabled: boolean;
+  exerciseImages: { total: number; downloaded: number; status: 'idle' | 'running' | 'done' | 'error' };
+}
+
+// ───────────────────────── Auth ─────────────────────────
+
+export interface LoginRequest {
+  password: string;
+}
+export interface MeResponse {
+  authenticated: true;
+  onboarded: boolean;
+}
+
+// ───────────────────────── Profil ─────────────────────────
+
+export type Sex = 'male' | 'female';
+export type ActivityLevel = 'sedentary' | 'light' | 'moderate' | 'active' | 'very_active';
+export type Goal = 'lose' | 'maintain' | 'gain';
+export type TargetsMode = 'auto' | 'manual';
+
+export interface NutritionTargets {
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number;
+  water_ml: number;
+}
+
+export interface ProfileInput {
+  sex: Sex;
+  birth_date: ISODate;
+  height_cm: number;
+  weight_kg: number; // enregistré aussi comme pesée du jour si fourni
+  activity_level: ActivityLevel;
+  goal: Goal;
+  weekly_rate_kg: number; // 0 si maintien ; 0.25 à 1 (perte), 0.1 à 0.5 (prise)
+  targets_mode: TargetsMode;
+  targets?: NutritionTargets; // obligatoire si targets_mode = 'manual'
+}
+
+export interface Profile extends Omit<ProfileInput, 'targets'> {
+  age: number;
+  bmr: number;
+  tdee: number;
+  targets: NutritionTargets; // objectifs effectifs (auto ou manuels)
+  computed_targets: NutritionTargets; // ce que donnerait le calcul automatique
+  onboarded: boolean;
+  updated_at: ISODateTime;
+}
+
+/** GET /api/profile → Profile | null (null tant que l'onboarding n'est pas fait). */
+export type ProfileResponse = { profile: Profile | null };
+
+/** POST /api/profile/preview (body ProfileInput sans targets) → calcul sans sauvegarde. */
+export interface ProfilePreview {
+  age: number;
+  bmr: number;
+  tdee: number;
+  targets: NutritionTargets;
+  warnings: string[]; // ex. « Rythme de perte élevé… »
+}
+
+// ───────────────────────── Corps ─────────────────────────
+
+export interface WeightEntry {
+  id: number;
+  date: ISODate;
+  weight_kg: number;
+  note: string | null;
+}
+export interface WeightInput {
+  date: ISODate;
+  weight_kg: number;
+  note?: string | null;
+} // upsert par date
+
+export interface Measurement {
+  id: number;
+  date: ISODate;
+  waist_cm: number | null;
+  hips_cm: number | null;
+  chest_cm: number | null;
+  arm_cm: number | null;
+  thigh_cm: number | null;
+  neck_cm: number | null;
+  body_fat_pct: number | null;
+}
+export type MeasurementInput = Omit<Measurement, 'id'>; // upsert par date
+
+// ───────────────────────── Nutriments ─────────────────────────
+
+/** Nutriments principaux, toujours pour 100 g dans un aliment, pour la quantité dans une entrée. */
+export interface Macros {
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  fiber_g: number | null;
+  sugars_g: number | null;
+  sat_fat_g: number | null;
+  salt_g: number | null;
+}
+
+/**
+ * Micronutriments (clé → valeur). Unité fixe par clé, voir MICRONUTRIENTS.
+ * Valeurs absentes = inconnues.
+ */
+export type Micros = Partial<Record<MicroKey, number>>;
+
+export type MicroKey =
+  | 'cholesterol_mg'
+  | 'sodium_mg'
+  | 'potassium_mg'
+  | 'calcium_mg'
+  | 'magnesium_mg'
+  | 'phosphorus_mg'
+  | 'iron_mg'
+  | 'zinc_mg'
+  | 'iodine_ug'
+  | 'vit_a_ug'
+  | 'vit_b1_mg'
+  | 'vit_b2_mg'
+  | 'vit_b6_mg'
+  | 'vit_b12_ug'
+  | 'niacin_mg'
+  | 'folate_ug'
+  | 'pantothenic_mg'
+  | 'vit_c_mg'
+  | 'vit_d_ug'
+  | 'vit_e_mg'
+  | 'alcohol_g'
+  | 'water_g';
+
+export const MICRONUTRIENTS: ReadonlyArray<{ key: MicroKey; label: string; unit: 'g' | 'mg' | 'µg' }> = [
+  { key: 'cholesterol_mg', label: 'Cholestérol', unit: 'mg' },
+  { key: 'sodium_mg', label: 'Sodium', unit: 'mg' },
+  { key: 'potassium_mg', label: 'Potassium', unit: 'mg' },
+  { key: 'calcium_mg', label: 'Calcium', unit: 'mg' },
+  { key: 'magnesium_mg', label: 'Magnésium', unit: 'mg' },
+  { key: 'phosphorus_mg', label: 'Phosphore', unit: 'mg' },
+  { key: 'iron_mg', label: 'Fer', unit: 'mg' },
+  { key: 'zinc_mg', label: 'Zinc', unit: 'mg' },
+  { key: 'iodine_ug', label: 'Iode', unit: 'µg' },
+  { key: 'vit_a_ug', label: 'Vitamine A', unit: 'µg' },
+  { key: 'vit_b1_mg', label: 'Vitamine B1', unit: 'mg' },
+  { key: 'vit_b2_mg', label: 'Vitamine B2', unit: 'mg' },
+  { key: 'vit_b6_mg', label: 'Vitamine B6', unit: 'mg' },
+  { key: 'vit_b12_ug', label: 'Vitamine B12', unit: 'µg' },
+  { key: 'niacin_mg', label: 'Niacine (B3)', unit: 'mg' },
+  { key: 'folate_ug', label: 'Folates (B9)', unit: 'µg' },
+  { key: 'pantothenic_mg', label: 'Acide pantothénique (B5)', unit: 'mg' },
+  { key: 'vit_c_mg', label: 'Vitamine C', unit: 'mg' },
+  { key: 'vit_d_ug', label: 'Vitamine D', unit: 'µg' },
+  { key: 'vit_e_mg', label: 'Vitamine E', unit: 'mg' },
+  { key: 'alcohol_g', label: 'Alcool', unit: 'g' },
+  { key: 'water_g', label: 'Eau (dans les aliments)', unit: 'g' },
+];
+
+// ───────────────────────── Aliments ─────────────────────────
+
+export type FoodSource = 'swiss' | 'off' | 'custom' | 'recipe' | 'ai';
+
+export interface Food extends Macros {
+  id: number;
+  source: FoodSource;
+  source_id: string | null;
+  barcode: string | null;
+  name: string;
+  brand: string | null;
+  category: string | null;
+  serving_g: number | null; // taille d'une portion, si connue
+  serving_label: string | null; // ex. « 1 tranche (30 g) »
+  micros: Micros;
+  favorite: boolean;
+}
+
+export type FoodInput = Omit<Food, 'id' | 'source' | 'source_id' | 'favorite'> & { favorite?: boolean };
+
+export interface FoodSearchResponse {
+  items: Food[]; // résultats locaux (base suisse, cache OFF, perso, recettes) puis OFF en ligne, dédoublonnés
+  offline: boolean; // true si Open Food Facts n'a pas pu être interrogé
+}
+
+/** GET /api/foods/barcode/:code → 200 Food | 404 NOT_FOUND | 503 UPSTREAM_UNAVAILABLE */
+export type BarcodeResponse = Food;
+
+// ───────────────────────── Journal ─────────────────────────
+
+export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+export const MEALS: ReadonlyArray<{ key: Meal; label: string }> = [
+  { key: 'breakfast', label: 'Petit-déjeuner' },
+  { key: 'lunch', label: 'Déjeuner' },
+  { key: 'dinner', label: 'Dîner' },
+  { key: 'snack', label: 'Collations' },
+];
+
+export type EntryOrigin = 'search' | 'barcode' | 'photo' | 'manual' | 'favorite' | 'recipe' | 'quick';
+
+/** Élément d'un repas favori / d'une recette / d'une analyse photo. Nutriments POUR 100 G. */
+export interface MealItem {
+  food_id: number | null;
+  name: string;
+  quantity_g: number;
+  per100: Macros & { micros?: Micros };
+}
+
+export interface DiaryEntry extends Macros {
+  id: number;
+  date: ISODate;
+  meal: Meal;
+  food_id: number | null;
+  name: string;
+  quantity_g: number;
+  micros: Micros; // pour la quantité
+  per100: Macros & { micros?: Micros };
+  origin: EntryOrigin;
+  created_at: ISODateTime;
+}
+
+/** Création : soit food_id (+ quantity_g), soit name + per100 (+ quantity_g). Le serveur calcule les valeurs. */
+export interface DiaryEntryInput {
+  date: ISODate;
+  meal: Meal;
+  quantity_g: number;
+  food_id?: number | null;
+  name?: string;
+  per100?: Macros & { micros?: Micros };
+  origin: EntryOrigin;
+}
+export interface DiaryEntryUpdate {
+  meal?: Meal;
+  quantity_g?: number;
+  date?: ISODate;
+}
+
+export interface WaterEntry {
+  id: number;
+  date: ISODate;
+  ml: number;
+  created_at: ISODateTime;
+}
+
+export interface DayTotals extends Macros {
+  micros: Micros;
+  water_ml: number;
+}
+
+export interface DiaryDay {
+  date: ISODate;
+  entries: DiaryEntry[]; // triées par repas puis création
+  water: WaterEntry[];
+  totals: DayTotals;
+  byMeal: Record<Meal, Macros>;
+  targets: NutritionTargets | null;
+}
+
+export interface DiarySummaryDay {
+  date: ISODate;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  water_ml: number;
+}
+
+export interface MealFavorite {
+  id: number;
+  name: string;
+  meal: Meal | null;
+  items: MealItem[];
+  totals: Macros;
+  created_at: ISODateTime;
+}
+export interface MealFavoriteInput {
+  name: string;
+  meal?: Meal | null;
+  items: MealItem[];
+}
+
+export interface Recipe {
+  id: number;
+  name: string;
+  servings: number;
+  notes: string | null;
+  items: MealItem[];
+  total_g: number;
+  per_serving: Macros & { quantity_g: number };
+  per100: Macros;
+  food_id: number; // aliment 'recipe' associé (recherchable, 1 portion = serving_g)
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+export interface RecipeInput {
+  name: string;
+  servings: number;
+  notes?: string | null;
+  items: MealItem[];
+}
+
+// ───────────────────────── IA ─────────────────────────
+
+export interface PhotoAnalysisItem {
+  name: string; // en français
+  quantity_g: number; // estimation
+  per100: Macros; // valeurs pour 100 g
+  confidence: 'low' | 'medium' | 'high';
+}
+export interface PhotoAnalysis {
+  items: PhotoAnalysisItem[];
+  description: string; // description courte du plat
+  notes: string | null; // remarques (incertitudes…)
+}
+
+export interface ProgramGenerateRequest {
+  days_per_week: number; // 2..6
+  session_minutes: number; // 30..120
+  level: ExerciseLevel;
+  goal: TrainingGoal;
+  equipment: 'full_gym' | 'home_dumbbells' | 'bodyweight';
+  notes?: string; // contraintes libres (blessures, préférences)
+}
+
+// ───────────────────────── Exercices ─────────────────────────
+
+export type ExerciseLevel = 'beginner' | 'intermediate' | 'expert';
+export type TrainingGoal = 'strength' | 'hypertrophy' | 'fat_loss' | 'general';
+
+export interface Exercise {
+  id: string;
+  name: string; // nom affiché (français si disponible, sinon anglais)
+  name_en: string;
+  category: string; // clé (strength, stretching, cardio…)
+  level: ExerciseLevel;
+  force: string | null;
+  mechanic: string | null;
+  equipment: string | null; // clé free-exercise-db (barbell, dumbbell…)
+  primary_muscles: string[]; // clés (chest, quadriceps…)
+  secondary_muscles: string[];
+  instructions: string[]; // français si traduites, sinon anglais
+  instructions_lang: 'fr' | 'en';
+  images: string[]; // URLs absolues côté app : '/media/exercises/<id>/0.jpg'
+  custom: boolean;
+}
+export type ExerciseSummary = Pick<
+  Exercise,
+  'id' | 'name' | 'equipment' | 'primary_muscles' | 'level' | 'category' | 'images' | 'custom'
+>;
+export interface ExerciseInput {
+  name: string;
+  equipment: string | null;
+  primary_muscles: string[];
+  secondary_muscles?: string[];
+  category?: string;
+  instructions?: string[];
+}
+
+/** GET /api/exercises/meta : libellés français des clés. */
+export interface ExerciseMeta {
+  muscles: Array<{ key: string; label: string }>;
+  equipment: Array<{ key: string; label: string }>;
+  categories: Array<{ key: string; label: string }>;
+}
+
+export interface LastPerformance {
+  workout_id: string;
+  date: ISODateTime;
+  sets: Array<{ reps: number | null; weight_kg: number | null; is_warmup: boolean }>;
+}
+
+export interface ExerciseProgress {
+  exercise_id: string;
+  sessions: Array<{
+    workout_id: string;
+    date: ISODateTime;
+    best_weight_kg: number; // charge max
+    best_e1rm_kg: number; // 1RM estimé (Epley) max de la séance
+    volume_kg: number; // Σ reps × charge (hors échauffement)
+    sets: number;
+  }>;
+  records: PersonalRecord | null;
+}
+
+export interface PersonalRecord {
+  exercise_id: string;
+  exercise_name: string;
+  max_weight_kg: number;
+  max_weight_reps: number;
+  max_weight_date: ISODateTime;
+  best_e1rm_kg: number;
+  best_e1rm_date: ISODateTime;
+  best_volume_kg: number; // meilleur volume en une séance
+  best_volume_date: ISODateTime;
+}
+
+// ───────────────────────── Modèles & programmes ─────────────────────────
+
+export interface TemplateExercise {
+  exercise_id: string;
+  sets: number;
+  reps: string; // « 8-12 », « 5 », « 30 s »
+  rest_s: number;
+  notes?: string;
+}
+
+export interface WorkoutTemplate {
+  id: number;
+  name: string;
+  notes: string | null;
+  exercises: TemplateExercise[];
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+export interface WorkoutTemplateInput {
+  name: string;
+  notes?: string | null;
+  exercises: TemplateExercise[];
+}
+
+export interface ProgramDay {
+  name: string; // « Jour A — Haut du corps »
+  exercises: TemplateExercise[];
+}
+
+export interface Program {
+  id: number;
+  name: string;
+  description: string;
+  source: 'builtin' | 'ai' | 'custom';
+  days_per_week: number;
+  level: ExerciseLevel;
+  goal: TrainingGoal;
+  days: ProgramDay[];
+  active: boolean;
+  next_day_index: number; // prochain jour à faire (rotation)
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+export interface ProgramInput {
+  name: string;
+  description?: string;
+  days_per_week: number;
+  level: ExerciseLevel;
+  goal: TrainingGoal;
+  days: ProgramDay[];
+}
+/** Brouillon renvoyé par l'IA, à relire/modifier puis enregistrer via POST /api/programs. */
+export type ProgramDraft = ProgramInput & { source: 'ai'; rationale: string };
+
+// ───────────────────────── Séances ─────────────────────────
+
+export interface WorkoutSet {
+  id: string; // UUID client
+  exercise_id: string;
+  exercise_order: number; // position de l'exercice dans la séance
+  set_index: number; // position de la série dans l'exercice
+  reps: number | null;
+  weight_kg: number | null;
+  rest_s: number | null;
+  done: boolean;
+  is_warmup: boolean;
+  completed_at: ISODateTime | null;
+}
+
+export interface Workout {
+  id: string; // UUID client
+  name: string;
+  status: 'active' | 'done';
+  started_at: ISODateTime;
+  ended_at: ISODateTime | null;
+  template_id: number | null;
+  program_id: number | null;
+  program_day_index: number | null;
+  notes: string | null;
+  sets: WorkoutSet[];
+  updated_at: ISODateTime;
+}
+
+/** PUT /api/workouts/:id : upsert complet (les séries absentes sont supprimées). */
+export type WorkoutUpsert = Omit<Workout, 'updated_at'>;
+
+export interface WorkoutSummary {
+  id: string;
+  name: string;
+  status: 'active' | 'done';
+  started_at: ISODateTime;
+  ended_at: ISODateTime | null;
+  duration_s: number | null;
+  exercise_count: number;
+  set_count: number; // séries faites
+  volume_kg: number;
+  new_records: number; // nombre de records battus lors de cette séance
+}
+
+/** POST /api/workouts/:id/finish → résumé + records battus. */
+export interface FinishWorkoutResponse {
+  summary: WorkoutSummary;
+  records: Array<{ exercise_id: string; exercise_name: string; kind: 'weight' | 'e1rm' | 'volume'; value: number }>;
+}
+
+// ───────────────────────── Notifications ─────────────────────────
+
+export interface PushSubscriptionInput {
+  endpoint: string;
+  keys: { p256dh: string; auth: string };
+}
+
+export interface RestTimerRequest {
+  seconds: number; // 10..900
+  exercise_name?: string;
+}
+
+export type ReminderKind = 'meal' | 'workout' | 'water' | 'custom';
+export interface Reminder {
+  id: number;
+  kind: ReminderKind;
+  label: string;
+  time: string; // 'HH:MM' heure locale (TZ du serveur)
+  days: number[]; // 1 = lundi … 7 = dimanche
+  enabled: boolean;
+}
+export type ReminderInput = Omit<Reminder, 'id'>;
+
+// ───────────────────────── Tableau de bord ─────────────────────────
+
+/** GET /api/dashboard?date=YYYY-MM-DD */
+export interface Dashboard {
+  date: ISODate;
+  targets: NutritionTargets | null;
+  totals: DayTotals;
+  latest_weight: WeightEntry | null;
+  weight_trend_7d_kg: number | null; // variation sur 7 jours
+  active_workout: WorkoutSummary | null;
+  next_program_day: { program_id: number; program_name: string; day_index: number; day_name: string } | null;
+  workouts_this_week: number;
+}

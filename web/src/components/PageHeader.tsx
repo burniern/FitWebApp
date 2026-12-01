@@ -1,0 +1,34 @@
+import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { IconBack } from './icons';
+
+interface PageHeaderProps {
+  title: ReactNode;
+  subtitle?: ReactNode;
+  /** Affiche un bouton retour (historique). */
+  back?: boolean;
+  action?: ReactNode;
+}
+
+export function PageHeader({ title, subtitle, back, action }: PageHeaderProps) {
+  const navigate = useNavigate();
+  return (
+    <header className="sticky top-safe z-20 -mx-4 mb-2 flex min-h-[56px] items-center gap-1 bg-bg/90 px-4 py-2 backdrop-blur">
+      {back && (
+        <button
+          type="button"
+          onClick={() => navigate(-1)}
+          aria-label="Retour"
+          className="-ml-3 flex h-12 w-12 items-center justify-center rounded-full active:bg-surface2"
+        >
+          <IconBack />
+        </button>
+      )}
+      <div className="min-w-0 flex-1">
+        <h1 className="truncate text-2xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
+      </div>
+      {action}
+    </header>
+  );
+}

@@ -1,0 +1,15 @@
+{
+  "name": "fitwebapp",
+  "private": true,
+  "version": "0.1.0",
+  "description": "PWA de suivi fitness et nutrition auto-hébergée",
+  "scripts": {
+    "install:all": "npm ci --prefix server && npm ci --prefix web && npm ci --prefix e2e",
+    "dev": "node scripts/dev.mjs",
+    "test": "npm run test --prefix server && npm run test --prefix web",
+    "typecheck": "npm run typecheck --prefix server && npm run typecheck --prefix web",
+    "build": "npm run build --prefix web && npm run build --prefix server",
+    "e2e": "npm test --prefix e2e"
+  },
+  "engines": { "node": ">=22.13" }
+}

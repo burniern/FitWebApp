@@ -1,0 +1,68 @@
+import { mkdirSync } from 'node:fs';
+import { join } from 'node:path';
+import Anthropic from '@anthropic-ai/sdk';
+import * as webpush from 'web-push';
+import { buildApp } from './app';
+import { ConfigError, loadConfig, type Config } from './config';
+import { openDb } from './db/index';
+import { migrate } from './db/migrate';
+import { ensureSecrets } from './secrets';
+import { scheduleBackups } from './services/backup';
+import type { PushSender } from './types';
+
+function readConfig(): Config {
+  try {
+    return loadConfig();
+  } catch (err) {
+    if (err instanceof ConfigError) {
+      console.error(err.message);
+      process.exit(1);
+    }
+    throw err;
+  }
+}
+
+async function main(): Promise<void> {
+  const config = readConfig();
+  mkdirSync(join(config.dataDir, 'exercises'), { recursive: true });
+
+  const db = openDb(join(config.dataDir, 'fitwebapp.db'));
+  const applied = migrate(db);
+  const secrets = ensureSecrets(db, config);
+
+  webpush.setVapidDetails(config.vapidSubject, secrets.vapidPublicKey, secrets.vapidPrivateKey);
+  const push: PushSender = {
+    async send(target, payload) {
+      await webpush.sendNotification(target, payload, { TTL: 3600 });
+    },
+  };
+  const claude = config.anthropicApiKey ? new Anthropic({ apiKey: config.anthropicApiKey }) : null;
+
+  const app = await buildApp({ config, db, claude, push, logger: { level: process.env.LOG_LEVEL ?? 'info' } });
+  if (applied.length) app.log.info({ applied }, 'Migrations appliquées');
+  if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
+
+  scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));
+
+  let closing = false;
+  const shutdown = async (signal: string) => {
+    if (closing) return;
+    closing = true;
+    app.log.info(`${signal} reçu, arrêt en cours…`);
+    try {
+      await app.close();
+    } finally {
+      db.close();
+      process.exit(0);
+    }
+  };
+  process.on('SIGTERM', () => void shutdown('SIGTERM'));
+  process.on('SIGINT', () => void shutdown('SIGINT'));
+
+  await app.listen({ host: '0.0.0.0', port: config.port });
+}
+
+main().catch((err: unknown) => {
+  console.error('Échec du démarrage :', err);
+  process.exit(1);
+});

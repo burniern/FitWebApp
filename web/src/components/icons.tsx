@@ -1,0 +1,82 @@
+import type { SVGProps } from 'react';
+
+type IconProps = SVGProps<SVGSVGElement> & { size?: number };
+
+function base({ size = 24, ...rest }: IconProps): SVGProps<SVGSVGElement> {
+  return {
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    strokeWidth: 2,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    'aria-hidden': true,
+    focusable: false,
+    ...rest,
+  };
+}
+
+export const IconToday = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="12" r="8.5" strokeOpacity="0.35" />
+    <path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5" />
+    <circle cx="12" cy="12" r="1.5" fill="currentColor" stroke="none" />
+  </svg>
+);
+
+export const IconJournal = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M7 3v8a2 2 0 0 0 2 2v8" />
+    <path d="M11 3v8a2 2 0 0 1-2 2" />
+    <path d="M17 21V3c-2 1.5-3 4-3 7v3h3" />
+  </svg>
+);
+
+export const IconTraining = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M6.5 6.5v11M17.5 6.5v11M3.5 9v6M20.5 9v6M6.5 12h11" />
+  </svg>
+);
+
+export const IconProgress = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 20h18" />
+    <path d="M4 16l5-5 4 3 7-8" />
+    <path d="M15 6h5v5" />
+  </svg>
+);
+
+export const IconProfile = (p: IconProps) => (
+  <svg {...base(p)}>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+  </svg>
+);
+
+export const IconClose = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M6 6l12 12M18 6L6 18" />
+  </svg>
+);
+
+export const IconBack = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M15 5l-7 7 7 7" />
+  </svg>
+);
+
+export const IconCloudOff = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M3 3l18 18" />
+    <path d="M8.5 7.2A6 6 0 0 1 17.7 10H18a4 4 0 0 1 2.4 7.2M17 18H7a5 5 0 0 1-2.2-9.5" />
+  </svg>
+);
+
+export const IconSparkle = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+    <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z" />
+  </svg>
+);

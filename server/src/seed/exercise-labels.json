@@ -1,0 +1,58 @@
+{
+  "muscles": {
+    "abdominals": "Abdominaux",
+    "abductors": "Abducteurs",
+    "adductors": "Adducteurs",
+    "biceps": "Biceps",
+    "calves": "Mollets",
+    "chest": "Pectoraux",
+    "forearms": "Avant-bras",
+    "glutes": "Fessiers",
+    "hamstrings": "Ischio-jambiers",
+    "lats": "Grand dorsal",
+    "lower back": "Lombaires",
+    "middle back": "Milieu du dos",
+    "neck": "Nuque",
+    "quadriceps": "Quadriceps",
+    "shoulders": "Épaules",
+    "traps": "Trapèzes",
+    "triceps": "Triceps"
+  },
+  "equipment": {
+    "barbell": "Barre",
+    "dumbbell": "Haltères",
+    "other": "Autre",
+    "body only": "Poids du corps",
+    "cable": "Poulie",
+    "machine": "Machine",
+    "kettlebells": "Kettlebell",
+    "bands": "Élastiques",
+    "medicine ball": "Médecine-ball",
+    "exercise ball": "Ballon de gym",
+    "foam roll": "Rouleau de massage",
+    "e-z curl bar": "Barre EZ"
+  },
+  "categories": {
+    "strength": "Musculation",
+    "stretching": "Étirements",
+    "plyometrics": "Pliométrie",
+    "powerlifting": "Powerlifting",
+    "olympic weightlifting": "Haltérophilie",
+    "strongman": "Strongman",
+    "cardio": "Cardio"
+  },
+  "levels": {
+    "beginner": "Débutant",
+    "intermediate": "Intermédiaire",
+    "expert": "Expert"
+  },
+  "force": {
+    "pull": "Tirage",
+    "push": "Poussée",
+    "static": "Statique"
+  },
+  "mechanic": {
+    "compound": "Polyarticulaire",
+    "isolation": "Isolation"
+  }
+}

@@ -1,0 +1,70 @@
+# FitWebApp — projet pour Synology Container Manager (ou `docker compose up -d`).
+#
+# Arborescence attendue sur le NAS (voir README.md) :
+#   /volume1/docker/fitwebapp/
+#   ├─ docker-compose.yml        ce fichier
+#   ├─ .env                      copie remplie de .env.example (secrets, jamais dans Git)
+#   ├─ data/                     base SQLite, images d'exercices, sauvegardes (chown 1000:1000)
+#   └─ watchtower/config.json    identifiants GHCR en lecture seule pour Watchtower
+#
+# L'image est privée : faire `docker login ghcr.io` sur le NAS avant le premier démarrage.
+
+name: fitwebapp
+
+services:
+  fitwebapp:
+    image: ghcr.io/burniern/fitwebapp:latest
+    container_name: fitwebapp
+    restart: unless-stopped
+    # Petit init (tini) en PID 1 : transmet proprement SIGTERM au serveur Node lors des mises à jour.
+    init: true
+    env_file:
+      - .env
+    volumes:
+      - ./data:/data
+    ports:
+      # Lié à 127.0.0.1 : l'application n'est joignable QUE depuis le NAS lui-même,
+      # c'est-à-dire via `tailscale serve` (HTTPS *.ts.net). Rien n'est exposé sur le LAN ni sur Internet.
+      # Pour un accès direct depuis le réseau local (http://IP-du-NAS:3000, sans HTTPS —
+      # caméra, PWA et notifications ne fonctionneront alors pas sur iPhone), remplacer par :
+      #   - "3000:3000"
+      - "127.0.0.1:3000:3000"
+    labels:
+      # Seuls les conteneurs portant cette étiquette sont mis à jour par Watchtower.
+      - com.centurylinklabs.watchtower.enable=true
+    # Le HEALTHCHECK est défini dans l'image (GET /api/health) : rien à ajouter ici.
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  watchtower:
+    # Fork maintenu de Watchtower (containrrr/watchtower n'est plus maintenu).
+    # Documentation : https://watchtower.nickfedor.com/
+    image: nickfedor/watchtower:latest
+    container_name: fitwebapp-watchtower
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Zurich
+      # Ne surveiller que les conteneurs étiquetés com.centurylinklabs.watchtower.enable=true.
+      WATCHTOWER_LABEL_ENABLE: "true"
+      # Supprimer l'ancienne image après mise à jour (économise l'espace disque du NAS).
+      WATCHTOWER_CLEANUP: "true"
+      # Vérification toutes les 5 minutes (en secondes).
+      WATCHTOWER_POLL_INTERVAL: "300"
+      # Dossier contenant config.json (identifiants du registre privé ghcr.io).
+      # Un dossier est monté plutôt que le fichier seul : une modification de config.json
+      # est ainsi prise en compte sans recréer le conteneur.
+      DOCKER_CONFIG: /config
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./watchtower:/config:ro
+    labels:
+      # Watchtower se met aussi à jour lui-même.
+      - com.centurylinklabs.watchtower.enable=true
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
