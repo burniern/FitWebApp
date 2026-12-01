@@ -80,9 +80,15 @@ test.describe('Robustesse', () => {
 
       // Le titre de la page n'est pas masqué par le bandeau.
       if (tab.title) {
-        const banner = (await page.getByTestId('offline-banner').boundingBox())!;
-        const heading = (await page.getByRole('heading', { level: 1, name: tab.title }).boundingBox())!;
-        expect(heading.y).toBeGreaterThanOrEqual(banner.y + banner.height - 1);
+        // Mesure répétée jusqu'à stabilisation de la mise en page (bandeau inséré après le chargement).
+        await expect
+          .poll(async () => {
+            const banner = await page.getByTestId('offline-banner').boundingBox();
+            const heading = await page.getByRole('heading', { level: 1, name: tab.title }).boundingBox();
+            if (!banner || !heading) return -1;
+            return heading.y - (banner.y + banner.height - 1);
+          }, { message: `titre masqué par le bandeau sur ${tab.path}` })
+          .toBeGreaterThanOrEqual(0);
       }
     }
 
