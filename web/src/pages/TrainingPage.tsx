@@ -1,12 +1,229 @@
-import { IconTraining } from '../components/icons';
-import { PlaceholderPage } from './PlaceholderPage';
+import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import type { Program } from '@shared/types';
+import { SESSION_PATH } from '../api/workouts';
+import { useExerciseMap, usePrograms, useTemplates } from '../api/training';
+import { BottomSheet, Button, Card, EmptyState, ErrorState, PageHeader } from '../components';
+import { IconChevronRight, IconPlus, IconProgress, IconTraining } from '../components/icons';
+import { formatDuration, formatTime } from '../lib/format';
+import { useWorkoutStore } from '../lib/workoutStore';
+import { PrescriptionList } from './training/hub/ProgramDayList';
+import { useHubStart } from './training/hub/start';
+import { Badge, LinkButton, LoadingBlock } from './training/hub/ui';
 
-export function TrainingPage() {
+function ActiveWorkoutCard() {
+  const { active } = useWorkoutStore();
+  if (!active) return null;
+  const w = active.workout;
+  const done = w.sets.filter((s) => s.done).length;
+  const elapsed = (Date.now() - Date.parse(w.started_at)) / 1000;
   return (
-    <PlaceholderPage
-      title="Entraînement"
-      icon={<IconTraining />}
-      description="Séances, programmes, modèles et bibliothèque d'exercices."
-    />
+    <section className="rounded-2xl border-2 border-accent/60 bg-accent/10 p-4">
+      <p className="text-sm font-semibold uppercase tracking-wide text-accent">Séance en cours</p>
+      <p className="mt-1 text-xl font-bold">{w.name}</p>
+      <p className="text-sm tabular-nums text-muted">
+        Depuis {formatTime(w.started_at)} · {formatDuration(elapsed)} · {done} série{done > 1 ? 's' : ''} faite{done > 1 ? 's' : ''}
+      </p>
+      <LinkButton to={SESSION_PATH} variant="primary" className="mt-3 min-h-[56px] w-full text-lg" data-testid="training-resume">
+        <IconTraining size={22} />
+        Reprendre la séance
+      </LinkButton>
+    </section>
+  );
+}
+
+function ActiveProgramCard({ program }: { program: Program }) {
+  const index = program.days.length ? program.next_day_index % program.days.length : 0;
+  const day = program.days[index];
+  const map = useExerciseMap(day?.exercises.map((e) => e.exercise_id) ?? []);
+  const { start, pendingKey } = useHubStart();
+
+  return (
+    <Card data-testid="training-active-program">
+      <div className="mb-3 flex items-start justify-between gap-2">
+        <div className="min-w-0">
+          <p className="text-sm text-muted">Programme actif</p>
+          <Link to={`/entrainement/programmes/${program.id}`} className="block truncate text-lg font-bold">
+            {program.name}
+          </Link>
+        </div>
+        <Badge tone="accent">
+          Jour {index + 1}/{program.days.length}
+        </Badge>
+      </div>
+      {day ? (
+        <>
+          <p className="mb-2 font-semibold">Prochaine séance : {day.name}</p>
+          <PrescriptionList exercises={day.exercises} map={map} compact />
+          <Button
+            size="lg"
+            block
+            className="mt-4"
+            icon={<IconTraining size={22} />}
+            loading={pendingKey !== null}
+            data-testid="training-start-program-day"
+            onClick={() =>
+              start({
+                kind: 'program',
+                program,
+                dayIndex: index,
+                exercises: day.exercises.flatMap((e) => {
+                  const ex = map.get(e.exercise_id);
+                  return ex ? [ex] : [];
+                }),
+              })
+            }
+          >
+            Démarrer {day.name}
+          </Button>
+        </>
+      ) : (
+        <p className="text-sm text-muted">Ce programme ne contient aucun jour.</p>
+      )}
+    </Card>
+  );
+}
+
+function TemplatePickerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const templates = useTemplates();
+  const { start, pendingKey } = useHubStart();
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Depuis un modèle">
+      {templates.isPending ? (
+        <LoadingBlock />
+      ) : templates.isError ? (
+        <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />
+      ) : templates.data.length === 0 ? (
+        <EmptyState
+          title="Aucun modèle"
+          description="Créez un modèle pour démarrer vos séances habituelles en un geste."
+          action={
+            <LinkButton to="/entrainement/modeles/nouveau" variant="primary" className="w-full">
+              Créer un modèle
+            </LinkButton>
+          }
+        />
+      ) : (
+        <ul className="flex flex-col gap-2 pb-2">
+          {templates.data.map((t) => (
+            <li key={t.id}>
+              <button
+                type="button"
+                data-testid="training-template-option"
+                disabled={pendingKey !== null}
+                onClick={() => start({ kind: 'template', template: t })}
+                className="flex min-h-[64px] w-full items-center gap-3 rounded-xl border border-border/60 bg-surface2 px-4 py-2 text-left active:bg-border disabled:opacity-60"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-semibold">{t.name}</span>
+                  <span className="text-sm text-muted">
+                    {t.exercises.length} exercice{t.exercises.length > 1 ? 's' : ''}
+                  </span>
+                </span>
+                <IconChevronRight size={20} className="text-muted" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </BottomSheet>
+  );
+}
+
+function NavRow({ to, title, description, icon, testId }: { to: string; title: string; description: string; icon: ReactNode; testId: string }) {
+  return (
+    <li>
+      <Link to={to} data-testid={testId} className="flex min-h-[64px] items-center gap-3 px-4 py-3 active:bg-surface2">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface2 text-accent">{icon}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block font-medium">{title}</span>
+          <span className="block truncate text-sm text-muted">{description}</span>
+        </span>
+        <IconChevronRight size={20} className="shrink-0 text-muted" />
+      </Link>
+    </li>
+  );
+}
+
+/** `/entrainement` : hub (reprise, programme actif, démarrage libre / modèle, accès aux sections). */
+export function TrainingPage() {
+  const programs = usePrograms();
+  const active = programs.data?.find((p) => p.active) ?? null;
+  const { start, pendingKey } = useHubStart();
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+
+  return (
+    <>
+      <PageHeader title="Entraînement" />
+      <div className="flex flex-col gap-4 pb-4">
+        <ActiveWorkoutCard />
+
+        {programs.isPending ? (
+          <LoadingBlock />
+        ) : programs.isError ? (
+          <Card>
+            <ErrorState error={programs.error} onRetry={() => void programs.refetch()} title="Programmes indisponibles" />
+          </Card>
+        ) : active ? (
+          <ActiveProgramCard program={active} />
+        ) : (
+          <Card>
+            <p className="font-semibold">Aucun programme actif</p>
+            <p className="mb-3 text-sm text-muted">Choisissez un programme tout fait ou générez-en un avec l’IA.</p>
+            <LinkButton to="/entrainement/programmes" className="w-full">
+              Choisir un programme
+            </LinkButton>
+          </Card>
+        )}
+
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            variant="secondary"
+            size="lg"
+            icon={<IconPlus size={22} />}
+            loading={pendingKey === 'empty'}
+            onClick={() => start({ kind: 'empty' })}
+            data-testid="training-start-empty"
+          >
+            Séance libre
+          </Button>
+          <Button variant="secondary" size="lg" onClick={() => setTemplatesOpen(true)} data-testid="training-start-template">
+            Depuis un modèle
+          </Button>
+        </div>
+
+        <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+          <NavRow
+            to="/entrainement/programmes"
+            title="Programmes"
+            description="Tout faits, générés par l’IA ou personnels"
+            icon={<IconTraining size={20} />}
+            testId="training-nav-programs"
+          />
+          <NavRow
+            to="/entrainement/modeles"
+            title="Mes modèles"
+            description="Vos séances types"
+            icon={<IconPlus size={20} />}
+            testId="training-nav-templates"
+          />
+          <NavRow
+            to="/entrainement/exercices"
+            title="Exercices"
+            description="Bibliothèque, consignes et progression"
+            icon={<IconProgress size={20} />}
+            testId="training-nav-exercises"
+          />
+          <NavRow
+            to="/entrainement/historique"
+            title="Historique"
+            description="Séances terminées"
+            icon={<IconChevronRight size={20} />}
+            testId="training-nav-history"
+          />
+        </ul>
+      </div>
+      <TemplatePickerSheet open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
+    </>
   );
 }
