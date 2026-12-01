@@ -14,10 +14,11 @@ export function OfflineBanner() {
     <div
       role="status"
       data-testid="offline-banner"
-      className="top-safe fixed inset-x-0 z-40 flex items-center justify-center gap-2 bg-carbs px-4 py-1.5 text-sm font-semibold text-bg"
+      className="top-safe sticky inset-x-0 z-40 flex items-center justify-center gap-2 bg-carbs px-4 py-1.5 text-sm font-semibold text-bg"
     >
+      {/* Dans le flux (sticky, et non fixed) : le bandeau ne masque pas le titre de la page. */}
       <IconCloudOff size={16} />
-      Hors ligne — les données affichées peuvent ne pas être à jour
+      Hors ligne — dernières données connues
     </div>
   );
 }

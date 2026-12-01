@@ -6,6 +6,7 @@ import type { Config } from './config';
 import type { Db } from './db/index';
 import { registerAuth } from './plugins/auth';
 import { registerErrorHandler } from './plugins/errors';
+import { registerSecurityHeaders } from './plugins/security';
 import { registerStatic } from './plugins/static';
 import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
@@ -60,6 +61,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   app.decorate('deps', deps);
 
   registerErrorHandler(app);
+  registerSecurityHeaders(app);
   await app.register(fastifyCookie);
   await app.register(fastifyMultipart, { limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 10 } });
   registerAuth(app);

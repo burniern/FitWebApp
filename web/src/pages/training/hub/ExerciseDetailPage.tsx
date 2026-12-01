@@ -228,11 +228,18 @@ export function ExerciseDetailPage() {
           {ex.instructions.length === 0 ? (
             <p className="text-sm text-muted">Aucune consigne.</p>
           ) : (
-            <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
-              {ex.instructions.map((s, i) => (
-                <li key={i}>{s}</li>
-              ))}
-            </ol>
+            <>
+              {ex.instructions_lang === 'en' && !canTranslate && (
+                <p className="mb-2 text-sm text-muted" data-testid="exercise-instructions-en">
+                  Consignes d’origine en anglais : la traduction automatique nécessite la clé API Claude.
+                </p>
+              )}
+              <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
+                {ex.instructions.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+            </>
           )}
           {canTranslate && (
             <Button

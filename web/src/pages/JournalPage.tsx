@@ -234,9 +234,10 @@ function WaterSection({ day }: { day: DiaryDay }) {
             key={ml}
             type="button"
             onClick={() => add.mutate({ date: day.date, ml }, { onError })}
+            aria-label={`Ajouter ${ml} ml d’eau`}
             className="min-h-[48px] flex-1 rounded-xl border border-water/40 bg-water/10 font-semibold text-water active:bg-water/20 disabled:opacity-60"
           >
-            + {ml}&nbsp;ml
+            +{ml}&nbsp;ml
           </button>
         ))}
       </div>

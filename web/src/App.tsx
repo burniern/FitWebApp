@@ -1,9 +1,9 @@
 import { lazy, Suspense, useEffect } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { isApiError, setUnauthorizedHandler } from './api/client';
 import { queryKeys } from './api/hooks';
-import { OfflineBanner, PageSpinner, ToastProvider, useToast } from './components';
+import { ErrorBoundary, OfflineBanner, PageSpinner, ToastProvider, useToast } from './components';
 import { consumeUpdateFlag, setupPwa } from './lib/pwa';
 import { AppLayout } from './pages/AppLayout';
 import { JournalPage } from './pages/JournalPage';
@@ -32,6 +32,9 @@ export function createQueryClient(): QueryClient {
   return new QueryClient({
     defaultOptions: {
       queries: {
+        // « always » : hors ligne, la requête part quand même (le service worker peut répondre depuis son cache,
+        // sinon erreur « Pas de connexion réseau » + « Réessayer ») au lieu de rester en attente indéfiniment.
+        networkMode: 'always',
         staleTime: 30_000,
         refetchOnWindowFocus: true,
         // Pas de nouvel essai sur les erreurs « métier » (4xx) ni hors ligne.
@@ -40,7 +43,9 @@ export function createQueryClient(): QueryClient {
           return count < 2;
         },
       },
-      mutations: { retry: false },
+      // Hors ligne, une saisie échoue tout de suite avec un message clair (pas de mise en file silencieuse,
+      // qui pousserait à appuyer plusieurs fois puis enregistrerait tout au retour du réseau).
+      mutations: { retry: false, networkMode: 'always' },
     },
   });
 }
@@ -68,6 +73,16 @@ function PwaUpdates() {
     setupPwa((message) => toast.show(message));
   }, [toast]);
   return null;
+}
+
+/** Filet de sécurité global (pages hors onglets : connexion, bienvenue, séance…), réinitialisé à chaque page. */
+function RoutesWithBoundary() {
+  const { pathname } = useLocation();
+  return (
+    <ErrorBoundary resetKey={pathname}>
+      <AppRoutes />
+    </ErrorBoundary>
+  );
 }
 
 export function AppRoutes() {
@@ -117,7 +132,7 @@ export function App({ queryClient = createQueryClient() }: { queryClient?: Query
           <AuthRedirector />
           <PwaUpdates />
           <OfflineBanner />
-          <AppRoutes />
+          <RoutesWithBoundary />
         </BrowserRouter>
       </ToastProvider>
     </QueryClientProvider>

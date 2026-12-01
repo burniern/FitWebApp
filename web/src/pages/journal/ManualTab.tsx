@@ -5,7 +5,7 @@ import { useCreateFood } from '../../api/foods';
 import { errorMessage } from '../../api/client';
 import { Button, Input, NumberField, SegmentedControl } from '../../components';
 import { MacroLine } from '../../components/food';
-import { formatKcal } from '../../lib/format';
+import { formatGrams, formatKcal } from '../../lib/format';
 import {
   manualPer100,
   previewFor,
@@ -219,7 +219,7 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
         </label>
 
         <div className="rounded-xl bg-surface2 p-4" aria-live="polite">
-          <p className="text-sm text-muted">Pour {qty !== null && !qtyErr ? `${qty} g` : 'la quantité'}</p>
+          <p className="text-sm text-muted">Pour {qty !== null && !qtyErr ? formatGrams(qty) : 'la quantité'}</p>
           <p className="text-2xl font-bold tabular-nums" data-testid="manual-preview-kcal">
             {preview ? formatKcal(preview.kcal) : '–'}
           </p>
