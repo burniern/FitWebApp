@@ -1,0 +1,92 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: dark;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --nav-height: 64px;
+  }
+
+  html,
+  body {
+    @apply bg-bg text-text font-sans antialiased;
+    min-height: 100%;
+    overscroll-behavior: none;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+
+  body {
+    margin: 0;
+    min-height: 100dvh;
+    padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
+    background-color: #0b0d10;
+    font-size: 16px;
+    line-height: 1.4;
+    touch-action: manipulation;
+  }
+
+  #root {
+    min-height: 100dvh;
+  }
+
+  /* Pas de sélection de texte ni de menu contextuel sur les éléments interactifs. */
+  button,
+  [role='button'],
+  a,
+  nav {
+    -webkit-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  button {
+    touch-action: manipulation;
+  }
+
+  /* Safari iOS zoome sur les champs < 16 px : on l'évite. */
+  input,
+  select,
+  textarea {
+    font-size: max(16px, 1rem);
+  }
+
+  input[type='number']::-webkit-inner-spin-button,
+  input[type='number']::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  :focus-visible {
+    outline: 2px solid #c6ff3d;
+    outline-offset: 2px;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .pb-safe {
+    padding-bottom: var(--safe-bottom);
+  }
+  .pt-safe {
+    padding-top: var(--safe-top);
+  }
+  .top-safe {
+    top: var(--safe-top);
+  }
+  /* Espace réservé sous le contenu pour la barre de navigation basse. */
+  .pb-nav {
+    padding-bottom: calc(var(--nav-height) + var(--safe-bottom) + 16px);
+  }
+  .bottom-nav-offset {
+    bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px);
+  }
+}
