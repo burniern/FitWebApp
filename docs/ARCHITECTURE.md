@@ -86,7 +86,6 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | Variable | Obligatoire | Défaut | Rôle |
 |---|---|---|---|
 | `APP_PASSWORD` | oui | — | mot de passe de connexion |
-| `SESSION_SECRET` | non | généré et stocké en base | signature des cookies |
 | `ANTHROPIC_API_KEY` | non | — | active les fonctions IA (photo, programmes, traduction) |
 | `CLAUDE_MODEL` | non | `claude-opus-5-5` | modèle Claude |
 | `PORT` | non | `3000` | |

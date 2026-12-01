@@ -1,0 +1,16 @@
+{
+  "name": "fitwebapp-e2e",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Tests de bout en bout FitWebApp (Playwright, format iPhone) — exige « npm run build » à la racine",
+  "scripts": {
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3"
+  }
+}
