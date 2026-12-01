@@ -105,7 +105,7 @@ Conventions : dates `TEXT` ISO (`YYYY-MM-DD` pour les jours, ISO 8601 UTC pour l
 meta(key TEXT PK, value TEXT)                       -- secrets générés, état des imports
 auth_sessions(id TEXT PK /*sha256 du jeton*/, created_at, expires_at, last_seen_at, user_agent)
 
-profile(id INTEGER PK CHECK(id=1), sex TEXT /*male|female*/, birth_date TEXT, height_cm REAL,
+profile(id INTEGER PK CHECK(id=1), sex TEXT /*male|female*/, birth_date TEXT, height_cm REAL, weight_kg REAL /*repli si aucune pesée*/,
         activity_level TEXT /*sedentary|light|moderate|active|very_active*/,
         goal TEXT /*lose|maintain|gain*/, weekly_rate_kg REAL /*0.25..1*/,
         targets_mode TEXT /*auto|manual*/, kcal_target REAL, protein_g REAL, carbs_g REAL, fat_g REAL,

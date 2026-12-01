@@ -12,3 +12,7 @@ export { EmptyState } from './EmptyState';
 export { PageHeader } from './PageHeader';
 export { BottomNav, TABS } from './BottomNav';
 export { ErrorState } from './ErrorState';
+export { SegmentedControl } from './SegmentedControl';
+export { ChoiceCard } from './ChoiceCard';
+export { ConfirmSheet } from './ConfirmSheet';
+export { TargetsSummary } from './TargetsSummary';

@@ -82,7 +82,7 @@ describe('App', () => {
   it('redirige vers /bienvenue si le profil n’est pas configuré', async () => {
     mockApi({ 'GET /api/auth/me': () => ({ status: 200, body: { authenticated: true, onboarded: false } }) });
     renderAt('/progres');
-    expect(await screen.findByRole('heading', { level: 1, name: 'Bienvenue' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Faisons connaissance' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/bienvenue');
   });
 

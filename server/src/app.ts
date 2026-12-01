@@ -8,7 +8,9 @@ import { registerAuth } from './plugins/auth';
 import { registerErrorHandler } from './plugins/errors';
 import { registerStatic } from './plugins/static';
 import { authRoutes } from './routes/auth';
+import { bodyRoutes } from './routes/body';
 import { healthRoutes } from './routes/health';
+import { profileRoutes } from './routes/profile';
 import type { AppDeps, ClaudeClient, FetchFn, PushSender } from './types';
 
 // Messages d'erreur zod en français.
@@ -50,6 +52,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(profileRoutes);
+  await app.register(bodyRoutes);
 
   await registerStatic(app);
   return app;
