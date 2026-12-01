@@ -87,24 +87,13 @@ export function useSaveProfile() {
 
 // ───────────── Corps ─────────────
 
-/** Accepte un tableau ou un objet enveloppe ({ items | weights | measurements }). */
-function asList<T>(data: unknown, key: string): T[] {
-  if (Array.isArray(data)) return data as T[];
-  if (data && typeof data === 'object') {
-    const obj = data as Record<string, unknown>;
-    const v = obj[key] ?? obj.items;
-    if (Array.isArray(v)) return v as T[];
-  }
-  return [];
-}
-
 const byDateDesc = <T extends { date: string }>(a: T, b: T) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
 
-/** Pesées, triées de la plus récente à la plus ancienne. */
+/** Pesées (le serveur renvoie `WeightEntry[]` trié par date croissante), triées ici de la plus récente à la plus ancienne. */
 export function useWeights() {
   return useQuery<WeightEntry[]>({
     queryKey: queryKeys.weights,
-    queryFn: async () => asList<WeightEntry>(await api<unknown>('GET', '/api/weights'), 'weights').sort(byDateDesc),
+    queryFn: async () => (await api<WeightEntry[]>('GET', '/api/weights')).sort(byDateDesc),
   });
 }
 
@@ -138,8 +127,7 @@ export function useDeleteWeight() {
 export function useMeasurements() {
   return useQuery<Measurement[]>({
     queryKey: queryKeys.measurements,
-    queryFn: async () =>
-      asList<Measurement>(await api<unknown>('GET', '/api/measurements'), 'measurements').sort(byDateDesc),
+    queryFn: async () => (await api<Measurement[]>('GET', '/api/measurements')).sort(byDateDesc),
   });
 }
 

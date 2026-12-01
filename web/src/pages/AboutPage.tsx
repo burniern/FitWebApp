@@ -53,7 +53,7 @@ export function AboutPage() {
                     href={s.href}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex min-h-[44px] items-center text-sm font-medium text-accent"
+                    className="inline-flex min-h-[48px] items-center text-sm font-medium text-accent"
                   >
                     {s.href.replace(/^https:\/\/(www\.)?/, '')}
                   </a>

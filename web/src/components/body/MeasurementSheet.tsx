@@ -44,7 +44,7 @@ export function MeasurementSheet({ open, onClose }: { open: boolean; onClose: ()
       const v = values[f.key];
       if (v === null) continue;
       if (f.unit === '%' && (v < 2 || v > 70)) e[f.key] = 'Entre 2 et 70 %.';
-      if (f.unit === 'cm' && (v < 10 || v > 250)) e[f.key] = 'Entre 10 et 250 cm.';
+      if (f.unit === 'cm' && (v < 10 || v > 300)) e[f.key] = 'Entre 10 et 300 cm.';
     }
     if (MEASUREMENT_FIELDS.every((f) => values[f.key] === null)) e.form = 'Saisissez au moins une mesure.';
     setErrors(e);

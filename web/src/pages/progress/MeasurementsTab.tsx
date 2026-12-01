@@ -8,7 +8,7 @@ import { TimeChart } from '../../components/body/TimeChart';
 import { IconPlus, IconProgress, IconTrash } from '../../components/icons';
 import { MEASUREMENT_FIELDS, measurementSeries, type MeasurementKey } from '../../lib/body';
 import { cn } from '../../lib/cn';
-import { formatDate, formatNumber, formatRelativeDay } from '../../lib/format';
+import { formatDate, formatNumber, formatRelativeDay, formatShortDate } from '../../lib/format';
 
 export function MeasurementsTab() {
   const measurements = useMeasurements();
@@ -68,7 +68,7 @@ function MeasurementsContent({ items }: { items: Measurement[] }) {
               onClick={() => setSelected(f.key)}
               data-testid={`measure-chip-${f.key}`}
               className={cn(
-                'min-h-[44px] shrink-0 rounded-full border px-4 text-sm font-medium',
+                'min-h-[48px] shrink-0 rounded-full border px-4 text-sm font-medium',
                 f.key === selected ? 'border-accent bg-accent/15 text-accent' : 'border-border text-muted',
               )}
             >
@@ -77,13 +77,16 @@ function MeasurementsContent({ items }: { items: Measurement[] }) {
           ))}
         </div>
         {last && (
-          <p className="mb-2 flex items-baseline gap-2">
-            <span className="text-4xl font-bold tabular-nums">{formatNumber(last.value, 1)}</span>
+          <p className="mb-2 flex flex-wrap items-baseline gap-x-2">
+            <span className="text-4xl font-bold tabular-nums" data-testid="measure-latest">
+              {formatNumber(last.value, 1)}
+            </span>
             <span className="text-muted">{field.unit}</span>
             {first && first !== last && (
-              <span className="ml-auto text-sm tabular-nums text-muted">
+              <span className="ml-auto whitespace-nowrap text-sm tabular-nums text-muted">
                 {last.value - first.value >= 0 ? '+' : '−'}
-                {formatNumber(Math.abs(last.value - first.value), 1)} {field.unit} depuis le {formatDate(first.date)}
+                {formatNumber(Math.abs(last.value - first.value), 1)}&nbsp;{field.unit} depuis le{' '}
+                {formatShortDate(first.date)}
               </span>
             )}
           </p>

@@ -1,22 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
-
-const PASSWORD = 'e2e-secret';
-
-/** Connexion via le formulaire ; passe l'écran /bienvenue (profil non configuré en phase 1). */
-async function login(page: Page): Promise<void> {
-  await page.goto('/connexion');
-  await page.getByTestId('login-password').fill(PASSWORD);
-  await page.getByTestId('login-submit').click();
-  const skip = page.getByTestId('onboarding-skip');
-  const nav = page.getByRole('navigation', { name: 'Navigation principale' });
-  await expect(skip.or(nav)).toBeVisible();
-  if (await skip.isVisible()) {
-    await expect(page).toHaveURL(/\/bienvenue$/);
-    await skip.click();
-  }
-  await expect(nav).toBeVisible();
-  await expect(page).toHaveURL(/\/$/);
-}
+import { expect, test } from '@playwright/test';
+import { login } from './helpers';
 
 test.describe('Authentification', () => {
   test('un visiteur non connecté est redirigé vers /connexion', async ({ page }) => {
