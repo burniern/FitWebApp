@@ -29,9 +29,20 @@ export interface PushTarget {
   keys: { p256dh: string; auth: string };
 }
 
-/** Envoi Web Push (adaptateur autour de web-push, simulé dans les tests). */
+/** Options d'envoi Web Push (durée de vie côté service push, urgence). */
+export interface PushSendOptions {
+  /** Durée de conservation par le service push si l'appareil est injoignable (secondes). */
+  ttl?: number;
+  urgency?: 'very-low' | 'low' | 'normal' | 'high';
+}
+
+/**
+ * Envoi Web Push (adaptateur autour de web-push, simulé dans les tests).
+ * En cas d'échec, l'erreur levée porte `statusCode` (réponse HTTP du service push) si disponible :
+ * 404/410 signifient que l'abonnement n'existe plus.
+ */
 export interface PushSender {
-  send(target: PushTarget, payload: string): Promise<void>;
+  send(target: PushTarget, payload: string, options?: PushSendOptions): Promise<void>;
 }
 
 export type FetchFn = typeof fetch;

@@ -19,6 +19,7 @@ import { mealRoutes } from './routes/meals';
 import { profileRoutes } from './routes/profile';
 import { programRoutes } from './routes/programs';
 import { pushRoutes } from './routes/push';
+import { reminderRoutes } from './routes/reminders';
 import { templateRoutes } from './routes/templates';
 import { workoutRoutes } from './routes/workouts';
 import type { AppDeps, ClaudeClient, ExerciseImagesStatus, FetchFn, PushSender } from './types';
@@ -77,6 +78,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(programRoutes);
   await app.register(workoutRoutes);
   await app.register(pushRoutes);
+  await app.register(reminderRoutes);
 
   await registerStatic(app);
   return app;

@@ -23,7 +23,19 @@ const envSchema = z.object({
     return n;
   }),
   DATA_DIR: optionalString.transform((v) => v ?? '/data'),
-  TZ: optionalString.transform((v) => v ?? 'Europe/Zurich'),
+  TZ: optionalString
+    .transform((v) => v ?? 'Europe/Zurich')
+    .refine(
+      (tz) => {
+        try {
+          new Intl.DateTimeFormat('fr-CH', { timeZone: tz });
+          return true;
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Fuseau horaire TZ invalide (exemple : Europe/Zurich).' },
+    ),
   VAPID_PUBLIC_KEY: optionalString,
   VAPID_PRIVATE_KEY: optionalString,
   VAPID_SUBJECT: optionalString.transform((v) => v ?? 'mailto:admin@example.invalid'),

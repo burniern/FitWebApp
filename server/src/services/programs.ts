@@ -1,5 +1,5 @@
 /** Programmes d'entraînement : dépôt, conversion, import des programmes tout faits. */
-import type { ExerciseLevel, Program, ProgramDay, TrainingGoal } from '../../../shared/types';
+import type { Dashboard, ExerciseLevel, Program, ProgramDay, TrainingGoal } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import { BUILTIN_PROGRAMS, type BuiltinProgram } from '../seed/programs';
 
@@ -26,6 +26,19 @@ export function parseDays(json: string): ProgramDay[] {
   } catch {
     return [];
   }
+}
+
+/** Prochain jour du programme actif (le plus récemment modifié), null s'il n'y en a pas. */
+export function nextProgramDay(db: Db): Dashboard['next_program_day'] {
+  const p = get<{ id: number; name: string; days: string; next_day_index: number }>(
+    db,
+    'SELECT id, name, days, next_day_index FROM programs WHERE active = 1 ORDER BY updated_at DESC LIMIT 1',
+  );
+  if (!p) return null;
+  const days = parseDays(p.days);
+  if (days.length === 0) return null;
+  const idx = ((p.next_day_index % days.length) + days.length) % days.length;
+  return { program_id: p.id, program_name: p.name, day_index: idx, day_name: days[idx]?.name ?? `Jour ${idx + 1}` };
 }
 
 export function rowToProgram(r: ProgramRow): Program {

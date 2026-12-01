@@ -81,6 +81,8 @@ export interface CompletedSummary {
   /** Réponse du serveur (records battus…), null tant que la finalisation n'est pas rejouée. */
   response: FinishWorkoutResponse | null;
   pending: boolean;
+  /** Échec définitif de la finalisation (erreur non rejouable : 400, 409…) — affiché avec « Réessayer ». */
+  error?: string | null;
 }
 
 export type SyncStatus = 'synced' | 'pending' | 'offline' | 'error';
@@ -130,6 +132,8 @@ export class WorkoutStore {
   private listeners = new Set<() => void>();
   private snapshot: WorkoutStoreSnapshot;
   private detach: (() => void) | null = null;
+  /** Requêtes `keepalive` (envoi pendant la fermeture de la page). */
+  private keepalive = false;
 
   constructor(opts: WorkoutStoreOptions = {}) {
     this.storage = opts.storage ?? defaultKV();
@@ -232,16 +236,38 @@ export class WorkoutStore {
     const onOffline = () => this.emit();
     const onVisible = () => {
       if (document.visibilityState === 'visible') void this.flush();
-      else if (this.debounceTimer) void this.flush(); // passage en arrière-plan : on pousse tout de suite
+      else this.flushOnHide(); // passage en arrière-plan : on écrit et on pousse tout de suite
     };
+    const onPageHide = () => this.flushOnHide();
     window.addEventListener('online', onOnline);
     window.addEventListener('offline', onOffline);
+    window.addEventListener('pagehide', onPageHide);
     document.addEventListener('visibilitychange', onVisible);
     this.detach = () => {
       window.removeEventListener('online', onOnline);
       window.removeEventListener('offline', onOffline);
+      window.removeEventListener('pagehide', onPageHide);
       document.removeEventListener('visibilitychange', onVisible);
     };
+  }
+
+  /**
+   * Page masquée ou fermée (`visibilitychange` hidden, `pagehide`) : iOS peut tuer l'app à tout moment.
+   * Réécrit immédiatement l'état complet (séance, file, récapitulatif) et pousse la synchro sans attendre le débounce.
+   */
+  flushOnHide(): void {
+    const hadDebounce = this.debounceTimer !== null;
+    this.cancelDebounce();
+    this.enqueueUpsert();
+    void this.persistActive();
+    void this.persistQueue();
+    void this.persistSummary();
+    if (hadDebounce || this.queue.length) {
+      this.keepalive = true;
+      void this.processQueue().finally(() => {
+        this.keepalive = false;
+      });
+    }
   }
 
   /** Compare la séance locale avec `GET /api/workouts/active` (la plus récente gagne, l'état local non synchronisé est prioritaire). */
@@ -411,6 +437,11 @@ export class WorkoutStore {
           return;
         }
         this.lastError = errorMessage(e);
+        // Finalisation refusée définitivement : on la garde visible (récapitulatif) au lieu de la perdre.
+        if (item.kind === 'finish' && this.summary && this.summary.workout.id === item.id) {
+          this.summary = { ...this.summary, pending: false, error: this.lastError };
+          void this.persistSummary();
+        }
       }
       // Retire l'élément traité (s'il n'a pas été remplacé entre-temps).
       if (this.queue[0] === item) this.queue.shift();
@@ -422,7 +453,7 @@ export class WorkoutStore {
 
   private async run(item: QueueItem): Promise<void> {
     if (item.kind === 'upsert') {
-      await api<Workout>('PUT', `/api/workouts/${item.id}`, item.workout);
+      await api<Workout>('PUT', `/api/workouts/${item.id}`, item.workout, this.keepalive ? { keepalive: true } : undefined);
       if (this.active && this.active.workout.id === item.id && this.active.workout.updated_at === item.version) {
         this.active = { ...this.active, synced_at: item.version };
         void this.persistActive();
@@ -433,7 +464,7 @@ export class WorkoutStore {
       await api<Workout>('PUT', `/api/workouts/${item.id}`, item.workout);
       const response = await api<FinishWorkoutResponse>('POST', `/api/workouts/${item.id}/finish`);
       if (this.summary && this.summary.workout.id === item.id) {
-        this.summary = { ...this.summary, response, pending: false };
+        this.summary = { ...this.summary, response, pending: false, error: null };
         void this.persistSummary();
       }
       return;
@@ -461,6 +492,18 @@ export class WorkoutStore {
     void this.persistSummary();
     void this.persistActive();
     this.enqueue({ kind: 'finish', id: workout.id, workout: toUpsert(workout) });
+    this.emit();
+    await this.processQueue();
+    return this.summary;
+  }
+
+  /** Relance la finalisation du récapitulatif après un échec définitif (bouton « Réessayer »). */
+  async retryFinish(): Promise<CompletedSummary | null> {
+    const s = this.summary;
+    if (!s || !s.error) return s;
+    this.summary = { ...s, pending: true, error: null };
+    void this.persistSummary();
+    this.enqueue({ kind: 'finish', id: s.workout.id, workout: toUpsert(s.workout) });
     this.emit();
     await this.processQueue();
     return this.summary;
