@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Food, Macros } from '@shared/types';
 import {
-  defaultMealForHour,
+  mealForTime,
   foodPer100,
   isMeal,
   itemsTotals,
@@ -53,10 +53,11 @@ describe('libellés de repas', () => {
     expect(isMeal('lunch')).toBe(true);
     expect(isMeal('brunch')).toBe(false);
     expect(isMeal(null)).toBe(false);
-    expect(defaultMealForHour(7)).toBe('breakfast');
-    expect(defaultMealForHour(12)).toBe('lunch');
-    expect(defaultMealForHour(16)).toBe('snack');
-    expect(defaultMealForHour(19)).toBe('dinner');
+    const at = (h: number) => new Date(2026, 11, 1, h, 0);
+    expect(mealForTime(at(7))).toBe('breakfast');
+    expect(mealForTime(at(12))).toBe('lunch');
+    expect(mealForTime(at(16))).toBe('snack');
+    expect(mealForTime(at(19))).toBe('dinner');
   });
 });
 

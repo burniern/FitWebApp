@@ -25,12 +25,13 @@ export function toMealLabel(meal: Meal): string {
   return meal === 'snack' ? 'aux collations' : `au ${mealLabel(meal).toLowerCase()}`;
 }
 
-/** Repas proposé par défaut selon l'heure locale. */
-export function defaultMealForHour(hour: number): Meal {
-  if (hour < 10) return 'breakfast';
-  if (hour < 15) return 'lunch';
-  if (hour >= 18 && hour < 22) return 'dinner';
-  return 'snack';
+/** Repas proposé selon l'heure locale : < 10 h 30 petit-déjeuner, < 14 h 30 déjeuner, < 17 h 30 collation, sinon dîner. */
+export function mealForTime(now: Date = new Date()): Meal {
+  const minutes = now.getHours() * 60 + now.getMinutes();
+  if (minutes < 10 * 60 + 30) return 'breakfast';
+  if (minutes < 14 * 60 + 30) return 'lunch';
+  if (minutes < 17 * 60 + 30) return 'snack';
+  return 'dinner';
 }
 
 export const SOURCE_LABELS: Record<FoodSource, string> = {

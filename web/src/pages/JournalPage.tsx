@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { DiaryDay, DiaryEntry, Meal } from '@shared/types';
 import { MEALS } from '@shared/types';
-import { useAddWater, useDeleteWater, useDiaryDay } from '../api/diary';
+import { isPendingWater, useAddWater, useDeleteWater, useDiaryDay } from '../api/diary';
 import { errorMessage } from '../api/client';
 import { Card, ErrorState, MacroBar, PageSpinner, useToast } from '../components';
 import { IconChevronRight, IconPlus, IconTrash } from '../components/icons';
@@ -233,7 +233,6 @@ function WaterSection({ day }: { day: DiaryDay }) {
           <button
             key={ml}
             type="button"
-            disabled={add.isPending}
             onClick={() => add.mutate({ date: day.date, ml }, { onError })}
             className="min-h-[48px] flex-1 rounded-xl border border-water/40 bg-water/10 font-semibold text-water active:bg-water/20 disabled:opacity-60"
           >
@@ -249,9 +248,10 @@ function WaterSection({ day }: { day: DiaryDay }) {
               <span className="text-sm text-muted">{formatTime(w.created_at)}</span>
               <button
                 type="button"
-                onClick={() => del.mutate(w.id, { onError })}
+                disabled={isPendingWater(w)}
+                onClick={() => del.mutate({ id: w.id, date: day.date, ml: w.ml }, { onError })}
                 aria-label={`Supprimer ${formatMl(w.ml)} d’eau`}
-                className="flex h-12 w-12 items-center justify-center rounded-full text-muted active:bg-surface2"
+                className="flex h-12 w-12 items-center justify-center rounded-full text-muted active:bg-surface2 disabled:opacity-40"
               >
                 <IconTrash size={20} />
               </button>

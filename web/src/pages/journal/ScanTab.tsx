@@ -109,10 +109,13 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
       )}
 
       {state.kind === 'error' && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-danger/40 bg-surface p-4" role="alert">
+        <div className="flex flex-col gap-3 rounded-2xl border border-danger/40 bg-surface p-4" role="alert" data-testid="scan-error">
           <p className="text-sm">{state.message}</p>
           <Button variant="secondary" block onClick={() => void lookup(state.code)}>
             Réessayer
+          </Button>
+          <Button variant="secondary" block onClick={() => onCreate(state.code)} data-testid="scan-error-create">
+            Saisir l’aliment manuellement
           </Button>
           <Button variant="ghost" block onClick={rescan}>
             Scanner un autre code

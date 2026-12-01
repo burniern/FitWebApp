@@ -67,6 +67,8 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     db: app.deps.db,
     fetch: app.deps.fetch,
     userAgent: app.deps.config.offUserAgent,
+    baseUrl: app.deps.config.offBaseUrl,
+    searchUrl: app.deps.config.offSearchUrl,
     now: app.deps.now,
   });
 

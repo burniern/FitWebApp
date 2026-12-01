@@ -18,6 +18,8 @@ describe('loadConfig', () => {
       cookieSecure: 'auto',
       vapidSubject: 'mailto:admin@example.invalid',
       offUserAgent: 'FitWebApp/1.0 (self-hosted)',
+      offBaseUrl: 'https://world.openfoodfacts.org',
+      offSearchUrl: 'https://search.openfoodfacts.org/search',
       anthropicApiKey: undefined,
       webDistDir: null,
     });

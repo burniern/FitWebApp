@@ -1,27 +1,19 @@
 import { useState } from 'react';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import type { Food, FoodSearchResponse } from '@shared/types';
-import { api, errorMessage } from '../../api/client';
+import type { Food } from '@shared/types';
+import { errorMessage } from '../../api/client';
+import { SEARCH_MIN_CHARS, useFoodSearch } from '../../api/foods';
 import { Input, Spinner } from '../../components';
 import { IconPlus } from '../../components/icons';
 import { formatNumber } from '../../lib/format';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
 
-const MIN_CHARS = 2;
-
 /** Recherche d'aliments pour composer une recette (debounce 400 ms). */
 export function IngredientSearch({ onPick }: { onPick: (food: Food) => void }) {
   const [q, setQ] = useState('');
   const debounced = useDebouncedValue(q.trim(), 400);
-  const enabled = debounced.length >= MIN_CHARS;
-  const search = useQuery<FoodSearchResponse>({
-    queryKey: ['recipe-ingredient-search', debounced],
-    queryFn: ({ signal }) =>
-      api<FoodSearchResponse>('GET', `/api/foods/search?q=${encodeURIComponent(debounced)}&limit=20`, undefined, { signal }),
-    enabled,
-    placeholderData: keepPreviousData,
-    staleTime: 60_000,
-  });
+  const enabled = debounced.length >= SEARCH_MIN_CHARS;
+  // Même requête (et même cache) que la recherche de la page d'ajout au journal.
+  const search = useFoodSearch(enabled ? debounced : '');
 
   return (
     <div className="flex flex-col gap-2">

@@ -25,6 +25,8 @@ export function makeConfig(overrides: Partial<Config> = {}): Config {
     vapidSubject: 'mailto:test@example.invalid',
     exerciseImagesUrl: 'http://example.invalid/',
     offUserAgent: 'FitWebApp/test',
+    offBaseUrl: 'https://world.openfoodfacts.org',
+    offSearchUrl: 'https://search.openfoodfacts.org/search',
     cookieSecure: 'auto',
     webDistDir: null,
     version: '9.9.9-test',

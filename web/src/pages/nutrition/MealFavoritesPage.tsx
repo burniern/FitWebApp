@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { MEALS, type MealFavorite } from '@shared/types';
 import { scaleMacros, sumMacros } from '@shared/nutrition';
 import { errorMessage } from '../../api/client';
-import { useDeleteMealFavorite, useMealFavorites, useUpdateMealFavorite } from '../../api/recipes';
+import { useDeleteMealFavorite, useMealFavorites, useUpdateMealFavorite } from '../../api/diary';
 import {
   BottomSheet,
   Button,

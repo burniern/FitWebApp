@@ -116,6 +116,52 @@ describe('GET /api/foods/search (local)', () => {
     expect(none.json<FoodSearchResponse>().items).toEqual([]);
   });
 
+  it('à pertinence égale, la base suisse passe avant le cache Open Food Facts', async () => {
+    const req = await setup(offline().fetch);
+    const now = '2026-12-01T00:00:00Z';
+    for (const [code, kcal] of [['76100001', 225], ['76100002', 81]] as const) {
+      run(
+        ctx.db,
+        `INSERT INTO foods (source, source_id, barcode, name, kcal, protein_g, carbs_g, fat_g, micros, created_at, updated_at)
+         VALUES ('off', ?, ?, 'Pomme', ?, 0, 10, 0, '{}', ?, ?)`,
+        code,
+        code,
+        kcal,
+        now,
+        now,
+      );
+    }
+    const items = (await req('GET', '/api/foods/search?q=pomme')).json<FoodSearchResponse>().items;
+    const firstOff = items.findIndex((f) => f.source === 'off');
+    const crue = items.findIndex((f) => f.name === 'Pomme, crue');
+    expect(crue).toBeGreaterThanOrEqual(0);
+    expect(crue).toBeLessThan(firstOff);
+  });
+
+  it('syntaxe FTS5 neutralisée : guillemets, opérateurs, colonnes, parenthèses', async () => {
+    const req = await setup(offline().fetch);
+    for (const q of ['"', '*', '-', 'OR', '(', ')', 'NOT', 'AND pomme', 'pomme -crue', 'name:pomme', '^pomme', 'pomme"', "l'pomme", 'pomme NEAR(crue)', '{name}']) {
+      const res = await req('GET', `/api/foods/search?q=${encodeURIComponent(q)}`);
+      expect(res.statusCode, q).toBe(200);
+    }
+    // « pomme -crue » : le tiret n'est pas un opérateur d'exclusion, « crue » reste un terme requis.
+    const items = (await req('GET', `/api/foods/search?q=${encodeURIComponent('pomme -crue')}`)).json<FoodSearchResponse>().items;
+    expect(items.length).toBeGreaterThan(0);
+    expect(items.every((f) => /crue?/i.test(f.name) || /crue?/i.test(f.category ?? ''))).toBe(true);
+  });
+
+  it('utilise les URL Open Food Facts configurées (OFF_BASE_URL / OFF_SEARCH_URL)', async () => {
+    const { fetch, calls } = offline();
+    ctx = await makeApp({ offBaseUrl: 'http://off.invalid', offSearchUrl: 'http://search.invalid/s' }, { fetch });
+    const req = request(ctx.app, await login(ctx.app));
+    await req('GET', '/api/foods/search?q=pomme');
+    await req('GET', '/api/foods/barcode/7610000000001');
+    expect(calls.map((c) => c.url.split('?')[0])).toEqual([
+      'http://search.invalid/s',
+      'http://off.invalid/api/v2/product/7610000000001.json',
+    ]);
+  });
+
   it('OFF injoignable → offline: true mais résultats locaux renvoyés', async () => {
     const { fetch, calls } = offline();
     const req = await setup(fetch);
@@ -326,6 +372,20 @@ describe('mapOffProduct', () => {
     expect(d.salt_g).toBe(1);
     expect(d.micros).toEqual({ sodium_mg: 400, vit_b12_ug: 1.2, iodine_ug: 150 });
     expect(d.hasEnergy).toBe(true);
+  });
+
+  it('données aberrantes : kcal impossibles ignorées (repli sur les kJ), valeurs négatives et > 100 g bornées', () => {
+    const kjInKcal = mapOffProduct({ product_name: 'X', nutriments: { 'energy-kcal_100g': 2250, 'energy-kj_100g': 2250 } }, '12345678');
+    expect(kjInKcal.kcal).toBeCloseTo(537.76, 1);
+    const absurd = mapOffProduct({ product_name: 'X', nutriments: { 'energy-kcal_100g': 99999 } }, '12345678');
+    expect(absurd.hasEnergy).toBe(false);
+    const neg = mapOffProduct(
+      { product_name: '', nutriments: { 'energy-kcal_100g': '120,5', proteins_100g: -3, fat_100g: 250, sugars_100g: 'n/a' } },
+      '12345678',
+    );
+    expect(neg).toMatchObject({ name: 'Produit 12345678', kcal: 120.5, protein_g: 0, fat_g: 100, sugars_g: null });
+    const empty = mapOffProduct({}, '12345678');
+    expect(empty).toMatchObject({ kcal: 0, hasEnergy: false, micros: {}, brand: null, serving_g: null });
   });
 });
 

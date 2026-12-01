@@ -1,6 +1,6 @@
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 3100;
+const PORT = Number(process.env.E2E_PORT ?? 3100);
 const BASE_URL = `http://127.0.0.1:${PORT}`;
 
 /**
@@ -38,6 +38,7 @@ export default defineConfig({
   ],
   webServer: {
     command: 'node scripts/start-server.mjs',
+    env: { E2E_PORT: String(PORT) },
     url: `${BASE_URL}/api/health`,
     reuseExistingServer: false,
     timeout: 60_000,

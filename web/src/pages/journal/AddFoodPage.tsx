@@ -7,7 +7,7 @@ import { IconClose, IconJournal } from '../../components/icons';
 import { IconBarcode, IconCamera, IconSearch, IconStar } from '../../components/food';
 import { cn } from '../../lib/cn';
 import { formatRelativeDay, todayISO } from '../../lib/format';
-import { defaultMealForHour, isMeal, mealLabel, toMealLabel } from '../../lib/nutrition';
+import { isMeal, mealForTime, mealLabel, toMealLabel } from '../../lib/nutrition';
 import { FavoritesTab } from './FavoritesTab';
 import { ManualTab, type ManualPrefill } from './ManualTab';
 import { PhotoTab } from './PhotoTab';
@@ -45,7 +45,7 @@ export function AddFoodPage() {
   const rawDate = params.get('date');
   const date = rawDate && /^\d{4}-\d{2}-\d{2}$/.test(rawDate) ? rawDate : todayISO();
   const rawMeal = params.get('repas');
-  const meal: Meal = isMeal(rawMeal) ? rawMeal : defaultMealForHour(new Date().getHours());
+  const meal: Meal = isMeal(rawMeal) ? rawMeal : mealForTime();
   const aiEnabled = health.data?.aiEnabled !== false;
 
   const [tab, setTab] = useState<AddTab>('search');

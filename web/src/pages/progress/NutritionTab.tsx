@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DiarySummaryDay } from '@shared/types';
-import { useDiarySummary } from '../../api/dashboard';
+import { useDiarySummary } from '../../api/diary';
 import { useProfile } from '../../api/hooks';
 import { Card, EmptyState, ErrorState, SegmentedControl, Spinner } from '../../components';
 import { IconJournal } from '../../components/icons';
 import { addDaysISO, formatDateWithYear, formatNumber, formatShortDate, todayISO } from '../../lib/format';
-import { fillDays, isOnTarget, nutritionStats } from '../nutrition/summaryStats';
+import { fillDays, isOnTarget, kcalTicks, nutritionStats } from '../nutrition/summaryStats';
 
 type Range = '7' | '30';
 const RANGES: ReadonlyArray<{ value: Range; label: string }> = [
@@ -75,6 +75,7 @@ function NutritionContent({
   }
 
   const maxY = Math.max(target ?? 0, ...data.map((d) => d.kcal));
+  const yTicks = kcalTicks(maxY);
 
   return (
     <>
@@ -93,7 +94,9 @@ function NutritionContent({
                 minTickGap={16}
               />
               <YAxis
-                domain={[0, Math.ceil((maxY * 1.1) / 100) * 100 || 100]}
+                domain={[0, yTicks[yTicks.length - 1]!]}
+                ticks={yTicks}
+                interval={0}
                 allowDecimals={false}
                 tickFormatter={(v: number) => formatNumber(v, 0)}
                 stroke={COLORS.muted}
@@ -178,3 +181,4 @@ function Stat({ label, value, testId, color, wide }: { label: string; value: str
     </div>
   );
 }
+

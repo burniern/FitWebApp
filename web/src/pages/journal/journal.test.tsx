@@ -306,6 +306,45 @@ describe('Ajout d’aliments', () => {
     expect(posted).toEqual({ date: DATE, meal: 'snack', quantity_g: 25, food_id: 77, origin: 'barcode' });
   });
 
+  it('code-barres : Open Food Facts injoignable → message et saisie manuelle proposée', async () => {
+    mockApi({
+      ...base(),
+      'GET /api/foods/barcode/7610000000001': () => ({
+        status: 503,
+        body: { error: { code: 'UPSTREAM_UNAVAILABLE', message: 'Open Food Facts est injoignable.' } },
+      }),
+    });
+    const user = userEvent.setup();
+    renderAt(`/journal/ajouter?date=${DATE}&repas=snack`);
+    await user.click(await screen.findByTestId('add-tab-scan'));
+    await user.type(screen.getByTestId('barcode-manual-input'), '7610000000001');
+    await user.click(screen.getByTestId('barcode-manual-submit'));
+    expect(await screen.findByTestId('scan-error')).toHaveTextContent('Open Food Facts est injoignable pour le moment.');
+    await user.click(screen.getByTestId('scan-error-create'));
+    expect(screen.getByTestId('add-tab-manual')).toHaveAttribute('aria-selected', 'true');
+    expect(screen.getByText('7610000000001')).toBeInTheDocument();
+    expect(screen.getByTestId('manual-save-food')).toBeChecked();
+  });
+
+  it('photo : pas d’attribut capture (choix appareil photo / photothèque sur iOS), erreur précise du serveur', async () => {
+    mockApi({
+      ...base(),
+      'POST /api/ai/analyze-photo': () => ({
+        status: 503,
+        body: { error: { code: 'AI_ERROR', message: 'Clé API Anthropic refusée : vérifiez ANTHROPIC_API_KEY.' } },
+      }),
+    });
+    const user = userEvent.setup();
+    renderAt(`/journal/ajouter?date=${DATE}&repas=lunch`);
+    await user.click(await screen.findByTestId('add-tab-photo'));
+    const input = screen.getByTestId('photo-input');
+    expect(input).not.toHaveAttribute('capture');
+    expect(input).toHaveAttribute('accept', 'image/*');
+    expect(screen.getByTestId('photo-pick')).toHaveTextContent('Prendre ou choisir une photo');
+    await user.upload(input, new File(['x'], 'repas.jpg', { type: 'image/jpeg' }));
+    expect(await screen.findByTestId('photo-error')).toHaveTextContent('Clé API Anthropic refusée');
+  });
+
   const ANALYSIS: PhotoAnalysis = {
     description: 'Assiette de pâtes à la sauce tomate',
     notes: 'Quantité de sauce incertaine.',

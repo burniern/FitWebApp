@@ -198,7 +198,7 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="min-h-[44px] self-start text-sm font-semibold text-accent"
+          className="min-h-[48px] self-start text-sm font-semibold text-accent"
         >
           {showMore ? 'Masquer les détails' : 'Fibres, sucres, AG saturés, sel…'}
         </button>
