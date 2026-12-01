@@ -172,7 +172,7 @@ function ActiveSessionView({
           }}
           aria-label="Nom de la séance"
           data-testid="session-name"
-          className="mt-1 h-12 w-full rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
+          className="mt-1 h-12 w-full text-ellipsis rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
         />
       </header>
 

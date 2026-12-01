@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { FinishWorkoutResponse, Workout, WorkoutTemplate, WorkoutTemplateInput } from '@shared/types';
+import { useQuery } from '@tanstack/react-query';
+import type { FinishWorkoutResponse, Workout } from '@shared/types';
 import { api, errorMessage } from '../../../api/client';
+import { trainingKeys, useSaveTemplate } from '../../../api/training';
 import { BottomSheet, Button, ErrorState, Input, PageSpinner, useToast } from '../../../components';
 import { ExerciseThumb, useExercise } from '../../../components/training';
 import { formatDuration, formatNumber } from '../../../lib/format';
@@ -34,7 +35,7 @@ export function SummaryPage() {
   const { summary, loaded } = useWorkoutStore();
   const local = summary && summary.workout.id === id ? summary : null;
   const remote = useQuery<Workout>({
-    queryKey: ['workouts', 'detail', id],
+    queryKey: trainingKeys.workout(id),
     queryFn: () => api<Workout>('GET', `/api/workouts/${id}`),
     enabled: loaded && !local,
   });
@@ -159,19 +160,19 @@ function SummaryView({ data }: { data: CompletedSummary }) {
 function SaveTemplateSheet({ open, onClose, data }: { open: boolean; onClose: () => void; data: CompletedSummary }) {
   const [name, setName] = useState(data.workout.name);
   const toast = useToast();
-  const qc = useQueryClient();
-  const save = useMutation({
-    mutationFn: (input: WorkoutTemplateInput) => api<WorkoutTemplate>('POST', '/api/templates', input),
-    onSuccess: () => {
-      void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] === 'templates' });
-      toast.show('Modèle enregistré.', { variant: 'success' });
-      onClose();
-    },
-  });
+  const save = useSaveTemplate();
   const submit = () => {
     const exercises = templateFromWorkout(data.workout.sets, data.plan);
     if (!name.trim() || exercises.length === 0) return;
-    save.mutate({ name: name.trim().slice(0, 100), notes: data.workout.notes, exercises });
+    save.mutate(
+      { input: { name: name.trim().slice(0, 100), notes: data.workout.notes, exercises } },
+      {
+        onSuccess: () => {
+          toast.show('Modèle enregistré.', { variant: 'success' });
+          onClose();
+        },
+      },
+    );
   };
   return (
     <BottomSheet

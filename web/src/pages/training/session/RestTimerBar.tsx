@@ -29,7 +29,7 @@ export function RestTimerBar() {
             −15 s
           </button>
           <div className="min-w-0 flex-1 text-center">
-            <span className="block text-xs uppercase tracking-wide text-muted">
+            <span className="block truncate text-xs uppercase tracking-wide text-muted">
               Repos{state.exerciseName ? ` · ${state.exerciseName}` : ''}
             </span>
             <span className="block text-4xl font-bold leading-none tabular-nums text-accent" data-testid="rest-timer-remaining">

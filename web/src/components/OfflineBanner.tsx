@@ -1,10 +1,15 @@
+import { useLocation } from 'react-router-dom';
 import { useOnlineStatus } from '../lib/useOnlineStatus';
 import { IconCloudOff } from './icons';
 
-/** Bandeau global affiché quand l'appareil est hors ligne. */
+/**
+ * Bandeau global affiché quand l'appareil est hors ligne. Masqué sur l'écran plein écran de la séance en cours,
+ * dont l'en-tête (durée, « Terminer ») affiche déjà l'état de synchronisation (« Hors ligne »).
+ */
 export function OfflineBanner() {
   const online = useOnlineStatus();
-  if (online) return null;
+  const { pathname } = useLocation();
+  if (online || pathname === '/entrainement/seance') return null;
   return (
     <div
       role="status"

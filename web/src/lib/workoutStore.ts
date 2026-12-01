@@ -293,6 +293,8 @@ export class WorkoutStore {
   /** Reprend localement une séance active trouvée sur le serveur (aucune séance locale). */
   adoptRemote(server: Workout): void {
     if (this.active) return;
+    // Séance terminée / abandonnée localement mais pas encore synchronisée : ne pas la ressusciter.
+    if (this.queue.some((q) => q.kind !== 'upsert' && q.id === server.id)) return;
     this.adopt(server, null);
   }
 

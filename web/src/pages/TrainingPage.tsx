@@ -62,6 +62,7 @@ function ActiveProgramCard({ program }: { program: Program }) {
             icon={<IconTraining size={22} />}
             loading={pendingKey !== null}
             data-testid="training-start-program-day"
+            aria-label={`Démarrer ${day.name}`}
             onClick={() =>
               start({
                 kind: 'program',
@@ -74,7 +75,7 @@ function ActiveProgramCard({ program }: { program: Program }) {
               })
             }
           >
-            Démarrer {day.name}
+            Démarrer cette séance
           </Button>
         </>
       ) : (

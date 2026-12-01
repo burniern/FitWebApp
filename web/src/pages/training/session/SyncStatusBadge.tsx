@@ -4,14 +4,14 @@ import type { SyncStatus } from '../../../lib/workoutStore';
 const LABELS: Record<SyncStatus, string> = {
   synced: 'Synchronisé',
   pending: 'En attente de synchro',
-  offline: 'Hors ligne',
+  offline: 'Hors ligne · enregistré sur l’appareil',
   error: 'Échec de synchro',
 };
 
 const DOTS: Record<SyncStatus, string> = {
   synced: 'bg-accent',
   pending: 'bg-carbs',
-  offline: 'bg-muted',
+  offline: 'bg-carbs',
   error: 'bg-danger',
 };
 

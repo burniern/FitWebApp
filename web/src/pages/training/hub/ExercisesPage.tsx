@@ -9,7 +9,7 @@ import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { Badge, LinkButton, LoadingBlock } from './ui';
 
 const SELECT =
-  'min-h-[48px] w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
+  'min-h-[48px] w-full min-w-0 text-ellipsis rounded-xl border border-border bg-surface2 pl-2 pr-1 text-base text-text focus:border-accent focus:outline-none';
 
 /** `/entrainement/exercices` : bibliothèque (recherche, filtres, « Charger plus »). */
 export function ExercisesPage() {

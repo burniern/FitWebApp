@@ -29,7 +29,7 @@ export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_
               {active.duration_s !== null ? ` · ${formatDuration(active.duration_s)}` : ''}
             </span>
           </p>
-          <Link to="/entrainement" className={`${LINK_BUTTON} bg-accent text-bg active:bg-accent/80`} data-testid="dash-workout">
+          <Link to="/entrainement/seance" className={`${LINK_BUTTON} bg-accent text-bg active:bg-accent/80`} data-testid="dash-workout">
             <IconTraining size={20} />
             Reprendre la séance
           </Link>

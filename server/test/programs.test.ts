@@ -142,6 +142,9 @@ describe('programmes', () => {
     expect(actives).toEqual([{ id: b.id }]);
     const after = (await ctx.api('GET', '/api/programs')).json<Program[]>();
     expect(after[0]!.id).toBe(b.id); // le programme actif en premier
+    // réactiver le programme déjà actif ne remet pas la rotation à zéro
+    run(ctx.db, 'UPDATE programs SET next_day_index = 1 WHERE id = ?', b.id);
+    expect((await ctx.api('POST', `/api/programs/${b.id}/activate`)).json<Program>().next_day_index).toBe(1);
     expect((await ctx.api('POST', `/api/programs/${b.id}/deactivate`)).json<Program>().active).toBe(false);
     expect((await ctx.api('POST', '/api/programs/9999/activate')).statusCode).toBe(404);
   });
@@ -188,7 +191,7 @@ const aiProgram = {
   description: 'Trois séances complètes à la maison.',
   rationale: 'Fréquence 3 pour un débutant.',
   days: [
-    aiDay('Jour A', ['Dumbbell_Squat', 'Dumbbell_Floor_Press', 'Inventé_Par_IA']),
+    aiDay('Jour A', ['Dumbbell_Squat', 'Dumbbell_Floor_Press', 'Inventé_Par_IA', BENCH]),
     aiDay('Jour B', ['Stiff-Legged_Dumbbell_Deadlift', 'One-Arm_Dumbbell_Row']),
     aiDay('Jour C', ['Split_Squat_with_Dumbbells', 'Pushups']),
   ],
@@ -218,7 +221,7 @@ describe('POST /api/ai/generate-program', () => {
     });
   });
 
-  it('renvoie un brouillon validé ; ids inconnus retirés ; prompt en français avec profil et liste autorisée', async () => {
+  it('renvoie un brouillon validé ; ids inconnus ou hors liste autorisée (matériel, niveau) retirés ; prompt en français avec profil et liste autorisée', async () => {
     const { client, calls } = fakeClaude(async () => message(JSON.stringify(aiProgram)));
     ctx = await makeTrainingApp({ anthropicApiKey: 'sk-test' }, { claude: client });
     await ctx.api('PUT', '/api/profile', {
@@ -244,8 +247,8 @@ describe('POST /api/ai/generate-program', () => {
       rationale: 'Fréquence 3 pour un débutant.',
       days: [
         { name: 'Jour A', exercises: [
+          // Dumbbell_Floor_Press (intermédiaire) et BENCH (barre) ne figuraient pas dans la liste autorisée.
           { exercise_id: 'Dumbbell_Squat', sets: 3, reps: '8-12', rest_s: 90 },
-          { exercise_id: 'Dumbbell_Floor_Press', sets: 3, reps: '8-12', rest_s: 90 },
         ] },
         { name: 'Jour B', exercises: [
           { exercise_id: 'Stiff-Legged_Dumbbell_Deadlift', sets: 3, reps: '8-12', rest_s: 90 },

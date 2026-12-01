@@ -1,9 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Exercise } from '@shared/types';
-import { api, errorMessage, isApiError } from '../../../api/client';
+import { errorMessage, isApiError } from '../../../api/client';
 import { useHealth } from '../../../api/hooks';
 import { BottomSheet, Button, Spinner } from '../../../components';
-import { exerciseKeys, ExerciseThumb, labelOf, useExercise, useExerciseMeta } from '../../../components/training';
+import { useTranslateExercise } from '../../../api/training';
+import { ExerciseThumb, labelOf, useExercise, useExerciseMeta } from '../../../components/training';
 import type { ExerciseInfo } from '../../../lib/workoutStore';
 
 interface ExerciseInfoSheetProps {
@@ -18,11 +17,7 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
   const q = useExercise(exerciseId);
   const meta = useExerciseMeta();
   const health = useHealth();
-  const qc = useQueryClient();
-  const translate = useMutation({
-    mutationFn: (id: string) => api<Exercise>('POST', `/api/exercises/${encodeURIComponent(id)}/translate`),
-    onSuccess: (ex) => qc.setQueryData(exerciseKeys.detail(ex.id), ex),
-  });
+  const translate = useTranslateExercise();
 
   const ex = q.data;
   const name = ex?.name ?? local?.name ?? 'Exercice';

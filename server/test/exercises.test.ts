@@ -48,6 +48,33 @@ describe('GET /api/exercises', () => {
     );
   });
 
+  it('classement : « squat » → les squats courants avant les variantes exotiques, puis les noms qui ne commencent pas par le terme', async () => {
+    ctx = await makeTrainingApp();
+    const items = (await ctx.api('GET', '/api/exercises?q=squat&limit=200')).json<ExerciseSummary[]>();
+    const ids = items.map((e) => e.id);
+    const pos = (id: string) => {
+      const i = ids.indexOf(id);
+      expect(i, id).toBeGreaterThanOrEqual(0);
+      return i;
+    };
+    expect(items[0]!.id).toBe('Barbell_Squat'); // « Squat à la barre »
+    expect(items.slice(0, 8).every((e) => /^squat\b/i.test(e.name))).toBe(true);
+    const common = ['Barbell_Squat', 'Dumbbell_Squat', 'Bodyweight_Squat'];
+    const exotic = ['Box_Squat_with_Chains', 'Zercher_Squats', 'Squat_with_Chains', 'Kneeling_Squat', 'Speed_Squats'];
+    for (const c of common) for (const x of exotic) expect(pos(c), `${c} avant ${x}`).toBeLessThan(pos(x));
+    for (const c of common) expect(pos(c)).toBeLessThan(10);
+    // Tous les noms commençant par « Squat » passent avant « Goblet squat » / « Hack squat ».
+    const lastSquatFirst = Math.max(...items.flatMap((e, i) => (/^squat\b/i.test(e.name) ? [i] : [])));
+    expect(lastSquatFirst).toBeLessThan(pos('Goblet_Squat'));
+    expect(lastSquatFirst).toBeLessThan(pos('Hack_Squat'));
+
+    // Un exercice personnalisé (ou déjà pratiqué) remonte en tête de son groupe.
+    const created = await ctx.api('POST', '/api/exercises', { name: 'Squat maison', equipment: null, primary_muscles: ['quadriceps'] });
+    expect(created.statusCode).toBe(201);
+    const after = (await ctx.api('GET', '/api/exercises?q=squat&limit=5')).json<ExerciseSummary[]>();
+    expect(after[0]!.name).toBe('Squat maison');
+  });
+
   it('recherche par nom anglais, par muscle en français, préfixes', async () => {
     ctx = await makeTrainingApp();
     const en = (await ctx.api('GET', '/api/exercises?q=bench%20press')).json<ExerciseSummary[]>();
