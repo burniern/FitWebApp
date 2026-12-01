@@ -7,6 +7,7 @@ import { ConfigError, loadConfig, type Config } from './config';
 import { openDb } from './db/index';
 import { migrate } from './db/migrate';
 import { ensureSecrets } from './secrets';
+import { scheduleBackups } from './services/backup';
 import type { PushSender } from './types';
 
 function readConfig(): Config {
@@ -40,6 +41,8 @@ async function main(): Promise<void> {
   const app = await buildApp({ config, db, claude, push, logger: { level: process.env.LOG_LEVEL ?? 'info' } });
   if (applied.length) app.log.info({ applied }, 'Migrations appliquées');
   if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
+
+  scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));
 
   let closing = false;
   const shutdown = async (signal: string) => {

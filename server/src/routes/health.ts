@@ -2,7 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { HealthResponse } from '../../../shared/types';
 
 export async function healthRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/health', async (): Promise<HealthResponse> => ({
+  app.get('/api/health', { logLevel: 'silent' }, async (): Promise<HealthResponse> => ({
     ok: true,
     version: app.deps.config.version,
     aiEnabled: Boolean(app.deps.config.anthropicApiKey),
