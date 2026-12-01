@@ -3,8 +3,9 @@
 #   gitleaks git . --redact          (tout l'historique)
 #   gitleaks dir . --redact          (fichiers actuels, y compris non commités)
 #
-# Toute nouvelle exception doit rester ÉTROITE (fichier de test ET valeur précise)
-# et être justifiée ici. Ne jamais ajouter de chemin global ni de règle désactivée.
+# Toute nouvelle exception doit rester ÉTROITE (valeur exacte, jamais un motif générique)
+# et être justifiée ici. Ne jamais ajouter d'exception par chemin ni désactiver de règle :
+# un vrai secret placé ensuite dans le même fichier passerait inaperçu.
 
 title = "FitWebApp"
 
@@ -13,12 +14,6 @@ useDefault = true
 
 [[allowlists]]
 description = "Valeurs Web Push PUBLIQUES utilisées dans les tests (clé VAPID publique d'exemple et clés p256dh/auth fictives d'abonnement) : aucune n'est un secret"
-condition = "AND"
-paths = [
-  '''(^|/)(e2e/tests|server/test|web/src/test)/''',
-  '''\.test\.tsx?$''',
-  '''\.spec\.ts$''',
-]
 regexTarget = "match"
 regexes = [
   '''BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U''',
