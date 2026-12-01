@@ -107,6 +107,7 @@ export interface WeightInput {
   weight_kg: number;
   note?: string | null;
 } // upsert par date
+/** GET /api/weights?from=&to= → WeightEntry[] (tableau nu, tri par date croissante). */
 
 export interface Measurement {
   id: number;
@@ -120,6 +121,7 @@ export interface Measurement {
   body_fat_pct: number | null;
 }
 export type MeasurementInput = Omit<Measurement, 'id'>; // upsert par date
+/** GET /api/measurements?from=&to= → Measurement[] (tableau nu, tri par date croissante). */
 
 // ───────────────────────── Nutriments ─────────────────────────
 
