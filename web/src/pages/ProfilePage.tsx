@@ -4,9 +4,11 @@ import { Link, useNavigate } from 'react-router-dom';
 import type { Profile } from '@shared/types';
 import { api, errorMessage } from '../api/client';
 import { queryKeys, useHealth, useProfile } from '../api/hooks';
+import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
-import { IconChevronRight, IconInfo, IconJournal, IconProfile } from '../components/icons';
+import { IconBell, IconChevronRight, IconInfo, IconJournal, IconProfile } from '../components/icons';
 import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
+import { PUSH_STATUS_LABELS } from '../lib/push';
 import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
 
 export function ProfilePage() {
@@ -15,6 +17,7 @@ export function ProfilePage() {
   const toast = useToast();
   const health = useHealth();
   const profile = useProfile();
+  const pushStatus = usePushStatus();
 
   const logout = useMutation({
     mutationFn: () => api<unknown>('POST', '/api/auth/logout'),
@@ -55,6 +58,15 @@ export function ProfilePage() {
               <RowLink to="/profil/objectifs" icon={<IconProfile size={22} />} label="Profil et objectifs" testId="profile-edit" />
             </li>
             <li>
+              <RowLink
+                to="/profil/notifications"
+                icon={<IconBell size={22} />}
+                label="Notifications et rappels"
+                detail={pushStatus.data ? PUSH_STATUS_LABELS[pushStatus.data] : undefined}
+                testId="profile-notifications"
+              />
+            </li>
+            <li>
               <RowLink to="/profil/recettes" icon={<IconJournal size={22} />} label="Mes recettes" testId="profile-recipes" />
             </li>
             <li>
@@ -83,11 +95,24 @@ export function ProfilePage() {
   );
 }
 
-function RowLink({ to, icon, label, testId }: { to: string; icon: ReactNode; label: string; testId: string }) {
+function RowLink({
+  to,
+  icon,
+  label,
+  detail,
+  testId,
+}: {
+  to: string;
+  icon: ReactNode;
+  label: string;
+  detail?: string;
+  testId: string;
+}) {
   return (
     <Link to={to} data-testid={testId} className="flex min-h-[56px] items-center gap-3 px-4 active:bg-surface2">
       <span className="text-accent">{icon}</span>
       <span className="flex-1 font-medium">{label}</span>
+      {detail && <span className="text-sm text-muted">{detail}</span>}
       <IconChevronRight size={20} className="text-muted" />
     </Link>
   );

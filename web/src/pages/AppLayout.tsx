@@ -1,7 +1,13 @@
+import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { BottomNav } from '../components';
+import { resyncSubscription } from '../lib/push';
 
 export function AppLayout() {
+  // Réenregistre l'abonnement push existant (base réinitialisée, changement de serveur…).
+  useEffect(() => {
+    void resyncSubscription();
+  }, []);
   return (
     <>
       {/* Masque le contenu qui défile sous la barre d'état iOS (status bar translucide). */}

@@ -221,9 +221,41 @@ L'application est alors accessible à l'adresse **`https://<nom-du-nas>.<tailnet
 1. Dans **Safari** (obligatoire, les autres navigateurs ne permettent pas l'installation avec notifications), ouvrez l'adresse `https://…ts.net`.
 2. Touchez **Partager** (carré avec une flèche) → **Sur l'écran d'accueil** → **Ajouter**.
 3. Lancez **FitWebApp depuis l'icône de l'écran d'accueil** et connectez-vous avec `APP_PASSWORD`. La session dure 180 jours.
-4. **Notifications** (iOS 16.4 ou plus récent) : elles ne s'activent **que dans l'app installée**, pas dans un onglet Safari. Allez dans *Profil* → *Notifications* → *Activer*, puis acceptez la demande d'iOS.
+4. **Notifications** : voir ci-dessous.
 
-*(Section à compléter en phase 5 : rappels, fin de repos, dépannage des notifications.)*
+### 4.1 Notifications (Web Push)
+
+**Prérequis**
+
+- **iOS 16.4 ou plus récent**, et l'application **installée sur l'écran d'accueil** : dans un onglet Safari, iOS ne propose pas les notifications des sites web. La page *Profil › Notifications* l'explique si vous l'ouvrez depuis Safari.
+- **HTTPS** (fourni par Tailscale, § 3) : sans HTTPS, ni le service worker ni Web Push ne fonctionnent.
+- Les clés VAPID sont générées automatiquement au premier démarrage du serveur et conservées en base : rien à configurer.
+
+**Activation**
+
+1. Ouvrez FitWebApp **depuis l'icône de l'écran d'accueil**.
+2. *Profil* → **Notifications et rappels** → **Activer les notifications**, puis touchez **Autoriser** dans la demande d'iOS.
+3. Touchez **Envoyer une notification de test** : elle doit apparaître en quelques secondes, même application fermée.
+4. Le lien *Notifications et rappels* de la page Profil affiche l'état courant (Activées, Désactivées, Refusées…).
+
+L'activation est propre à chaque appareil. Au démarrage, l'app renvoie automatiquement son abonnement au serveur : après une restauration de la base ou un changement de serveur, il suffit de rouvrir l'app (si la clé VAPID a changé, touchez à nouveau *Activer*).
+
+**Réglages iOS** : *Réglages › Notifications › FitWebApp* permet de choisir le style (bannières, écran verrouillé, centre de notifications) et les sons. Si vous avez refusé la demande, c'est là qu'il faut **autoriser les notifications**, puis revenir dans l'app. Le mode *Concentration* peut les masquer.
+
+**Fin du repos** : pendant une séance, le minuteur de repos programme une notification côté serveur. Elle arrive à la fin du repos **même écran verrouillé ou app en arrière-plan**, et elle est annulée si vous passez à la série suivante avant. L'iPhone ne vibre pas depuis une web app : le signal est la notification (avec son selon vos réglages iOS) et un bip quand l'app est au premier plan.
+
+**Rappels** : *Profil › Notifications et rappels › Rappels*.
+
+- Rappels groupés par type : Repas, Eau, Séances, Personnalisés. L'interrupteur active ou désactive un rappel immédiatement.
+- Touchez un rappel pour modifier son libellé, son heure, ses jours (pastilles L M M J V S D) et son type, ou pour le supprimer. **Ajouter un rappel** en crée un nouveau.
+- L'heure est celle du fuseau du serveur (`TZ` dans `.env`, `Europe/Zurich` par défaut).
+- Les rappels ne sont reçus que si les notifications sont activées sur l'iPhone (un bandeau le signale sinon).
+
+**Limites**
+
+- Les notifications passent par les **serveurs push d'Apple** : le NAS doit pouvoir joindre **`*.push.apple.com`** en HTTPS sortant (port 443). Un pare-feu sortant ou un DNS filtrant qui bloque ce domaine empêche toute notification, alors que l'app elle-même fonctionne.
+- Si le NAS est éteint ou redémarre à l'heure prévue, la notification n'est pas envoyée (fin de repos ignorée au-delà de 2 minutes de retard, rappel au-delà de 30 minutes).
+- iOS peut retarder ou regrouper les notifications en mode économie d'énergie ou *Concentration*.
 
 ---
 
@@ -277,6 +309,9 @@ Configuration dans **Hyper Backup** :
 | Le journal indique que `APP_PASSWORD` est manquant | Le renseigner dans `.env`, puis Projet → Action → Construire |
 | `https://….ts.net` ne répond pas | Tailscale est-il actif sur l'iPhone ? `sudo tailscale serve status` sur le NAS ? Le conteneur est-il *healthy* ? |
 | Pas de bouton « Activer les notifications » | Ouvrir l'app depuis l'icône de l'écran d'accueil (pas Safari) et vérifier iOS 16.4 ou plus récent |
+| Notifications refusées | *Réglages › Notifications › FitWebApp* → Autoriser, puis rouvrir l'app |
+| Le test indique « Notifications non configurées » | Le serveur n'a pas de clé VAPID : consulter le journal du conteneur |
+| Le test réussit côté app mais rien n'arrive | Le NAS doit joindre `*.push.apple.com` (HTTPS sortant) ; vérifier le mode *Concentration* ; désactiver puis réactiver les notifications |
 | Fonctions IA absentes | `ANTHROPIC_API_KEY` vide ou invalide dans `.env` |
 
 Journaux : Container Manager → Conteneur → `fitwebapp` → **Journal**, ou `sudo docker logs -f fitwebapp`.

@@ -15,6 +15,7 @@ import { RecipeEditorPage } from './pages/nutrition/RecipeEditorPage';
 import { RecipesPage } from './pages/nutrition/RecipesPage';
 import { AboutPage } from './pages/AboutPage';
 import { ProfileGoalsPage } from './pages/ProfileGoalsPage';
+import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RequireAuth } from './pages/RequireAuth';
 import { TodayPage } from './pages/TodayPage';
@@ -94,6 +95,7 @@ export function AppRoutes() {
           />
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/profil/objectifs" element={<ProfileGoalsPage />} />
+          <Route path="/profil/notifications" element={<NotificationsPage />} />
           <Route path="/profil/a-propos" element={<AboutPage />} />
           <Route path="/profil/recettes" element={<RecipesPage />} />
           <Route path="/profil/recettes/nouvelle" element={<RecipeEditorPage />} />
