@@ -44,7 +44,8 @@ function safeLocal(): Storage | null {
 /** Efface toutes les données locales liées à un utilisateur. */
 export async function clearLocalUserData(qc: QueryClient | null): Promise<void> {
   qc?.cancelQueries().catch(() => undefined);
-  qc?.clear();
+  // Toutes les requêtes en cache (pas `clear()`, qui supprimerait aussi la mutation en cours et ses rappels).
+  qc?.removeQueries();
   try {
     restTimer.skip();
   } catch {

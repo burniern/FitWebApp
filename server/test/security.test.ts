@@ -1,28 +1,12 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_SECURITY_POLICY } from '../src/plugins/security';
 import { createUserWithSession, makeApp } from './helpers';
+import { registeredRoutes } from './routes.helpers';
 
 const PUBLIC = new Set(['GET /api/health', 'HEAD /api/health', 'POST /api/auth/login']);
-
-/** Liste « MÉTHODE /chemin » à partir de l'arbre de `printRoutes({ commonPrefix: false })`. */
-function registeredRoutes(app: FastifyInstance): Array<{ method: string; path: string }> {
-  const out: Array<{ method: string; path: string }> = [];
-  const stack: string[] = [];
-  for (const line of app.printRoutes({ commonPrefix: false }).split('\n')) {
-    const m = /^([│├└─\s]*)(\S+) \(([^)]+)\)/.exec(line);
-    if (!m) continue;
-    const depth = Math.round(m[1]!.length / 4) - 1;
-    stack.length = depth;
-    const path = stack.join('') + m[2]!;
-    stack.push(m[2]!);
-    for (const method of m[3]!.split(',').map((s) => s.trim())) out.push({ method, path });
-  }
-  return out;
-}
 
 function concrete(path: string): string {
   return path

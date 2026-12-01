@@ -5,6 +5,210 @@ import { describe, expect, it } from 'vitest';
 import { all, openDb, transaction, run, get } from '../src/db/index';
 import { loadMigrations, migrate } from '../src/db/migrate';
 
+const NOW = '2026-11-20T10:00:00.000Z';
+
+/** Base à l'ancien schéma mono-utilisateur (001–005) remplie avec des données de chaque type. */
+function legacyDb() {
+  const db = openDb(':memory:');
+  migrate(db, loadMigrations().filter((m) => m.version <= 5));
+  const ins = (sql: string, ...p: Array<string | number | null>) => run(db, sql, ...p);
+  ins("INSERT INTO meta (key, value) VALUES ('reminders_defaults_seeded', '1')");
+  ins("INSERT INTO auth_sessions (id, created_at, expires_at, last_seen_at) VALUES ('h', ?, '2027-06-01', ?)", NOW, NOW);
+  ins(
+    `INSERT INTO profile (id, sex, birth_date, height_cm, weight_kg, activity_level, goal, weekly_rate_kg, targets_mode, onboarded, updated_at)
+     VALUES (1, 'female', '1990-05-05', 168, 62, 'light', 'maintain', 0, 'auto', 1, ?)`,
+    NOW,
+  );
+  ins("INSERT INTO weights (date, weight_kg, note) VALUES ('2026-11-01', 62.5, 'matin'), ('2026-11-15', 62, NULL)");
+  ins("INSERT INTO measurements (date, waist_cm) VALUES ('2026-11-01', 70)");
+  const food = (source: string, sourceId: string | null, name: string, extra = '') =>
+    ins(
+      `INSERT INTO foods (source, source_id, barcode, name, kcal, protein_g, carbs_g, fat_g, micros, created_at, updated_at${extra ? `, ${extra}` : ''})
+       VALUES (?, ?, NULL, ?, 100, 1, 2, 3, '{}', ?, ?${extra ? ', 1' : ''})`,
+      source,
+      sourceId,
+      name,
+      NOW,
+      NOW,
+    ).lastInsertRowid;
+  const swiss = food('swiss', 'g1', 'Pomme crue');
+  const off = food('off', '3017620422003', 'Nutella');
+  const offEdited = food('off', '7610000000001', 'Yogourt corrigé', 'user_modified');
+  const custom = food('custom', null, 'Barre maison');
+  const recipeFood = food('recipe', '1', 'Soupe');
+  ins('UPDATE foods SET favorite = 1, use_count = 4, last_used_at = ? WHERE id = ?', NOW, swiss);
+  ins('UPDATE foods SET use_count = 2, last_used_at = ? WHERE id = ?', NOW, custom);
+  ins(
+    `INSERT INTO diary_entries (date, meal, food_id, name, quantity_g, kcal, per100, origin, created_at)
+     VALUES ('2026-11-20', 'lunch', ?, 'Pomme crue', 150, 150, '{}', 'search', ?)`,
+    swiss,
+    NOW,
+  );
+  ins("INSERT INTO water_entries (date, ml, created_at) VALUES ('2026-11-20', 250, ?)", NOW);
+  ins("INSERT INTO meal_favorites (name, meal, items, created_at) VALUES ('Petit-déj', 'breakfast', '[]', ?)", NOW);
+  ins("INSERT INTO recipes (id, name, servings, items, food_id, created_at, updated_at) VALUES (1, 'Soupe', 2, '[]', ?, ?, ?)", recipeFood, NOW, NOW);
+  ins(
+    `INSERT INTO exercises (id, name_en, custom, sort_name) VALUES ('Barbell_Squat', 'Barbell Squat', 0, 'squat'),
+       ('custom-abc', 'Mon exo', 1, 'mon exo')`,
+  );
+  ins(
+    `INSERT INTO programs (name, source, builtin_key, days_per_week, days, active, next_day_index, created_at, updated_at)
+     VALUES ('Tout fait', 'builtin', 'fb-3', 3, '[]', 1, 2, ?, ?), ('Le mien', 'custom', NULL, 2, '[]', 0, 0, ?, ?)`,
+    NOW,
+    NOW,
+    NOW,
+    NOW,
+  );
+  ins("INSERT INTO workout_templates (name, exercises, created_at, updated_at) VALUES ('Jambes', '[]', ?, ?)", NOW, NOW);
+  ins(
+    `INSERT INTO workouts (id, name, status, started_at, updated_at, program_id, new_records, program_advanced)
+     VALUES ('11111111-1111-4111-8111-111111111111', 'Séance', 'done', ?, ?, 1, 2, 1)`,
+    NOW,
+    NOW,
+  );
+  ins(
+    `INSERT INTO workout_sets (id, workout_id, exercise_id, exercise_order, set_index, reps, weight_kg, done)
+     VALUES ('22222222-2222-4222-8222-222222222222', '11111111-1111-4111-8111-111111111111', 'Barbell_Squat', 0, 0, 5, 100, 1)`,
+  );
+  ins("INSERT INTO push_subscriptions (endpoint, p256dh, auth, created_at) VALUES ('https://web.push.apple.com/x', 'k', 'a', ?)", NOW);
+  ins("INSERT INTO reminders (kind, label, time) VALUES ('water', 'Eau', '10:00')");
+  ins("INSERT INTO scheduled_pushes (kind, fire_at, payload) VALUES ('rest_timer', ?, '{}')", NOW);
+  ins("INSERT INTO ai_usage (kind, model, input_tokens, output_tokens, created_at) VALUES ('photo', 'm', 10, 20, ?)", NOW);
+  return { db, ids: { swiss, off, offEdited, custom, recipeFood } };
+}
+
+describe('migration 006 (multi-utilisateur) sur une base existante', () => {
+  it('rattache toutes les données à l’utilisateur n° 1, catalogue partagé, intégrité des clés étrangères', () => {
+    const { db, ids } = legacyDb();
+    expect(migrate(db)).toEqual(['006_multi_user.sql']);
+    expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
+    expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+
+    expect(all(db, 'SELECT id, username, role, status FROM users')).toEqual([
+      { id: 1, username: 'admin', role: 'admin', status: 'pending' },
+    ]);
+    // Anciennes sessions purgées (non rattachables).
+    expect(all(db, 'SELECT * FROM auth_sessions')).toEqual([]);
+
+    for (const t of [
+      'weights', 'measurements', 'diary_entries', 'water_entries', 'meal_favorites', 'recipes', 'workout_templates',
+      'workouts', 'workout_sets', 'push_subscriptions', 'reminders', 'scheduled_pushes', 'ai_usage',
+    ]) {
+      const rows = all<{ user_id: number }>(db, `SELECT user_id FROM ${t}`);
+      expect(rows.length, t).toBeGreaterThan(0);
+      expect(rows.every((r) => r.user_id === 1), t).toBe(true);
+    }
+    expect(get(db, 'SELECT user_id, sex, height_cm, onboarded FROM profile')).toEqual({
+      user_id: 1,
+      sex: 'female',
+      height_cm: 168,
+      onboarded: 1,
+    });
+    expect(all(db, 'SELECT date, weight_kg, note FROM weights ORDER BY date')).toEqual([
+      { date: '2026-11-01', weight_kg: 62.5, note: 'matin' },
+      { date: '2026-11-15', weight_kg: 62, note: null },
+    ]);
+
+    // Aliments : catalogue partagé (user_id NULL), personnels à l'utilisateur 1 ; OFF corrigé → copie personnelle.
+    const foods = all<{ id: number; user_id: number | null; source: string; source_id: string | null }>(
+      db,
+      'SELECT id, user_id, source, source_id FROM foods ORDER BY id',
+    );
+    expect(foods).toEqual([
+      { id: ids.swiss, user_id: null, source: 'swiss', source_id: 'g1' },
+      { id: ids.off, user_id: null, source: 'off', source_id: '3017620422003' },
+      { id: ids.offEdited, user_id: 1, source: 'custom', source_id: null },
+      { id: ids.custom, user_id: 1, source: 'custom', source_id: null },
+      { id: ids.recipeFood, user_id: 1, source: 'recipe', source_id: '1' },
+    ]);
+    expect(all(db, 'SELECT user_id, food_id, favorite, use_count, last_used_at FROM user_food_stats ORDER BY food_id')).toEqual([
+      { user_id: 1, food_id: ids.swiss, favorite: 1, use_count: 4, last_used_at: NOW },
+      { user_id: 1, food_id: ids.custom, favorite: 0, use_count: 2, last_used_at: NOW },
+    ]);
+    const cols = all<{ name: string }>(db, 'PRAGMA table_info(foods)').map((c) => c.name);
+    for (const c of ['favorite', 'use_count', 'last_used_at', 'user_modified']) expect(cols).not.toContain(c);
+    // Index plein texte reconstruit et triggers recréés.
+    const fts = (q: string) => all<{ id: number }>(db, 'SELECT rowid AS id FROM foods_fts WHERE foods_fts MATCH ?', q).map((r) => r.id);
+    expect(fts('pomme')).toEqual([ids.swiss]);
+    run(db, 'UPDATE foods SET name = ? WHERE id = ?', 'Poire crue', ids.swiss);
+    expect(fts('poire')).toEqual([ids.swiss]);
+    expect(fts('pomme')).toEqual([]);
+    expect(get(db, 'SELECT food_id FROM diary_entries')).toEqual({ food_id: ids.swiss });
+    expect(get(db, 'SELECT food_id FROM recipes')).toEqual({ food_id: ids.recipeFood });
+
+    // Exercices et programmes : catalogue partagé, personnels à l'utilisateur 1 ; état de programme migré.
+    expect(all(db, 'SELECT id, user_id FROM exercises ORDER BY id')).toEqual([
+      { id: 'Barbell_Squat', user_id: null },
+      { id: 'custom-abc', user_id: 1 },
+    ]);
+    expect(all(db, 'SELECT id, user_id, source FROM programs ORDER BY id')).toEqual([
+      { id: 1, user_id: null, source: 'builtin' },
+      { id: 2, user_id: 1, source: 'custom' },
+    ]);
+    expect(all(db, 'SELECT user_id, program_id, active, next_day_index FROM user_program_state')).toEqual([
+      { user_id: 1, program_id: 1, active: 1, next_day_index: 2 },
+    ]);
+    expect(get(db, 'SELECT new_records, program_advanced FROM workouts')).toEqual({ new_records: 2, program_advanced: 1 });
+
+    // Drapeau des rappels par défaut : désormais par utilisateur.
+    expect(all(db, "SELECT key FROM meta WHERE key LIKE 'reminders_defaults_seeded%'")).toEqual([
+      { key: 'reminders_defaults_seeded:1' },
+    ]);
+    db.close();
+  });
+
+  it('contraintes : user_id obligatoire, cohérence catalogue / propriétaire, suppression en cascade', () => {
+    const { db } = legacyDb();
+    migrate(db);
+    expect(() => run(db, "INSERT INTO weights (date, weight_kg) VALUES ('2026-12-01', 70)")).toThrow(/NOT NULL/);
+    expect(() =>
+      run(db, "INSERT INTO foods (source, name, created_at, updated_at) VALUES ('custom', 'x', 'a', 'a')"),
+    ).toThrow(/CHECK/);
+    expect(() =>
+      run(db, "INSERT INTO foods (user_id, source, source_id, name, created_at, updated_at) VALUES (1, 'swiss', 'z', 'x', 'a', 'a')"),
+    ).toThrow(/CHECK/);
+    expect(() => run(db, "INSERT INTO exercises (id, name_en, custom) VALUES ('custom-z', 'z', 1)")).toThrow(/CHECK/);
+    expect(() =>
+      run(db, "INSERT INTO programs (name, source, days_per_week, created_at, updated_at) VALUES ('p', 'custom', 2, 'a', 'a')"),
+    ).toThrow(/CHECK/);
+    // Une série ne peut pas appartenir à un autre utilisateur que sa séance.
+    run(db, "INSERT INTO users (id, username, display_name, created_at, updated_at) VALUES (2, 'bob', 'Bob', 'a', 'a')");
+    expect(() =>
+      run(
+        db,
+        `INSERT INTO workout_sets (id, workout_id, user_id, exercise_id, exercise_order, set_index)
+         VALUES ('x', '11111111-1111-4111-8111-111111111111', 2, 'Barbell_Squat', 0, 1)`,
+      ),
+    ).toThrow(/FOREIGN KEY/);
+    // Un seul programme actif par utilisateur.
+    expect(() =>
+      run(db, "INSERT INTO user_program_state (user_id, program_id, active, updated_at) VALUES (1, 2, 1, 'a')"),
+    ).toThrow(/UNIQUE/);
+
+    run(db, 'DELETE FROM users WHERE id = 1');
+    for (const t of ['profile', 'weights', 'diary_entries', 'workouts', 'workout_sets', 'reminders', 'ai_usage', 'user_food_stats', 'user_program_state']) {
+      expect(get<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
+    }
+    // Le catalogue partagé reste.
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM foods WHERE user_id IS NULL')!.n).toBe(2);
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM programs')!.n).toBe(1);
+    expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    db.close();
+  });
+
+  it('migration avec clés étrangères désactivées : violation détectée → annulée, clés réactivées', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'fw-mig-fk-'));
+    writeFileSync(join(dir, '001_a.sql'), 'CREATE TABLE p (id INTEGER PRIMARY KEY); CREATE TABLE c (p_id INTEGER REFERENCES p(id));');
+    writeFileSync(join(dir, '002_b.sql'), '-- migrate: foreign_keys=off\nINSERT INTO c (p_id) VALUES (42);');
+    const db = openDb(':memory:');
+    expect(() => migrate(db, loadMigrations(dir))).toThrow(/clés étrangères invalides/);
+    expect(all(db, 'SELECT * FROM c')).toEqual([]);
+    expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
+    db.close();
+  });
+});
+
 describe('migrations', () => {
   it('appliquées une seule fois (idempotentes)', () => {
     const db = openDb(':memory:');
@@ -26,6 +230,7 @@ describe('migrations', () => {
       'meta', 'auth_sessions', 'profile', 'weights', 'measurements', 'foods', 'foods_fts', 'diary_entries',
       'water_entries', 'meal_favorites', 'recipes', 'exercises', 'exercises_fts', 'programs', 'workout_templates',
       'workouts', 'workout_sets', 'push_subscriptions', 'reminders', 'scheduled_pushes', 'ai_usage',
+      'users', 'user_food_stats', 'user_program_state',
     ]) {
       expect(tables).toContain(t);
     }

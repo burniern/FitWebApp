@@ -127,7 +127,10 @@ export function LoginPage() {
       { username: username.trim().toLowerCase(), password },
       {
         onSuccess: (res) => {
-          if (res.status === 'totp_required') {
+          // Compatibilité : le serveur de transition (APP_PASSWORD) renvoie directement `MeResponse`.
+          if (res && typeof res === 'object' && 'authenticated' in res) {
+            void done(res as unknown as MeResponse);
+          } else if (res.status === 'totp_required') {
             setTicket(res.ticket);
             setPassword('');
             setMode('totp');

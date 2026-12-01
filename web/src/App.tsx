@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react';
+import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { isApiError, setUnauthorizedHandler } from './api/client';
@@ -11,11 +11,6 @@ import { AddFoodPage } from './pages/journal/AddFoodPage';
 import { NutritionDetailsPage } from './pages/journal/NutritionDetailsPage';
 import { LoginPage } from './pages/LoginPage';
 import { AccountPage } from './pages/account/AccountPage';
-import { AdminPage } from './pages/account/AdminPage';
-import { InvitationPage } from './pages/account/InvitationPage';
-import { ResetPage } from './pages/account/ResetPage';
-import { SecurityPage } from './pages/account/SecurityPage';
-import { SecuritySetupPage } from './pages/account/SecuritySetupPage';
 import { ReauthProvider } from './components/account/ReauthProvider';
 import { MealFavoritesPage } from './pages/nutrition/MealFavoritesPage';
 import { RecipeEditorPage } from './pages/nutrition/RecipeEditorPage';
@@ -34,6 +29,14 @@ import { SummaryPage } from './pages/training/session/SummaryPage';
 
 // Graphiques (recharts) chargés à la demande.
 const ProgressPage = lazy(() => import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })));
+// Écrans de comptes rarement ouverts (QR codes, administration) chargés à la demande.
+const AdminPage = lazy(() => import('./pages/account/AdminPage').then((m) => ({ default: m.AdminPage })));
+const SecurityPage = lazy(() => import('./pages/account/SecurityPage').then((m) => ({ default: m.SecurityPage })));
+const SecuritySetupPage = lazy(() => import('./pages/account/SecuritySetupPage').then((m) => ({ default: m.SecuritySetupPage })));
+const InvitationPage = lazy(() => import('./pages/account/InvitationPage').then((m) => ({ default: m.InvitationPage })));
+const ResetPage = lazy(() => import('./pages/account/ResetPage').then((m) => ({ default: m.ResetPage })));
+
+const lazyPage = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -96,11 +99,11 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
-      <Route path="/invitation" element={<InvitationPage />} />
-      <Route path="/reinitialisation" element={<ResetPage />} />
+      <Route path="/invitation" element={lazyPage(<InvitationPage />)} />
+      <Route path="/reinitialisation" element={lazyPage(<ResetPage />)} />
       <Route element={<RequireAuth />}>
        {/* Assistant 2FA : hors de WorkoutRuntime (aucune synchro de données en session restreinte). */}
-       <Route path={SECURITY_SETUP_PATH} element={<SecuritySetupPage />} />
+       <Route path={SECURITY_SETUP_PATH} element={lazyPage(<SecuritySetupPage />)} />
        <Route element={<WorkoutRuntime />}>
         <Route path="/bienvenue" element={<WelcomePage />} />
         <Route path="/journal/ajouter" element={<AddFoodPage />} />
@@ -128,8 +131,8 @@ export function AppRoutes() {
           <Route path="/profil/recettes/:id" element={<RecipeEditorPage />} />
           <Route path="/profil/favoris" element={<MealFavoritesPage />} />
           <Route path="/profil/compte" element={<AccountPage />} />
-          <Route path="/profil/securite" element={<SecurityPage />} />
-          <Route path="/admin" element={<AdminPage />} />
+          <Route path="/profil/securite" element={lazyPage(<SecurityPage />)} />
+          <Route path="/admin" element={lazyPage(<AdminPage />)} />
         </Route>
        </Route>
       </Route>

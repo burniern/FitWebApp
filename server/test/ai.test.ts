@@ -1,10 +1,10 @@
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { afterEach, describe, expect, it } from 'vitest';
-import type { ApiError, PhotoAnalysis } from '../../shared/types';
-import { all } from '../src/db/index';
+import type { ApiError, MeResponse, PhotoAnalysis } from '../../shared/types';
+import { all, run } from '../src/db/index';
 import type { ClaudeClient } from '../src/types';
-import { createUserWithSession, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, userIdByName, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -255,6 +255,85 @@ describe('POST /api/ai/analyze-photo', () => {
     const cookie = (await createUserWithSession(ctx.app));
     const asJson = await ctx.app.inject({ method: 'POST', url: '/api/ai/analyze-photo', cookies: { fw_session: cookie }, payload: { photo: 'x' } });
     expect(asJson.statusCode).toBe(400);
+    expect(calls).toHaveLength(1);
+  });
+});
+
+describe('quota quotidien d’appels IA (par utilisateur)', () => {
+  const AI_PROGRAM_BODY = { days_per_week: 3, session_minutes: 45, level: 'beginner', goal: 'general', equipment: 'bodyweight' };
+
+  it('limite atteinte → 429 AI_QUOTA avant tout appel à Claude ; par utilisateur, remise à zéro le jour suivant', async () => {
+    const { client, calls } = fakeClaude(async () => message(JSON.stringify(VALID)));
+    ctx = await makeApp({ anthropicApiKey: 'sk-test', aiDailyLimit: 2 }, { claude: client });
+    const alice = await createUserWithSession(ctx.app, { username: 'alice' });
+    const bob = await createUserWithSession(ctx.app, { username: 'bob' });
+    const send = (cookie: string) => {
+      const { payload, headers } = multipart(JPEG);
+      return ctx.app.inject({ method: 'POST', url: '/api/ai/analyze-photo', cookies: { fw_session: cookie }, payload, headers });
+    };
+    expect((await send(alice)).statusCode).toBe(200);
+    expect((await send(alice)).statusCode).toBe(200);
+    const blocked = await send(alice);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json<ApiError>().error).toEqual({
+      code: 'AI_QUOTA',
+      message: 'Quota quotidien d’analyses IA atteint (2/jour).',
+    });
+    expect(calls).toHaveLength(2);
+    // La génération de programme partage le même quota.
+    const prog = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/ai/generate-program',
+      cookies: { fw_session: alice },
+      payload: AI_PROGRAM_BODY,
+    });
+    expect(prog.statusCode).toBe(429);
+    expect(calls).toHaveLength(2);
+    // Quota propre à chaque utilisateur.
+    expect((await send(bob)).statusCode).toBe(200);
+    expect(all(ctx.db, 'SELECT user_id FROM ai_usage ORDER BY id').map((r) => (r as { user_id: number }).user_id)).toEqual([
+      userIdByName(ctx.db, 'alice'),
+      userIdByName(ctx.db, 'alice'),
+      userIdByName(ctx.db, 'bob'),
+    ]);
+    // Jour suivant (minuit à Zurich) : quota disponible.
+    ctx.clock.now = new Date('2026-12-01T23:30:00Z');
+    expect((await send(alice)).statusCode).toBe(200);
+    const me = (await ctx.app.inject({ method: 'GET', url: '/api/auth/me', cookies: { fw_session: alice } })).json<MeResponse>();
+    expect(me.ai).toEqual({ daily_limit: 2, used_today: 1, enabled: true });
+  });
+
+  it('limite propre à l’utilisateur (users.ai_daily_limit) ; 0 = IA bloquée', async () => {
+    const { client, calls } = fakeClaude(async () => message(JSON.stringify(VALID)));
+    ctx = await makeApp({ anthropicApiKey: 'sk-test', aiDailyLimit: 40 }, { claude: client });
+    const cookie = await createUserWithSession(ctx.app, { username: 'zoe' });
+    run(ctx.db, "UPDATE users SET ai_daily_limit = 0 WHERE username = 'zoe'");
+    const { payload, headers } = multipart(JPEG);
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/ai/analyze-photo', cookies: { fw_session: cookie }, payload, headers });
+    expect(res.statusCode).toBe(429);
+    expect(res.json<ApiError>().error.message).toBe('Quota quotidien d’analyses IA atteint (0/jour).');
+    expect(calls).toHaveLength(0);
+  });
+
+  it('requêtes simultanées : jamais plus d’appels que la limite', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const { client, calls } = fakeClaude(async () => {
+      await gate;
+      return message(JSON.stringify(VALID));
+    });
+    ctx = await makeApp({ anthropicApiKey: 'sk-test', aiDailyLimit: 1 }, { claude: client });
+    const cookie = await createUserWithSession(ctx.app);
+    const send = () => {
+      const { payload, headers } = multipart(JPEG);
+      return ctx.app.inject({ method: 'POST', url: '/api/ai/analyze-photo', cookies: { fw_session: cookie }, payload, headers });
+    };
+    const first = send();
+    await new Promise((r) => setTimeout(r, 20));
+    const second = await send();
+    expect(second.statusCode).toBe(429);
+    release();
+    expect((await first).statusCode).toBe(200);
     expect(calls).toHaveLength(1);
   });
 });

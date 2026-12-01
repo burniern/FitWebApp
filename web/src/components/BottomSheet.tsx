@@ -49,10 +49,15 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
   const [dragY, setDragY] = useState(0);
   const visible = useVisibleViewport(open);
 
+  // Rappel courant sans relancer l'effet : un `onClose` recréé à chaque rendu ne doit pas redonner le focus au
+  // panneau (sinon la saisie dans un champ de la feuille est interrompue à chaque frappe).
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
+
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') onCloseRef.current();
     };
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
@@ -62,7 +67,7 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
     };
-  }, [open, onClose]);
+  }, [open]);
 
   useEffect(() => {
     if (!open) setDragY(0);
