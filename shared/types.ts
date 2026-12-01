@@ -36,12 +36,177 @@ export interface HealthResponse {
 
 // ───────────────────────── Auth ─────────────────────────
 
-export interface LoginRequest {
-  password: string;
+/* Voir docs/SECURITE.md. Toutes les routes non sûres exigent l'en-tête `X-FW-Requested-With: fitwebapp`. */
+
+export type UserRole = 'admin' | 'user';
+export type UserStatus = 'pending' | 'active' | 'disabled';
+export type AuthMethod = 'passkey' | 'password_totp' | 'password_recovery' | 'invitation' | 'reset';
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  display_name: string;
+  role: UserRole;
+  has_password: boolean;
+  totp_enabled: boolean;
+  passkey_count: number;
+  recovery_codes_left: number;
+  created_at: ISODateTime;
 }
+
+/** GET /api/auth/me (et réponse des connexions réussies). */
 export interface MeResponse {
   authenticated: true;
-  onboarded: boolean;
+  user: AuthUser;
+  onboarded: boolean; // profil nutritionnel rempli
+  /** Session restreinte : l'utilisateur doit d'abord configurer une 2FA (passkey ou TOTP). */
+  needs_2fa_setup: boolean;
+  /** Réauthentification valable jusqu'à (mode sensible), null si aucune. */
+  reauth_until: ISODateTime | null;
+  ai: { daily_limit: number; used_today: number; enabled: boolean };
+}
+
+/** POST /api/auth/login */
+export interface LoginRequest {
+  username: string;
+  password: string;
+}
+/** Réponse : session ouverte, ou étape TOTP requise (ticket opaque, 5 min). */
+export type LoginResponse = { status: 'ok'; me: MeResponse } | { status: 'totp_required'; ticket: string };
+/** POST /api/auth/login/totp — `code` TOTP à 6 chiffres OU `recovery_code` (XXXX-XXXX). */
+export interface LoginTotpRequest {
+  ticket: string;
+  code?: string;
+  recovery_code?: string;
+}
+
+/* Passkeys : les options/réponses WebAuthn sont les JSON de @simplewebauthn (types opaques ici). */
+export type WebAuthnJSON = Record<string, unknown>;
+/** POST /api/auth/passkey/login/options → { options, flow } ; POST /api/auth/passkey/login/verify { flow, response } → MeResponse */
+export interface PasskeyOptionsResponse {
+  options: WebAuthnJSON;
+  flow: string; // identifiant du défi à renvoyer
+}
+export interface PasskeyVerifyRequest {
+  flow: string;
+  response: WebAuthnJSON;
+  name?: string; // à l'enregistrement : nom donné à la passkey (« iPhone de Nicolas »)
+}
+
+export interface PasskeyInfo {
+  id: string;
+  name: string;
+  created_at: ISODateTime;
+  last_used_at: ISODateTime | null;
+  backed_up: boolean; // synchronisée (trousseau iCloud)
+}
+
+/** POST /api/account/totp/setup → secret + URI otpauth (QR généré côté client). */
+export interface TotpSetupResponse {
+  secret: string; // base32
+  otpauth_uri: string;
+}
+/** POST /api/account/totp/enable { code } → { recovery_codes } si c'est la 1re 2FA. */
+export interface RecoveryCodesResponse {
+  recovery_codes: string[]; // affichés une seule fois
+}
+
+export interface SessionInfo {
+  id: string; // identifiant public (pas le jeton)
+  current: boolean;
+  created_at: ISODateTime;
+  last_seen_at: ISODateTime;
+  ip: string | null;
+  user_agent: string | null;
+  auth_method: AuthMethod;
+}
+
+export type AuditEvent =
+  | 'login_success'
+  | 'login_failure'
+  | 'logout'
+  | 'password_changed'
+  | 'totp_enabled'
+  | 'totp_disabled'
+  | 'passkey_added'
+  | 'passkey_removed'
+  | 'recovery_codes_regenerated'
+  | 'recovery_code_used'
+  | 'session_revoked'
+  | 'invitation_created'
+  | 'invitation_revoked'
+  | 'invitation_accepted'
+  | 'user_disabled'
+  | 'user_enabled'
+  | 'user_role_changed'
+  | 'user_reset'
+  | 'user_deleted'
+  | 'ai_limit_changed'
+  | 'ai_quota_exceeded'
+  | 'access_denied'
+  | 'account_exported';
+
+export interface AuditEntry {
+  id: number;
+  at: ISODateTime;
+  event: AuditEvent;
+  user_id: number | null; // compte concerné
+  actor_id: number | null; // auteur (admin) si différent
+  username: string | null;
+  ip: string | null;
+  details: Record<string, string | number | boolean | null>;
+}
+
+/** GET /api/invitations/:token (public, appelé depuis la page d'invitation) */
+export interface InvitationPreview {
+  valid: boolean;
+  role: UserRole;
+  suggested_name: string | null;
+  claims_existing_data: boolean; // invitation d'amorçage d'une installation existante
+  expires_at: ISODateTime;
+}
+/** POST /api/invitations/accept */
+export interface AcceptInvitationRequest {
+  token: string;
+  username: string;
+  display_name: string;
+  password?: string; // absent si l'utilisateur choisit une passkey seule
+}
+
+/* ── Administration (rôle admin + réauthentification récente) ── */
+export interface AdminUser extends AuthUser {
+  status: UserStatus;
+  last_login_at: ISODateTime | null;
+  ai_daily_limit: number | null; // null = valeur par défaut
+  ai_used_today: number;
+  access_email: string | null;
+}
+export interface CreateInvitationRequest {
+  role: UserRole;
+  suggested_name?: string | null;
+  access_email?: string | null;
+  expires_in_hours?: number; // 1..168, défaut 24
+}
+export interface InvitationInfo {
+  id: number;
+  role: UserRole;
+  suggested_name: string | null;
+  created_at: ISODateTime;
+  expires_at: ISODateTime;
+  used_at: ISODateTime | null;
+  revoked: boolean;
+  url?: string; // uniquement dans la réponse de création (jeton non conservé en clair)
+}
+export interface AdminUserUpdate {
+  status?: 'active' | 'disabled';
+  role?: UserRole;
+  ai_daily_limit?: number | null;
+  access_email?: string | null;
+}
+/** POST /api/admin/users/:id/reset { remove_2fa } → lien de réinitialisation à usage unique (24 h). */
+export interface ResetLinkResponse {
+  url: string;
+  expires_at: ISODateTime;
 }
 
 // ───────────────────────── Profil ─────────────────────────

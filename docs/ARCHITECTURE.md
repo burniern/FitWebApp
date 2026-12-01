@@ -1,5 +1,7 @@
 # Architecture — FitWebApp
 
+> Depuis la phase 7, l'application est **multi-utilisateurs** (invitation) et exposée sur Internet par Cloudflare Tunnel + Access. La sécurité est spécifiée dans `docs/SECURITE.md` (normatif).
+
 Application web progressive (PWA) mono-utilisateur de suivi **fitness + nutrition**, hébergée sur un NAS Synology (Docker), utilisée sur iPhone via Tailscale (HTTPS).
 
 ## 1. Vue d'ensemble
@@ -181,6 +183,10 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND`, `AI_DISABLE
 | Séances | `GET /api/workouts?limit=&before=` · `GET /api/workouts/active` · `GET /api/workouts/:id` · `PUT /api/workouts/:id` (upsert complet idempotent : séance + séries, utilisé pour la synchro hors ligne) · `POST /api/workouts/:id/finish` · `DELETE /api/workouts/:id` · `GET /api/records` |
 | Push | `GET /api/push/vapid-key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` · `POST /api/push/test` · `POST /api/push/rest-timer {seconds, exercise}` · `DELETE /api/push/rest-timer` |
 | Rappels | `GET/POST /api/reminders` · `PUT/DELETE /api/reminders/:id` |
+| Comptes (phase 7, voir `docs/SECURITE.md`) | `POST /api/auth/login` · `POST /api/auth/login/totp` · `POST /api/auth/passkey/login/options` · `POST /api/auth/passkey/login/verify` · `POST /api/auth/logout` · `GET /api/auth/me` · `POST /api/auth/reauth` (mot de passe + code) · `POST /api/auth/reauth/passkey/options` · `POST /api/auth/reauth/passkey/verify` |
+| Invitations / réinitialisation (publiques) | `GET /api/invitations/:token` · `POST /api/invitations/accept` · `GET /api/reset/:token` · `POST /api/reset/accept` |
+| Mon compte | `GET/PUT /api/account` · `POST /api/account/password` · `POST /api/account/totp/setup` · `POST /api/account/totp/enable` · `DELETE /api/account/totp` · `GET /api/account/passkeys` · `POST /api/account/passkeys/options` · `POST /api/account/passkeys/verify` · `PATCH/DELETE /api/account/passkeys/:id` · `POST /api/account/recovery-codes` · `GET /api/account/sessions` · `DELETE /api/account/sessions/:id` · `DELETE /api/account/sessions` (toutes les autres) · `GET /api/account/audit` · `GET /api/account/export` · `DELETE /api/account` |
+| Administration | `GET /api/admin/users` · `PATCH /api/admin/users/:id` · `POST /api/admin/users/:id/reset` · `DELETE /api/admin/users/:id` · `GET/POST /api/admin/invitations` · `DELETE /api/admin/invitations/:id` · `GET /api/admin/audit` |
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
