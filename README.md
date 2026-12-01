@@ -296,6 +296,8 @@ npm run build            # build web puis server
 npm run e2e              # Playwright (format iPhone) contre le build
 ```
 
+Les tests E2E (`e2e/`, Playwright, appareil « iPhone 14 » avec Chromium) s'exécutent contre le build de production : lancez `npm run build` avant `npm run e2e`. Ils démarrent le serveur compilé sur le port 3100 avec une base vierge dans un dossier temporaire. Navigateur : `npx --prefix e2e playwright install chromium` (WebKit en plus avec `E2E_WEBKIT=1`, après `npx --prefix e2e playwright install webkit`).
+
 En développement, le mot de passe par défaut est `dev` (surchargeable par `APP_PASSWORD`), et les données sont écrites dans `server/data`.
 
 Tester l'image Docker en local :

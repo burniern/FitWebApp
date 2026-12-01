@@ -15,12 +15,39 @@ interface BottomSheetProps {
 
 const CLOSE_THRESHOLD_PX = 90;
 
+/**
+ * Zone réellement visible (visualViewport). Sur Safari iOS, le clavier ne réduit pas le « layout viewport » :
+ * un élément `fixed; bottom: 0` passe sous le clavier. On cale donc la feuille sur la partie visible.
+ */
+function useVisibleViewport(active: boolean): { top: number; height: number } | null {
+  const [box, setBox] = useState<{ top: number; height: number } | null>(null);
+  useEffect(() => {
+    const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+    if (!active || !vv) return;
+    const update = () => {
+      // Pas de clavier (ou écart négligeable) : comportement normal en plein écran.
+      const covered = window.innerHeight - vv.height;
+      setBox(covered > 80 ? { top: vv.offsetTop, height: vv.height } : null);
+    };
+    update();
+    vv.addEventListener('resize', update);
+    vv.addEventListener('scroll', update);
+    return () => {
+      vv.removeEventListener('resize', update);
+      vv.removeEventListener('scroll', update);
+      setBox(null);
+    };
+  }, [active]);
+  return box;
+}
+
 /** Feuille modale depuis le bas : poignée (glisser vers le bas pour fermer), fond cliquable, Échap. */
 export function BottomSheet({ open, onClose, title, children, footer, className }: BottomSheetProps) {
   const titleId = useId();
   const panelRef = useRef<HTMLDivElement>(null);
   const dragStart = useRef<number | null>(null);
   const [dragY, setDragY] = useState(0);
+  const visible = useVisibleViewport(open);
 
   useEffect(() => {
     if (!open) return;
@@ -59,7 +86,10 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
   };
 
   return createPortal(
-    <div className="fixed inset-0 z-50 flex flex-col justify-end">
+    <div
+      className="fixed inset-0 z-50 flex flex-col justify-end"
+      style={visible ? { top: visible.top, height: visible.height, bottom: 'auto' } : undefined}
+    >
       <div className="absolute inset-0 animate-fade-in bg-black/60" onClick={onClose} aria-hidden="true" />
       <div
         ref={panelRef}
@@ -69,7 +99,7 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
         tabIndex={-1}
         style={{ transform: dragY ? `translateY(${dragY}px)` : undefined }}
         className={cn(
-          'relative flex max-h-[90dvh] animate-sheet-up flex-col rounded-t-2xl border-t border-border bg-surface focus:outline-none',
+          'relative flex max-h-[90%] animate-sheet-up flex-col rounded-t-2xl border-t border-border bg-surface focus:outline-none',
           dragStart.current === null && 'transition-transform',
           className,
         )}
@@ -99,7 +129,8 @@ export function BottomSheet({ open, onClose, title, children, footer, className 
         </div>
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
         {footer && <div className="shrink-0 border-t border-border/60 px-4 pt-3">{footer}</div>}
-        <div className="pb-safe shrink-0" />
+        {/* Clavier ouvert : la zone sûre du bas est déjà sous le clavier. */}
+        {!visible && <div className="pb-safe shrink-0" />}
       </div>
     </div>,
     document.body,

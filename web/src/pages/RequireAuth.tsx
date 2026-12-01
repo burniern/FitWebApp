@@ -2,7 +2,6 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { isApiError } from '../api/client';
 import { useMe } from '../api/hooks';
 import { ErrorState, PageSpinner } from '../components';
-import { isOnboardingSkipped } from '../lib/onboarding';
 
 /** Garde d'authentification : 401 → /connexion ; profil non configuré → /bienvenue. */
 export function RequireAuth() {
@@ -25,7 +24,7 @@ export function RequireAuth() {
     return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
   }
 
-  if (!me.data.onboarded && location.pathname !== '/bienvenue' && !isOnboardingSkipped()) {
+  if (!me.data.onboarded && location.pathname !== '/bienvenue') {
     return <Navigate to="/bienvenue" replace />;
   }
 

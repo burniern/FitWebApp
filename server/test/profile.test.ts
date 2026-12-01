@@ -156,6 +156,21 @@ describe('PUT /api/profile', () => {
     ]);
   });
 
+  it('PUT sans changement de poids : pas de nouvelle pesée datée du jour', async () => {
+    const c = await setup();
+    await req(c, 'PUT', '/api/profile', BASE);
+    ctx.clock.now = new Date('2026-12-08T10:00:00Z');
+    const res = await req(c, 'PUT', '/api/profile', { ...BASE, activity_level: 'active' });
+    expect(res.statusCode).toBe(200);
+    expect(all(ctx.db, 'SELECT date, weight_kg FROM weights')).toEqual([{ date: '2026-12-01', weight_kg: 80 }]);
+    // Poids modifié : nouvelle pesée du jour.
+    await req(c, 'PUT', '/api/profile', { ...BASE, weight_kg: 79.5 });
+    expect(all(ctx.db, 'SELECT date, weight_kg FROM weights ORDER BY date')).toEqual([
+      { date: '2026-12-01', weight_kg: 80 },
+      { date: '2026-12-08', weight_kg: 79.5 },
+    ]);
+  });
+
   it('mode manuel : objectifs fournis, computed_targets toujours présent', async () => {
     const c = await setup();
     const manual = { kcal: 2000, protein_g: 150, carbs_g: 200, fat_g: 70, fiber_g: 30, water_ml: 2500 };

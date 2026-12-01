@@ -1,33 +1,180 @@
+import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Button, EmptyState, PageHeader } from '../components';
-import { IconSparkle } from '../components/icons';
-import { skipOnboardingForSession } from '../lib/onboarding';
+import { useQueryClient } from '@tanstack/react-query';
+import type { MeResponse } from '@shared/types';
+import { errorMessage } from '../api/client';
+import { queryKeys, useProfilePreview, useSaveProfile } from '../api/hooks';
+import { Button, Card, ErrorState, Spinner, TargetsSummary, useToast } from '../components';
+import { IconBack } from '../components/icons';
+import { ActivityField, BodyFields, GoalField, SexBirthFields } from '../components/profile/ProfileFields';
+import { PreviewExplain } from '../components/profile/PreviewExplain';
+import { formatNumber } from '../lib/format';
+import {
+  draftToInput,
+  EMPTY_DRAFT,
+  GOAL_OPTIONS,
+  hasErrors,
+  labelOf,
+  validateActivity,
+  validateBody,
+  validateGoal,
+  validateSexBirth,
+  type DraftErrors,
+  type ProfileDraft,
+} from '../lib/profile';
 
-/** Placeholder de l'assistant d'onboarding (phase 2). */
+const STEPS: ReadonlyArray<{ title: string; subtitle: string; validate: (d: ProfileDraft) => DraftErrors }> = [
+  { title: 'Faisons connaissance', subtitle: 'Pour estimer votre métabolisme.', validate: (d) => validateSexBirth(d) },
+  { title: 'Votre gabarit', subtitle: 'Taille et poids actuels.', validate: validateBody },
+  { title: 'Votre activité', subtitle: 'En dehors des séances, comment bougez-vous ?', validate: validateActivity },
+  { title: 'Votre objectif', subtitle: 'Que souhaitez-vous atteindre ?', validate: validateGoal },
+];
+const SUMMARY_STEP = STEPS.length;
+
+/** Assistant de configuration du profil (4 étapes + récapitulatif). */
 export function WelcomePage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [step, setStep] = useState(0);
+  const [draft, setDraft] = useState<ProfileDraft>(EMPTY_DRAFT);
+  const [showErrors, setShowErrors] = useState(false);
+  const save = useSaveProfile();
+
+  const input = step === SUMMARY_STEP ? draftToInput(draft) : null;
+  const preview = useProfilePreview(input);
+
+  const current = STEPS[step];
+  const errors: DraftErrors = current && showErrors ? current.validate(draft) : {};
+
+  const onChange = (patch: Partial<ProfileDraft>) => setDraft((d) => ({ ...d, ...patch }));
+
+  const next = () => {
+    if (!current) return;
+    if (hasErrors(current.validate(draft))) {
+      setShowErrors(true);
+      return;
+    }
+    setShowErrors(false);
+    setStep((s) => s + 1);
+    window.scrollTo?.(0, 0);
+  };
+  const back = () => {
+    setShowErrors(false);
+    setStep((s) => Math.max(0, s - 1));
+  };
+
+  const finish = () => {
+    if (!input) return;
+    save.mutate(
+      { ...input, targets_mode: 'auto' },
+      {
+        onSuccess: () => {
+          // Évite un aller-retour vers /bienvenue avant le rafraîchissement de la session.
+          qc.setQueryData<MeResponse | null>(queryKeys.me, (m) => (m ? { ...m, onboarded: true } : m));
+          toast.show('Profil enregistré. Bienvenue !', { variant: 'success' });
+          navigate('/', { replace: true });
+        },
+        onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
+      },
+    );
+  };
+
+  let body: ReactNode;
+  const fieldProps = { draft, errors, onChange };
+  switch (step) {
+    case 0:
+      body = <SexBirthFields {...fieldProps} />;
+      break;
+    case 1:
+      body = <BodyFields {...fieldProps} />;
+      break;
+    case 2:
+      body = <ActivityField {...fieldProps} />;
+      break;
+    case 3:
+      body = <GoalField {...fieldProps} />;
+      break;
+    default:
+      body = <Summary preview={preview} draft={draft} />;
+  }
+
+  const progress = ((step + 1) / (STEPS.length + 1)) * 100;
+  const title = current?.title ?? 'Vos objectifs';
+  const subtitle = current?.subtitle ?? 'Calculés à partir de vos réponses. Modifiables à tout moment dans Profil.';
+
   return (
-    <main className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-4 pb-safe">
-      <PageHeader title="Bienvenue" />
-      <EmptyState
-        icon={<IconSparkle />}
-        title="Bientôt disponible"
-        description="L'assistant de configuration (profil, objectifs caloriques et macros) arrive dans une prochaine version."
-        className="flex-1"
-      />
-      <div className="pb-6">
-        <Button
-          variant="secondary"
-          block
-          data-testid="onboarding-skip"
-          onClick={() => {
-            skipOnboardingForSession();
-            navigate('/', { replace: true });
-          }}
+    <main className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-4">
+      <header className="pt-4">
+        <div className="mb-2 flex items-center justify-between text-sm text-muted">
+          <span>{current ? `Étape ${step + 1} sur ${STEPS.length}` : 'Récapitulatif'}</span>
+          <span className="font-semibold text-accent">Bienvenue</span>
+        </div>
+        <div
+          className="h-1.5 overflow-hidden rounded-full bg-surface2"
+          role="progressbar"
+          aria-label="Progression de la configuration"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(progress)}
         >
-          Continuer sans configurer
-        </Button>
-      </div>
+          <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} />
+        </div>
+        <h1 className="mt-6 text-3xl font-bold tracking-tight">{title}</h1>
+        <p className="mt-1 text-muted">{subtitle}</p>
+      </header>
+
+      <div className="flex-1 py-6">{body}</div>
+
+      <footer className="sticky bottom-0 -mx-4 flex gap-3 border-t border-border/60 bg-bg/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
+        {step > 0 && (
+          <Button variant="secondary" size="lg" onClick={back} icon={<IconBack size={20} />} data-testid="onb-back">
+            Retour
+          </Button>
+        )}
+        {step < SUMMARY_STEP ? (
+          <Button size="lg" block onClick={next} data-testid="onb-next">
+            Suivant
+          </Button>
+        ) : (
+          <Button
+            size="lg"
+            block
+            onClick={finish}
+            loading={save.isPending}
+            disabled={!preview.data || !input}
+            data-testid="onb-finish"
+          >
+            C’est parti
+          </Button>
+        )}
+      </footer>
     </main>
+  );
+}
+
+function Summary({ preview, draft }: { preview: ReturnType<typeof useProfilePreview>; draft: ProfileDraft }) {
+  if (preview.isPending) {
+    return (
+      <div className="flex justify-center py-16 text-accent">
+        <Spinner size={36} label="Calcul de vos objectifs…" />
+      </div>
+    );
+  }
+  if (preview.isError || !preview.data) {
+    return <ErrorState title="Calcul impossible" error={preview.error} onRetry={() => void preview.refetch()} />;
+  }
+  const p = preview.data;
+  return (
+    <div className="flex flex-col gap-4">
+      <Card title="Objectif quotidien">
+        <TargetsSummary targets={p.targets} kcalTestId="onb-summary-kcal" />
+      </Card>
+      <p className="text-sm text-muted">
+        {labelOf(GOAL_OPTIONS, draft.goal ?? 'maintain')}
+        {draft.goal && draft.goal !== 'maintain' ? ` — ${formatNumber(draft.weekly_rate_kg, 2)} kg par semaine` : ''} · {p.age} ans
+      </p>
+      <PreviewExplain preview={p} />
+    </div>
   );
 }

@@ -19,3 +19,5 @@
 | 2026-12-01 | Séance en cours : identifiants UUID générés côté client, état dans IndexedDB, synchronisation par `PUT` idempotent | Survit au rechargement et aux coupures réseau, sans conflit |
 | 2026-12-01 | Exposition via `tailscale serve --https=443 http://127.0.0.1:3000` sur le NAS | Certificat HTTPS valide (*.ts.net) sans ouvrir de port sur Internet ; nécessaire pour caméra et notifications sur iPhone |
 | 2026-12-01 | Photos de repas non conservées sur le serveur | Vie privée et espace disque ; seule l'analyse est enregistrée |
+| 2026-12-01 | Limitation des connexions : 5 échecs / 15 min par IP **et** plafond global de 30 échecs / 15 min | `trustProxy` rend l'IP falsifiable via `X-Forwarded-For` ; le plafond global empêche le contournement (contrepartie acceptable en mono-utilisateur : blocage temporaire possible) |
+| 2026-12-01 | Copie de sauvegarde quotidienne cohérente de la base (`VACUUM INTO`) dans `data/backups/` à partir de 03:00, 14 copies conservées | Hyper Backup peut sauvegarder le dossier sans risque d'incohérence liée au mode WAL |

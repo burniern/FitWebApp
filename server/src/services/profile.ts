@@ -125,7 +125,10 @@ export function effectiveTargets(db: Db, today: string): NutritionTargets | null
   return loadProfile(db, today)?.targets ?? null;
 }
 
-/** Enregistre le profil (upsert id=1, onboarded=1). Les objectifs stockés sont ceux fournis (manuel) ou calculés (auto). */
+/**
+ * Enregistre le profil (upsert id=1, onboarded=1). Les objectifs stockés sont ceux fournis (manuel) ou calculés (auto).
+ * Le poids fourni devient la pesée du jour s'il diffère de la dernière pesée connue.
+ */
 export function saveProfile(db: Db, input: ProfileInput, today: string, nowIso: string): void {
   const targets =
     input.targets_mode === 'manual' && input.targets ? input.targets : computeTargets(input, today).targets;
@@ -157,5 +160,7 @@ export function saveProfile(db: Db, input: ProfileInput, today: string, nowIso: 
     targets.water_ml,
     nowIso,
   );
-  upsertWeight(db, today, input.weight_kg);
+  // Pesée du jour seulement si le poids saisi diffère de la dernière pesée : modifier son activité ou son
+  // objectif (poids pré-rempli avec la dernière pesée) ne doit pas créer une fausse pesée datée d'aujourd'hui.
+  if (latestWeight(db, today)?.weight_kg !== input.weight_kg) upsertWeight(db, today, input.weight_kg);
 }

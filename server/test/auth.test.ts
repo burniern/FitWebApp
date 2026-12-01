@@ -91,6 +91,23 @@ describe('POST /api/auth/login', () => {
     ctx.clock.now = new Date(ctx.clock.now.getTime() + 15 * 60 * 1000);
     expect((await attempt(PASSWORD)).statusCode).toBe(200);
   });
+
+  it('plafond global : 30 échecs / 15 min toutes IP confondues (X-Forwarded-For falsifié) → 429', async () => {
+    ctx = await makeApp();
+    const attempt = (password: string, i: number) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: '/api/auth/login',
+        payload: { password },
+        headers: { 'x-forwarded-for': `203.0.113.${i}` },
+      });
+    for (let i = 0; i < 30; i++) expect((await attempt('faux', i)).statusCode).toBe(401);
+    const blocked = await attempt(PASSWORD, 200);
+    expect(blocked.statusCode).toBe(429);
+    expect(blocked.json<ApiError>().error.code).toBe('RATE_LIMITED');
+    ctx.clock.now = new Date(ctx.clock.now.getTime() + 15 * 60 * 1000);
+    expect((await attempt(PASSWORD, 201)).statusCode).toBe(200);
+  });
 });
 
 describe('routes protégées', () => {
