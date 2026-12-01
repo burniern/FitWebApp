@@ -31,6 +31,8 @@ const envSchema = z.object({
     (v) => v ?? 'https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/',
   ),
   OFF_USER_AGENT: optionalString.transform((v) => v ?? 'FitWebApp/1.0 (self-hosted)'),
+  OFF_BASE_URL: optionalString.transform((v) => (v ?? 'https://world.openfoodfacts.org').replace(/\/+$/, '')),
+  OFF_SEARCH_URL: optionalString.transform((v) => v ?? 'https://search.openfoodfacts.org/search'),
   COOKIE_SECURE: optionalString.transform((v, ctx) => {
     const value = (v ?? 'auto').toLowerCase();
     if (value !== 'auto' && value !== 'true' && value !== 'false') {
@@ -56,6 +58,10 @@ export interface Config {
   vapidSubject: string;
   exerciseImagesUrl: string;
   offUserAgent: string;
+  /** Racine de l'API produit Open Food Facts (sans « / » final). */
+  offBaseUrl: string;
+  /** Point d'accès de recherche search-a-licious. */
+  offSearchUrl: string;
   cookieSecure: 'auto' | 'true' | 'false';
   /** Dossier du frontend compilé, null si absent (API seule). */
   webDistDir: string | null;
@@ -87,6 +93,8 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     vapidSubject: e.VAPID_SUBJECT,
     exerciseImagesUrl: e.EXERCISE_IMAGES_URL,
     offUserAgent: e.OFF_USER_AGENT,
+    offBaseUrl: e.OFF_BASE_URL,
+    offSearchUrl: e.OFF_SEARCH_URL,
     cookieSecure: e.COOKIE_SECURE,
     webDistDir: resolveWebDist(e.WEB_DIST_DIR),
     version: readVersion(e.APP_VERSION),

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { MealFavorite, Recipe } from '@shared/types';
-import { useLogMealFavorite, useMealFavoriteList } from '../../api/diary';
-import { useFood, useRecipeList } from '../../api/foods';
+import { useLogMealFavorite, useMealFavorites } from '../../api/diary';
+import { useFood } from '../../api/foods';
+import { useRecipes } from '../../api/recipes';
 import { errorMessage } from '../../api/client';
 import { Button, EmptyState, ErrorState, Spinner, useToast } from '../../components';
 import { IconChevronRight } from '../../components/icons';
@@ -12,8 +13,8 @@ import { toMealLabel } from '../../lib/nutrition';
 import type { AddContext } from './AddFoodPage';
 
 export function FavoritesTab({ ctx }: { ctx: AddContext }) {
-  const favorites = useMealFavoriteList();
-  const recipes = useRecipeList();
+  const favorites = useMealFavorites();
+  const recipes = useRecipes();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
   const closeRecipe = useCallback(() => setRecipe(null), []);
 

@@ -1,6 +1,6 @@
 import type { ISODate } from '@shared/types';
 import { errorMessage } from '../../api/client';
-import { useAddWater, useDeleteWater } from '../../api/dashboard';
+import { useAddWater, useDeleteWater } from '../../api/diary';
 import { formatNumber } from '../../lib/format';
 import { Button } from '../Button';
 import { Card } from '../Card';

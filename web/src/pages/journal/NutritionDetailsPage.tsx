@@ -4,13 +4,23 @@ import { useDiaryDay } from '../../api/diary';
 import { Card, EmptyState, ErrorState, PageHeader, PageSpinner } from '../../components';
 import { formatNumber, formatRelativeDay, todayISO } from '../../lib/format';
 
+/** Décimales selon l'ordre de grandeur : les petites valeurs (vitamines en mg/µg) ne s'affichent pas « 0 ». */
+export function detailDecimals(value: number, unit: string): number {
+  if (unit === 'kcal') return 0;
+  const v = Math.abs(value);
+  if (v === 0) return 0;
+  if (v < 1) return 2;
+  if (v < 10 || unit === 'g') return 1;
+  return 0;
+}
+
 function Row({ label, value, unit }: { label: string; value: number | null | undefined; unit: string }) {
   const known = typeof value === 'number' && Number.isFinite(value);
   return (
     <li className="flex min-h-[44px] items-center justify-between gap-3 border-t border-border/40 first:border-t-0">
       <span>{label}</span>
       <span className={known ? 'tabular-nums font-semibold' : 'text-muted'}>
-        {known ? `${formatNumber(value, unit === 'g' || unit === 'mg' ? 1 : 0)} ${unit}` : '–'}
+        {known ? `${formatNumber(value, detailDecimals(value, unit))} ${unit}` : '–'}
       </span>
     </li>
   );

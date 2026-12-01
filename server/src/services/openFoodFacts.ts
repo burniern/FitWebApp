@@ -8,7 +8,7 @@ import { AppError } from '../errors';
 import type { FetchFn } from '../types';
 import { getFoodBySource, rowToFood, upsertFoodBySource, type FoodData, type FoodRow } from './foods';
 
-export const OFF_PRODUCT_URL = 'https://world.openfoodfacts.org/api/v2/product/';
+export const OFF_BASE_URL = 'https://world.openfoodfacts.org';
 export const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search';
 export const OFF_TIMEOUT_MS = 6000;
 /** Durée de validité du cache local d'un produit. */
@@ -28,6 +28,10 @@ export interface OffDeps {
   fetch: FetchFn;
   userAgent: string;
   now: () => Date;
+  /** Racine de l'API produit (config OFF_BASE_URL), par défaut OFF_BASE_URL. */
+  baseUrl?: string;
+  /** Point d'accès de recherche (config OFF_SEARCH_URL), par défaut OFF_SEARCH_URL. */
+  searchUrl?: string;
 }
 
 /** OFF n'a pas pu être interrogé (réseau, délai, 5xx, réponse illisible). */
@@ -95,12 +99,20 @@ const OFF_MICROS: ReadonlyArray<[string, MicroKey, number]> = [
   ['vitamin-e', 'vit_e_mg', 1e3],
 ];
 
-/** Énergie en kcal/100 g : energy-kcal_100g, sinon énergie en kJ / 4,184. null si inconnue. */
+/** Énergie maximale plausible pour 100 g (l'huile pure ≈ 900 kcal) ; au-delà, la donnée OFF est aberrante. */
+export const OFF_MAX_KCAL = 1000;
+
+/**
+ * Énergie en kcal/100 g : energy-kcal_100g, sinon énergie en kJ / 4,184. null si inconnue ou aberrante
+ * (> 1000 kcal/100 g, typiquement des kJ saisis dans le champ kcal).
+ */
 export function offKcal(n: Nutriments): number | null {
+  const ok = (v: number | null): v is number => v !== null && v >= 0 && v <= OFF_MAX_KCAL;
   const kcal = toNum(n['energy-kcal_100g']);
-  if (kcal !== null && kcal >= 0) return r2(kcal);
+  if (ok(kcal)) return r2(kcal);
   const kj = toNum(n['energy-kj_100g']) ?? toNum(n['energy_100g']);
-  if (kj !== null && kj >= 0) return r2(kj / 4.184);
+  const fromKj = kj === null ? null : kj / 4.184;
+  if (ok(fromKj)) return r2(fromKj);
   return null;
 }
 
@@ -181,7 +193,7 @@ async function getJson(deps: OffDeps, url: string, signal: AbortSignal): Promise
 
 /** Lit un produit OFF : données, null si inconnu. Lève OffUnavailableError si OFF est injoignable. */
 export async function fetchOffProduct(deps: OffDeps, code: string, signal?: AbortSignal): Promise<OffProduct | null> {
-  const url = `${OFF_PRODUCT_URL}${code}.json?fields=${PRODUCT_FIELDS}`;
+  const url = `${deps.baseUrl ?? OFF_BASE_URL}/api/v2/product/${code}.json?fields=${PRODUCT_FIELDS}`;
   const { status, body } = await getJson(deps, url, signal ?? AbortSignal.timeout(OFF_TIMEOUT_MS));
   const b = (body ?? {}) as { status?: unknown; product?: unknown };
   if (status === 404 || b.status === 0 || b.status === '0') return null;
@@ -244,7 +256,7 @@ export async function searchOff(deps: OffDeps, q: string, size = OFF_SEARCH_SIZE
     langs: 'fr',
     fields: 'code',
   });
-  const { status, body } = await getJson(deps, `${OFF_SEARCH_URL}?${params.toString()}`, signal);
+  const { status, body } = await getJson(deps, `${deps.searchUrl ?? OFF_SEARCH_URL}?${params.toString()}`, signal);
   if (status >= 400) throw new OffUnavailableError(`HTTP ${status}`);
   const hits = (body as { hits?: unknown } | null)?.hits;
   if (!Array.isArray(hits)) throw new OffUnavailableError('réponse inattendue');
@@ -282,7 +294,8 @@ export async function searchOff(deps: OffDeps, q: string, size = OFF_SEARCH_SIZE
   const nowIso = now.toISOString();
   transaction(deps.db, () => {
     for (const entry of fetched) {
-      if (!entry || !entry[1].hasEnergy) continue;
+      // Énergie inconnue ou nulle : non mis en cache (sinon la recherche locale le proposerait ensuite).
+      if (!entry || !entry[1].hasEnergy || !(entry[1].kcal > 0)) continue;
       const { hasEnergy: _h, ...data } = entry[1];
       upsertFoodBySource(deps.db, 'off', entry[0], data, nowIso, true);
     }

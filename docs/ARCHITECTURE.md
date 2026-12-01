@@ -95,6 +95,8 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | `VAPID_SUBJECT` | non | `mailto:admin@example.invalid` | |
 | `EXERCISE_IMAGES_URL` | non | dépôt free-exercise-db (raw GitHub) | source des images |
 | `OFF_USER_AGENT` | non | `FitWebApp/1.0 (self-hosted)` | User-Agent Open Food Facts |
+| `OFF_BASE_URL` | non | `https://world.openfoodfacts.org` | API produit Open Food Facts (tests / miroir) |
+| `OFF_SEARCH_URL` | non | `https://search.openfoodfacts.org/search` | recherche Open Food Facts (tests / miroir) |
 | `COOKIE_SECURE` | non | `auto` | `auto` = selon `X-Forwarded-Proto` |
 
 ## 5. Modèle de données (SQLite)

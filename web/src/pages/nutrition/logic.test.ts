@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { DiarySummaryDay, Food } from '@shared/types';
 import { kcalRemaining, mealForTime } from '../../components/dashboard/logic';
 import { itemFromFood, recipeTotals } from './recipeMath';
-import { fillDays, isOnTarget, nutritionStats } from './summaryStats';
+import { fillDays, isOnTarget, kcalTicks, nutritionStats } from './summaryStats';
 
 const at = (h: number, m: number) => new Date(2026, 11, 1, h, m);
 
@@ -110,5 +110,16 @@ describe('nutritionStats', () => {
       ['2026-11-30', 1500],
       ['2026-12-01', 0],
     ]);
+  });
+
+  it('kcalTicks : 5 graduations régulières couvrant le maximum + 10 %', () => {
+    expect(kcalTicks(2210)).toEqual([0, 750, 1500, 2250, 3000]);
+    expect(kcalTicks(1800)).toEqual([0, 500, 1000, 1500, 2000]);
+    expect(kcalTicks(0)).toEqual([0, 50, 100, 150, 200]);
+    for (const m of [350, 1234, 2431, 4999, 12000]) {
+      const t = kcalTicks(m);
+      expect(t).toHaveLength(5);
+      expect(t[4]!).toBeGreaterThanOrEqual(m * 1.1);
+    }
   });
 });

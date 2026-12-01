@@ -295,7 +295,8 @@ const SEARCH_CANDIDATES = 200;
 /**
  * Recherche locale : favoris, puis aliments les plus utilisés, puis pertinence. La pertinence combine
  * un bonus quand le premier mot du nom est le premier mot cherché (« Pomme, crue » avant « Pommes chips »
- * pour « pomme »), puis le rang bm25 (nom pondéré), puis la longueur du nom.
+ * pour « pomme »), puis les aliments de référence avant le cache Open Food Facts, puis le rang bm25 (nom
+ * pondéré), puis la longueur du nom.
  */
 export function searchLocalFoods(db: Db, q: string, limit: number): Food[] {
   const match = ftsQuery(q);
@@ -318,8 +319,12 @@ export function searchLocalFoods(db: Db, q: string, limit: number): Food[] {
     return 2;
   };
   return rows
-    .map((r, i) => ({ r, i, t: tier(r.name) }))
-    .sort((a, b) => b.r.favorite - a.r.favorite || b.r.use_count - a.r.use_count || a.t - b.t || a.i - b.i)
+    .map((r, i) => ({ r, i, t: tier(r.name), off: r.source === 'off' ? 1 : 0 }))
+    // À pertinence égale, les aliments de référence (base suisse, perso, recettes) passent avant le cache OFF.
+    .sort(
+      (a, b) =>
+        b.r.favorite - a.r.favorite || b.r.use_count - a.r.use_count || a.t - b.t || a.off - b.off || a.i - b.i,
+    )
     .slice(0, limit)
     .map((x) => rowToFood(x.r));
 }
