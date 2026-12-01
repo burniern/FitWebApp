@@ -5,7 +5,7 @@ import type { Profile } from '@shared/types';
 import { api, errorMessage } from '../api/client';
 import { queryKeys, useHealth, useProfile } from '../api/hooks';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
-import { IconChevronRight, IconInfo, IconProfile } from '../components/icons';
+import { IconChevronRight, IconInfo, IconJournal, IconProfile } from '../components/icons';
 import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
 import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
 
@@ -53,6 +53,12 @@ export function ProfilePage() {
           <ul className="divide-y divide-border/60">
             <li>
               <RowLink to="/profil/objectifs" icon={<IconProfile size={22} />} label="Profil et objectifs" testId="profile-edit" />
+            </li>
+            <li>
+              <RowLink to="/profil/recettes" icon={<IconJournal size={22} />} label="Mes recettes" testId="profile-recipes" />
+            </li>
+            <li>
+              <RowLink to="/profil/favoris" icon={<IconJournal size={22} />} label="Mes repas favoris" testId="profile-favorites" />
             </li>
             <li>
               <RowLink to="/profil/a-propos" icon={<IconInfo size={22} />} label="À propos et sources" testId="profile-about" />

@@ -58,6 +58,19 @@ describe('Onboarding', () => {
       'GET /api/auth/me': () => ({ status: 200, body: { authenticated: true, onboarded: profile !== null } }),
       'GET /api/profile': () => ({ status: 200, body: { profile } }),
       'GET /api/weights': () => ({ status: 200, body: [] }),
+      'GET /api/dashboard': () => ({
+        status: 200,
+        body: {
+          date: todayISO(),
+          targets: profile ? TARGETS : null,
+          totals: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null, micros: {}, water_ml: 0 },
+          latest_weight: null,
+          weight_trend_7d_kg: null,
+          active_workout: null,
+          next_program_day: null,
+          workouts_this_week: 0,
+        },
+      }),
       'POST /api/profile/preview': (init) => {
         previewBodies.push(bodyOf(init));
         return { status: 200, body: PREVIEW };
@@ -124,7 +137,8 @@ describe('Onboarding', () => {
       weekly_rate_kg: 1,
       targets_mode: 'auto',
     });
-    expect(await screen.findByTestId('targets-kcal')).toHaveTextContent(formatNumber(1850, 0));
+    // Tableau de bord rechargé avec les nouveaux objectifs.
+    expect(await screen.findByTestId('dash-kcal-remaining')).toHaveTextContent(formatNumber(1850, 0));
   });
 });
 

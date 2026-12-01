@@ -1,0 +1,179 @@
+/**
+ * Aides nutritionnelles côté interface (journal, ajout d'aliments). Calculs purs et testés.
+ * Les valeurs « pour 100 g » suivent les limites du serveur (kcal ≤ 1000, macros ≤ 100 g).
+ */
+import type { EntryOrigin, Food, FoodSource, Macros, Meal, Micros } from '@shared/types';
+import { MEALS } from '@shared/types';
+import { scaleMacros, sumMacros, type MacrosWithMicros } from '@shared/nutrition';
+
+export const MAX_QUANTITY_G = 5000;
+export const MAX_KCAL_PER100 = 1000;
+export const MAX_NUTRIENT_PER100 = 100;
+
+const MEAL_KEYS = new Set<string>(MEALS.map((m) => m.key));
+
+export function isMeal(v: unknown): v is Meal {
+  return typeof v === 'string' && MEAL_KEYS.has(v);
+}
+
+export function mealLabel(meal: Meal): string {
+  return MEALS.find((m) => m.key === meal)?.label ?? meal;
+}
+
+/** « au petit-déjeuner », « au déjeuner », « au dîner », « aux collations ». */
+export function toMealLabel(meal: Meal): string {
+  return meal === 'snack' ? 'aux collations' : `au ${mealLabel(meal).toLowerCase()}`;
+}
+
+/** Repas proposé par défaut selon l'heure locale. */
+export function defaultMealForHour(hour: number): Meal {
+  if (hour < 10) return 'breakfast';
+  if (hour < 15) return 'lunch';
+  if (hour >= 18 && hour < 22) return 'dinner';
+  return 'snack';
+}
+
+export const SOURCE_LABELS: Record<FoodSource, string> = {
+  swiss: 'Suisse',
+  off: 'OFF',
+  custom: 'Perso',
+  recipe: 'Recette',
+  ai: 'IA',
+};
+
+/** Origine d'une entrée créée à partir d'un aliment selon la façon dont il a été trouvé. */
+export function originForFood(food: Pick<Food, 'source'>, via: 'search' | 'barcode' | 'favorite'): EntryOrigin {
+  if (food.source === 'recipe') return 'recipe';
+  return via;
+}
+
+/** Raccourcis de quantité : portion (si connue) puis 50/100/150/200 g, sans doublon. */
+export function quantityShortcuts(
+  food: Pick<Food, 'serving_g' | 'serving_label' | 'source'>,
+): Array<{ label: string; grams: number }> {
+  const out: Array<{ label: string; grams: number }> = [];
+  if (food.serving_g && food.serving_g > 0) {
+    const label = food.source === 'recipe' ? '1 portion' : food.serving_label?.trim() || '1 portion';
+    out.push({ label, grams: food.serving_g });
+  }
+  for (const g of [50, 100, 150, 200]) {
+    if (!out.some((s) => s.grams === g)) out.push({ label: `${g} g`, grams: g });
+  }
+  return out;
+}
+
+/** Nutriments pour 100 g d'un aliment (sans les champs d'identité). */
+export function foodPer100(food: Food): Macros & { micros: Micros } {
+  return {
+    kcal: food.kcal,
+    protein_g: food.protein_g,
+    carbs_g: food.carbs_g,
+    fat_g: food.fat_g,
+    fiber_g: food.fiber_g,
+    sugars_g: food.sugars_g,
+    sat_fat_g: food.sat_fat_g,
+    salt_g: food.salt_g,
+    micros: food.micros ?? {},
+  };
+}
+
+/** Aperçu pour une quantité ; null si la quantité est invalide. */
+export function previewFor(per100: Macros & { micros?: Micros }, quantityG: number | null): MacrosWithMicros | null {
+  if (!isValidQuantity(quantityG)) return null;
+  return scaleMacros(per100, quantityG);
+}
+
+export function isValidQuantity(q: number | null | undefined): q is number {
+  return typeof q === 'number' && Number.isFinite(q) && q > 0 && q <= MAX_QUANTITY_G;
+}
+
+export function quantityError(q: number | null): string | null {
+  if (q === null) return 'Indiquez une quantité en grammes.';
+  if (!Number.isFinite(q) || q <= 0) return 'La quantité doit être supérieure à 0 g.';
+  if (q > MAX_QUANTITY_G) return `Quantité : maximum ${MAX_QUANTITY_G} g.`;
+  return null;
+}
+
+const r2 = (n: number): number => Math.round(n * 100) / 100;
+
+export interface NutrientValues {
+  kcal: number | null;
+  protein_g: number | null;
+  carbs_g: number | null;
+  fat_g: number | null;
+  fiber_g: number | null;
+  sugars_g: number | null;
+  sat_fat_g: number | null;
+  salt_g: number | null;
+}
+
+export type ManualBasis = 'portion' | 'per100';
+
+/**
+ * Convertit une saisie manuelle (pour la quantité saisie ou pour 100 g) en valeurs pour 100 g.
+ * kcal obligatoire ; protéines/glucides/lipides vides = 0 ; facultatifs vides = null.
+ */
+export function manualPer100(
+  values: NutrientValues,
+  quantityG: number,
+  basis: ManualBasis,
+): { per100: Macros; error: string | null } {
+  const f = basis === 'per100' ? 1 : 100 / quantityG;
+  const req = (v: number | null) => r2((v ?? 0) * f);
+  const opt = (v: number | null) => (v === null ? null : r2(v * f));
+  const per100: Macros = {
+    kcal: req(values.kcal),
+    protein_g: req(values.protein_g),
+    carbs_g: req(values.carbs_g),
+    fat_g: req(values.fat_g),
+    fiber_g: opt(values.fiber_g),
+    sugars_g: opt(values.sugars_g),
+    sat_fat_g: opt(values.sat_fat_g),
+    salt_g: opt(values.salt_g),
+  };
+  return { per100, error: per100Error(per100) };
+}
+
+/** Vérifie la cohérence de valeurs pour 100 g (mêmes limites que le serveur). */
+export function per100Error(p: Macros): string | null {
+  const all = [p.kcal, p.protein_g, p.carbs_g, p.fat_g, p.fiber_g, p.sugars_g, p.sat_fat_g, p.salt_g];
+  if (all.some((v) => v !== null && (!Number.isFinite(v) || v < 0))) return 'Les valeurs ne peuvent pas être négatives.';
+  if (p.kcal > MAX_KCAL_PER100) return 'Valeurs incohérentes : plus de 1000 kcal pour 100 g. Vérifiez la quantité.';
+  const grams = [p.protein_g, p.carbs_g, p.fat_g, p.fiber_g, p.sugars_g, p.sat_fat_g, p.salt_g];
+  if (grams.some((v) => v !== null && v > MAX_NUTRIENT_PER100)) {
+    return 'Valeurs incohérentes : plus de 100 g de nutriment pour 100 g. Vérifiez la quantité.';
+  }
+  return null;
+}
+
+/**
+ * Ajout rapide de calories : le serveur exige des valeurs pour 100 g (kcal ≤ 1000).
+ * On choisit une quantité fictive (100 g, ou plus si nécessaire) qui donne exactement `kcal`.
+ */
+export function quickAddEntry(kcal: number): { quantity_g: number; per100: Macros } {
+  const quantity = kcal <= MAX_KCAL_PER100 ? 100 : Math.ceil(kcal / 10);
+  return {
+    quantity_g: quantity,
+    per100: {
+      kcal: r2((kcal * 100) / quantity),
+      protein_g: 0,
+      carbs_g: 0,
+      fat_g: 0,
+      fiber_g: null,
+      sugars_g: null,
+      sat_fat_g: null,
+      salt_g: null,
+    },
+  };
+}
+
+/** Totaux d'une liste d'éléments (valeurs pour 100 g × quantité). Les quantités invalides comptent pour 0. */
+export function itemsTotals(items: ReadonlyArray<{ quantity_g: number | null; per100: Macros & { micros?: Micros } }>) {
+  return sumMacros(items.map((it) => scaleMacros(it.per100, isValidQuantity(it.quantity_g) ? it.quantity_g : 0)));
+}
+
+/** Pourcentage borné 0–100 (barres de progression). */
+export function pct(value: number, target: number | null | undefined): number {
+  if (!target || target <= 0) return 0;
+  return Math.max(0, Math.min(100, (value / target) * 100));
+}
