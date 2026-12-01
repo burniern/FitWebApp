@@ -21,6 +21,10 @@ export type ErrorCode =
   | 'AI_ERROR'
   | 'UPSTREAM_UNAVAILABLE'
   | 'PUSH_DISABLED'
+  | 'CSRF' // 403 : en-tête X-FW-Requested-With absent ou origine refusée
+  | 'ACCESS_DENIED' // 403 : JWT Cloudflare Access absent/invalide ou e-mail non lié
+  | 'REAUTH_REQUIRED' // 403 : action sensible, réauthentification récente requise
+  | 'FORBIDDEN' // 403 : session restreinte (2FA à configurer)
   | 'INTERNAL';
 
 export interface ApiError {
@@ -172,6 +176,48 @@ export interface AcceptInvitationRequest {
   display_name: string;
   password?: string; // absent si l'utilisateur choisit une passkey seule
 }
+
+/* ── Formes complémentaires (figées d'après l'interface, phase 7) ── */
+/** POST /api/auth/reauth — mot de passe + (code TOTP ou code de secours) ; comptes sans TOTP : mot de passe seul refusé. → MeResponse */
+export interface ReauthPasswordRequest {
+  password: string;
+  code?: string;
+  recovery_code?: string;
+}
+/** POST /api/auth/reauth/passkey/verify : PasskeyVerifyRequest → MeResponse */
+/** PUT /api/account { display_name } → AuthUser */
+export interface AccountUpdate {
+  display_name: string;
+}
+/** POST /api/account/password (réauth requise) — current_password exigé s'il en existe un ; révoque les autres sessions. → 204 */
+export interface PasswordChangeRequest {
+  current_password?: string;
+  new_password: string;
+}
+/** PATCH /api/account/passkeys/:id { name } → PasskeyInfo */
+export interface PasskeyRename {
+  name: string;
+}
+/** POST /api/account/passkeys/verify → la passkey créée + codes de secours si c'était la 1re méthode 2FA. */
+export interface PasskeyRegisteredResponse {
+  passkey: PasskeyInfo;
+  recovery_codes?: string[];
+}
+/** GET /api/reset/:token (public) */
+export interface ResetPreview {
+  valid: boolean;
+  username?: string;
+  display_name?: string;
+  remove_2fa?: boolean;
+  expires_at?: ISODateTime;
+}
+/** POST /api/reset/accept { token, password? } → MeResponse (session restreinte si 2FA retirée). */
+export interface ResetAcceptRequest {
+  token: string;
+  password?: string;
+}
+/** GET /api/admin/audit?event=&user_id=&before=<id>&limit=50 → AuditEntry[] (récents d'abord). GET /api/account/audit idem pour soi. */
+/** POST /api/invitations/accept → MeResponse (session restreinte : 2FA à configurer). DELETE /api/account : sans corps, réauth requise → 204. */
 
 /* ── Administration (rôle admin + réauthentification récente) ── */
 export interface AdminUser extends AuthUser {
