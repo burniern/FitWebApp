@@ -7,8 +7,9 @@
 
 - **Phase 3 — Nutrition** (fusionnée) : base suisse (1246 aliments) importée au démarrage, Open Food Facts (code-barres, recherche, cache local), recherche plein texte sans accents, journal par repas, eau, saisie manuelle et ajout rapide, scan ZXing, analyse photo par Claude (corrigeable), repas favoris, recettes par portion, micronutriments, tableau de bord du jour, historique nutrition.
 
+- **Phase 4 — Entraînement** (fusionnée) : 876 exercices free-exercise-db (noms en français, images téléchargées sur le NAS au 1er démarrage, consignes traduites à la demande par Claude), recherche classée, séance en cours hors ligne (IndexedDB + synchro idempotente), reprise des charges de la dernière fois, minuteur de repos avec son et push, modèles, 4 programmes tout faits, programmes générés par Claude et modifiables, records (charge max, 1RM Epley, volume), progression par exercice, historique. Correctif de sécurité : contournement de l'authentification par chemin encodé (`/%61pi/...`) corrigé.
+
 ## En cours
-- Phase 4 — Entraînement (relecture)
 - Phase 5 — Notifications
 
 ## Reste à faire

@@ -25,3 +25,5 @@
 | 2026-12-01 | Appels Claude via `beta.messages.create` avec `fallbacks: 'default'` (bêta `server-side-fallback-2026-07-01`) | Repli automatique côté serveur si le modèle refuse une requête (recommandation de la documentation Anthropic pour les modèles 5.x) |
 | 2026-12-01 | Les produits OFF corrigés par l'utilisateur (`user_modified`) ne sont plus écrasés par les rafraîchissements du cache | Les données OFF sont parfois incomplètes ; la correction manuelle doit primer |
 | 2026-12-01 | Index plein texte des exercices recréé (migration 004) avec une colonne `exercise_id` explicite | Le rowid implicite d'une table à clé texte peut être renuméroté par un VACUUM |
+| 2026-12-01 | L'authentification décide d'après le motif de route atteint et le chemin décodé (et plus le chemin brut) | Correctif de sécurité : `/%61pi/...` contournait la protection, le routeur décodant les `%xx` |
+| 2026-12-01 | Un `PUT` d'état « en cours » sur une séance terminée est ignoré | Une requête rejouée en retard ne doit pas rouvrir une séance terminée |
