@@ -63,8 +63,8 @@ describe('import des exercices', () => {
     run(db, "UPDATE exercises SET instructions_fr = '[\"Allongez-vous.\"]' WHERE id IN ('Barbell_Squat', 'Plank')");
     run(
       db,
-      `INSERT INTO exercises (id, name_en, name_fr, category, equipment, primary_muscles, custom, sort_name)
-       VALUES ('custom-abc', 'Mon exo', 'Mon exo', 'strength', NULL, '["chest"]', 1, 'mon exo')`,
+      `INSERT INTO exercises (id, user_id, name_en, name_fr, category, equipment, primary_muscles, custom, sort_name)
+       VALUES ('custom-abc', 1, 'Mon exo', 'Mon exo', 'strength', NULL, '["chest"]', 1, 'mon exo')`,
     );
 
     const dir = mkdtempSync(join(tmpdir(), 'fw-ex-'));
@@ -134,22 +134,34 @@ describe('programmes tout faits', () => {
     const db = fresh();
     expect(seedPrograms(db, '2026-12-01T00:00:00Z')).toEqual({ inserted: 4, updated: 0 });
     expect(seedPrograms(db, '2026-12-02T00:00:00Z')).toEqual({ inserted: 0, updated: 0 });
-    run(db, "UPDATE programs SET active = 1, next_day_index = 2 WHERE builtin_key = 'upper-lower-4'");
+    const pid = get<{ id: number }>(db, "SELECT id FROM programs WHERE builtin_key = 'upper-lower-4'")!.id;
+    run(
+      db,
+      "INSERT INTO user_program_state (user_id, program_id, active, next_day_index, updated_at) VALUES (1, ?, 1, 2, '2026-12-02')",
+      pid,
+    );
+    const state = () =>
+      get<{ active: number; next_day_index: number }>(
+        db,
+        'SELECT active, next_day_index FROM user_program_state WHERE user_id = 1 AND program_id = ?',
+        pid,
+      );
 
     const changed = BUILTIN_PROGRAMS.map((p) =>
       p.key === 'upper-lower-4' ? { ...p, description: 'Nouvelle description', days: p.days.slice(0, 3) } : p,
     );
     expect(seedPrograms(db, '2026-12-03T00:00:00Z', changed)).toEqual({ inserted: 0, updated: 1 });
-    const row = get<{ description: string; active: number; next_day_index: number; days: string; source: string }>(
+    const row = get<{ description: string; days: string; source: string; user_id: number | null }>(
       db,
       "SELECT * FROM programs WHERE builtin_key = 'upper-lower-4'",
     )!;
-    expect(row).toMatchObject({ description: 'Nouvelle description', active: 1, next_day_index: 2, source: 'builtin' });
+    expect(row).toMatchObject({ description: 'Nouvelle description', source: 'builtin', user_id: null });
+    expect(state()).toEqual({ active: 1, next_day_index: 2 });
     expect(JSON.parse(row.days)).toHaveLength(3);
 
     const shorter = BUILTIN_PROGRAMS.map((p) => (p.key === 'upper-lower-4' ? { ...p, days: p.days.slice(0, 2) } : p));
     seedPrograms(db, '2026-12-04T00:00:00Z', shorter);
-    expect(get<{ n: number }>(db, "SELECT next_day_index AS n FROM programs WHERE builtin_key = 'upper-lower-4'")!.n).toBe(0);
+    expect(state()).toEqual({ active: 1, next_day_index: 0 });
     db.close();
   });
 });

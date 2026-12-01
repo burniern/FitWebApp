@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiError } from '../../shared/types';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -47,7 +47,7 @@ describe('service statique et repli SPA', () => {
   it('pas de repli SPA pour un fichier manquant ni pour l’API', async () => {
     ctx = await makeApp({ webDistDir: makeWebDist() });
     expect((await ctx.app.inject({ method: 'GET', url: '/assets/absent.js' })).statusCode).toBe(404);
-    const token = await login(ctx.app);
+    const token = await createUserWithSession(ctx.app);
     const api = await ctx.app.inject({ method: 'GET', url: '/api/rien', cookies: { fw_session: token } });
     expect(api.statusCode).toBe(404);
     expect(api.json<ApiError>().error.code).toBe('NOT_FOUND');
@@ -64,7 +64,7 @@ describe('service statique et repli SPA', () => {
     ctx = await makeApp();
     mkdirSync(join(ctx.config.dataDir, 'exercises', 'Squat'), { recursive: true });
     writeFileSync(join(ctx.config.dataDir, 'exercises', 'Squat', '0.jpg'), 'JPEG');
-    const token = await login(ctx.app);
+    const token = await createUserWithSession(ctx.app);
     const img = await ctx.app.inject({ method: 'GET', url: '/media/exercises/Squat/0.jpg', cookies: { fw_session: token } });
     expect(img.statusCode).toBe(200);
     expect(img.headers['content-type']).toBe('image/jpeg');

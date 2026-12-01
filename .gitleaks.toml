@@ -1,0 +1,32 @@
+# Configuration de gitleaks (scan de secrets) : règles par défaut + exceptions documentées.
+# Utilisée par la CI (.github/workflows/security.yml) et en local :
+#   gitleaks git . --redact          (tout l'historique)
+#   gitleaks dir . --redact          (fichiers actuels, y compris non commités)
+#
+# Toute nouvelle exception doit rester ÉTROITE (valeur exacte, jamais un motif générique)
+# et être justifiée ici. Ne jamais ajouter d'exception par chemin ni désactiver de règle :
+# un vrai secret placé ensuite dans le même fichier passerait inaperçu.
+
+title = "FitWebApp"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Valeurs Web Push PUBLIQUES utilisées dans les tests (clé VAPID publique d'exemple et clés p256dh/auth fictives d'abonnement) : aucune n'est un secret"
+regexTarget = "match"
+regexes = [
+  '''BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U''',
+  '''BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM''',
+  '''tBHItJI5svbpez7KI4CCXg''',
+  '''BPk3cbBvDbN0R6k1x8Yw''',
+  '''c2VjcmV0LWF1dGg''',
+]
+
+[[allowlists]]
+description = "Mots de passe FICTIFS des tests (serveur et E2E, base temporaire) : détectés comme « clé d'API générique » à cause de leur entropie ; aucun n'est utilisé ailleurs"
+regexTarget = "match"
+regexes = [
+  '''alice-1234567''',
+  '''e2e-Nouvelle-Phrase-Secrete-7''',
+]

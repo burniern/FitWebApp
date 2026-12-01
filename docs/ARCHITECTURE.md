@@ -1,6 +1,8 @@
 # Architecture — FitWebApp
 
-Application web progressive (PWA) mono-utilisateur de suivi **fitness + nutrition**, hébergée sur un NAS Synology (Docker), utilisée sur iPhone via Tailscale (HTTPS).
+> Depuis la phase 7, l'application est **multi-utilisateurs** (invitation) et exposée sur Internet par Cloudflare Tunnel + Access. La sécurité est spécifiée dans `docs/SECURITE.md` (normatif).
+
+Application web progressive (PWA) de suivi **fitness + nutrition**, multi-utilisateurs sur invitation (depuis la phase 7, voir `docs/SECURITE.md`), hébergée sur un NAS Synology (Docker), exposée par Cloudflare Tunnel + Access et utilisée sur iPhone.
 
 ## 1. Vue d'ensemble
 
@@ -33,7 +35,7 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | Backend | Fastify 5, `@fastify/cookie`, `@fastify/static`, `@fastify/multipart`, `zod` (validation), `web-push`, `@anthropic-ai/sdk` |
 | Base de données | SQLite via le module intégré `node:sqlite` (`DatabaseSync`), WAL, FTS5 pour la recherche d'aliments/exercices. Aucune dépendance native → build multi-arch simple |
 | Build backend | `esbuild` (bundle unique `server/dist/index.js`) ; dev avec `tsx watch` |
-| Frontend | React 18 + TypeScript + Vite 6, `react-router-dom` 6, `@tanstack/react-query` 5, Tailwind CSS 3.4, `vite-plugin-pwa` (stratégie `injectManifest`, service worker maison), `recharts` (graphiques), `@zxing/browser` (codes-barres), `idb-keyval` (stockage local hors ligne) |
+| Frontend | React 18 + TypeScript + Vite 6, `react-router-dom` 7, `@tanstack/react-query` 5, Tailwind CSS 3.4, `vite-plugin-pwa` (stratégie `injectManifest`, service worker maison), `recharts` (graphiques), `@zxing/browser` (codes-barres), `idb-keyval` (stockage local hors ligne) |
 | Tests | Vitest (unitaires + intégration backend via `fastify.inject`, base SQLite en mémoire), Playwright (E2E, appareil « iPhone 14 », WebKit et Chromium) |
 | CI/CD | GitHub Actions → tests → `docker buildx` (linux/amd64 + linux/arm64) → GHCR (privé) |
 | Mises à jour NAS | `nickfedor/watchtower` (fork maintenu de Watchtower) |
@@ -85,7 +87,13 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 
 | Variable | Obligatoire | Défaut | Rôle |
 |---|---|---|---|
-| `APP_PASSWORD` | oui | — | mot de passe de connexion |
+| `APP_ENCRYPTION_KEY` | oui | — | 32 octets base64 (`openssl rand -base64 32`) : chiffrement AES-256-GCM des secrets TOTP, poivre des codes de secours. Ne plus la changer ensuite |
+| `PUBLIC_URL` | oui en production | `http://localhost:3000` | origine publique sans `/` final : RP ID des passkeys, origine CSRF/WebAuthn autorisée, liens d'invitation et de réinitialisation |
+| `EXTRA_ORIGINS` | non | — (en dev sans `PUBLIC_URL` : `http://localhost:5173`) | origines supplémentaires acceptées (accès de secours Tailscale : mot de passe + TOTP seulement) |
+| `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` | non (recommandé) | — | vérification du JWT Cloudflare Access sur chaque requête (voir `docs/CLOUDFLARE.md`) |
+| `CF_ACCESS_EXEMPT_CIDRS` | non | — | sources dispensées du JWT Access (accès de secours) |
+| `TRUSTED_PROXIES` | non | `127.0.0.1/32,::1/128` (Compose : `172.30.97.2/32`, adresse fixe de `cloudflared`) | proxys dont `CF-Connecting-IP` est cru |
+| `AI_DAILY_LIMIT` | non | `40` | appels IA par jour et par utilisateur (surchargeable par l'admin) |
 | `ANTHROPIC_API_KEY` | non | — | active les fonctions IA (photo, programmes, traduction) |
 | `CLAUDE_MODEL` | non | `claude-opus-5-5` | modèle Claude |
 | `PORT` | non | `3000` | |
@@ -97,7 +105,6 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | `OFF_USER_AGENT` | non | `FitWebApp/1.0 (self-hosted)` | User-Agent Open Food Facts |
 | `OFF_BASE_URL` | non | `https://world.openfoodfacts.org` | API produit Open Food Facts (tests / miroir) |
 | `OFF_SEARCH_URL` | non | `https://search.openfoodfacts.org/search` | recherche Open Food Facts (tests / miroir) |
-| `COOKIE_SECURE` | non | `auto` | `auto` = selon `X-Forwarded-Proto` |
 
 ## 5. Modèle de données (SQLite)
 
@@ -105,22 +112,46 @@ Conventions : dates `TEXT` ISO (`YYYY-MM-DD` pour les jours, ISO 8601 UTC pour l
 
 ```sql
 meta(key TEXT PK, value TEXT)                       -- secrets générés, état des imports
-auth_sessions(id TEXT PK /*sha256 du jeton*/, created_at, expires_at, last_seen_at, user_agent)
+-- ── Comptes et authentification (migrations 006 et 007, voir docs/SECURITE.md) ──
+users(id INTEGER PK, username TEXT UNIQUE COLLATE NOCASE /*3–32 [a-z0-9._-]*/, display_name TEXT /*1–40*/,
+      role TEXT /*admin|user*/, status TEXT /*pending|active|disabled*/, password_hash TEXT NULL /*scrypt$N$r$p$sel$hash*/,
+      totp_secret_enc TEXT NULL /*AES-256-GCM*/, totp_last_step INTEGER /*anti-rejeu*/, totp_pending_enc, totp_pending_at,
+      webauthn_user_id TEXT UNIQUE, access_email TEXT NULL, ai_daily_limit INTEGER NULL, created_at, updated_at, last_login_at)
+auth_sessions(id TEXT PK /*sha256 du jeton*/, public_id TEXT UNIQUE, user_id → users, created_at, last_seen_at,
+      expires_at /*absolue 90 j*/, idle_expires_at /*inactivité 30 j*/, ip, user_agent, auth_method, reauth_at, restricted INTEGER)
+passkeys(id TEXT PK /*credential id base64url*/, user_id → users, public_key BLOB, counter, transports, device_type,
+      backed_up, name, created_at, last_used_at)
+recovery_codes(id INTEGER PK, user_id → users, code_hash /*SHA-256 + poivre*/, created_at, used_at)
+invitations(id INTEGER PK, token_hash UNIQUE, role, suggested_name, access_email, claims_user_id /*amorçage*/, bootstrap,
+      created_by, created_at, expires_at, used_at, used_by, revoked_at)
+reset_tokens(id INTEGER PK, token_hash UNIQUE, user_id → users, remove_2fa, created_by, created_at, expires_at, used_at)
+webauthn_challenges(id TEXT PK /*sha256 du flow*/, purpose /*login|register|reauth*/, challenge, user_id, session_id,
+      created_at, expires_at /*5 min*/)
+login_tickets(id TEXT PK /*sha256 du ticket*/, user_id, ip, attempts, created_at, expires_at /*5 min*/)
+auth_failures(id INTEGER PK, kind, ip, account, at)          -- limitation des tentatives (persistée)
+audit_log(id INTEGER PK, at, event, user_id, actor_id, username, ip, details TEXT /*JSON, jamais de secret*/)
 
-profile(id INTEGER PK CHECK(id=1), sex TEXT /*male|female*/, birth_date TEXT, height_cm REAL, weight_kg REAL /*repli si aucune pesée*/,
+-- ── Données personnelles : toutes portent user_id NOT NULL → users ON DELETE CASCADE ──
+-- (profile a user_id pour clé primaire ; les colonnes listées ci-dessous restent valables, avec user_id en plus).
+-- Catalogue partagé en lecture seule : foods (source swiss/off, user_id NULL), exercises (custom = 0, user_id NULL),
+-- programs (source builtin, user_id NULL). Préférences par utilisateur sur le catalogue :
+user_food_stats(user_id, food_id, favorite, use_count, last_used_at)   -- favoris / compteurs d'usage
+user_program_state(user_id, program_id, active, next_day_index, updated_at)  -- programme actif, rotation
+
+profile(user_id INTEGER PK → users, sex TEXT /*male|female*/, birth_date TEXT, height_cm REAL, weight_kg REAL /*repli si aucune pesée*/,
         activity_level TEXT /*sedentary|light|moderate|active|very_active*/,
         goal TEXT /*lose|maintain|gain*/, weekly_rate_kg REAL /*0.25..1*/,
         targets_mode TEXT /*auto|manual*/, kcal_target REAL, protein_g REAL, carbs_g REAL, fat_g REAL,
         fiber_g REAL, water_ml REAL, onboarded INTEGER, updated_at TEXT)
-weights(id INTEGER PK, date TEXT UNIQUE, weight_kg REAL, note TEXT)
-measurements(id INTEGER PK, date TEXT UNIQUE, waist_cm, hips_cm, chest_cm, arm_cm, thigh_cm, neck_cm, body_fat_pct REAL)
+weights(id INTEGER PK, user_id, date TEXT /*UNIQUE par utilisateur*/, weight_kg REAL, note TEXT)
+measurements(id INTEGER PK, user_id, date TEXT /*UNIQUE par utilisateur*/, waist_cm, hips_cm, chest_cm, arm_cm, thigh_cm, neck_cm, body_fat_pct REAL)
 
 foods(id INTEGER PK, source TEXT /*swiss|off|custom|recipe|ai*/, source_id TEXT, barcode TEXT,
       name TEXT, brand TEXT, category TEXT, serving_g REAL, serving_label TEXT,
       kcal, protein_g, carbs_g, fat_g, fiber_g, sugars_g, sat_fat_g, salt_g REAL,  -- /100 g
       micros TEXT /*JSON {cle: valeur pour 100 g}, voir shared/types.ts MICRONUTRIENTS*/,
-      favorite INTEGER DEFAULT 0, use_count INTEGER DEFAULT 0, last_used_at TEXT,
-      created_at, updated_at, UNIQUE(source, source_id))
+      user_id INTEGER NULL /*NULL : catalogue partagé (swiss, cache off) ; sinon aliment personnel*/,
+      created_at, updated_at)   -- favoris / compteurs : user_food_stats
 foods_fts(name, brand, category)  -- FTS5, tokenize 'unicode61 remove_diacritics 2', content=foods
 
 diary_entries(id INTEGER PK, date TEXT, meal TEXT /*breakfast|lunch|dinner|snack*/,
@@ -138,12 +169,12 @@ exercises(id TEXT PK /*slug free-exercise-db ou custom-xxx*/, name_en, name_fr T
       category, level, force, mechanic, equipment TEXT,
       primary_muscles TEXT /*JSON*/, secondary_muscles TEXT /*JSON*/,
       instructions_en TEXT /*JSON string[]*/, instructions_fr TEXT NULL,
-      images TEXT /*JSON chemins relatifs*/, custom INTEGER DEFAULT 0)
+      images TEXT /*JSON chemins relatifs*/, custom INTEGER DEFAULT 0, user_id NULL /*propriétaire si custom*/)
 exercises_fts(name_fr, name_en, muscles)
 
 programs(id INTEGER PK, name, description, source TEXT /*builtin|ai|custom*/, builtin_key TEXT UNIQUE,
          days_per_week INTEGER, level TEXT, goal TEXT, days TEXT /*JSON ProgramDay[]*/,
-         active INTEGER DEFAULT 0, next_day_index INTEGER DEFAULT 0, created_at, updated_at)
+         user_id NULL /*NULL : builtin*/, created_at, updated_at)  -- programme actif / rotation : user_program_state
 workout_templates(id INTEGER PK, name, notes, exercises TEXT /*JSON TemplateExercise[]*/, created_at, updated_at)
 workouts(id TEXT PK /*UUID généré par le client (démarrage hors ligne)*/, name, status TEXT /*active|done*/,
          started_at, ended_at, template_id, program_id, program_day_index, notes, updated_at)
@@ -160,14 +191,13 @@ ai_usage(id INTEGER PK, kind TEXT, model TEXT, input_tokens, output_tokens, crea
 
 ## 6. API REST
 
-Préfixe `/api`, JSON, authentification par cookie `fw_session` (httpOnly, SameSite=Lax, Secure si HTTPS, 180 jours, prolongé à l'usage). Toutes les routes sauf `/api/health` et `/api/auth/login` exigent la session (401 sinon). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
+Préfixe `/api`, JSON. Authentification par cookie de session opaque (jeton 256 bits, seule son empreinte est en base) : `__Host-fw_session` (httpOnly, Secure, SameSite=Lax, Path=/) dès que `PUBLIC_URL` ou la requête est en HTTPS, `fw_session` en développement HTTP ; expiration d'inactivité 30 jours (prolongée à l'usage), absolue 90 jours ; détails dans `docs/SECURITE.md` §3. Toutes les routes exigent la session (401 sinon), sauf `/api/health`, la connexion (`/api/auth/login`, `/api/auth/login/totp`, `/api/auth/passkey/login/*`) et les routes publiques d'invitation et de réinitialisation. Une session restreinte (compte sans 2FA) n'accède qu'à `/api/auth/me`, à la déconnexion et à la configuration de la 2FA (403 `FORBIDDEN` sinon). Toute méthode non sûre exige l'en-tête `X-FW-Requested-With: fitwebapp` (403 `CSRF`). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
 
-Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND`, `AI_DISABLED` (pas de clé), `AI_QUOTA` (429 Anthropic / crédit épuisé), `AI_UNRECOGNIZED` (photo sans aliment), `AI_ERROR`, `UPSTREAM_UNAVAILABLE` (OFF injoignable), `RATE_LIMITED`.
+Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris ressource d'un autre utilisateur, route admin pour un non-admin, jeton d'invitation invalide), `CONFLICT`, `CSRF`, `ACCESS_DENIED` (Cloudflare Access), `REAUTH_REQUIRED` (action sensible : réauthentification de moins de 10 min), `FORBIDDEN` (session restreinte), `AI_DISABLED` (pas de clé), `AI_QUOTA` (quota quotidien de l'utilisateur, ou 429 Anthropic / crédit épuisé), `AI_UNRECOGNIZED` (photo sans aliment), `AI_ERROR`, `UPSTREAM_UNAVAILABLE` (OFF injoignable), `RATE_LIMITED`.
 
 | Domaine | Routes |
 |---|---|
 | Santé | `GET /api/health` → `{ok, version, aiEnabled}` |
-| Auth | `POST /api/auth/login {password}` · `POST /api/auth/logout` · `GET /api/auth/me` |
 | Profil | `GET /api/profile` · `PUT /api/profile` · `POST /api/profile/preview` (calcule les objectifs sans enregistrer) |
 | Corps | `GET/POST /api/weights` · `DELETE /api/weights/:id` · `GET/POST /api/measurements` · `DELETE /api/measurements/:id` |
 | Aliments | `GET /api/foods/search?q=&limit=` (local FTS + OFF en ligne, fusionnés, cache local) · `GET /api/foods/recent` · `GET /api/foods/favorites` · `GET /api/foods/barcode/:code` · `GET /api/foods/:id` · `POST /api/foods` · `PUT /api/foods/:id` · `DELETE /api/foods/:id` · `POST /api/foods/:id/favorite` |
@@ -181,6 +211,10 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND`, `AI_DISABLE
 | Séances | `GET /api/workouts?limit=&before=` · `GET /api/workouts/active` · `GET /api/workouts/:id` · `PUT /api/workouts/:id` (upsert complet idempotent : séance + séries, utilisé pour la synchro hors ligne) · `POST /api/workouts/:id/finish` · `DELETE /api/workouts/:id` · `GET /api/records` |
 | Push | `GET /api/push/vapid-key` · `POST /api/push/subscribe` · `POST /api/push/unsubscribe` · `POST /api/push/test` · `POST /api/push/rest-timer {seconds, exercise}` · `DELETE /api/push/rest-timer` |
 | Rappels | `GET/POST /api/reminders` · `PUT/DELETE /api/reminders/:id` |
+| Comptes (phase 7, voir `docs/SECURITE.md`) | `POST /api/auth/login` · `POST /api/auth/login/totp` · `POST /api/auth/passkey/login/options` · `POST /api/auth/passkey/login/verify` · `POST /api/auth/logout` · `GET /api/auth/me` · `POST /api/auth/reauth` (mot de passe + code) · `POST /api/auth/reauth/passkey/options` · `POST /api/auth/reauth/passkey/verify` |
+| Invitations / réinitialisation (publiques) | `GET /api/invitations/:token` · `POST /api/invitations/accept` · `GET /api/reset/:token` · `POST /api/reset/accept` |
+| Mon compte | `GET/PUT /api/account` · `POST /api/account/password` · `POST /api/account/totp/setup` · `POST /api/account/totp/enable` · `DELETE /api/account/totp` · `GET /api/account/passkeys` · `POST /api/account/passkeys/options` · `POST /api/account/passkeys/verify` · `PATCH/DELETE /api/account/passkeys/:id` · `POST /api/account/recovery-codes` · `GET /api/account/sessions` · `DELETE /api/account/sessions/:id` · `DELETE /api/account/sessions` (toutes les autres) · `GET /api/account/audit` · `GET /api/account/export` · `DELETE /api/account` |
+| Administration | `GET /api/admin/users` · `PATCH /api/admin/users/:id` · `POST /api/admin/users/:id/reset` · `DELETE /api/admin/users/:id` · `GET/POST /api/admin/invitations` · `DELETE /api/admin/invitations/:id` · `GET /api/admin/audit` |
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 

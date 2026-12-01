@@ -85,21 +85,27 @@ function rowToEntry(r: EntryRow): DiaryEntry {
 
 const MEAL_SQL_ORDER = `CASE meal WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 WHEN 'dinner' THEN 2 ELSE 3 END`;
 
-export function getEntry(db: Db, id: number): DiaryEntry | undefined {
-  const r = get<EntryRow>(db, 'SELECT * FROM diary_entries WHERE id = ?', id);
+export function getEntry(db: Db, userId: number, id: number): DiaryEntry | undefined {
+  const r = get<EntryRow>(db, 'SELECT * FROM diary_entries WHERE id = ? AND user_id = ?', id, userId);
   return r ? rowToEntry(r) : undefined;
 }
 
-export function listEntries(db: Db, date: string): DiaryEntry[] {
+export function listEntries(db: Db, userId: number, date: string): DiaryEntry[] {
   return all<EntryRow>(
     db,
-    `SELECT * FROM diary_entries WHERE date = ? ORDER BY ${MEAL_SQL_ORDER}, created_at, id`,
+    `SELECT * FROM diary_entries WHERE user_id = ? AND date = ? ORDER BY ${MEAL_SQL_ORDER}, created_at, id`,
+    userId,
     date,
   ).map(rowToEntry);
 }
 
-export function listWater(db: Db, date: string): WaterEntry[] {
-  return all<WaterEntry>(db, 'SELECT id, date, ml, created_at FROM water_entries WHERE date = ? ORDER BY created_at, id', date);
+export function listWater(db: Db, userId: number, date: string): WaterEntry[] {
+  return all<WaterEntry>(
+    db,
+    'SELECT id, date, ml, created_at FROM water_entries WHERE user_id = ? AND date = ? ORDER BY created_at, id',
+    userId,
+    date,
+  );
 }
 
 /** Supprime la clé `micros` (Macros seuls). */
@@ -121,8 +127,8 @@ export function dayTotals(entries: DiaryEntry[], water: WaterEntry[]): DayTotals
   return { ...s, water_ml: Math.round(water.reduce((acc, w) => acc + w.ml, 0) * 100) / 100 };
 }
 
-export function totalsForDate(db: Db, date: string): DayTotals {
-  return dayTotals(listEntries(db, date), listWater(db, date));
+export function totalsForDate(db: Db, userId: number, date: string): DayTotals {
+  return dayTotals(listEntries(db, userId, date), listWater(db, userId, date));
 }
 
 export interface EntryValues {
@@ -136,14 +142,16 @@ export interface EntryValues {
 }
 
 /** Insère une entrée : valeurs calculées pour la quantité (instantané) + per100 pour recalcul ultérieur. */
-export function insertEntry(db: Db, v: EntryValues, nowIso: string): DiaryEntry {
+/** `v.food_id` doit être visible par l'utilisateur (vérifié par l'appelant). */
+export function insertEntry(db: Db, userId: number, v: EntryValues, nowIso: string): DiaryEntry {
   const scaled = scaleMacros(v.per100, v.quantity_g);
   const per100: Per100 = { ...macrosOnly(v.per100), micros: v.per100.micros ?? {} };
   const { lastInsertRowid } = run(
     db,
-    `INSERT INTO diary_entries (date, meal, food_id, name, quantity_g, kcal, protein_g, carbs_g, fat_g,
+    `INSERT INTO diary_entries (user_id, date, meal, food_id, name, quantity_g, kcal, protein_g, carbs_g, fat_g,
        fiber_g, sugars_g, sat_fat_g, salt_g, micros, per100, origin, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+    userId,
     v.date,
     v.meal,
     v.food_id,
@@ -162,20 +170,21 @@ export function insertEntry(db: Db, v: EntryValues, nowIso: string): DiaryEntry 
     v.origin,
     nowIso,
   );
-  if (v.food_id !== null) markFoodUsed(db, v.food_id, nowIso);
-  return getEntry(db, lastInsertRowid)!;
+  if (v.food_id !== null) markFoodUsed(db, userId, v.food_id, nowIso);
+  return getEntry(db, userId, lastInsertRowid)!;
 }
 
 /**
  * Création depuis DiaryEntryInput (déjà validé) : depuis food_id (per100 lu en base) ou name + per100.
  * À appeler dans une transaction pour les créations multiples.
  */
-export function createEntry(db: Db, input: DiaryEntryInput, nowIso: string): DiaryEntry {
+export function createEntry(db: Db, userId: number, input: DiaryEntryInput, nowIso: string): DiaryEntry {
   if (input.food_id !== undefined && input.food_id !== null) {
-    const food = getFood(db, input.food_id);
+    const food = getFood(db, userId, input.food_id);
     if (!food) throw notFound('Aliment introuvable.');
     return insertEntry(
       db,
+      userId,
       {
         date: input.date,
         meal: input.meal,
@@ -191,6 +200,7 @@ export function createEntry(db: Db, input: DiaryEntryInput, nowIso: string): Dia
   // Schéma zod : name et per100 garantis dans ce cas.
   return insertEntry(
     db,
+    userId,
     {
       date: input.date,
       meal: input.meal,
@@ -207,17 +217,18 @@ export function createEntry(db: Db, input: DiaryEntryInput, nowIso: string): Dia
 /** Recalcule une entrée existante (quantité, repas, date). */
 export function updateEntry(
   db: Db,
+  userId: number,
   id: number,
   patch: { meal?: Meal; quantity_g?: number; date?: string },
 ): DiaryEntry {
-  const cur = getEntry(db, id);
+  const cur = getEntry(db, userId, id);
   if (!cur) throw notFound('Entrée du journal introuvable.');
   const quantity = patch.quantity_g ?? cur.quantity_g;
   const scaled = scaleMacros(cur.per100, quantity);
   run(
     db,
     `UPDATE diary_entries SET date = ?, meal = ?, quantity_g = ?, kcal = ?, protein_g = ?, carbs_g = ?, fat_g = ?,
-       fiber_g = ?, sugars_g = ?, sat_fat_g = ?, salt_g = ?, micros = ? WHERE id = ?`,
+       fiber_g = ?, sugars_g = ?, sat_fat_g = ?, salt_g = ?, micros = ? WHERE id = ? AND user_id = ?`,
     patch.date ?? cur.date,
     patch.meal ?? cur.meal,
     quantity,
@@ -231,8 +242,9 @@ export function updateEntry(
     scaled.salt_g,
     JSON.stringify(scaled.micros),
     id,
+    userId,
   );
-  return getEntry(db, id)!;
+  return getEntry(db, userId, id)!;
 }
 
 /** Totaux (macros, sans micros) d'une liste d'éléments de repas. */

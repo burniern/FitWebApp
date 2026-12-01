@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Reminder } from '../../shared/types';
-import { login } from './helpers';
+import { CSRF_HEADERS, login } from './helpers';
 
 /**
  * Phase 5 : notifications Web Push et rappels.
@@ -130,34 +130,34 @@ test.describe('Notifications', () => {
 
     const keys = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
     for (const endpoint of ['https://evil.example.com/push', 'http://127.0.0.1:3000/api/health', 'https://web.push.apple.com:8443/x']) {
-      const res = await page.request.post('/api/push/subscribe', { data: { endpoint, keys } });
+      const res = await page.request.post('/api/push/subscribe', { headers: CSRF_HEADERS, data: { endpoint, keys } });
       expect(res.status(), endpoint).toBe(400);
       const body = (await res.json()) as { error: { code: string; message: string } };
       expect(body.error.code).toBe('VALIDATION');
     }
 
     // Sans abonnement : test refusé avec un message français.
-    const test503 = await page.request.post('/api/push/test');
+    const test503 = await page.request.post('/api/push/test', { headers: CSRF_HEADERS });
     expect(test503.status()).toBe(503);
     expect(((await test503.json()) as { error: { message: string } }).error.message).toBe('Aucun appareil abonné aux notifications');
 
     // Minuteur de repos : programmation puis annulation.
     const before = Date.now();
-    const timer = await page.request.post('/api/push/rest-timer', { data: { seconds: 90, exercise_name: 'Squat à la barre' } });
+    const timer = await page.request.post('/api/push/rest-timer', { headers: CSRF_HEADERS, data: { seconds: 90, exercise_name: 'Squat à la barre' } });
     expect(timer.status()).toBe(200);
     const { fire_at } = (await timer.json()) as { fire_at: string };
     const delta = Date.parse(fire_at) - before;
     expect(delta).toBeGreaterThan(85_000);
     expect(delta).toBeLessThan(95_000);
-    expect((await page.request.post('/api/push/rest-timer', { data: { seconds: 5 } })).status()).toBe(400);
-    expect((await page.request.delete('/api/push/rest-timer')).status()).toBe(204);
+    expect((await page.request.post('/api/push/rest-timer', { headers: CSRF_HEADERS, data: { seconds: 5 } })).status()).toBe(400);
+    expect((await page.request.delete('/api/push/rest-timer', { headers: CSRF_HEADERS })).status()).toBe(204);
   });
 
   test('sans session : routes push et rappels → 401', async ({ playwright, baseURL }) => {
     const anon = await playwright.request.newContext({ baseURL });
     expect((await anon.get('/api/push/vapid-key')).status()).toBe(401);
     expect((await anon.get('/api/reminders')).status()).toBe(401);
-    expect((await anon.post('/api/push/rest-timer', { data: { seconds: 60 } })).status()).toBe(401);
+    expect((await anon.post('/api/push/rest-timer', { headers: CSRF_HEADERS, data: { seconds: 60 } })).status()).toBe(401);
     await anon.dispose();
   });
 });

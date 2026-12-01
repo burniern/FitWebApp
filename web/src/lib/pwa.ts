@@ -28,7 +28,7 @@ export function setupPwa(notify: (message: string) => void): void {
       }, UPDATE_CHECK_MS);
     },
     onOfflineReady() {
-      notify("L'application est prête à fonctionner hors ligne.");
+      notify('L’application est prête à fonctionner hors ligne.');
     },
   });
 }

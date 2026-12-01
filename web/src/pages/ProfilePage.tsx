@@ -1,33 +1,32 @@
 import type { ReactNode } from 'react';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Profile } from '@shared/types';
-import { api, errorMessage } from '../api/client';
-import { queryKeys, useHealth, useProfile } from '../api/hooks';
+import { errorMessage } from '../api/client';
+import { useHealth, useMe, useProfile } from '../api/hooks';
+import { useLogout } from '../api/account';
 import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
-import { IconBell, IconChevronRight, IconInfo, IconJournal, IconProfile } from '../components/icons';
+import { IconBell, IconChevronRight, IconInfo, IconJournal, IconProfile, IconShield } from '../components/icons';
+import { ROLE_LABELS } from '../lib/audit';
 import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
 import { PUSH_STATUS_LABELS } from '../lib/push';
 import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
 
 export function ProfilePage() {
-  const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
+  const me = useMe();
   const health = useHealth();
   const profile = useProfile();
   const pushStatus = usePushStatus();
+  const logout = useLogout();
+  const user = me.data?.user;
 
-  const logout = useMutation({
-    mutationFn: () => api<unknown>('POST', '/api/auth/logout'),
-    onSuccess: () => {
-      qc.clear();
-      qc.setQueryData(queryKeys.me, null);
-      navigate('/connexion', { replace: true });
-    },
-    onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
-  });
+  const onLogout = () =>
+    logout.mutate(undefined, {
+      onSuccess: () => navigate('/connexion', { replace: true }),
+      onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
+    });
 
   return (
     <>
@@ -51,6 +50,35 @@ export function ProfilePage() {
             </div>
           )}
         </Card>
+
+        {user && (
+          <nav aria-label="Compte" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
+            <ul className="divide-y divide-border/60">
+              <li>
+                <RowLink
+                  to="/profil/compte"
+                  icon={<IconProfile size={22} />}
+                  label={user.display_name}
+                  detail={`@${user.username}`}
+                  testId="profile-account"
+                />
+              </li>
+              <li>
+                <RowLink
+                  to="/profil/securite"
+                  icon={<IconShield size={22} />}
+                  label="Sécurité et connexion"
+                  testId="profile-security"
+                />
+              </li>
+              {user.role === 'admin' && (
+                <li>
+                  <RowLink to="/admin" icon={<IconShield size={22} />} label="Administration" detail={ROLE_LABELS.admin} testId="admin-link" />
+                </li>
+              )}
+            </ul>
+          </nav>
+        )}
 
         <nav aria-label="Réglages" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
           <ul className="divide-y divide-border/60">
@@ -87,7 +115,7 @@ export function ProfilePage() {
             </>
           ) : null}
         </p>
-        <Button variant="danger" block loading={logout.isPending} onClick={() => logout.mutate()} data-testid="logout">
+        <Button variant="danger" block loading={logout.isPending} onClick={onLogout} data-testid="logout">
           Se déconnecter
         </Button>
       </div>

@@ -76,7 +76,8 @@ export default defineConfig({
     use: {
       ...devices['iPhone 14'],
       browserName: t.browserName,
-      baseURL: `http://127.0.0.1:${t.port}`,
+      // « localhost » (et non 127.0.0.1) : WebAuthn exige un contexte sécurisé dont le RP ID est PUBLIC_URL.
+      baseURL: `http://localhost:${t.port}`,
       // Caméra simulée (scanner ZXing) : drapeaux propres à Chromium.
       ...(t.browserName === 'chromium'
         ? {

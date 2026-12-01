@@ -1,7 +1,13 @@
 # CI/CD FitWebApp
-#  - toutes les branches et PR : tests + typecheck + build, E2E Playwright format iPhone (Chromium ET WebKit,
-#    le moteur de Safari ; les deux sont bloquants), puis build Docker multi-arch SANS push ;
-#  - main : idem + push de l'image sur GHCR (latest + sha-<court>) → Watchtower la déploie sur le NAS.
+#  - toutes les branches et PR : scan de secrets (gitleaks, tout l'historique), audit des dépendances
+#    de production (npm audit, bloquant), tests + typecheck + build, E2E Playwright format iPhone
+#    (Chromium ET WebKit, le moteur de Safari ; tous deux bloquants), puis image Docker : build amd64
+#    + scan Trivy (informatif hors de main), build multi-arch SANS push ;
+#  - main : idem, mais le scan Trivy est BLOQUANT (HIGH/CRITICAL corrigeables) et l'image est poussée
+#    sur GHCR (latest + sha-<court>) → Watchtower la déploie sur le NAS.
+#
+# Actions tierces épinglées par SHA de commit (vérifié avec `git ls-remote`, version en commentaire) ;
+# Dependabot (.github/dependabot.yml) propose les mises à jour.
 name: CI
 
 on:
@@ -13,18 +19,92 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
+# Permissions minimales par défaut ; chaque job n'élargit que ce dont il a besoin.
 permissions:
   contents: read
 
+env:
+  GITLEAKS_VERSION: "8.30.1"
+  # Empreinte SHA-256 de gitleaks_8.30.1_linux_x64.tar.gz (fichier checksums.txt de la release officielle).
+  GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+
 jobs:
+  secrets:
+    name: Scan de secrets (gitleaks, tout l'historique)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # tout l'historique, toutes les branches
+          persist-credentials: false
+
+      # Binaire officiel épinglé et vérifié par empreinte plutôt que gitleaks-action : aucune clé de
+      # licence, aucun appel à un service tiers, fonctionne aussi si le dépôt passe dans une organisation.
+      - name: Installer gitleaks ${{ env.GITLEAKS_VERSION }}
+        run: |
+          archive="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$RUNNER_TEMP/$archive" \
+            "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}/${archive}"
+          echo "${GITLEAKS_SHA256}  $RUNNER_TEMP/$archive" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP" gitleaks
+
+      - name: Scanner l'historique Git
+        # --redact : les éventuels secrets trouvés ne sont pas recopiés dans le journal de la CI.
+        run: |
+          "$RUNNER_TEMP/gitleaks" git . \
+            --config .gitleaks.toml \
+            --log-opts="--all" \
+            --redact \
+            --no-banner \
+            --exit-code 1
+
+  audit:
+    name: Audit des dépendances de production (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      # npm audit ne lit que package-lock.json : aucune installation nécessaire.
+      # Bloquant pour toute vulnérabilité « high » ou « critical » dans les dépendances livrées.
+      - name: npm audit (server)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: server
+
+      - name: npm audit (web)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: web
+
+      # Outils de développement et de test aussi (test d'intrusion V1 : vitest/tinypool, workbox-build…).
+      - name: npm audit complet (server, web, e2e)
+        run: |
+          npm audit --audit-level=high --prefix server
+          npm audit --audit-level=high --prefix web
+          npm audit --audit-level=high --prefix e2e
+
   test:
     name: Tests, typecheck et build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -50,10 +130,14 @@ jobs:
     name: Tests E2E (Playwright, format iPhone, Chromium + WebKit)
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
@@ -87,7 +171,7 @@ jobs:
 
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
           path: |
@@ -96,26 +180,60 @@ jobs:
           retention-days: 7
 
   docker:
-    name: Image Docker (amd64 + arm64)
-    needs: [test, e2e]
+    name: Image Docker (scan Trivy, amd64 + arm64)
+    needs: [secrets, audit, test, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
-      packages: write
+      packages: write # push sur GHCR (utilisé uniquement sur main)
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Nom de l'image en minuscules
         run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
 
-      - uses: docker/setup-qemu-action@v4
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
 
-      - uses: docker/setup-buildx-action@v4
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Version de l'application
+        run: echo "APP_VERSION=$(node -p "require('./package.json').version")+${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+
+      # 1. Image amd64 chargée localement pour le scan (une image multi-arch ne peut pas être chargée).
+      #    Les couches sont partagées avec le build multi-arch suivant grâce au cache GHA.
+      - name: Build amd64 pour le scan
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          load: true
+          push: false
+          tags: fitwebapp:scan
+          build-args: |
+            APP_VERSION=${{ env.APP_VERSION }}
+            VCS_REF=${{ github.sha }}
+            SOURCE_URL=${{ github.server_url }}/${{ github.repository }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # 2. Vulnérabilités HIGH/CRITICAL ayant un correctif publié (paquets Debian + node_modules).
+      #    Bloquant sur main (rien n'est publié ni déployé si le scan échoue), informatif ailleurs.
+      - name: Scan de l'image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: fitwebapp:scan
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: ${{ github.ref == 'refs/heads/main' && '1' || '0' }}
 
       - name: Connexion à GHCR
         if: github.ref == 'refs/heads/main'
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -123,18 +241,16 @@ jobs:
 
       - name: Métadonnées (tags et labels)
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
         with:
           images: ${{ env.IMAGE }}
           tags: |
             type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
             type=sha,prefix=sha-,format=short
 
-      - name: Version de l'application
-        run: echo "APP_VERSION=$(node -p "require('./package.json').version")+${GITHUB_SHA::7}" >> "$GITHUB_ENV"
-
-      - name: Build (et push sur main)
-        uses: docker/build-push-action@v7
+      # 3. Build multi-arch (et push sur main uniquement).
+      - name: Build amd64 + arm64 (et push sur main)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           platforms: linux/amd64,linux/arm64

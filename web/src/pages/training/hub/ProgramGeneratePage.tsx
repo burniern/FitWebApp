@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Program, ProgramDraft, ProgramGenerateRequest } from '@shared/types';
 import { errorMessage } from '../../../api/client';
-import { useHealth } from '../../../api/hooks';
+import { useHealth, useMe } from '../../../api/hooks';
+import { AiQuotaNote, aiQuotaMessage } from '../../../components/AiQuota';
 import { useActivateProgram, useGenerateProgram, useSaveProgram } from '../../../api/training';
 import { BottomSheet, Button, Card, EmptyState, NumberField, PageHeader, Spinner, useToast } from '../../../components';
 import { IconSparkle } from '../../../components/icons';
@@ -41,6 +42,7 @@ export function validateGenerateRequest(r: ProgramGenerateRequest): string | nul
 /** `/entrainement/programmes/generer` : formulaire → génération IA → brouillon éditable → enregistrement → activation. */
 export function ProgramGeneratePage() {
   const health = useHealth();
+  const me = useMe();
   const online = useOnlineStatus();
   const generate = useGenerateProgram();
   const save = useSaveProgram();
@@ -251,10 +253,11 @@ export function ProgramGeneratePage() {
         </Card>
         {(formError || generate.isError) && (
           <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger" data-testid="gen-error">
-            {formError ?? aiErrorMessage(generate.error)}
+            {formError ?? aiQuotaMessage(generate.error, me.data) ?? aiErrorMessage(generate.error)}
           </p>
         )}
         {!online && <p className="text-sm text-muted">Hors ligne : la génération nécessite une connexion.</p>}
+        <AiQuotaNote />
         <Button
           size="lg"
           block

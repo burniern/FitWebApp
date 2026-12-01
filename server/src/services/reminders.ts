@@ -4,6 +4,7 @@ import { all, get, getMeta, run, setMeta, transaction, type Db } from '../db/ind
 
 export interface ReminderRow {
   id: number;
+  user_id: number;
   kind: ReminderKind;
   label: string;
   time: string;
@@ -94,19 +95,20 @@ function initialLastFired(time: string, clock: LocalClock): string | null {
   return timeToMinutes(time) <= clock.minutes ? clock.date : null;
 }
 
-export function listReminders(db: Db): Reminder[] {
-  return all<ReminderRow>(db, 'SELECT * FROM reminders ORDER BY time, id').map(rowToReminder);
+export function listReminders(db: Db, userId: number): Reminder[] {
+  return all<ReminderRow>(db, 'SELECT * FROM reminders WHERE user_id = ? ORDER BY time, id', userId).map(rowToReminder);
 }
 
-export function getReminder(db: Db, id: number): Reminder | undefined {
-  const r = get<ReminderRow>(db, 'SELECT * FROM reminders WHERE id = ?', id);
+export function getReminder(db: Db, userId: number, id: number): Reminder | undefined {
+  const r = get<ReminderRow>(db, 'SELECT * FROM reminders WHERE id = ? AND user_id = ?', id, userId);
   return r ? rowToReminder(r) : undefined;
 }
 
-export function createReminder(db: Db, input: ReminderInput, clock: LocalClock): Reminder {
+export function createReminder(db: Db, userId: number, input: ReminderInput, clock: LocalClock): Reminder {
   const { lastInsertRowid } = run(
     db,
-    'INSERT INTO reminders (kind, label, time, days, enabled, last_fired_on) VALUES (?, ?, ?, ?, ?, ?)',
+    'INSERT INTO reminders (user_id, kind, label, time, days, enabled, last_fired_on) VALUES (?, ?, ?, ?, ?, ?, ?)',
+    userId,
     input.kind,
     input.label,
     input.time,
@@ -114,13 +116,20 @@ export function createReminder(db: Db, input: ReminderInput, clock: LocalClock):
     input.enabled ? 1 : 0,
     initialLastFired(input.time, clock),
   );
-  return getReminder(db, lastInsertRowid)!;
+  return getReminder(db, userId, lastInsertRowid)!;
 }
 
-export function updateReminder(db: Db, id: number, input: ReminderInput, clock: LocalClock): Reminder | undefined {
+export function updateReminder(
+  db: Db,
+  userId: number,
+  id: number,
+  input: ReminderInput,
+  clock: LocalClock,
+): Reminder | undefined {
   const { changes } = run(
     db,
-    'UPDATE reminders SET kind = ?, label = ?, time = ?, days = ?, enabled = ?, last_fired_on = ? WHERE id = ?',
+    `UPDATE reminders SET kind = ?, label = ?, time = ?, days = ?, enabled = ?, last_fired_on = ?
+     WHERE id = ? AND user_id = ?`,
     input.kind,
     input.label,
     input.time,
@@ -128,12 +137,13 @@ export function updateReminder(db: Db, id: number, input: ReminderInput, clock: 
     input.enabled ? 1 : 0,
     initialLastFired(input.time, clock),
     id,
+    userId,
   );
-  return changes ? getReminder(db, id) : undefined;
+  return changes ? getReminder(db, userId, id) : undefined;
 }
 
-export function deleteReminder(db: Db, id: number): boolean {
-  return run(db, 'DELETE FROM reminders WHERE id = ?', id).changes > 0;
+export function deleteReminder(db: Db, userId: number, id: number): boolean {
+  return run(db, 'DELETE FROM reminders WHERE id = ? AND user_id = ?', id, userId).changes > 0;
 }
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
@@ -147,22 +157,23 @@ export const DEFAULT_REMINDERS: ReadonlyArray<ReminderInput> = [
   { kind: 'workout', label: 'Séance d’entraînement', time: '18:00', days: [1, 3, 5], enabled: false },
 ];
 
-const DEFAULTS_FLAG = 'reminders_defaults_seeded';
+const defaultsFlag = (userId: number) => `reminders_defaults_seeded:${userId}`;
 
 /**
- * Crée les rappels par défaut (désactivés) au premier démarrage : une seule fois (drapeau dans `meta`),
- * et seulement si la table est vide. Renvoie le nombre de rappels créés.
+ * Crée les rappels par défaut (désactivés) d'un utilisateur : une seule fois (drapeau par utilisateur dans
+ * `meta`), et seulement s'il n'a encore aucun rappel. Renvoie le nombre de rappels créés.
  */
-export function seedDefaultReminders(db: Db): number {
+export function seedDefaultReminders(db: Db, userId: number): number {
   return transaction(db, () => {
-    if (getMeta(db, DEFAULTS_FLAG)) return 0;
-    setMeta(db, DEFAULTS_FLAG, '1');
-    const count = get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM reminders')?.n ?? 0;
+    if (getMeta(db, defaultsFlag(userId))) return 0;
+    setMeta(db, defaultsFlag(userId), '1');
+    const count = get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM reminders WHERE user_id = ?', userId)?.n ?? 0;
     if (count > 0) return 0;
     for (const r of DEFAULT_REMINDERS) {
       run(
         db,
-        'INSERT INTO reminders (kind, label, time, days, enabled) VALUES (?, ?, ?, ?, 0)',
+        'INSERT INTO reminders (user_id, kind, label, time, days, enabled) VALUES (?, ?, ?, ?, ?, 0)',
+        userId,
         r.kind,
         r.label,
         r.time,
@@ -171,4 +182,11 @@ export function seedDefaultReminders(db: Db): number {
     }
     return DEFAULT_REMINDERS.length;
   });
+}
+
+/** Rappels par défaut de tous les utilisateurs qui ne les ont pas encore reçus (démarrage du serveur). */
+export function seedDefaultRemindersForAll(db: Db): number {
+  let created = 0;
+  for (const u of all<{ id: number }>(db, 'SELECT id FROM users ORDER BY id')) created += seedDefaultReminders(db, u.id);
+  return created;
 }

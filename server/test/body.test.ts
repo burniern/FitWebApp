@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiError, Measurement, WeightEntry } from '../../shared/types';
 import { all } from '../src/db/index';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -10,7 +10,7 @@ afterEach(async () => {
 
 async function setup(): Promise<string> {
   ctx = await makeApp(); // aujourd'hui : 2026-12-01 (Europe/Zurich)
-  return login(ctx.app);
+  return createUserWithSession(ctx.app);
 }
 
 function req(cookie: string, method: 'GET' | 'POST' | 'DELETE', url: string, payload?: object) {

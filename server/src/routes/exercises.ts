@@ -4,6 +4,8 @@ import { z } from 'zod';
 import type { Exercise, ExerciseMeta, ExerciseProgress, ExerciseSummary, LastPerformance } from '../../../shared/types';
 import { run } from '../db/index';
 import { notFound } from '../errors';
+import { userIdOf } from '../plugins/auth';
+import { aiQuotaDeps, withAiQuota } from '../services/aiQuota';
 import { aiDisabled } from '../services/claude';
 import { translateInstructions } from '../services/aiTraining';
 import { exerciseLabels, exerciseMeta } from '../services/exerciseLabels';
@@ -59,26 +61,28 @@ const exerciseInputSchema = z.object({
 
 export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
   const dataDir = () => app.deps.config.dataDir;
-  const requireExercise = (id: string): ExerciseRow => {
-    const row = getExerciseRow(app.deps.db, id);
+  /** Exercice du catalogue ou exercice personnalisé de l'utilisateur ; 404 sinon (exercice d'autrui compris). */
+  const requireExercise = (userId: number, id: string): ExerciseRow => {
+    const row = getExerciseRow(app.deps.db, userId, id);
     if (!row) throw notFound('Exercice introuvable.');
     return row;
   };
 
   app.get('/api/exercises', async (request): Promise<ExerciseSummary[]> => {
     const q = listQuerySchema.parse(request.query ?? {});
-    return searchExercises(app.deps.db, q).map((r) => rowToSummary(r, dataDir()));
+    return searchExercises(app.deps.db, userIdOf(request), q).map((r) => rowToSummary(r, dataDir()));
   });
 
   app.get('/api/exercises/meta', async (): Promise<ExerciseMeta> => exerciseMeta());
 
   app.get('/api/exercises/:id', async (request): Promise<Exercise> => {
     const { id } = idParam.parse(request.params);
-    return rowToExercise(requireExercise(id), dataDir());
+    return rowToExercise(requireExercise(userIdOf(request), id), dataDir());
   });
 
   app.post('/api/exercises', async (request, reply) => {
     const input = exerciseInputSchema.parse(request.body);
+    const userId = userIdOf(request);
     const id = `custom-${randomUUID().replaceAll('-', '').slice(0, 12)}`;
     const muscles = [...new Set(input.primary_muscles)];
     const secondary = [...new Set(input.secondary_muscles)].filter((m) => !muscles.includes(m));
@@ -91,10 +95,11 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     };
     run(
       app.deps.db,
-      `INSERT INTO exercises (id, name_en, name_fr, category, level, force, mechanic, equipment, primary_muscles,
+      `INSERT INTO exercises (id, user_id, name_en, name_fr, category, level, force, mechanic, equipment, primary_muscles,
          secondary_muscles, instructions_en, instructions_fr, images, custom, sort_name)
-       VALUES (?, ?, ?, ?, 'beginner', NULL, NULL, ?, ?, ?, '[]', ?, '[]', 1, ?)`,
+       VALUES (?, ?, ?, ?, ?, 'beginner', NULL, NULL, ?, ?, ?, '[]', ?, '[]', 1, ?)`,
       id,
+      userId,
       input.name,
       input.name,
       input.category,
@@ -105,35 +110,48 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
       sortName(input.name),
     );
     indexExercise(app.deps.db, row);
-    return reply.status(201).send(rowToExercise(requireExercise(id), dataDir()));
+    return reply.status(201).send(rowToExercise(requireExercise(userId, id), dataDir()));
   });
 
   app.get('/api/exercises/:id/last', async (request, reply) => {
     const { id } = idParam.parse(request.params);
-    requireExercise(id);
-    const last: LastPerformance | null = lastPerformance(app.deps.db, id);
+    const userId = userIdOf(request);
+    requireExercise(userId, id);
+    const last: LastPerformance | null = lastPerformance(app.deps.db, userId, id);
     return reply.type('application/json; charset=utf-8').send(JSON.stringify(last));
   });
 
   app.get('/api/exercises/:id/progress', async (request): Promise<ExerciseProgress> => {
     const { id } = idParam.parse(request.params);
-    const row = requireExercise(id);
-    return exerciseProgress(app.deps.db, id, displayName(row));
+    const userId = userIdOf(request);
+    const row = requireExercise(userId, id);
+    return exerciseProgress(app.deps.db, userId, id, displayName(row));
   });
 
   app.post('/api/exercises/:id/translate', async (request): Promise<Exercise> => {
     const { id } = idParam.parse(request.params);
-    const row = requireExercise(id);
+    const userId = userIdOf(request);
+    // Catalogue (traduction mise en cache pour tous) ou exercice personnalisé de l'utilisateur uniquement.
+    const row = requireExercise(userId, id);
     const en = parseStringArray(row.instructions_en);
     // Idempotent : déjà traduit (ou consignes saisies en français), ou rien à traduire.
     if (row.instructions_fr !== null || en.length === 0) return rowToExercise(row, dataDir());
     if (!app.deps.claude) throw aiDisabled();
-    const fr = await translateInstructions(
-      { claude: app.deps.claude, db: app.deps.db, model: app.deps.config.claudeModel, now: app.deps.now },
-      row.name_en,
-      en,
+    const claude = app.deps.claude;
+    const fr = await withAiQuota(aiQuotaDeps(app.deps), userId, () =>
+      translateInstructions(
+        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModel, now: app.deps.now },
+        row.name_en,
+        en,
+      ),
     );
-    run(app.deps.db, 'UPDATE exercises SET instructions_fr = ? WHERE id = ? AND instructions_fr IS NULL', JSON.stringify(fr), id);
-    return rowToExercise(requireExercise(id), dataDir());
+    run(
+      app.deps.db,
+      'UPDATE exercises SET instructions_fr = ? WHERE id = ? AND instructions_fr IS NULL AND (user_id IS NULL OR user_id = ?)',
+      JSON.stringify(fr),
+      id,
+      userId,
+    );
+    return rowToExercise(requireExercise(userId, id), dataDir());
   });
 }

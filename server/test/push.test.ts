@@ -6,7 +6,7 @@ import { DEFAULT_REMINDERS, localClock, seedDefaultReminders } from '../src/serv
 import { startScheduler, tick, type SchedulerDeps } from '../src/services/scheduler';
 import type { PushSender, PushSendOptions, PushTarget } from '../src/types';
 import { per100, request } from './fixtures';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, sessionFor, userIdByName, type TestContext } from './helpers';
 
 interface SentCall {
   endpoint: string;
@@ -40,10 +40,13 @@ afterEach(async () => {
   await ctx.app.close();
 });
 
+let userId: number;
+
 async function setup(withPush = true) {
   mock = mockPush();
   ctx = await makeApp({}, withPush ? { push: mock.push } : {});
-  api = request(ctx.app, await login(ctx.app));
+  api = request(ctx.app, await createUserWithSession(ctx.app, { username: 'pushuser' }));
+  userId = userIdByName(ctx.db, 'pushuser');
 }
 
 const deps = (): SchedulerDeps => ({ db: ctx.db, push: mock.push, tz: ctx.config.tz });
@@ -231,7 +234,7 @@ describe('Routes /api/reminders', () => {
 
   it('rappels par défaut : créés désactivés une seule fois, jamais recréés', async () => {
     await setup();
-    expect(seedDefaultReminders(ctx.db)).toBe(6);
+    expect(seedDefaultReminders(ctx.db, userId)).toBe(6);
     const list = (await api('GET', '/api/reminders')).json<Reminder[]>();
     expect(list).toHaveLength(DEFAULT_REMINDERS.length);
     expect(list.every((r) => !r.enabled)).toBe(true);
@@ -246,14 +249,14 @@ describe('Routes /api/reminders', () => {
     expect(list.find((r) => r.kind === 'workout')?.days).toEqual([1, 3, 5]);
     // Tout supprimé : pas de recréation au redémarrage suivant.
     run(ctx.db, 'DELETE FROM reminders');
-    expect(seedDefaultReminders(ctx.db)).toBe(0);
+    expect(seedDefaultReminders(ctx.db, userId)).toBe(0);
     expect(all(ctx.db, 'SELECT * FROM reminders')).toEqual([]);
   });
 
   it('rappels par défaut : rien si des rappels existent déjà', async () => {
     await setup();
     await api('POST', '/api/reminders', reminder());
-    expect(seedDefaultReminders(ctx.db)).toBe(0);
+    expect(seedDefaultReminders(ctx.db, userId)).toBe(0);
     expect((await api('GET', '/api/reminders')).json<Reminder[]>()).toHaveLength(1);
   });
 });
@@ -365,10 +368,18 @@ describe('Planificateur : rappels (Europe/Zurich, UTC+1 en décembre)', () => {
     const now = '2026-11-01T00:00:00.000Z';
     run(
       ctx.db,
-      `INSERT INTO programs (name, source, days_per_week, days, active, next_day_index, created_at, updated_at)
-       VALUES ('Full body', 'custom', 2, ?, 1, 1, ?, ?)`,
+      `INSERT INTO programs (user_id, name, source, days_per_week, days, created_at, updated_at)
+       VALUES (?, 'Full body', 'custom', 2, ?, ?, ?)`,
+      userId,
       JSON.stringify([{ name: 'Jour A', exercises: [] }, { name: 'Jour B', exercises: [] }]),
       now,
+      now,
+    );
+    run(
+      ctx.db,
+      `INSERT INTO user_program_state (user_id, program_id, active, next_day_index, updated_at)
+       SELECT ?, id, 1, 1, ? FROM programs WHERE name = 'Full body'`,
+      userId,
       now,
     );
     await tick(deps(), new Date('2026-12-01T17:00:00Z'));
@@ -401,7 +412,8 @@ describe('Phase 5 — relecture : sécurité et robustesse', () => {
     await subscribe(APPLE);
     run(
       ctx.db,
-      'INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at) VALUES (?, ?, ?, NULL, ?)',
+      'INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, created_at) VALUES (?, ?, ?, ?, NULL, ?)',
+      userId,
       'http://192.168.1.1:5000/admin',
       KEYS.p256dh,
       KEYS.auth,
@@ -440,6 +452,7 @@ describe('Phase 5 — relecture : sécurité et robustesse', () => {
     await subscribe(APPLE);
     // 28 mars 2027 : 02:00 → 03:00 ; un rappel à 02:30 n'existe pas, envoyé à 03:00 (30 min de « retard »).
     ctx.clock.now = new Date('2027-03-27T12:00:00Z');
+    api = request(ctx.app, sessionFor(ctx.app, 'pushuser')); // session expirée (inactivité) entre-temps
     await api('POST', '/api/reminders', reminder({ time: '02:30' }));
     await tick(deps(), new Date('2027-03-28T00:59:00Z')); // 01:59 locale
     expect(mock.calls).toHaveLength(0);
@@ -450,7 +463,7 @@ describe('Phase 5 — relecture : sécurité et robustesse', () => {
     mock.calls.length = 0;
     ctx.clock.now = new Date('2027-10-30T12:00:00Z');
     run(ctx.db, 'DELETE FROM reminders');
-    api = request(ctx.app, await login(ctx.app)); // session de 180 jours expirée entre-temps
+    api = request(ctx.app, sessionFor(ctx.app, 'pushuser')); // session expirée entre-temps
     expect((await api('POST', '/api/reminders', reminder({ time: '02:30' }))).statusCode).toBe(201);
     await tick(deps(), new Date('2027-10-31T00:30:00Z')); // 02:30 CEST
     await tick(deps(), new Date('2027-10-31T01:30:00Z')); // 02:30 CET

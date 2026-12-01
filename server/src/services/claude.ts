@@ -151,10 +151,12 @@ export function mapClaudeError(err: unknown): AppError {
   return new AppError(502, 'AI_ERROR', 'L’analyse IA a échoué. Réessayez ou saisissez le repas manuellement.');
 }
 
-export function logUsage(db: Db, kind: string, msg: BetaMessage, nowIso: string): void {
+/** Journalise un appel à Claude pour l'utilisateur (sert aussi au quota quotidien). */
+export function logUsage(db: Db, userId: number, kind: string, msg: BetaMessage, nowIso: string): void {
   run(
     db,
-    'INSERT INTO ai_usage (kind, model, input_tokens, output_tokens, created_at) VALUES (?, ?, ?, ?, ?)',
+    'INSERT INTO ai_usage (user_id, kind, model, input_tokens, output_tokens, created_at) VALUES (?, ?, ?, ?, ?, ?)',
+    userId,
     kind,
     String(msg.model),
     msg.usage?.input_tokens ?? 0,
@@ -166,6 +168,8 @@ export function logUsage(db: Db, kind: string, msg: BetaMessage, nowIso: string)
 export interface AnalyzePhotoDeps {
   claude: ClaudeClient | null;
   db: Db;
+  /** Utilisateur pour qui l'appel est fait (journal ai_usage). */
+  userId: number;
   model: string;
   now: () => Date;
 }
@@ -206,7 +210,7 @@ export async function analyzeMealPhoto(
     throw mapClaudeError(err);
   }
 
-  logUsage(deps.db, 'photo', msg, deps.now().toISOString());
+  logUsage(deps.db, deps.userId, 'photo', msg, deps.now().toISOString());
 
   if (msg.stop_reason === 'refusal') {
     throw new AppError(

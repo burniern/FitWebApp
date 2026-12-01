@@ -10,7 +10,7 @@ import type { PushSender } from '../types';
 import { totalsForDate } from './diary';
 import { effectiveTargets } from './profile';
 import { nextProgramDay } from './programs';
-import { REMINDER_OPTIONS, REST_TIMER_OPTIONS, sendToAll, type PushPayload } from './push';
+import { REMINDER_OPTIONS, REST_TIMER_OPTIONS, sendToUser, type PushPayload } from './push';
 import { localClock, parseReminderDays, timeToMinutes, type ReminderRow } from './reminders';
 
 export const SCHEDULER_INTERVAL_MS = 15_000;
@@ -36,6 +36,7 @@ const fmt = (n: number) => nf.format(Math.round(n));
 
 interface ScheduledRow {
   id: number;
+  user_id: number;
   fire_at: string;
   payload: string;
 }
@@ -60,7 +61,7 @@ async function fireRestTimers(deps: SchedulerDeps, now: Date): Promise<number> {
   const { db } = deps;
   const due = all<ScheduledRow>(
     db,
-    "SELECT id, fire_at, payload FROM scheduled_pushes WHERE sent = 0 AND kind = 'rest_timer' AND fire_at <= ? ORDER BY fire_at",
+    "SELECT id, user_id, fire_at, payload FROM scheduled_pushes WHERE sent = 0 AND kind = 'rest_timer' AND fire_at <= ? ORDER BY fire_at",
     now.toISOString(),
   );
   let fired = 0;
@@ -73,19 +74,27 @@ async function fireRestTimers(deps: SchedulerDeps, now: Date): Promise<number> {
     }
     // Marqué avant l'envoi : jamais d'envoi en double, même si un tick se chevauche.
     if (run(db, 'UPDATE scheduled_pushes SET sent = 1 WHERE id = ? AND sent = 0', row.id).changes === 0) continue;
-    await sendToAll(db, deps.push, restTimerPayload(row.payload), REST_TIMER_OPTIONS, deps.log);
+    await sendToUser(db, deps.push, row.user_id, restTimerPayload(row.payload), REST_TIMER_OPTIONS, deps.log);
     fired++;
   }
   return fired;
 }
 
-/** Contenu d'un rappel, ou null s'il n'a pas lieu d'être envoyé (ex. objectif d'eau atteint). */
-export function reminderPayload(db: Db, r: { id: number; kind: ReminderKind; label: string }, today: string): PushPayload | null {
+/**
+ * Contenu d'un rappel, ou null s'il n'a pas lieu d'être envoyé (ex. objectif d'eau atteint).
+ * Calculé avec le profil, le journal et le programme du propriétaire du rappel.
+ */
+export function reminderPayload(
+  db: Db,
+  r: { id: number; user_id: number; kind: ReminderKind; label: string },
+  today: string,
+): PushPayload | null {
+  const userId = r.user_id;
   const tag = `reminder-${r.id}`;
   switch (r.kind) {
     case 'meal': {
-      const targets = effectiveTargets(db, today);
-      const totals = totalsForDate(db, today);
+      const targets = effectiveTargets(db, userId, today);
+      const totals = totalsForDate(db, userId, today);
       let body = 'Pensez à noter votre repas.';
       if (targets) {
         const remaining = targets.kcal - totals.kcal;
@@ -97,8 +106,8 @@ export function reminderPayload(db: Db, r: { id: number; kind: ReminderKind; lab
       return { title: r.label, body, tag, url: '/journal' };
     }
     case 'water': {
-      const targets = effectiveTargets(db, today);
-      const drunk = totalsForDate(db, today).water_ml;
+      const targets = effectiveTargets(db, userId, today);
+      const drunk = totalsForDate(db, userId, today).water_ml;
       if (targets && targets.water_ml > 0) {
         if (drunk >= targets.water_ml) return null;
         return {
@@ -111,7 +120,7 @@ export function reminderPayload(db: Db, r: { id: number; kind: ReminderKind; lab
       return { title: 'Hydratation 💧', body: `Vous avez bu ${fmt(drunk)} ml aujourd’hui. Pensez à boire.`, tag, url: '/' };
     }
     case 'workout': {
-      const next = nextProgramDay(db);
+      const next = nextProgramDay(db, userId);
       const body = next
         ? `Au programme : ${next.day_name} (${next.program_name}).`
         : 'C’est l’heure de votre séance d’entraînement !';
@@ -127,7 +136,8 @@ async function fireReminders(deps: SchedulerDeps, now: Date): Promise<number> {
   const clock = localClock(now, deps.tz);
   const rows = all<ReminderRow>(
     db,
-    'SELECT * FROM reminders WHERE enabled = 1 AND (last_fired_on IS NULL OR last_fired_on <> ?)',
+    `SELECT r.* FROM reminders r JOIN users u ON u.id = r.user_id
+      WHERE r.enabled = 1 AND u.status <> 'disabled' AND (r.last_fired_on IS NULL OR r.last_fired_on <> ?)`,
     clock.date,
   );
   let fired = 0;
@@ -154,7 +164,7 @@ async function fireReminders(deps: SchedulerDeps, now: Date): Promise<number> {
     try {
       const payload = reminderPayload(db, r, clock.date);
       if (!payload) continue;
-      await sendToAll(db, deps.push, payload, REMINDER_OPTIONS, deps.log);
+      await sendToUser(db, deps.push, r.user_id, payload, REMINDER_OPTIONS, deps.log);
       fired++;
     } catch (err) {
       // Un rappel en erreur ne doit pas empêcher les suivants.

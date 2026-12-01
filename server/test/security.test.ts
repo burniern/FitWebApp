@@ -1,28 +1,26 @@
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { FastifyInstance } from 'fastify';
 import { describe, expect, it } from 'vitest';
 import { CONTENT_SECURITY_POLICY } from '../src/plugins/security';
-import { login, makeApp } from './helpers';
+import { createUserWithSession, makeApp } from './helpers';
+import { registeredRoutes } from './routes.helpers';
 
-const PUBLIC = new Set(['GET /api/health', 'HEAD /api/health', 'POST /api/auth/login']);
-
-/** Liste « MÉTHODE /chemin » à partir de l'arbre de `printRoutes({ commonPrefix: false })`. */
-function registeredRoutes(app: FastifyInstance): Array<{ method: string; path: string }> {
-  const out: Array<{ method: string; path: string }> = [];
-  const stack: string[] = [];
-  for (const line of app.printRoutes({ commonPrefix: false }).split('\n')) {
-    const m = /^([│├└─\s]*)(\S+) \(([^)]+)\)/.exec(line);
-    if (!m) continue;
-    const depth = Math.round(m[1]!.length / 4) - 1;
-    stack.length = depth;
-    const path = stack.join('') + m[2]!;
-    stack.push(m[2]!);
-    for (const method of m[3]!.split(',').map((s) => s.trim())) out.push({ method, path });
-  }
-  return out;
-}
+/** Routes publiques (docs/SECURITE.md) : santé, connexion, invitations et réinitialisations par jeton. */
+const PUBLIC = new Set([
+  'GET /api/health',
+  'HEAD /api/health',
+  'POST /api/auth/login',
+  'POST /api/auth/login/totp',
+  'POST /api/auth/passkey/login/options',
+  'POST /api/auth/passkey/login/verify',
+  'GET /api/invitations/:token',
+  'HEAD /api/invitations/:token',
+  'POST /api/invitations/accept',
+  'GET /api/reset/:token',
+  'HEAD /api/reset/:token',
+  'POST /api/reset/accept',
+]);
 
 function concrete(path: string): string {
   return path
@@ -32,7 +30,7 @@ function concrete(path: string): string {
 }
 
 describe('sécurité : toutes les routes protégées', () => {
-  it('chaque route /api enregistrée (hors santé et connexion) répond 401 sans session', async () => {
+  it('chaque route /api enregistrée (hors routes publiques listées) répond 401 sans session', async () => {
     const { app } = await makeApp();
     await app.ready();
     const routes = registeredRoutes(app).filter((r) => r.path.startsWith('/api'));
@@ -58,7 +56,7 @@ describe('sécurité : toutes les routes protégées', () => {
     mkdirSync(join(config.dataDir, 'exercises', 'Squat'), { recursive: true });
     writeFileSync(join(config.dataDir, 'exercises', 'Squat', '0.jpg'), Buffer.from([0xff, 0xd8, 0xff]));
     expect((await app.inject({ url: '/media/exercises/Squat/0.jpg' })).statusCode).toBe(401);
-    const cookie = await login(app);
+    const cookie = await createUserWithSession(app);
     expect((await app.inject({ url: '/media/exercises/Squat/0.jpg', cookies: { fw_session: cookie } })).statusCode).toBe(200);
   });
 });
@@ -77,7 +75,7 @@ describe('sécurité : en-têtes', () => {
     const { app } = await makeApp({ webDistDir });
     expectHeaders((await app.inject({ url: '/api/health' })).headers);
     expectHeaders((await app.inject({ url: '/api/profile' })).headers);
-    const cookie = await login(app);
+    const cookie = await createUserWithSession(app);
     expectHeaders((await app.inject({ url: '/api/inconnue', cookies: { fw_session: cookie } })).headers);
     const page = await app.inject({ url: '/journal' });
     expect(page.statusCode).toBe(200);
@@ -97,7 +95,7 @@ describe('sécurité : en-têtes', () => {
 describe('sécurité : robustesse', () => {
   it('corps JSON trop volumineux → 413 en français', async () => {
     const { app } = await makeApp();
-    const cookie = await login(app);
+    const cookie = await createUserWithSession(app);
     const res = await app.inject({
       method: 'POST',
       url: '/api/foods',
@@ -114,7 +112,7 @@ describe('sécurité : robustesse', () => {
     app.get('/api/boum-test', async () => {
       throw new Error('détail secret SELECT * FROM auth_sessions');
     });
-    const cookie = await login(app);
+    const cookie = await createUserWithSession(app);
     const res = await app.inject({ url: '/api/boum-test', cookies: { fw_session: cookie } });
     expect(res.statusCode).toBe(500);
     expect(res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Erreur interne du serveur.' } });

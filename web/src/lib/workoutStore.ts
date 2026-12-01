@@ -521,6 +521,23 @@ export class WorkoutStore {
     await this.processQueue();
   }
 
+  /**
+   * Déconnexion / changement d'utilisateur : efface la séance en cours, le récapitulatif et la file de synchro
+   * (mémoire + IndexedDB) pour qu'aucune donnée d'un compte ne soit visible ni rejouée par le suivant.
+   */
+  async wipe(): Promise<void> {
+    this.cancelDebounce();
+    if (this.initPromise) await this.initPromise.catch(() => undefined);
+    if (this.processing) await this.processing.catch(() => undefined);
+    this.active = null;
+    this.summary = null;
+    this.queue = [];
+    this.lastError = null;
+    await this.writes;
+    await Promise.all([ACTIVE_KEY, QUEUE_KEY, SUMMARY_KEY].map((k) => this.storage.del(k).catch(() => undefined)));
+    this.emit();
+  }
+
   /** Remet le store à zéro (tests). */
   async reset(storage?: KV): Promise<void> {
     this.cancelDebounce();

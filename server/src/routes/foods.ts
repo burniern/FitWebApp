@@ -1,17 +1,22 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Food, FoodSearchResponse } from '../../../shared/types';
-import { all, get, run } from '../db/index';
+import { all, get, run, transaction } from '../db/index';
 import { AppError, badRequest, notFound } from '../errors';
+import { userIdOf } from '../plugins/auth';
 import { idParamSchema } from '../services/dates';
 import {
+  FOOD_SELECT,
+  VISIBLE,
   foodInputSchema,
   getFood,
   getFoodRow,
   insertFood,
   rowToFood,
   searchLocalFoods,
+  setFoodFavorite,
   updateFoodData,
+  withUserFavorites,
   type FoodData,
   type FoodInputParsed,
   type FoodRow,
@@ -72,14 +77,16 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     now: app.deps.now,
   });
 
-  const requireFood = (id: number): FoodRow => {
-    const row = getFoodRow(app.deps.db, id);
+  /** Aliment visible par l'utilisateur (catalogue ou à lui) ; 404 sinon (aliment d'autrui compris). */
+  const requireFood = (userId: number, id: number): FoodRow => {
+    const row = getFoodRow(app.deps.db, userId, id);
     if (!row) throw notFound('Aliment introuvable.');
     return row;
   };
 
   app.get('/api/foods/search', async (request): Promise<FoodSearchResponse> => {
     const { q, limit } = searchQuerySchema.parse(request.query ?? {});
+    const userId = userIdOf(request);
     // OFF est lancé d'abord (réseau), la recherche locale (synchrone) s'exécute pendant l'attente.
     const online =
       q.length >= OFF_MIN_QUERY
@@ -91,7 +98,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
             },
           )
         : Promise.resolve({ items: [] as Food[], ok: true });
-    const local = searchLocalFoods(app.deps.db, q, limit);
+    const local = searchLocalFoods(app.deps.db, userId, q, limit);
     const remote = await online;
 
     const seenIds = new Set(local.map((f) => f.id));
@@ -103,73 +110,105 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
       if (f.barcode) seenBarcodes.add(f.barcode);
       items.push(f);
     }
-    return { items, offline: !remote.ok };
+    return { items: withUserFavorites(app.deps.db, userId, items), offline: !remote.ok };
   });
 
-  app.get('/api/foods/recent', async (): Promise<Food[]> =>
-    all<FoodRow>(
+  app.get('/api/foods/recent', async (request): Promise<Food[]> => {
+    const userId = userIdOf(request);
+    return all<FoodRow>(
       app.deps.db,
-      'SELECT * FROM foods WHERE last_used_at IS NOT NULL ORDER BY last_used_at DESC, id DESC LIMIT 20',
-    ).map(rowToFood),
-  );
+      `${FOOD_SELECT} WHERE s.last_used_at IS NOT NULL AND ${VISIBLE} ORDER BY s.last_used_at DESC, f.id DESC LIMIT 20`,
+      userId,
+      userId,
+    ).map(rowToFood);
+  });
 
-  app.get('/api/foods/favorites', async (): Promise<Food[]> =>
-    all<FoodRow>(app.deps.db, 'SELECT * FROM foods WHERE favorite = 1 ORDER BY name COLLATE NOCASE, id').map(rowToFood),
-  );
+  app.get('/api/foods/favorites', async (request): Promise<Food[]> => {
+    const userId = userIdOf(request);
+    return all<FoodRow>(
+      app.deps.db,
+      `${FOOD_SELECT} WHERE s.favorite = 1 AND ${VISIBLE} ORDER BY f.name COLLATE NOCASE, f.id`,
+      userId,
+      userId,
+    ).map(rowToFood);
+  });
 
   app.get('/api/foods/barcode/:code', async (request): Promise<Food> => {
     const { code } = barcodeParamSchema.parse(request.params);
-    // Un aliment personnel portant ce code-barres est prioritaire (saisi par l'utilisateur).
+    const userId = userIdOf(request);
+    // Un aliment personnel de l'utilisateur portant ce code-barres est prioritaire (saisi ou corrigé par lui).
     const own = get<FoodRow>(
       app.deps.db,
-      "SELECT * FROM foods WHERE barcode = ? AND source = 'custom' ORDER BY updated_at DESC LIMIT 1",
+      `${FOOD_SELECT} WHERE f.barcode = ? AND f.source = 'custom' AND f.user_id = ? ORDER BY f.updated_at DESC LIMIT 1`,
+      userId,
       code,
+      userId,
     );
     if (own) return rowToFood(own);
-    return lookupBarcode(offDeps(), code);
+    const [food] = withUserFavorites(app.deps.db, userId, [await lookupBarcode(offDeps(), code)]);
+    return food!;
   });
 
   app.get('/api/foods/:id', async (request): Promise<Food> => {
     const { id } = idParamSchema.parse(request.params);
-    return rowToFood(requireFood(id));
+    return rowToFood(requireFood(userIdOf(request), id));
   });
 
   app.post('/api/foods', async (request, reply): Promise<Food> => {
     const input = foodInputSchema.parse(request.body ?? {});
-    const id = insertFood(app.deps.db, 'custom', toFoodData(input), input.favorite ?? false, app.deps.now().toISOString());
-    return reply.status(201).send(getFood(app.deps.db, id));
+    const userId = userIdOf(request);
+    const { db } = app.deps;
+    const id = transaction(db, () =>
+      insertFood(db, userId, 'custom', toFoodData(input), input.favorite ?? false, app.deps.now().toISOString()),
+    );
+    return reply.status(201).send(getFood(db, userId, id));
   });
 
+  /**
+   * Modification d'un aliment. Aliment personnel (custom, ai) : mis à jour. Aliment du catalogue (base suisse,
+   * cache Open Food Facts) : jamais modifié — une copie personnelle (source custom) est créée avec les valeurs
+   * saisies et renvoyée (nouvel identifiant) ; le favori de l'original lui est transféré.
+   */
   app.put('/api/foods/:id', async (request): Promise<Food> => {
     const { id } = idParamSchema.parse(request.params);
-    const row = requireFood(id);
-    if (row.source === 'swiss') {
-      throw badRequest('Les aliments de la base suisse ne sont pas modifiables. Créez plutôt un aliment personnel.');
-    }
+    const userId = userIdOf(request);
+    const row = requireFood(userId, id);
     if (row.source === 'recipe') throw badRequest('Cet aliment est une recette : modifiez la recette elle-même.');
     const input = foodInputSchema.parse(request.body ?? {});
     const { db } = app.deps;
-    updateFoodData(db, id, toFoodData(input), app.deps.now().toISOString(), row.source === 'off');
-    if (input.favorite !== undefined) run(db, 'UPDATE foods SET favorite = ? WHERE id = ?', input.favorite ? 1 : 0, id);
-    return getFood(db, id)!;
+    const nowIso = app.deps.now().toISOString();
+    const targetId = transaction(db, () => {
+      if (row.user_id === null) {
+        const favorite = input.favorite ?? row.favorite === 1;
+        const copyId = insertFood(db, userId, 'custom', toFoodData(input), favorite, nowIso);
+        if (row.favorite === 1) setFoodFavorite(db, userId, row.id, false);
+        return copyId;
+      }
+      updateFoodData(db, userId, id, toFoodData(input), nowIso);
+      if (input.favorite !== undefined) setFoodFavorite(db, userId, id, input.favorite);
+      return id;
+    });
+    return getFood(db, userId, targetId)!;
   });
 
   app.delete('/api/foods/:id', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const row = requireFood(id);
-    if (row.source !== 'custom') {
+    const userId = userIdOf(request);
+    const row = requireFood(userId, id);
+    if (row.source !== 'custom' || row.user_id !== userId) {
       throw new AppError(400, 'VALIDATION', 'Seuls les aliments personnels peuvent être supprimés.');
     }
     // Les entrées du journal conservent leur instantané (food_id → NULL via la clé étrangère).
-    run(app.deps.db, 'DELETE FROM foods WHERE id = ?', id);
+    run(app.deps.db, 'DELETE FROM foods WHERE id = ? AND user_id = ?', id, userId);
     return reply.status(204).send();
   });
 
   app.post('/api/foods/:id/favorite', async (request): Promise<Food> => {
     const { id } = idParamSchema.parse(request.params);
-    requireFood(id);
+    const userId = userIdOf(request);
+    requireFood(userId, id);
     const { favorite } = favoriteSchema.parse(request.body ?? {});
-    run(app.deps.db, 'UPDATE foods SET favorite = ? WHERE id = ?', favorite ? 1 : 0, id);
-    return getFood(app.deps.db, id)!;
+    setFoodFavorite(app.deps.db, userId, id, favorite);
+    return getFood(app.deps.db, userId, id)!;
   });
 }

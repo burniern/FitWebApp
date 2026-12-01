@@ -1,0 +1,567 @@
+/**
+ * Matrice IDOR (docs/SECURITE.md §5.1) : deux utilisateurs A et B. A crée une ressource de chaque type ; pour chaque
+ * route à identifiant, B reçoit 404 (jamais 403) et la ressource de A est inchangée ; les listes, recherches,
+ * tableau de bord, records et résumés de B ne contiennent rien de A. Un garde-fou échoue si une route à paramètre
+ * n'est pas couverte par la matrice.
+ */
+import { randomUUID } from 'node:crypto';
+import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type {
+  Dashboard,
+  DiaryEntry,
+  ExerciseProgress,
+  ExerciseSummary,
+  Food,
+  FoodSearchResponse,
+  MealFavorite,
+  MeResponse,
+  Program,
+  Recipe,
+  Reminder,
+  Workout,
+  WorkoutTemplate,
+} from '../../shared/types';
+import { all, get } from '../src/db/index';
+import { createInvitation } from '../src/services/invitations';
+import { seedPrograms } from '../src/services/programs';
+import { tick } from '../src/services/scheduler';
+import { seedExercises } from '../src/services/seedExercises';
+import type { ClaudeClient, PushSender, PushTarget } from '../src/types';
+import { per100, request } from './fixtures';
+import { createUserWithSession, makeApp, userIdByName, type TestContext } from './helpers';
+import { registeredRoutes } from './routes.helpers';
+import { BENCH, workoutBody } from './training.helpers';
+
+/** Marqueur présent dans tous les noms créés par A : ne doit jamais apparaître dans une réponse à B. */
+const MARK = 'Zorglub';
+const DATE = '2026-12-01';
+const APPLE = 'https://web.push.apple.com/QGuQyavXutnMcRo';
+const FCM = 'https://fcm.googleapis.com/fcm/send/abc123';
+const KEYS = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
+
+const FOOD = {
+  name: `${MARK} barre`,
+  brand: null,
+  category: 'Snacks',
+  barcode: '7612345678901',
+  serving_g: 40,
+  serving_label: '1 barre (40 g)',
+  kcal: 380,
+  protein_g: 20,
+  carbs_g: 40,
+  fat_g: 12,
+};
+const ITEM = (foodId: number | null) => ({ food_id: foodId, name: `${MARK} item`, quantity_g: 100, per100: per100(200, 10, 20, 5) });
+const PROFILE = {
+  sex: 'female', birth_date: '1990-05-05', height_cm: 168, weight_kg: 62, activity_level: 'light',
+  goal: 'maintain', weekly_rate_kg: 0, targets_mode: 'auto',
+};
+const REMINDER = { kind: 'custom', label: `${MARK} rappel`, time: '18:00', days: [1, 2, 3, 4, 5, 6, 7], enabled: true };
+
+interface Ids {
+  weight: number;
+  measurement: number;
+  food: number;
+  recipeFood: number;
+  entry: number;
+  water: number;
+  mealFavorite: number;
+  recipe: number;
+  exercise: string;
+  template: number;
+  program: number;
+  workout: string;
+  set: string;
+  reminder: number;
+  passkey: string;
+  session: string;
+  user: number;
+  invitation: number;
+}
+
+let ctx: TestContext;
+let A: ReturnType<typeof request>;
+let B: ReturnType<typeof request>;
+let bCookie = '';
+let ids: Ids;
+let claudeCalls = 0;
+const sent: string[] = [];
+
+const pushMock: PushSender = {
+  async send(target: PushTarget) {
+    sent.push(target.endpoint);
+  },
+};
+
+const claude: ClaudeClient = {
+  beta: {
+    messages: {
+      create: async () => {
+        claudeCalls++;
+        return {
+          id: 'm',
+          type: 'message',
+          role: 'assistant',
+          model: 'claude-opus-5-5',
+          content: [{ type: 'text', text: JSON.stringify({ instructions: ['Traduit.'] }), citations: null }],
+          stop_reason: 'end_turn',
+          stop_sequence: null,
+          usage: { input_tokens: 1, output_tokens: 1 },
+        } as unknown as BetaMessage;
+      },
+    },
+  },
+};
+
+async function ok<T>(res: Promise<{ statusCode: number; body: string; json: <U>() => U }>, status = 200): Promise<T> {
+  const r = await res;
+  expect(r.statusCode, r.body).toBe(status);
+  return r.json<T>();
+}
+
+/** A crée une ressource de chaque type. */
+async function createResourcesOfA(): Promise<Ids> {
+  await ok(A('PUT', '/api/profile', PROFILE));
+  const weight = await ok<{ id: number }>(A('POST', '/api/weights', { date: '2026-11-30', weight_kg: 61.5, note: MARK }));
+  const measurement = await ok<{ id: number }>(A('POST', '/api/measurements', { date: DATE, waist_cm: 70 }));
+  const food = await ok<Food>(A('POST', '/api/foods', FOOD), 201);
+  const entry = await ok<DiaryEntry>(
+    A('POST', '/api/diary/entries', { date: DATE, meal: 'lunch', quantity_g: 50, food_id: food.id, origin: 'search' }),
+    201,
+  );
+  const water = await ok<{ id: number }>(A('POST', '/api/diary/water', { date: DATE, ml: 500 }), 201);
+  const mealFavorite = await ok<MealFavorite>(
+    A('POST', '/api/meal-favorites', { name: `${MARK} repas`, meal: 'lunch', items: [ITEM(food.id)] }),
+    201,
+  );
+  const recipe = await ok<Recipe>(A('POST', '/api/recipes', { name: `${MARK} soupe`, servings: 2, items: [ITEM(food.id)] }), 201);
+  const exercise = await ok<{ id: string }>(
+    A('POST', '/api/exercises', {
+      name: `${MARK} curl`,
+      equipment: null,
+      primary_muscles: ['biceps'],
+    }),
+    201,
+  );
+  // Consignes anglaises à traduire (pour la route /translate).
+  ctx.db.prepare(`UPDATE exercises SET instructions_en = '["Curl it."]', instructions_fr = NULL WHERE id = ?`).run(exercise.id);
+  const tplBody = { name: `${MARK} modèle`, notes: null, exercises: [{ exercise_id: exercise.id, sets: 3, reps: '10', rest_s: 60 }] };
+  const template = await ok<WorkoutTemplate>(A('POST', '/api/templates', tplBody), 201);
+  const program = await ok<Program>(
+    A('POST', '/api/programs', {
+      name: `${MARK} programme`,
+      description: '',
+      days_per_week: 2,
+      level: 'beginner',
+      goal: 'general',
+      days: [
+        { name: 'Jour A', exercises: [{ exercise_id: exercise.id, sets: 3, reps: '10', rest_s: 60 }] },
+        { name: 'Jour B', exercises: [{ exercise_id: BENCH, sets: 3, reps: '10', rest_s: 60 }] },
+      ],
+    }),
+    201,
+  );
+  await ok(A('POST', `/api/programs/${program.id}/activate`));
+  const workoutId = randomUUID();
+  const setId = randomUUID();
+  const body = workoutBody(
+    workoutId,
+    [
+      { exercise_id: exercise.id, reps: 10, weight_kg: 20, id: setId },
+      { exercise_id: BENCH, reps: 5, weight_kg: 80 },
+    ],
+    { name: `${MARK} séance`, started_at: '2026-12-01T08:00:00.000Z', program_id: program.id, program_day_index: 0 },
+  );
+  await ok(A('PUT', `/api/workouts/${workoutId}`, body));
+  await ok(A('POST', `/api/workouts/${workoutId}/finish`));
+  // Une seconde séance active (tableau de bord, /api/workouts/active).
+  const active = randomUUID();
+  await ok(A('PUT', `/api/workouts/${active}`, workoutBody(active, [{ exercise_id: BENCH, reps: 5, weight_kg: 85 }], { name: `${MARK} en cours` })));
+  const reminder = await ok<Reminder>(A('POST', '/api/reminders', REMINDER), 201);
+  await ok(A('POST', `/api/foods/${SWISS_ID}/favorite`, { favorite: true }));
+  await ok(A('POST', '/api/push/subscribe', { endpoint: APPLE, keys: KEYS }), 201);
+  await ok(A('POST', '/api/push/rest-timer', { seconds: 60, exercise_name: MARK }));
+  // Passkey et session de A (identifiants publics), invitation (créée par un admin fictif).
+  const uidA = userIdByName(ctx.db, 'alice');
+  ctx.db
+    .prepare(`INSERT INTO passkeys (id, user_id, public_key, name, created_at) VALUES ('cred-de-alice', ?, x'00', ?, ?)`)
+    .run(uidA, `${MARK} iPhone`, DATE);
+  const session = get<{ public_id: string }>(ctx.db, 'SELECT public_id FROM auth_sessions WHERE user_id = ?', uidA)!.public_id;
+  const invitation = createInvitation(ctx.db, ctx.clock.now, { role: 'user', suggestedName: MARK }).row.id;
+  return {
+    weight: weight.id,
+    measurement: measurement.id,
+    food: food.id,
+    recipeFood: recipe.food_id,
+    entry: entry.id,
+    water: water.id,
+    mealFavorite: mealFavorite.id,
+    recipe: recipe.id,
+    exercise: exercise.id,
+    template: template.id,
+    program: program.id,
+    workout: workoutId,
+    set: setId,
+    reminder: reminder.id,
+    passkey: 'cred-de-alice',
+    session,
+    user: uidA,
+    invitation,
+  };
+}
+
+let SWISS_ID = 0;
+
+/** Vue complète de A (réponses de lecture) : doit être identique avant et après les tentatives de B. */
+async function snapshotOfA(): Promise<Record<string, unknown>> {
+  const urls = [
+    '/api/profile',
+    '/api/weights',
+    '/api/measurements',
+    `/api/foods/${ids.food}`,
+    `/api/foods/${ids.recipeFood}`,
+    '/api/foods/favorites',
+    '/api/foods/recent',
+    `/api/diary/${DATE}`,
+    `/api/diary/summary?from=2026-11-01&to=${DATE}`,
+    '/api/meal-favorites',
+    '/api/recipes',
+    `/api/recipes/${ids.recipe}`,
+    `/api/exercises/${ids.exercise}`,
+    `/api/exercises/${ids.exercise}/last`,
+    `/api/exercises/${ids.exercise}/progress`,
+    `/api/exercises/${BENCH}/progress`,
+    '/api/templates',
+    `/api/templates/${ids.template}`,
+    '/api/programs',
+    `/api/programs/${ids.program}`,
+    '/api/workouts',
+    '/api/workouts/active',
+    `/api/workouts/${ids.workout}`,
+    '/api/records',
+    '/api/reminders',
+    `/api/dashboard?date=${DATE}`,
+  ];
+  const out: Record<string, unknown> = {};
+  for (const url of urls) {
+    const res = await A('GET', url);
+    expect(res.statusCode, `A GET ${url}`).toBe(200);
+    out[url] = res.json();
+  }
+  const uid = userIdByName(ctx.db, 'alice');
+  out.user = get(ctx.db, 'SELECT * FROM users WHERE id = ?', uid);
+  out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage']) {
+    out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
+  }
+  return out;
+}
+
+type Method = 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE';
+interface Attempt {
+  url: (ids: Ids) => string;
+  body?: (ids: Ids) => object;
+}
+
+/**
+ * Matrice : toute route à paramètre d'identifiant, avec la ressource de A. B doit recevoir 404.
+ * (HEAD est le doublon automatique de GET.)
+ */
+const MATRIX: Record<string, Attempt> = {
+  'DELETE /api/weights/:id': { url: (i) => `/api/weights/${i.weight}` },
+  'DELETE /api/measurements/:id': { url: (i) => `/api/measurements/${i.measurement}` },
+  'GET /api/foods/:id': { url: (i) => `/api/foods/${i.food}` },
+  'PUT /api/foods/:id': { url: (i) => `/api/foods/${i.food}`, body: () => ({ ...FOOD, name: 'Piraté' }) },
+  'DELETE /api/foods/:id': { url: (i) => `/api/foods/${i.food}` },
+  'POST /api/foods/:id/favorite': { url: (i) => `/api/foods/${i.food}/favorite`, body: () => ({ favorite: true }) },
+  'PUT /api/diary/entries/:id': { url: (i) => `/api/diary/entries/${i.entry}`, body: () => ({ quantity_g: 1 }) },
+  'DELETE /api/diary/entries/:id': { url: (i) => `/api/diary/entries/${i.entry}` },
+  'DELETE /api/diary/water/:id': { url: (i) => `/api/diary/water/${i.water}` },
+  'PUT /api/meal-favorites/:id': {
+    url: (i) => `/api/meal-favorites/${i.mealFavorite}`,
+    body: () => ({ name: 'Piraté', meal: null, items: [ITEM(null)] }),
+  },
+  'DELETE /api/meal-favorites/:id': { url: (i) => `/api/meal-favorites/${i.mealFavorite}` },
+  'POST /api/meal-favorites/:id/log': { url: (i) => `/api/meal-favorites/${i.mealFavorite}/log`, body: () => ({ date: DATE, meal: 'dinner' }) },
+  'GET /api/recipes/:id': { url: (i) => `/api/recipes/${i.recipe}` },
+  'PUT /api/recipes/:id': { url: (i) => `/api/recipes/${i.recipe}`, body: () => ({ name: 'Piraté', servings: 1, items: [ITEM(null)] }) },
+  'DELETE /api/recipes/:id': { url: (i) => `/api/recipes/${i.recipe}` },
+  'GET /api/exercises/:id': { url: (i) => `/api/exercises/${i.exercise}` },
+  'GET /api/exercises/:id/last': { url: (i) => `/api/exercises/${i.exercise}/last` },
+  'GET /api/exercises/:id/progress': { url: (i) => `/api/exercises/${i.exercise}/progress` },
+  'POST /api/exercises/:id/translate': { url: (i) => `/api/exercises/${i.exercise}/translate` },
+  'GET /api/templates/:id': { url: (i) => `/api/templates/${i.template}` },
+  'PUT /api/templates/:id': {
+    url: (i) => `/api/templates/${i.template}`,
+    body: () => ({ name: 'Piraté', notes: null, exercises: [{ exercise_id: BENCH, sets: 1, reps: '1', rest_s: 0 }] }),
+  },
+  'DELETE /api/templates/:id': { url: (i) => `/api/templates/${i.template}` },
+  'GET /api/programs/:id': { url: (i) => `/api/programs/${i.program}` },
+  'PUT /api/programs/:id': {
+    url: (i) => `/api/programs/${i.program}`,
+    body: () => ({
+      name: 'Piraté',
+      days_per_week: 1,
+      level: 'beginner',
+      goal: 'general',
+      days: [{ name: 'X', exercises: [{ exercise_id: BENCH, sets: 1, reps: '1', rest_s: 0 }] }],
+    }),
+  },
+  'DELETE /api/programs/:id': { url: (i) => `/api/programs/${i.program}` },
+  'POST /api/programs/:id/duplicate': { url: (i) => `/api/programs/${i.program}/duplicate` },
+  'POST /api/programs/:id/activate': { url: (i) => `/api/programs/${i.program}/activate` },
+  'POST /api/programs/:id/deactivate': { url: (i) => `/api/programs/${i.program}/deactivate` },
+  'GET /api/workouts/:id': { url: (i) => `/api/workouts/${i.workout}` },
+  'PUT /api/workouts/:id': {
+    url: (i) => `/api/workouts/${i.workout}`,
+    body: (i) => workoutBody(i.workout, [{ exercise_id: BENCH, reps: 1, weight_kg: 1, id: i.set }], { name: 'Piraté', status: 'done' }),
+  },
+  'POST /api/workouts/:id/finish': { url: (i) => `/api/workouts/${i.workout}/finish` },
+  'DELETE /api/workouts/:id': { url: (i) => `/api/workouts/${i.workout}` },
+  'PUT /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}`, body: () => ({ ...REMINDER, label: 'Piraté' }) },
+  'DELETE /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}` },
+  // Mon compte : passkeys et sessions d'autrui.
+  'PATCH /api/account/passkeys/:id': { url: (i) => `/api/account/passkeys/${i.passkey}`, body: () => ({ name: 'Piraté' }) },
+  'DELETE /api/account/passkeys/:id': { url: (i) => `/api/account/passkeys/${i.passkey}` },
+  'DELETE /api/account/sessions/:id': { url: (i) => `/api/account/sessions/${i.session}` },
+  // Administration : B (non admin) reçoit 404 sur toute route /api/admin/*.
+  'PATCH /api/admin/users/:id': { url: (i) => `/api/admin/users/${i.user}`, body: () => ({ status: 'disabled' }) },
+  'POST /api/admin/users/:id/reset': { url: (i) => `/api/admin/users/${i.user}/reset`, body: () => ({ remove_2fa: true }) },
+  'DELETE /api/admin/users/:id': { url: (i) => `/api/admin/users/${i.user}` },
+  'DELETE /api/admin/invitations/:id': { url: (i) => `/api/admin/invitations/${i.invitation}` },
+};
+
+/**
+ * Routes à paramètre exclues de la matrice, avec justification (couvertes par des tests dédiés ci-dessous).
+ */
+const EXCLUDED: Record<string, string> = {
+  // Paramètre = code-barres (pas un identifiant de ressource) : consulte le catalogue OFF partagé ; un aliment
+  // personnel portant ce code n'est prioritaire que pour son propriétaire (test « code-barres »).
+  'GET /api/foods/barcode/:code': 'catalogue partagé',
+  // Paramètre = date : renvoie toujours le journal de l'utilisateur courant (test « listes de B »).
+  'GET /api/diary/:date': 'journal de l’utilisateur courant',
+  // Routes publiques à jeton aléatoire de 256 bits (pas un identifiant énumérable) : tests dédiés (auth).
+  'GET /api/invitations/:token': 'jeton d’invitation (public)',
+  'GET /api/reset/:token': 'jeton de réinitialisation (public)',
+};
+
+beforeAll(async () => {
+  ctx = await makeApp({ anthropicApiKey: 'sk-test' }, { claude, push: pushMock });
+  seedExercises(ctx.db);
+  seedPrograms(ctx.db, '2026-11-01T00:00:00.000Z');
+  // Un aliment du catalogue partagé (base suisse).
+  SWISS_ID = Number(
+    ctx.db
+      .prepare(
+        `INSERT INTO foods (source, source_id, name, kcal, protein_g, carbs_g, fat_g, micros, created_at, updated_at)
+         VALUES ('swiss', 'g-test', 'Pomme, crue', 52, 0.3, 14, 0.2, '{}', ?, ?)`,
+      )
+      .run(DATE, DATE).lastInsertRowid,
+  );
+  A = request(ctx.app, await createUserWithSession(ctx.app, { username: 'alice' }));
+  // B est en mode sensible (réauthentifié) : le 404 vient bien du contrôle de propriété, pas de la réauthentification.
+  bCookie = await createUserWithSession(ctx.app, { username: 'bob', reauth: true });
+  B = request(ctx.app, bCookie);
+  ids = await createResourcesOfA();
+});
+
+afterAll(async () => {
+  await ctx.app.close();
+});
+
+describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de A', () => {
+  it('garde-fou : chaque route à paramètre est couverte par la matrice (ou exclue explicitement)', async () => {
+    await ctx.app.ready();
+    const withParam = registeredRoutes(ctx.app)
+      .filter((r) => r.path.includes(':') && r.method !== 'HEAD')
+      .map((r) => `${r.method} ${r.path}`);
+    expect(withParam.length).toBeGreaterThan(30);
+    const uncovered = withParam.filter((k) => !(k in MATRIX) && !(k in EXCLUDED));
+    expect(uncovered, 'routes à paramètre sans test IDOR').toEqual([]);
+    // Pas d'entrée obsolète dans la matrice.
+    expect(Object.keys(MATRIX).filter((k) => !withParam.includes(k))).toEqual([]);
+  });
+
+  it('chaque route à identifiant : 404 NOT_FOUND pour B, ressource de A inchangée', async () => {
+    const before = await snapshotOfA();
+    const callsBefore = claudeCalls;
+    const failures: string[] = [];
+    for (const [key, attempt] of Object.entries(MATRIX)) {
+      const method = key.split(' ')[0] as Method;
+      const res = await B(method, attempt.url(ids), attempt.body?.(ids));
+      if (res.statusCode !== 404 || res.json<{ error: { code: string } }>().error.code !== 'NOT_FOUND') {
+        failures.push(`${key} → ${res.statusCode} ${res.body.slice(0, 120)}`);
+      }
+      // HEAD (doublon de GET) aussi.
+      if (method === 'GET') {
+        const head = await ctx.app.inject({ method: 'HEAD', url: attempt.url(ids), cookies: { fw_session: bCookie } });
+        if (head.statusCode !== 404) failures.push(`HEAD ${key} → ${head.statusCode}`);
+      }
+    }
+    expect(failures).toEqual([]);
+    expect(claudeCalls).toBe(callsBefore); // la traduction refusée n'a pas appelé l'IA
+    expect(await snapshotOfA()).toEqual(before);
+  });
+
+  it('les listes, recherches, tableau de bord, records et résumés de B ne contiennent rien de A', async () => {
+    const bodies: string[] = [];
+    const getB = async <T>(url: string): Promise<T> => {
+      const res = await B('GET', url);
+      expect(res.statusCode, `B GET ${url}`).toBe(200);
+      bodies.push(res.body);
+      return res.json<T>();
+    };
+    expect(await getB('/api/profile')).toEqual({ profile: null });
+    expect((await getB<MeResponse>('/api/auth/me')).onboarded).toBe(false);
+    expect(await getB('/api/weights')).toEqual([]);
+    expect(await getB('/api/measurements')).toEqual([]);
+    expect(await getB('/api/foods/favorites')).toEqual([]);
+    expect(await getB('/api/foods/recent')).toEqual([]);
+    const search = await getB<FoodSearchResponse>(`/api/foods/search?q=${MARK}`);
+    expect(search.items).toEqual([]);
+    const pomme = await getB<FoodSearchResponse>('/api/foods/search?q=pomme');
+    expect(pomme.items.map((f) => [f.id, f.favorite])).toEqual([[SWISS_ID, false]]); // favori de A non visible
+    expect((await getB<Food>(`/api/foods/${SWISS_ID}`)).favorite).toBe(false);
+    const day = await getB<{ entries: unknown[]; water: unknown[]; totals: { kcal: number; water_ml: number }; targets: unknown }>(
+      `/api/diary/${DATE}`,
+    );
+    expect(day).toMatchObject({ entries: [], water: [], targets: null, totals: { kcal: 0, water_ml: 0 } });
+    expect(await getB(`/api/diary/summary?from=2026-11-01&to=${DATE}`)).toEqual([]);
+    expect(await getB('/api/meal-favorites')).toEqual([]);
+    expect(await getB('/api/recipes')).toEqual([]);
+    expect(await getB('/api/templates')).toEqual([]);
+    expect(await getB('/api/workouts')).toEqual([]);
+    expect(await getB('/api/workouts/active')).toBeNull();
+    expect(await getB('/api/records')).toEqual([]);
+    expect(await getB('/api/reminders')).toEqual([]);
+    expect(await getB('/api/account/passkeys')).toEqual([]);
+    const sessions = await getB<Array<{ id: string; current: boolean }>>('/api/account/sessions');
+    expect(sessions.map((x) => x.current)).toEqual([true]);
+    expect(sessions[0]!.id).not.toBe(ids.session);
+    await getB('/api/account/audit');
+    await getB('/api/account');
+    expect(await getB(`/api/exercises?q=${MARK}`)).toEqual([]);
+    const allEx = await getB<ExerciseSummary[]>('/api/exercises?limit=200&category=strength&q=curl');
+    expect(allEx.some((e) => e.custom)).toBe(false);
+    expect(await getB(`/api/exercises/${BENCH}/last`)).toBeNull();
+    expect(await getB<ExerciseProgress>(`/api/exercises/${BENCH}/progress`)).toEqual({ exercise_id: BENCH, sessions: [], records: null });
+    const programs = await getB<Program[]>('/api/programs');
+    expect(programs.every((p) => p.source === 'builtin' && !p.active && p.next_day_index === 0)).toBe(true);
+    const dash = await getB<Dashboard>(`/api/dashboard?date=${DATE}`);
+    expect(dash).toMatchObject({
+      targets: null,
+      latest_weight: null,
+      weight_trend_7d_kg: null,
+      active_workout: null,
+      next_program_day: null,
+      workouts_this_week: 0,
+    });
+    expect(dash.totals.kcal).toBe(0);
+    for (const b of bodies) expect(b).not.toContain(MARK);
+  });
+
+  it('références croisées refusées : aliment, exercice, série, programme de A', async () => {
+    // Journal / repas favori avec l'aliment personnel de A.
+    expect((await B('POST', '/api/diary/entries', { date: DATE, meal: 'lunch', quantity_g: 10, food_id: ids.food, origin: 'search' })).statusCode).toBe(404);
+    const batch = await B('POST', '/api/diary/entries/batch', {
+      entries: [{ date: DATE, meal: 'lunch', quantity_g: 10, food_id: ids.recipeFood, origin: 'recipe' }],
+    });
+    expect(batch.statusCode).toBe(404);
+    const fav = await ok<MealFavorite>(B('POST', '/api/meal-favorites', { name: 'B repas', items: [ITEM(ids.food)] }), 201);
+    expect(fav.items[0]!.food_id).toBeNull();
+    const recipe = await ok<Recipe>(B('POST', '/api/recipes', { name: 'B soupe', servings: 1, items: [ITEM(ids.food)] }), 201);
+    expect(recipe.items[0]!.food_id).toBeNull();
+    // Exercice personnel de A : inconnu pour B (modèle, programme, séance).
+    const tpl = await B('POST', '/api/templates', { name: 'B', exercises: [{ exercise_id: ids.exercise, sets: 1, reps: '1', rest_s: 0 }] });
+    expect(tpl.statusCode).toBe(400);
+    const prog = await B('POST', '/api/programs', {
+      name: 'B',
+      days_per_week: 1,
+      level: 'beginner',
+      goal: 'general',
+      days: [{ name: 'X', exercises: [{ exercise_id: ids.exercise, sets: 1, reps: '1', rest_s: 0 }] }],
+    });
+    expect(prog.statusCode).toBe(400);
+    const w1 = randomUUID();
+    expect((await B('PUT', `/api/workouts/${w1}`, workoutBody(w1, [{ exercise_id: ids.exercise, reps: 1, weight_kg: 1 }]))).statusCode).toBe(400);
+    // Nouvelle séance de B réutilisant l'identifiant d'une série de A : 404, série de A intacte.
+    const setBefore = get(ctx.db, 'SELECT * FROM workout_sets WHERE id = ?', ids.set);
+    const w2 = randomUUID();
+    const steal = await B('PUT', `/api/workouts/${w2}`, workoutBody(w2, [{ exercise_id: BENCH, reps: 1, weight_kg: 1, id: ids.set }]));
+    expect(steal.statusCode).toBe(404);
+    expect(get(ctx.db, 'SELECT * FROM workout_sets WHERE id = ?', ids.set)).toEqual(setBefore);
+    expect(get(ctx.db, 'SELECT id FROM workouts WHERE id = ?', w2)).toBeUndefined();
+    // Séance de B rattachée au programme de A : la fin de séance ne touche pas à l'état de A.
+    const stateBefore = all(ctx.db, 'SELECT * FROM user_program_state ORDER BY user_id, program_id');
+    const w3 = randomUUID();
+    await ok(B('PUT', `/api/workouts/${w3}`, workoutBody(w3, [{ exercise_id: BENCH, reps: 5, weight_kg: 50 }], { program_id: ids.program })));
+    await ok(B('POST', `/api/workouts/${w3}/finish`));
+    expect(all(ctx.db, 'SELECT * FROM user_program_state ORDER BY user_id, program_id')).toEqual(stateBefore);
+    // Records et dernière performance de A non affectés par la séance de B, et inversement.
+    const bLast = await ok<{ sets: Array<{ weight_kg: number }> }>(B('GET', `/api/exercises/${BENCH}/last`));
+    expect(bLast.sets.map((s) => s.weight_kg)).toEqual([50]);
+    const aLast = await ok<{ sets: Array<{ weight_kg: number }> }>(A('GET', `/api/exercises/${BENCH}/last`));
+    expect(aLast.sets.map((s) => s.weight_kg)).toEqual([80]);
+  });
+
+  it('modifier un aliment du catalogue crée une copie personnelle invisible pour les autres', async () => {
+    const copy = await ok<Food>(B('PUT', `/api/foods/${SWISS_ID}`, { ...FOOD, name: 'Pomme de Bob', barcode: null }));
+    expect(copy.id).not.toBe(SWISS_ID);
+    expect(copy.source).toBe('custom');
+    expect((await A('GET', `/api/foods/${copy.id}`)).statusCode).toBe(404);
+    expect((await ok<Food>(A('GET', `/api/foods/${SWISS_ID}`))).name).toBe('Pomme, crue');
+    const aSearch = await ok<FoodSearchResponse>(A('GET', '/api/foods/search?q=pomme'));
+    expect(aSearch.items.map((f) => f.id)).not.toContain(copy.id);
+  });
+
+  it('code-barres : l’aliment personnel de A portant ce code n’est jamais renvoyé à B', async () => {
+    const res = await B('GET', `/api/foods/barcode/${FOOD.barcode}`);
+    // fetch de test interdit → Open Food Facts « injoignable » ; surtout pas l'aliment de A.
+    expect(res.statusCode).toBe(503);
+    expect(res.body).not.toContain(MARK);
+    expect((await ok<Food>(A('GET', `/api/foods/barcode/${FOOD.barcode}`))).id).toBe(ids.food);
+  });
+
+  it('push : abonnements, minuteur et rappels propres à chaque utilisateur', async () => {
+    // B n'a aucun appareil : la notification de test n'atteint pas ceux de A.
+    sent.length = 0;
+    const test = await B('POST', '/api/push/test');
+    expect(test.statusCode).toBe(503);
+    expect(sent).toEqual([]);
+    // B ne peut ni désabonner l'appareil de A ni annuler son minuteur.
+    expect((await B('POST', '/api/push/unsubscribe', { endpoint: APPLE })).statusCode).toBe(204);
+    expect((await B('DELETE', '/api/push/rest-timer')).statusCode).toBe(204);
+    const uidA = userIdByName(ctx.db, 'alice');
+    expect(all(ctx.db, 'SELECT endpoint FROM push_subscriptions WHERE user_id = ?', uidA)).toEqual([{ endpoint: APPLE }]);
+    expect(all(ctx.db, 'SELECT kind FROM scheduled_pushes WHERE user_id = ?', uidA)).toEqual([{ kind: 'rest_timer' }]);
+    // Minuteur de B : remplace le sien, pas celui de A.
+    await ok(B('POST', '/api/push/subscribe', { endpoint: FCM, keys: KEYS }), 201);
+    await ok(B('POST', '/api/push/rest-timer', { seconds: 30 }));
+    expect(all(ctx.db, 'SELECT user_id FROM scheduled_pushes ORDER BY user_id').length).toBe(2);
+    // Planificateur : chaque notification ne part que vers les appareils de son propriétaire.
+    await tick({ db: ctx.db, push: pushMock, tz: ctx.config.tz }, new Date(ctx.clock.now.getTime() + 61_000));
+    expect(sent.sort()).toEqual([APPLE, FCM].sort());
+    sent.length = 0;
+    await tick({ db: ctx.db, push: pushMock, tz: ctx.config.tz }, new Date('2026-12-01T17:00:30Z')); // 18:00 à Zurich
+    expect(sent).toEqual([APPLE]); // rappel de A uniquement
+    // Un abonnement réenregistré par B (même navigateur, changement de compte) passe à B.
+    await ok(B('POST', '/api/push/subscribe', { endpoint: APPLE, keys: KEYS }), 201);
+    expect(get(ctx.db, 'SELECT user_id FROM push_subscriptions WHERE endpoint = ?', APPLE)).toEqual({
+      user_id: userIdByName(ctx.db, 'bob'),
+    });
+  });
+
+  it('traduction : consignes d’un exercice du catalogue (cache partagé) ou du sien uniquement ; journal IA par utilisateur', async () => {
+    const before = claudeCalls;
+    ctx.db.prepare('UPDATE exercises SET instructions_fr = NULL WHERE id = ?').run(BENCH);
+    const tr = await ok<{ instructions_lang: string }>(B('POST', `/api/exercises/${BENCH}/translate`));
+    expect(tr.instructions_lang).toBe('fr');
+    expect(claudeCalls).toBe(before + 1);
+    // Cache partagé : A en profite sans nouvel appel.
+    expect((await ok<{ instructions_lang: string }>(A('GET', `/api/exercises/${BENCH}`))).instructions_lang).toBe('fr');
+    expect(get(ctx.db, "SELECT user_id FROM ai_usage WHERE kind = 'translate' ORDER BY id DESC LIMIT 1")).toEqual({
+      user_id: userIdByName(ctx.db, 'bob'),
+    });
+  });
+});

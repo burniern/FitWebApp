@@ -1,11 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { getMeta, run, transaction } from '../db/index';
 import { AppError } from '../errors';
+import { userIdOf } from '../plugins/auth';
 import {
   countSubscriptions,
   deleteSubscription,
   REMINDER_OPTIONS,
-  sendToAll,
+  sendToUser,
   subscriptionSchema,
   unsubscribeSchema,
   upsertSubscription,
@@ -33,22 +34,23 @@ export async function pushRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/push/subscribe', async (request, reply) => {
     const input = subscriptionSchema.parse(request.body);
     const ua = request.headers['user-agent'];
-    upsertSubscription(db, input, typeof ua === 'string' ? ua.slice(0, 300) : null, app.deps.now().toISOString());
+    upsertSubscription(db, userIdOf(request), input, typeof ua === 'string' ? ua.slice(0, 300) : null, app.deps.now().toISOString());
     return reply.status(201).send({ ok: true });
   });
 
   app.post('/api/push/unsubscribe', async (request, reply) => {
     const { endpoint } = unsubscribeSchema.parse(request.body);
-    deleteSubscription(db, endpoint);
+    deleteSubscription(db, userIdOf(request), endpoint);
     return reply.status(204).send();
   });
 
   app.post('/api/push/test', async (request): Promise<{ sent: number; failed: number }> => {
     const push = app.deps.push;
     if (!push) throw pushDisabled('Notifications non configurées sur le serveur.');
-    if (countSubscriptions(db) === 0) throw pushDisabled('Aucun appareil abonné aux notifications');
+    const userId = userIdOf(request);
+    if (countSubscriptions(db, userId) === 0) throw pushDisabled('Aucun appareil abonné aux notifications');
     const payload: PushPayload = { title: 'FitWebApp', body: 'Notifications activées ✅', tag: 'test', url: '/' };
-    return sendToAll(db, push, payload, REMINDER_OPTIONS, (msg, extra) => request.log.warn(extra ?? {}, msg));
+    return sendToUser(db, push, userId, payload, REMINDER_OPTIONS, (msg, extra) => request.log.warn(extra ?? {}, msg));
   });
 
   app.post('/api/push/rest-timer', async (request): Promise<{ fire_at: string }> => {
@@ -61,11 +63,14 @@ export async function pushRoutes(app: FastifyInstance): Promise<void> {
       url: '/entrainement/seance',
       exercise_name: input.exercise_name ?? null,
     };
+    const userId = userIdOf(request);
+    // Un seul minuteur par utilisateur : le précédent est remplacé.
     transaction(db, () => {
-      run(db, 'DELETE FROM scheduled_pushes WHERE kind = ?', REST_TIMER_KIND);
+      run(db, 'DELETE FROM scheduled_pushes WHERE kind = ? AND user_id = ?', REST_TIMER_KIND, userId);
       run(
         db,
-        'INSERT INTO scheduled_pushes (kind, fire_at, payload, sent) VALUES (?, ?, ?, 0)',
+        'INSERT INTO scheduled_pushes (user_id, kind, fire_at, payload, sent) VALUES (?, ?, ?, ?, 0)',
+        userId,
         REST_TIMER_KIND,
         fireAt,
         JSON.stringify(payload),
@@ -74,8 +79,8 @@ export async function pushRoutes(app: FastifyInstance): Promise<void> {
     return { fire_at: fireAt };
   });
 
-  app.delete('/api/push/rest-timer', async (_request, reply) => {
-    run(db, 'DELETE FROM scheduled_pushes WHERE kind = ?', REST_TIMER_KIND);
+  app.delete('/api/push/rest-timer', async (request, reply) => {
+    run(db, 'DELETE FROM scheduled_pushes WHERE kind = ? AND user_id = ?', REST_TIMER_KIND, userIdOf(request));
     return reply.status(204).send();
   });
 }

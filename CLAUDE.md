@@ -2,7 +2,7 @@
 
 PWA mono-utilisateur de suivi **fitness + nutrition** (inspirée de MyFitnessCoach et Foodvisor), auto-hébergée sur un NAS Synology (Docker), utilisée sur iPhone (écran d'accueil) via Tailscale en HTTPS.
 
-**Lire d'abord** : `docs/ARCHITECTURE.md` (pile, modèle de données, API, écrans, phases), `docs/DECISIONS.md`, `docs/PROGRESS.md`. Le contrat d'API est `shared/types.ts`.
+**Lire d'abord** : `docs/SECURITE.md` (normatif depuis la phase 7 : multi-utilisateurs, isolation par `user_id`, Cloudflare Access), `docs/ARCHITECTURE.md` (pile, modèle de données, API, écrans, phases), `docs/DECISIONS.md`, `docs/PROGRESS.md`. Le contrat d'API est `shared/types.ts`.
 
 ## Règles non négociables
 
@@ -13,7 +13,8 @@ PWA mono-utilisateur de suivi **fitness + nutrition** (inspirée de MyFitnessCoa
 5. Mobile d'abord (iPhone, Safari iOS) : cibles tactiles ≥ 48 px, utilisable d'une main, `safe-area-inset`, thème sombre, accent `#C6FF3D`, gros chiffres `tabular-nums`.
 6. Safari iOS : pas de `BarcodeDetector` (utiliser `@zxing/browser`), pas de vibration (utiliser son + Web Push), Web Push seulement en PWA installée (iOS ≥ 16.4).
 7. TypeScript strict partout, pas de `any` non justifié. Validation des entrées serveur avec zod.
-8. `main` doit toujours être déployable : chaque fusion déclenche un déploiement sur le NAS.
+8. **Isolation des données** : toute requête SQL sur des données personnelles est filtrée par `user_id` de la session ; ressource d'autrui → 404. Toute nouvelle route est couverte par la matrice de tests IDOR. Rôle et `user_id` ne sont jamais lus depuis le corps de la requête.
+9. `main` doit toujours être déployable : chaque fusion déclenche un déploiement sur le NAS.
 
 ## Commandes
 

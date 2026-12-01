@@ -1,6 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import type { PhotoAnalysis, ProgramDraft } from '../../../shared/types';
 import { AppError, badRequest } from '../errors';
+import { userIdOf } from '../plugins/auth';
+import { aiQuotaDeps, withAiQuota } from '../services/aiQuota';
 import { profileForAi } from '../services/aiProfile';
 import { generateProgram } from '../services/aiTraining';
 import { aiDisabled, analyzeMealPhoto, type ImageMediaType } from '../services/claude';
@@ -29,6 +31,7 @@ const tooLarge = () => new AppError(413, 'VALIDATION', 'Photo trop volumineuse (
 export async function aiRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/ai/analyze-photo', async (request): Promise<PhotoAnalysis> => {
     if (!app.deps.claude) throw aiDisabled();
+    const userId = userIdOf(request);
     if (!request.isMultipart()) throw badRequest('Envoyez la photo en multipart/form-data (champ « photo »).');
 
     let file;
@@ -59,20 +62,27 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     }
     if (!type) throw new AppError(415, 'VALIDATION', 'Format d’image non pris en charge (JPEG, PNG ou WebP).');
 
-    return analyzeMealPhoto(
-      { claude: app.deps.claude, db: app.deps.db, model: app.deps.config.claudeModel, now: app.deps.now },
-      buf,
-      type,
+    const claude = app.deps.claude;
+    return withAiQuota(aiQuotaDeps(app.deps), userId, () =>
+      analyzeMealPhoto(
+        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModel, now: app.deps.now },
+        buf,
+        type,
+      ),
     );
   });
 
   app.post('/api/ai/generate-program', async (request): Promise<ProgramDraft> => {
     if (!app.deps.claude) throw aiDisabled();
     const input = programGenerateSchema.parse(request.body);
-    return generateProgram(
-      { claude: app.deps.claude, db: app.deps.db, model: app.deps.config.claudeModel, now: app.deps.now },
-      input,
-      profileForAi(app.deps.db),
+    const userId = userIdOf(request);
+    const claude = app.deps.claude;
+    return withAiQuota(aiQuotaDeps(app.deps), userId, () =>
+      generateProgram(
+        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModel, now: app.deps.now },
+        input,
+        profileForAi(app.deps.db, userId),
+      ),
     );
   });
 }

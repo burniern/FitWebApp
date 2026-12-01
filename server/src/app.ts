@@ -4,10 +4,15 @@ import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastif
 import { z } from 'zod';
 import type { Config } from './config';
 import type { Db } from './db/index';
+import { registerAccess } from './plugins/access';
 import { registerAuth } from './plugins/auth';
+import { registerCsrf } from './plugins/csrf';
 import { registerErrorHandler } from './plugins/errors';
+import { registerNetwork } from './plugins/network';
 import { registerSecurityHeaders } from './plugins/security';
 import { registerStatic } from './plugins/static';
+import { accountRoutes } from './routes/account';
+import { adminRoutes } from './routes/admin';
 import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
 import { bodyRoutes } from './routes/body';
@@ -16,6 +21,7 @@ import { diaryRoutes } from './routes/diary';
 import { exerciseRoutes } from './routes/exercises';
 import { foodRoutes } from './routes/foods';
 import { healthRoutes } from './routes/health';
+import { invitationRoutes } from './routes/invitations';
 import { mealRoutes } from './routes/meals';
 import { profileRoutes } from './routes/profile';
 import { programRoutes } from './routes/programs';
@@ -23,6 +29,7 @@ import { pushRoutes } from './routes/push';
 import { reminderRoutes } from './routes/reminders';
 import { templateRoutes } from './routes/templates';
 import { workoutRoutes } from './routes/workouts';
+import { PasswordHasher } from './services/passwords';
 import type { AppDeps, ClaudeClient, ExerciseImagesStatus, FetchFn, PushSender } from './types';
 
 // Messages d'erreur zod en français.
@@ -38,13 +45,16 @@ export interface BuildAppOptions {
   /** État du téléchargement des images d'exercices (null : aucun téléchargement). */
   exerciseImages?: ExerciseImagesStatus | null;
   logger?: FastifyServerOptions['logger'];
+  /** Hachage des mots de passe (défaut : scrypt N=2^17, 2 calculs simultanés). */
+  passwords?: PasswordHasher;
 }
 
 /** Construit l'instance Fastify (testable via app.inject). Toutes les dépendances sont injectées. */
 export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> {
   const app = Fastify({
     logger: opts.logger ?? false,
-    trustProxy: true,
+    // IP cliente calculée par le plugin réseau (CF-Connecting-IP seulement depuis un proxy de confiance).
+    trustProxy: false,
     bodyLimit: 2 * 1024 * 1024,
     routerOptions: { ignoreTrailingSlash: true },
   });
@@ -57,6 +67,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     push: opts.push ?? null,
     now: opts.now ?? (() => new Date()),
     exerciseImages: opts.exerciseImages ?? null,
+    passwords: opts.passwords ?? new PasswordHasher(),
   };
   app.decorate('deps', deps);
 
@@ -64,10 +75,17 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   registerSecurityHeaders(app);
   await app.register(fastifyCookie);
   await app.register(fastifyMultipart, { limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 10 } });
+  // Ordre des contrôles : IP/protocole → Cloudflare Access → CSRF → session (+ session restreinte).
+  registerNetwork(app);
+  registerAccess(app);
+  registerCsrf(app);
   registerAuth(app);
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
+  await app.register(invitationRoutes);
+  await app.register(accountRoutes);
+  await app.register(adminRoutes);
   await app.register(profileRoutes);
   await app.register(bodyRoutes);
   await app.register(foodRoutes);

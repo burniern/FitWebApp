@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiError, MeResponse, ProfileInput, ProfilePreview, ProfileResponse, WeightEntry } from '../../shared/types';
 import { all, get } from '../src/db/index';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, sessionFor, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -30,7 +30,7 @@ const EXPECTED = { kcal: 2210, protein_g: 160, carbs_g: 255, fat_g: 61, fiber_g:
 
 async function setup(): Promise<string> {
   ctx = await makeApp();
-  return login(ctx.app);
+  return createUserWithSession(ctx.app, { username: 'profil' });
 }
 
 function req(cookie: string, method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) {
@@ -131,7 +131,7 @@ describe('PUT /api/profile', () => {
     expect(all<WeightEntry>(ctx.db, 'SELECT date, weight_kg, note FROM weights')).toEqual([
       { date: '2026-12-01', weight_kg: 80, note: null },
     ]);
-    expect((await req(c, 'GET', '/api/auth/me')).json<MeResponse>()).toEqual({ authenticated: true, onboarded: true });
+    expect((await req(c, 'GET', '/api/auth/me')).json<MeResponse>()).toMatchObject({ authenticated: true, onboarded: true });
     expect((await req(c, 'GET', '/api/profile')).json<ProfileResponse>().profile).toEqual(profile);
   });
 
@@ -228,7 +228,8 @@ describe('PUT /api/profile', () => {
     const c = await setup();
     await req(c, 'PUT', '/api/profile', BASE);
     ctx.clock.now = new Date('2027-01-01T10:00:00Z');
-    const { profile } = (await req(c, 'GET', '/api/profile')).json<ProfileResponse>();
+    // Plus de 30 jours d'inactivité : nouvelle session.
+    const { profile } = (await req(sessionFor(ctx.app, 'profil'), 'GET', '/api/profile')).json<ProfileResponse>();
     expect(profile?.age).toBe(31);
     expect(profile?.bmr).toBe(1775);
   });

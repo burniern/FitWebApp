@@ -14,6 +14,7 @@ import { exerciseNames } from './exercises';
 
 export interface WorkoutRow {
   id: string;
+  user_id: number;
   name: string;
   status: 'active' | 'done';
   started_at: string;
@@ -30,6 +31,7 @@ export interface WorkoutRow {
 export interface SetRow {
   id: string;
   workout_id: string;
+  user_id: number;
   exercise_id: string;
   exercise_order: number;
   set_index: number;
@@ -58,17 +60,24 @@ export function rowToSet(r: SetRow): WorkoutSet {
   };
 }
 
-export function getWorkoutRow(db: Db, id: string): WorkoutRow | undefined {
-  return get<WorkoutRow>(db, 'SELECT * FROM workouts WHERE id = ?', id);
+/** Séance de l'utilisateur, undefined si absente ou appartenant à un autre utilisateur. */
+export function getWorkoutRow(db: Db, userId: number, id: string): WorkoutRow | undefined {
+  return get<WorkoutRow>(db, 'SELECT * FROM workouts WHERE id = ? AND user_id = ?', id, userId);
 }
 
-export function loadWorkout(db: Db, id: string): Workout | null {
-  const w = getWorkoutRow(db, id);
+/** Propriétaire d'une séance quel qu'il soit (contrôle du PUT idempotent : jamais d'écrasement chez autrui). */
+export function workoutOwner(db: Db, id: string): number | undefined {
+  return get<{ user_id: number }>(db, 'SELECT user_id FROM workouts WHERE id = ?', id)?.user_id;
+}
+
+export function loadWorkout(db: Db, userId: number, id: string): Workout | null {
+  const w = getWorkoutRow(db, userId, id);
   if (!w) return null;
   const sets = all<SetRow>(
     db,
-    'SELECT * FROM workout_sets WHERE workout_id = ? ORDER BY exercise_order, set_index, id',
+    'SELECT * FROM workout_sets WHERE workout_id = ? AND user_id = ? ORDER BY exercise_order, set_index, id',
     id,
+    userId,
   ).map(rowToSet);
   return {
     id: w.id,
@@ -92,8 +101,9 @@ export function workoutSummary(db: Db, w: WorkoutRow): WorkoutSummary {
     `SELECT COUNT(DISTINCT exercise_id) AS exercise_count,
             SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS set_count,
             SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN COALESCE(reps, 0) * COALESCE(weight_kg, 0) ELSE 0 END) AS volume_kg
-       FROM workout_sets WHERE workout_id = ?`,
+       FROM workout_sets WHERE workout_id = ? AND user_id = ?`,
     w.id,
+    w.user_id,
   );
   const start = Date.parse(w.started_at);
   const end = w.ended_at ? Date.parse(w.ended_at) : NaN;
@@ -134,14 +144,16 @@ export interface SessionStats {
   sets: number;
 }
 
-/** Séries faites des séances terminées, triées chronologiquement (filtrables par exercice). */
-function doneSets(db: Db, exerciseId?: string): StatSetRow[] {
+/** Séries faites des séances terminées de l'utilisateur, triées chronologiquement (filtrables par exercice). */
+function doneSets(db: Db, userId: number, exerciseId?: string): StatSetRow[] {
   return all<StatSetRow>(
     db,
     `SELECT s.workout_id, w.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
        FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
-      WHERE w.status = 'done' AND s.done = 1 ${exerciseId ? 'AND s.exercise_id = ?' : ''}
+      WHERE w.user_id = ? AND s.user_id = ? AND w.status = 'done' AND s.done = 1 ${exerciseId ? 'AND s.exercise_id = ?' : ''}
       ORDER BY w.started_at, w.id, s.exercise_order, s.set_index`,
+    userId,
+    userId,
     ...(exerciseId ? [exerciseId] : []),
   );
 }
@@ -220,8 +232,8 @@ export function recordFromSessions(exerciseId: string, name: string, sessions: S
 }
 
 /** GET /api/exercises/:id/progress */
-export function exerciseProgress(db: Db, exerciseId: string, name: string): ExerciseProgress {
-  const sessions = aggregateSessions(doneSets(db, exerciseId));
+export function exerciseProgress(db: Db, userId: number, exerciseId: string, name: string): ExerciseProgress {
+  const sessions = aggregateSessions(doneSets(db, userId, exerciseId));
   return {
     exercise_id: exerciseId,
     sessions: sessions.map((s) => ({
@@ -237,15 +249,15 @@ export function exerciseProgress(db: Db, exerciseId: string, name: string): Exer
 }
 
 /** GET /api/records : records de tous les exercices pratiqués (tri par nom). */
-export function allRecords(db: Db): PersonalRecord[] {
-  const sessions = aggregateSessions(doneSets(db));
+export function allRecords(db: Db, userId: number): PersonalRecord[] {
+  const sessions = aggregateSessions(doneSets(db, userId));
   const byExercise = new Map<string, SessionStats[]>();
   for (const s of sessions) {
     const list = byExercise.get(s.exercise_id) ?? [];
     list.push(s);
     byExercise.set(s.exercise_id, list);
   }
-  const names = exerciseNames(db, [...byExercise.keys()]);
+  const names = exerciseNames(db, userId, [...byExercise.keys()]);
   const out: PersonalRecord[] = [];
   for (const [id, list] of byExercise) {
     const rec = recordFromSessions(id, names.get(id) ?? id, list);
@@ -255,21 +267,23 @@ export function allRecords(db: Db): PersonalRecord[] {
 }
 
 /** GET /api/exercises/:id/last : séries faites lors de la dernière séance terminée contenant l'exercice. */
-export function lastPerformance(db: Db, exerciseId: string): LastPerformance | null {
+export function lastPerformance(db: Db, userId: number, exerciseId: string): LastPerformance | null {
   const w = get<{ id: string; started_at: string }>(
     db,
     `SELECT w.id, w.started_at FROM workouts w
-      WHERE w.status = 'done'
+      WHERE w.user_id = ? AND w.status = 'done'
         AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.exercise_id = ? AND s.done = 1)
       ORDER BY w.started_at DESC, w.id DESC LIMIT 1`,
+    userId,
     exerciseId,
   );
   if (!w) return null;
   const sets = all<{ reps: number | null; weight_kg: number | null; is_warmup: number }>(
     db,
     `SELECT reps, weight_kg, is_warmup FROM workout_sets
-      WHERE workout_id = ? AND exercise_id = ? AND done = 1 ORDER BY exercise_order, set_index`,
+      WHERE workout_id = ? AND user_id = ? AND exercise_id = ? AND done = 1 ORDER BY exercise_order, set_index`,
     w.id,
+    userId,
     exerciseId,
   );
   return {
@@ -288,9 +302,11 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
     all<StatSetRow>(
       db,
       `SELECT s.workout_id, ? AS started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
-         FROM workout_sets s WHERE s.workout_id = ? AND s.done = 1 ORDER BY s.exercise_order, s.set_index`,
+         FROM workout_sets s WHERE s.workout_id = ? AND s.user_id = ? AND s.done = 1
+        ORDER BY s.exercise_order, s.set_index`,
       w.started_at,
       w.id,
+      w.user_id,
     ),
   );
   if (current.length === 0) return [];
@@ -300,8 +316,10 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
       db,
       `SELECT s.workout_id, x.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
          FROM workout_sets s JOIN workouts x ON x.id = s.workout_id
-        WHERE x.status = 'done' AND s.done = 1 AND x.id <> ? AND x.started_at < ?
+        WHERE x.user_id = ? AND s.user_id = ? AND x.status = 'done' AND s.done = 1 AND x.id <> ? AND x.started_at < ?
           AND s.exercise_id IN (${ids.map(() => '?').join(',')})`,
+      w.user_id,
+      w.user_id,
       w.id,
       w.started_at,
       ...ids,
@@ -315,7 +333,7 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
     b.volume = Math.max(b.volume, p.volume_kg);
     best.set(p.exercise_id, b);
   }
-  const names = exerciseNames(db, ids);
+  const names = exerciseNames(db, w.user_id, ids);
   const out: FinishWorkoutResponse['records'] = [];
   for (const c of current) {
     const b = best.get(c.exercise_id);

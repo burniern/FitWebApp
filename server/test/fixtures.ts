@@ -76,6 +76,6 @@ export const per100 = (kcal: number, p: number, c: number, f: number, extra: Par
 });
 
 export function request(app: FastifyInstance, cookie: string) {
-  return (method: 'GET' | 'PUT' | 'POST' | 'DELETE', url: string, payload?: object) =>
+  return (method: 'GET' | 'PUT' | 'POST' | 'PATCH' | 'DELETE', url: string, payload?: object) =>
     app.inject({ method, url, cookies: { fw_session: cookie }, ...(payload === undefined ? {} : { payload }) });
 }

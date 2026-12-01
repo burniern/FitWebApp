@@ -5,7 +5,7 @@ import type { ApiError, Program, ProgramDraft, ProgramInput, WorkoutTemplate } f
 import { all, run } from '../src/db/index';
 import { allowedExercises } from '../src/services/aiTraining';
 import type { ClaudeClient } from '../src/types';
-import { BENCH, makeTrainingApp, SQUAT, type TrainingContext } from './training.helpers';
+import { BENCH, makeTrainingApp, setNextDayIndex, SQUAT, type TrainingContext } from './training.helpers';
 
 let ctx: TrainingContext;
 afterEach(async () => {
@@ -109,7 +109,7 @@ describe('programmes', () => {
     expect((await ctx.api('POST', '/api/programs', { ...custom, level: 'pro' })).statusCode).toBe(400);
 
     // modification : next_day_index ramené à 0 si le jour n'existe plus
-    run(ctx.db, 'UPDATE programs SET next_day_index = 1 WHERE id = ?', p.id);
+    setNextDayIndex(ctx, p.id, 1);
     const upd = await ctx.api('PUT', `/api/programs/${p.id}`, { ...custom, name: 'Renommé', days: custom.days.slice(0, 1) });
     expect(upd.json<Program>()).toMatchObject({ name: 'Renommé', next_day_index: 0 });
     expect(upd.json<Program>().days).toHaveLength(1);
@@ -135,15 +135,19 @@ describe('programmes', () => {
     const list = (await ctx.api('GET', '/api/programs')).json<Program[]>();
     const [a, b] = [list[0]!, list[1]!];
     await ctx.api('POST', `/api/programs/${a.id}/activate`);
-    run(ctx.db, 'UPDATE programs SET next_day_index = 1 WHERE id = ?', b.id);
+    setNextDayIndex(ctx, b.id, 1);
     const res = await ctx.api('POST', `/api/programs/${b.id}/activate`);
     expect(res.json<Program>()).toMatchObject({ id: b.id, active: true, next_day_index: 0 });
-    const actives = all<{ id: number }>(ctx.db, 'SELECT id FROM programs WHERE active = 1');
-    expect(actives).toEqual([{ id: b.id }]);
+    const actives = all<{ program_id: number }>(
+      ctx.db,
+      'SELECT program_id FROM user_program_state WHERE user_id = ? AND active = 1',
+      ctx.userId,
+    );
+    expect(actives).toEqual([{ program_id: b.id }]);
     const after = (await ctx.api('GET', '/api/programs')).json<Program[]>();
     expect(after[0]!.id).toBe(b.id); // le programme actif en premier
     // réactiver le programme déjà actif ne remet pas la rotation à zéro
-    run(ctx.db, 'UPDATE programs SET next_day_index = 1 WHERE id = ?', b.id);
+    setNextDayIndex(ctx, b.id, 1);
     expect((await ctx.api('POST', `/api/programs/${b.id}/activate`)).json<Program>().next_day_index).toBe(1);
     expect((await ctx.api('POST', `/api/programs/${b.id}/deactivate`)).json<Program>().active).toBe(false);
     expect((await ctx.api('POST', '/api/programs/9999/activate')).statusCode).toBe(404);
@@ -200,9 +204,9 @@ const aiProgram = {
 describe('POST /api/ai/generate-program', () => {
   it('liste compacte d’exercices filtrée selon le matériel et le niveau', async () => {
     ctx = await makeTrainingApp();
-    const home = allowedExercises(ctx.db, 'home_dumbbells', 'beginner');
-    const bw = allowedExercises(ctx.db, 'bodyweight', 'expert');
-    const gym = allowedExercises(ctx.db, 'full_gym', 'intermediate');
+    const home = allowedExercises(ctx.db, ctx.userId, 'home_dumbbells', 'beginner');
+    const bw = allowedExercises(ctx.db, ctx.userId, 'bodyweight', 'expert');
+    const gym = allowedExercises(ctx.db, ctx.userId, 'full_gym', 'intermediate');
     expect(home.map((e) => e.id)).toContain('Dumbbell_Squat');
     expect(home.map((e) => e.id)).not.toContain(BENCH);
     expect(home.map((e) => e.id)).not.toContain('Arnold_Dumbbell_Press'); // intermédiaire

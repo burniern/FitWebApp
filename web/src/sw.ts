@@ -2,7 +2,9 @@
 /**
  * Service worker FitWebApp (vite-plugin-pwa, stratégie injectManifest).
  * - précache de l'app shell (self.__WB_MANIFEST) + repli de navigation vers index.html ;
- * - network-first avec cache pour /api/exercises* et /media/* ; le reste de l'API n'est jamais mis en cache ;
+ * - network-first avec cache pour le catalogue d'exercices (liste, méta, fiche) et /media/* ; le reste de l'API
+ *   (dont les routes personnelles /api/exercises/:id/last et /progress) n'est jamais mis en cache ;
+ * - message `CLEAR_USER_CACHES` (déconnexion / changement d'utilisateur) : vide les caches `api-*` ;
  * - notifications Web Push (payload JSON { title, body, tag?, url? }) et clic sur notification.
  */
 import { cleanupOutdatedCaches, createHandlerBoundToURL, precacheAndRoute } from 'workbox-precaching';
@@ -10,6 +12,7 @@ import { NavigationRoute, registerRoute } from 'workbox-routing';
 import { NetworkFirst } from 'workbox-strategies';
 import { ExpirationPlugin } from 'workbox-expiration';
 import { clientsClaim } from 'workbox-core';
+import { CATALOG_CACHE, CLEAR_USER_CACHES, isCatalogPath, isUserDataCache, LEGACY_CACHES } from './lib/swRoutes';
 
 declare const self: ServiceWorkerGlobalScope & {
   __WB_MANIFEST: Array<string | { url: string; revision: string | null }>;
@@ -29,12 +32,26 @@ registerRoute(
   }),
 );
 
-// Bibliothèque d'exercices : réseau d'abord, cache si hors ligne.
+// Ancien cache qui pouvait contenir des routes personnelles (dernière séance, progression).
+self.addEventListener('activate', (event) => {
+  event.waitUntil(Promise.all(LEGACY_CACHES.map((name) => caches.delete(name))));
+});
+
+async function clearUserCaches(): Promise<void> {
+  const names = await caches.keys();
+  await Promise.all(names.filter(isUserDataCache).map((n) => caches.delete(n)));
+}
+
+self.addEventListener('message', (event) => {
+  const data = event.data as { type?: unknown } | null;
+  if (data && data.type === CLEAR_USER_CACHES) event.waitUntil(clearUserCaches());
+});
+
+// Catalogue d'exercices (liste, méta, fiche) : réseau d'abord, cache si hors ligne.
 registerRoute(
-  ({ url, request }) =>
-    request.method === 'GET' && url.origin === self.location.origin && url.pathname.startsWith('/api/exercises'),
+  ({ url, request }) => request.method === 'GET' && url.origin === self.location.origin && isCatalogPath(url.pathname),
   new NetworkFirst({
-    cacheName: 'api-exercises',
+    cacheName: CATALOG_CACHE,
     networkTimeoutSeconds: 4,
     plugins: [new ExpirationPlugin({ maxEntries: 300, maxAgeSeconds: 30 * 24 * 3600 })],
   }),

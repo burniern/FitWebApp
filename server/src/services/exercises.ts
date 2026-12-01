@@ -9,6 +9,8 @@ import { fold, ftsQuery } from './foods';
 
 export interface ExerciseRow {
   id: string;
+  /** NULL : catalogue partagé ; propriétaire d'un exercice personnalisé. */
+  user_id: number | null;
   name_en: string;
   name_fr: string | null;
   category: string | null;
@@ -89,8 +91,12 @@ export function rowToSummary(r: ExerciseRow, dataDir: string): ExerciseSummary {
   };
 }
 
-export function getExerciseRow(db: Db, id: string): ExerciseRow | undefined {
-  return get<ExerciseRow>(db, 'SELECT * FROM exercises WHERE id = ?', id);
+/** Visibilité d'un exercice : catalogue partagé ou exercice personnalisé de l'utilisateur. Un paramètre : userId. */
+export const EXERCISE_VISIBLE = '(user_id IS NULL OR user_id = ?)';
+
+/** Exercice visible par l'utilisateur (catalogue ou à lui), undefined sinon. */
+export function getExerciseRow(db: Db, userId: number, id: string): ExerciseRow | undefined {
+  return get<ExerciseRow>(db, `SELECT * FROM exercises WHERE id = ? AND ${EXERCISE_VISIBLE}`, id, userId);
 }
 
 /** (Ré)indexe un exercice dans exercises_fts. */
@@ -133,9 +139,10 @@ export interface ExerciseSearch {
  * Tri : proximité du nom (commence par la recherche, puis premier mot), exercice courant d'abord (voir
  * `commonness`), nom le plus court, bm25 (nom français pondéré), puis nom ; sans texte, tri par nom. Le filtre « body only » inclut les exercices sans matériel indiqué.
  */
-export function searchExercises(db: Db, s: ExerciseSearch): ExerciseRow[] {
-  const where: string[] = [];
-  const params: (string | number)[] = [];
+export function searchExercises(db: Db, userId: number, s: ExerciseSearch): ExerciseRow[] {
+  // Catalogue + exercices personnalisés de l'utilisateur uniquement.
+  const where: string[] = ['(e.user_id IS NULL OR e.user_id = ?)'];
+  const params: (string | number)[] = [userId];
   if (s.muscle) {
     where.push('EXISTS (SELECT 1 FROM json_each(e.primary_muscles) WHERE json_each.value = ?)');
     params.push(s.muscle);
@@ -152,7 +159,7 @@ export function searchExercises(db: Db, s: ExerciseSearch): ExerciseRow[] {
   const match = s.q ? ftsQuery(s.q) : null;
   if (s.q && !match) return [];
   if (!match) {
-    const sql = `SELECT e.* FROM exercises e ${where.length ? `WHERE ${where.join(' AND ')}` : ''}
+    const sql = `SELECT e.* FROM exercises e WHERE ${where.join(' AND ')}
                  ORDER BY e.sort_name ASC, e.id ASC LIMIT ? OFFSET ?`;
     return all<ExerciseRow>(db, sql, ...params, s.limit, s.offset);
   }
@@ -161,13 +168,13 @@ export function searchExercises(db: Db, s: ExerciseSearch): ExerciseRow[] {
     db,
     `SELECT e.*, bm25(exercises_fts, 0.0, 10.0, 4.0, 1.0) AS rank
        FROM exercises_fts JOIN exercises e ON e.id = exercises_fts.exercise_id
-      WHERE exercises_fts MATCH ? ${where.length ? `AND ${where.join(' AND ')}` : ''}`,
+      WHERE exercises_fts MATCH ? AND ${where.join(' AND ')}`,
     match,
     ...params,
   );
   const terms = fold(s.q ?? '').split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   const phrase = terms.join(' ');
-  const usage = exerciseUsage(db);
+  const usage = exerciseUsage(db, userId);
   const scored = rows.map((r) => ({ r, t: matchTier(r, terms, phrase), c: commonness(r, usage), len: displayName(r).length }));
   return scored
     .sort(
@@ -207,16 +214,22 @@ interface ExerciseUsage {
   programs: Set<string>;
 }
 
-function exerciseUsage(db: Db): ExerciseUsage {
-  const ids = (sql: string) => new Set(all<{ id: string | null }>(db, sql).flatMap((r) => (r.id ? [r.id] : [])));
+function exerciseUsage(db: Db, userId: number): ExerciseUsage {
+  const ids = (sql: string, ...params: number[]) =>
+    new Set(all<{ id: string | null }>(db, sql, ...params).flatMap((r) => (r.id ? [r.id] : [])));
   return {
     mine: ids(
-      `SELECT DISTINCT exercise_id AS id FROM workout_sets
-       UNION SELECT DISTINCT json_extract(e.value, '$.exercise_id') FROM workout_templates t, json_each(t.exercises) e`,
+      `SELECT DISTINCT exercise_id AS id FROM workout_sets WHERE user_id = ?
+       UNION SELECT DISTINCT json_extract(e.value, '$.exercise_id')
+         FROM workout_templates t, json_each(t.exercises) e WHERE t.user_id = ?`,
+      userId,
+      userId,
     ),
     programs: ids(
       `SELECT DISTINCT json_extract(e.value, '$.exercise_id') AS id
-         FROM programs p, json_each(p.days) d, json_each(d.value, '$.exercises') e`,
+         FROM programs p, json_each(p.days) d, json_each(d.value, '$.exercises') e
+        WHERE p.user_id IS NULL OR p.user_id = ?`,
+      userId,
     ),
   };
 }
@@ -239,11 +252,11 @@ function commonness(r: ExerciseRow, usage: ExerciseUsage): number {
   return score;
 }
 
-/** Vérifie que tous les identifiants d'exercices existent (400 VALIDATION sinon). */
-export function assertExercisesExist(db: Db, ids: Iterable<string>): void {
+/** Vérifie que tous les identifiants d'exercices existent et sont visibles par l'utilisateur (400 VALIDATION sinon). */
+export function assertExercisesExist(db: Db, userId: number, ids: Iterable<string>): void {
   const unique = [...new Set(ids)];
   if (unique.length === 0) return;
-  const known = existingExerciseIds(db, unique);
+  const known = existingExerciseIds(db, userId, unique);
   const missing = unique.filter((id) => !known.has(id));
   if (missing.length) {
     throw badRequest(
@@ -253,14 +266,15 @@ export function assertExercisesExist(db: Db, ids: Iterable<string>): void {
   }
 }
 
-/** Sous-ensemble des identifiants qui existent en base. */
-export function existingExerciseIds(db: Db, ids: string[]): Set<string> {
+/** Sous-ensemble des identifiants qui existent et sont visibles par l'utilisateur. */
+export function existingExerciseIds(db: Db, userId: number, ids: string[]): Set<string> {
   const found = new Set<string>();
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500);
     const rows = all<{ id: string }>(
       db,
-      `SELECT id FROM exercises WHERE id IN (${chunk.map(() => '?').join(',')})`,
+      `SELECT id FROM exercises WHERE ${EXERCISE_VISIBLE} AND id IN (${chunk.map(() => '?').join(',')})`,
+      userId,
       ...chunk,
     );
     for (const r of rows) found.add(r.id);
@@ -268,8 +282,8 @@ export function existingExerciseIds(db: Db, ids: string[]): Set<string> {
   return found;
 }
 
-/** Noms affichés (fr sinon en) d'un ensemble d'exercices. */
-export function exerciseNames(db: Db, ids: string[]): Map<string, string> {
+/** Noms affichés (fr sinon en) d'un ensemble d'exercices visibles par l'utilisateur. */
+export function exerciseNames(db: Db, userId: number, ids: string[]): Map<string, string> {
   const out = new Map<string, string>();
   const unique = [...new Set(ids)];
   for (let i = 0; i < unique.length; i += 500) {
@@ -277,7 +291,8 @@ export function exerciseNames(db: Db, ids: string[]): Map<string, string> {
     if (!chunk.length) continue;
     const rows = all<{ id: string; name_fr: string | null; name_en: string }>(
       db,
-      `SELECT id, name_fr, name_en FROM exercises WHERE id IN (${chunk.map(() => '?').join(',')})`,
+      `SELECT id, name_fr, name_en FROM exercises WHERE ${EXERCISE_VISIBLE} AND id IN (${chunk.map(() => '?').join(',')})`,
+      userId,
       ...chunk,
     );
     for (const r of rows) out.set(r.id, displayName(r));

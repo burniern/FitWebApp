@@ -40,28 +40,34 @@ describe('App', () => {
     vi.unstubAllGlobals();
   });
 
-  it('redirige vers /connexion sans session, puis se connecte', async () => {
+  it('redirige vers /connexion sans session, puis se connecte (nom d’utilisateur + mot de passe)', async () => {
     let loggedIn = false;
+    const me = { authenticated: true, onboarded: true, needs_2fa_setup: false, user: { id: 1, username: 'lea' } };
     mockApi({
-      'GET /api/auth/me': () => (loggedIn ? { status: 200, body: { authenticated: true, onboarded: true } } : { status: 401, body: UNAUTH }),
+      'GET /api/auth/me': () => (loggedIn ? { status: 200, body: me } : { status: 401, body: UNAUTH }),
       'POST /api/auth/login': (init) => {
-        const { password } = JSON.parse(String(init?.body)) as { password: string };
-        if (password !== 'secret') return { status: 401, body: { error: { code: 'UNAUTHORIZED', message: 'Mot de passe incorrect.' } } };
+        const { username, password } = JSON.parse(String(init?.body)) as { username: string; password: string };
+        if (username !== 'lea' || password !== 'secret-tres-long') {
+          return { status: 401, body: { error: { code: 'UNAUTHORIZED', message: 'Identifiants incorrects.' } } };
+        }
         loggedIn = true;
-        return { status: 200, body: { authenticated: true, onboarded: true } };
+        return { status: 200, body: { status: 'ok', me } };
       },
     });
     renderAt('/journal');
+    // jsdom : pas de WebAuthn → formulaire mot de passe directement.
     const field = await screen.findByTestId('login-password');
     expect(window.location.pathname).toBe('/connexion');
     expect(field).toHaveAttribute('autocomplete', 'current-password');
+    expect(screen.getByTestId('login-username')).toHaveAttribute('autocomplete', 'username webauthn');
 
+    await userEvent.type(screen.getByTestId('login-username'), 'lea');
     await userEvent.type(field, 'faux');
     await userEvent.click(screen.getByTestId('login-submit'));
-    expect(await screen.findByText('Mot de passe incorrect.')).toBeInTheDocument();
+    expect(await screen.findByText('Identifiants incorrects.')).toBeInTheDocument();
 
     await userEvent.clear(field);
-    await userEvent.type(field, 'secret');
+    await userEvent.type(field, 'secret-tres-long');
     await userEvent.click(screen.getByTestId('login-submit'));
     expect(await screen.findByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument();
     expect(window.location.pathname).toBe('/journal');
@@ -116,5 +122,21 @@ describe('App', () => {
     // useHealth (route protégée côté serveur dans ce scénario) reçoit 401 → redirection.
     await waitFor(() => expect(window.location.pathname).toBe('/connexion'));
     expect(await screen.findByTestId('login-password')).toBeInTheDocument();
+  });
+
+  it('hors ligne sans session connue : la page Profil reste affichée, sans boucle de requêtes /api/auth/me', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/profil');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Profil' })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 300));
+    const meCalls = () => fetchMock.mock.calls.filter((c) => String((c as unknown[])[0]) === '/api/auth/me').length;
+    const before = meCalls();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(meCalls()).toBe(before);
+    expect(before).toBeLessThanOrEqual(3);
+    expect(screen.getByRole('heading', { level: 1, name: 'Profil' })).toBeInTheDocument();
   });
 });

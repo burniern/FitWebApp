@@ -1,0 +1,87 @@
+# Mises à jour automatiques des dépendances (pull requests hebdomadaires, groupées).
+# Chaque PR passe par la CI complète (tests, E2E, gitleaks, npm audit, Trivy) avant toute fusion.
+# Les mises à jour de sécurité (alertes Dependabot) sont proposées immédiatement, hors calendrier,
+# si « Dependabot security updates » est activé : Settings › Code security.
+version: 2
+
+updates:
+  - package-ecosystem: npm
+    directory: /server
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Dépendances (server)"
+    groups:
+      server-mineures:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "Dépendances (web)"
+    groups:
+      web-mineures:
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /e2e
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    open-pull-requests-limit: 3
+    commit-message:
+      prefix: "Dépendances (e2e)"
+    groups:
+      e2e:
+        patterns: ["*"]
+
+  # Image de base du Dockerfile (node:24-bookworm-slim) : reste sur Node 24 / Debian bookworm.
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    commit-message:
+      prefix: "Image Docker"
+    ignore:
+      - dependency-name: node
+        update-types: [version-update:semver-major]
+
+  # docker-compose.yml : version épinglée de cloudflare/cloudflared (watchtower reste sur « latest »).
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    commit-message:
+      prefix: "docker-compose"
+
+  # Actions GitHub épinglées par SHA : Dependabot met à jour le SHA et le commentaire de version.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Zurich
+    commit-message:
+      prefix: "CI"
+    groups:
+      actions:
+        patterns: ["*"]

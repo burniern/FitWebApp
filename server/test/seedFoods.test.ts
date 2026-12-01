@@ -41,8 +41,8 @@ describe('import de la base suisse', () => {
     const db = openDb(':memory:');
     migrate(db);
     seedSwissFoods(db, '2026-12-01T00:00:00Z');
-    run(db, "UPDATE foods SET favorite = 1, use_count = 3 WHERE source = 'swiss' AND source_id = 'g621'");
     const id = get<{ id: number }>(db, "SELECT id FROM foods WHERE source_id = 'g621'")!.id;
+    run(db, 'INSERT INTO user_food_stats (user_id, food_id, favorite, use_count) VALUES (1, ?, 1, 3)', id);
 
     const data = JSON.parse(readFileSync(SWISS_FOODS_FILE, 'utf8')) as { foods: Array<{ id: string; kcal: number }> };
     data.foods.find((f) => f.id === 'g621')!.kcal = 70;
@@ -52,7 +52,8 @@ describe('import de la base suisse', () => {
 
     const row = get<{ id: number; kcal: number; favorite: number; use_count: number }>(
       db,
-      "SELECT id, kcal, favorite, use_count FROM foods WHERE source_id = 'g621'",
+      `SELECT f.id, f.kcal, s.favorite, s.use_count FROM foods f JOIN user_food_stats s ON s.food_id = f.id
+        WHERE f.source_id = 'g621' AND s.user_id = 1`,
     )!;
     expect(row).toEqual({ id, kcal: 70, favorite: 1, use_count: 3 });
     expect(get<{ n: number }>(db, "SELECT COUNT(*) AS n FROM foods WHERE source = 'swiss'")!.n).toBe(1246);
