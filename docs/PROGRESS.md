@@ -9,11 +9,13 @@
 
 - **Phase 4 — Entraînement** (fusionnée) : 876 exercices free-exercise-db (noms en français, images téléchargées sur le NAS au 1er démarrage, consignes traduites à la demande par Claude), recherche classée, séance en cours hors ligne (IndexedDB + synchro idempotente), reprise des charges de la dernière fois, minuteur de repos avec son et push, modèles, 4 programmes tout faits, programmes générés par Claude et modifiables, records (charge max, 1RM Epley, volume), progression par exercice, historique. Correctif de sécurité : contournement de l'authentification par chemin encodé (`/%61pi/...`) corrigé.
 
+- **Phase 5 — Notifications** (fusionnée) : Web Push (clés VAPID auto-générées), activation guidée sur iPhone (PWA installée), notification de fin de repos planifiée par le serveur, rappels configurables (repas, eau, séances, personnalisés) au fuseau Europe/Zurich, contenus utiles (kcal restantes, eau bue, prochaine séance).
+
 ## En cours
-- Phase 5 — Notifications
+- Phase 6 — Finitions
 
 ## Reste à faire
-- Phase 6 — Finitions
+- (voir phase 6)
 
 ## Limites connues
 - La limitation des connexions est en mémoire (remise à zéro au redémarrage).
