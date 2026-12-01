@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import type { MeResponse } from '@shared/types';
+import type { MeResponse, ResetAcceptRequest, ResetPreview } from '@shared/types';
 import { api, errorMessage, isApiError } from '../../api/client';
-import { useStartSession, type AcceptResetRequest, type ResetPreview } from '../../api/account';
+import { useStartSession } from '../../api/account';
 import { Button, PageSpinner } from '../../components';
 import { CredentialChoice, type CredentialMethod } from '../../components/account/CredentialChoice';
 import { assessPassword, forgetToken, takeTokenFromHash } from '../../lib/accountRules';
@@ -59,7 +59,7 @@ function ResetForm({ token, preview }: { token: string; preview: ResetPreview })
   const username = preview.username ?? '';
 
   const accept = useMutation({
-    mutationFn: (body: AcceptResetRequest) => api<MeResponse>('POST', '/api/reset/accept', body),
+    mutationFn: (body: ResetAcceptRequest) => api<MeResponse>('POST', '/api/reset/accept', body),
   });
 
   const onSubmit = (e: FormEvent) => {
@@ -70,7 +70,7 @@ function ResetForm({ token, preview }: { token: string; preview: ResetPreview })
       const a = assessPassword(password, username);
       if (!a.valid) return setPasswordError(a.label);
     }
-    const body: AcceptResetRequest = { token };
+    const body: ResetAcceptRequest = { token };
     if (method === 'password') body.password = password;
     accept.mutate(body, {
       onSuccess: async (me) => {

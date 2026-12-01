@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, isApiError } from '../../api/client';
-import { extractRecoveryCodes, useAddPasskey, useTotpEnable, useTotpSetup } from '../../api/account';
+import type { RecoveryCodesResponse } from '@shared/types';
+import { useAddPasskey, useTotpEnable, useTotpSetup } from '../../api/account';
 import { groupSecret } from '../../lib/accountRules';
 import { defaultPasskeyName, isPasskeyCancel, passkeyErrorMessage, passkeysSupported, PASSKEY_UNSUPPORTED_MESSAGE } from '../../lib/passkey';
 import { Button } from '../Button';
@@ -12,7 +13,8 @@ import { QrCode } from './QrCode';
 
 /** Nouveaux codes de secours (si la réponse d'activation n'en contenait pas). */
 export async function fetchFreshRecoveryCodes(): Promise<string[] | null> {
-  return extractRecoveryCodes(await api<unknown>('POST', '/api/account/recovery-codes', {}));
+  const { recovery_codes } = await api<RecoveryCodesResponse>('POST', '/api/account/recovery-codes', {});
+  return recovery_codes.length ? recovery_codes : null;
 }
 
 /** Enregistrement d'une passkey (le toucher sur le bouton déclenche Face ID). */

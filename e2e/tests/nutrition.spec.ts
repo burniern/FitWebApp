@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { DiaryDay } from '../../shared/types';
-import { daysAgoISO, digitsOnly, localISO, login } from './helpers';
+import { CSRF_HEADERS, daysAgoISO, digitsOnly, localISO, login } from './helpers';
 
 /**
  * Phase 3 : journal alimentaire, ajout d'aliments, eau, recettes, tableau de bord.
@@ -116,6 +116,7 @@ test.describe('Nutrition', () => {
   test('modification de la quantité puis suppression d’une entrée', async ({ page }) => {
     const date = daysAgoISO(4);
     const created = await page.request.post('/api/diary/entries', {
+      headers: CSRF_HEADERS,
       data: {
         date,
         meal: 'breakfast',

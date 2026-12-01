@@ -12,11 +12,11 @@ import {
   takeTokenFromHash,
   usernameError,
 } from './accountRules';
-import { AUDIT_EVENTS, AUDIT_LABELS, auditDetails, auditLabel, normalizeAuditList } from './audit';
+import { AUDIT_EVENTS, AUDIT_LABELS, auditDetails, auditLabel } from './audit';
 import { describeUserAgent } from './userAgent';
 import { isCatalogPath, isUserDataCache } from './swRoutes';
 import { formatAgo } from './datetime';
-import { defaultPasskeyName, isPasskeyCancel, normalizeRegistration, passkeyErrorMessage } from './passkey';
+import { defaultPasskeyName, isPasskeyCancel, passkeyErrorMessage, toRegistrationResult } from './passkey';
 import { ApiErrorClass } from '../api/client';
 import { adminAuditPath, invitationStatus } from '../api/admin';
 import { aiQuotaMessage } from '../components/AiQuota';
@@ -85,13 +85,21 @@ describe('journal de sécurité', () => {
     expect(auditLabel('inconnu')).toBe('inconnu');
   });
 
-  it('détails lisibles et listes normalisées', () => {
+  it('détails lisibles, en français (clés et valeurs envoyées par le serveur)', () => {
     expect(auditDetails({ details: { method: 'passkey', remove_2fa: true, limit: 1000 } })).toBe(
       `Méthode : Passkey · 2FA retirée : oui · Limite : ${new Intl.NumberFormat('fr-CH').format(1000)}`,
     );
-    expect(normalizeAuditList([{ id: 1 }])).toHaveLength(1);
-    expect(normalizeAuditList({ entries: [{ id: 1 }, { id: 2 }] })).toHaveLength(2);
-    expect(normalizeAuditList(null)).toEqual([]);
+    expect(auditDetails({ details: { invitation: 3, role: 'user', hours: 24, via: 'cli' } })).toBe(
+      'Invitation n° : 3 · Rôle : Utilisateur · Durée (h) : 24 · Origine : ligne de commande',
+    );
+    expect(auditDetails({ details: { step: 'accepted', remove_2fa: false, changed: 'password' } })).toBe(
+      'Étape : lien utilisé · 2FA retirée : non · Modifié : mot de passe',
+    );
+    expect(auditDetails({ details: { method: 'reauth' } })).toBe('Méthode : Confirmation d’identité');
+    expect(auditDetails({ details: { reason: 'email_mismatch' } })).toBe('Motif : e-mail Access différent');
+    expect(auditDetails({ details: { by: 'self', sessions_revoked: 2, claims: true } })).toBe(
+      'Par : l’utilisateur · Sessions fermées : 2 · Reprise des données existantes : oui',
+    );
   });
 
   it('pagination et filtres du journal admin', () => {
@@ -175,12 +183,9 @@ describe('passkeys', () => {
   });
 
   it('réponse d’enregistrement (avec ou sans codes) et nom par défaut', () => {
-    expect(normalizeRegistration({ passkey: { id: 'a' }, recovery_codes: ['AAAA-BBBB'] })).toMatchObject({
-      passkey: { id: 'a' },
-      recovery_codes: ['AAAA-BBBB'],
-    });
-    expect(normalizeRegistration({ id: 'a', name: 'iPhone' })).toMatchObject({ passkey: { id: 'a' }, recovery_codes: null });
-    expect(normalizeRegistration(undefined)).toEqual({ passkey: null, recovery_codes: null });
+    const passkey = { id: 'a', name: 'iPhone', created_at: '2026-12-01T10:00:00.000Z', last_used_at: null, backed_up: true };
+    expect(toRegistrationResult({ passkey, recovery_codes: ['AAAA-BBBB'] })).toEqual({ passkey, recovery_codes: ['AAAA-BBBB'] });
+    expect(toRegistrationResult({ passkey })).toEqual({ passkey, recovery_codes: null });
     expect(defaultPasskeyName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)')).toBe('iPhone');
   });
 });

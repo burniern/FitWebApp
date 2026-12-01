@@ -1,38 +1,61 @@
 import { expect, test } from '@playwright/test';
-import { login } from './helpers';
+import { completeOnboardingApi, login, loginWithPasswordUi, mainAccount } from './helpers';
 
 test.describe('Authentification', () => {
   test('un visiteur non connecté est redirigé vers /connexion', async ({ page }) => {
     await page.goto('/journal');
     await expect(page).toHaveURL(/\/connexion$/);
     await expect(page.getByRole('heading', { name: 'FitWebApp' })).toBeVisible();
-    await expect(page.getByLabel('Mot de passe')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Se connecter' })).toBeVisible();
+    // Passkey proposée en premier quand le navigateur la prend en charge, sinon formulaire.
+    await expect(page.getByTestId('login-passkey').or(page.getByTestId('login-username'))).toBeVisible();
   });
 
-  test('mauvais mot de passe → message d’erreur en français', async ({ page }) => {
+  test('identifiants incorrects → même message, que le compte existe ou non', async ({ page }) => {
     await page.goto('/connexion');
-    await page.getByTestId('login-password').fill('pas-le-bon');
+    const usePassword = page.getByTestId('login-use-password');
+    await expect(usePassword.or(page.getByTestId('login-username'))).toBeVisible();
+    if (await usePassword.isVisible()) await usePassword.click();
+    await page.getByTestId('login-username').fill('compte-inexistant');
+    await page.getByTestId('login-password').fill('pas-le-bon-mot-de-passe');
     await page.getByTestId('login-submit').click();
-    await expect(page.getByRole('alert')).toHaveText('Mot de passe incorrect.');
+    await expect(page.getByTestId('login-error')).toHaveText('Identifiants incorrects.');
     await expect(page).toHaveURL(/\/connexion$/);
   });
 
-  test('mot de passe vide → message en français sans appel réseau', async ({ page }) => {
+  test('champs vides → message en français sans appel réseau', async ({ page }) => {
     await page.goto('/connexion');
+    const usePassword = page.getByTestId('login-use-password');
+    await expect(usePassword.or(page.getByTestId('login-username'))).toBeVisible();
+    if (await usePassword.isVisible()) await usePassword.click();
+    let calls = 0;
+    page.on('request', (r) => {
+      if (r.url().includes('/api/auth/login')) calls += 1;
+    });
     await page.getByTestId('login-submit').click();
-    await expect(page.getByRole('alert')).toHaveText('Saisissez votre mot de passe.');
+    await expect(page.getByTestId('login-error')).toHaveText('Saisissez votre nom d’utilisateur et votre mot de passe.');
+    expect(calls).toBe(0);
   });
 
-  test('connexion, navigation dans les 5 onglets, rechargement puis déconnexion', async ({ page, context }) => {
-    await login(page);
+  test('connexion mot de passe + code TOTP, navigation dans les 5 onglets, rechargement puis déconnexion', async ({ page, context }) => {
+    const account = await mainAccount();
+    await loginWithPasswordUi(page, account, 'main');
+    const nav = page.getByRole('navigation', { name: 'Navigation principale' });
+    await expect(nav.or(page.getByTestId('onb-next'))).toBeVisible();
+    if (/\/bienvenue$/.test(page.url())) {
+      // Compte neuf (spec lancée seule) : profil configuré via l'API.
+      await completeOnboardingApi(page.request);
+      await page.goto('/');
+    }
+    await expect(nav).toBeVisible();
 
-    // Cookie de session : httpOnly, SameSite=Lax, longue durée.
+    // Cookie de session : httpOnly, SameSite=Lax, expiration absolue de 90 jours (HTTP en E2E : « fw_session »).
     const cookie = (await context.cookies()).find((c) => c.name === 'fw_session');
     expect(cookie).toBeDefined();
     expect(cookie!.httpOnly).toBe(true);
     expect(cookie!.sameSite).toBe('Lax');
-    expect(cookie!.expires * 1000 - Date.now()).toBeGreaterThan(170 * 24 * 3600 * 1000);
+    const days = (cookie!.expires * 1000 - Date.now()) / (24 * 3600 * 1000);
+    expect(days).toBeGreaterThan(89);
+    expect(days).toBeLessThanOrEqual(90);
 
     const tabs = [
       { id: 'nav-journal', path: '/journal', title: 'Journal' },
@@ -58,7 +81,7 @@ test.describe('Authentification', () => {
     await page.getByTestId('nav-profile').click();
     await page.getByTestId('logout').click();
     await expect(page).toHaveURL(/\/connexion$/);
-    await expect(page.getByTestId('login-password')).toBeVisible();
+    await expect(page.getByTestId('login-passkey').or(page.getByTestId('login-username'))).toBeVisible();
 
     const me = await page.request.get('/api/auth/me');
     expect(me.status()).toBe(401);

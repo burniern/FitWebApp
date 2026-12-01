@@ -1,9 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { PasskeyOptionsResponse } from '@shared/types';
+import type { MeResponse, PasskeyOptionsResponse, ReauthPasswordRequest } from '@shared/types';
 import { api, errorMessage, isApiError, requestReauth, setReauthHandler } from '../../api/client';
 import { queryKeys, useMe } from '../../api/hooks';
-import type { ReauthPasswordRequest } from '../../api/account';
 import { isCompleteRecoveryCode, normalizeOtp, normalizeRecoveryCode } from '../../lib/accountRules';
 import { isPasskeyCancel, passkeyErrorMessage, passkeysSupported, reauthWithPasskey } from '../../lib/passkey';
 import { BottomSheet } from '../BottomSheet';
@@ -68,12 +67,15 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
   const user = me.data?.user;
   const canPasskey = passkeysSupported() && (user ? user.passkey_count > 0 : true);
   const canPassword = user ? user.has_password : true;
-  const needsCode = user ? user.totp_enabled : true;
+  // Le serveur exige toujours un second facteur avec le mot de passe : code TOTP, ou code de secours pour un
+  // compte sans application d'authentification (passkeys + mot de passe).
+  const hasTotp = user ? user.totp_enabled : true;
+  const needsCode = true;
 
   const [prepared, setPrepared] = useState<PasskeyOptionsResponse | null>(null);
   const [password, setPassword] = useState('');
   const [code, setCode] = useState('');
-  const [useRecovery, setUseRecovery] = useState(false);
+  const [useRecovery, setUseRecovery] = useState(!hasTotp);
   const [recovery, setRecovery] = useState('');
   const [busy, setBusy] = useState<'passkey' | 'password' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -121,7 +123,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
       else body.code = code;
     }
     try {
-      await api<unknown>('POST', '/api/auth/reauth', body);
+      await api<MeResponse>('POST', '/api/auth/reauth', body);
       await success();
     } catch (err) {
       setCode('');
@@ -179,7 +181,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
             ) : (
               <OtpInput id="reauth-otp" value={code} onChange={(v) => setCode(normalizeOtp(v))} testId="reauth-code" />
             ))}
-          {needsCode && (
+          {needsCode && hasTotp && (
             <button
               type="button"
               className="min-h-[48px] self-start text-sm font-semibold text-accent"

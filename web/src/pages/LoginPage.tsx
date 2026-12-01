@@ -88,7 +88,10 @@ export function LoginPage() {
         const session = await loginWithPasskey({ autofill: true });
         if (!cancelled) await done(session);
       } catch (e) {
-        if (!cancelled && !isPasskeyCancel(e)) setError(passkeyErrorMessage(e));
+        // Remplissage automatique en arrière-plan : seul un refus du serveur (passkey choisie mais rejetée) est
+        // signalé. Les échecs de la cérémonie elle-même (navigateur sans authentificateur, annulation…) restent
+        // silencieux : ils masqueraient le message du formulaire de mot de passe.
+        if (!cancelled && isApiError(e)) setError(loginErrorMessage(e));
       }
     })();
     return () => {
@@ -127,10 +130,7 @@ export function LoginPage() {
       { username: username.trim().toLowerCase(), password },
       {
         onSuccess: (res) => {
-          // Compatibilité : le serveur de transition (APP_PASSWORD) renvoie directement `MeResponse`.
-          if (res && typeof res === 'object' && 'authenticated' in res) {
-            void done(res as unknown as MeResponse);
-          } else if (res.status === 'totp_required') {
+          if (res.status === 'totp_required') {
             setTicket(res.ticket);
             setPassword('');
             setMode('totp');

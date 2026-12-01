@@ -306,12 +306,10 @@ Modèle commenté : [`.env.example`](.env.example). Syntaxe `NOM=valeur`, sans e
 | `CLAUDE_MODEL` | non | `claude-opus-5-5` | Modèle Claude utilisé (doit accepter les images et les sorties structurées) |
 | `TZ` | non | `Europe/Zurich` | Fuseau horaire IANA : heure des rappels et de la sauvegarde de 03:00. Une valeur invalide empêche le démarrage |
 | `LOG_LEVEL` | non | `info` | Niveau du journal : `fatal`, `error`, `warn`, `info`, `debug`, `trace` |
-| `COOKIE_SECURE` | non | `auto` | Attribut *Secure* du cookie de session : `auto` (selon `X-Forwarded-Proto`, recommandé derrière Cloudflare ou `tailscale serve`), `true` ou `false` |
 | `PORT` | non | `3000` | Port d'écoute **dans** le conteneur. Laisser 3000 |
 | `DATA_DIR` | non | `/data` | Dossier des données dans le conteneur (monté depuis `./data`) |
 | `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY` | non | générées au 1er démarrage, stockées en base | Clés Web Push. Ne les fixer que pour imposer les vôtres (les changer oblige à réactiver les notifications) |
 | `VAPID_SUBJECT` | non | `mailto:admin@example.invalid` | Contact transmis aux services push (`mailto:` ou `https:`) |
-| `SESSION_SECRET` | non | généré, stocké en base | Conservé pour compatibilité, inutile en pratique (les sessions sont des jetons aléatoires dont seule l'empreinte est stockée) |
 | `EXERCISE_IMAGES_URL` | non | `https://raw.githubusercontent.com/yuhonas/free-exercise-db/main/exercises/` | Source des images d'exercices |
 | `OFF_USER_AGENT` | non | `FitWebApp/1.0 (self-hosted)` | User-Agent envoyé à Open Food Facts (exigé par leurs conditions) |
 | `OFF_BASE_URL` | non | `https://world.openfoodfacts.org` | API produit Open Food Facts (tests ou miroir uniquement) |
@@ -319,7 +317,7 @@ Modèle commenté : [`.env.example`](.env.example). Syntaxe `NOM=valeur`, sans e
 | `WEB_DIST_DIR` | — | `/app/web/dist` (image) | Interne : dossier du frontend compilé. Ne pas modifier |
 | `APP_VERSION` | — | fixée par la CI | Interne : version affichée (*Profil › À propos*, `/api/health`). Ne pas modifier |
 
-`APP_PASSWORD` n'existe plus : il est remplacé par les comptes (§ 8). S'il reste dans votre `.env`, supprimez la ligne.
+`APP_PASSWORD`, `SESSION_SECRET` et `COOKIE_SECURE` n'existent plus : ils sont remplacés par les comptes (§ 8) et le cookie `__Host-fw_session`, toujours *Secure* en HTTPS. S'ils restent dans votre `.env`, supprimez ces lignes.
 
 **Après toute modification de `.env`** : *Container Manager › Projet › fitwebapp › Action › Construire* (ou `cd /volume1/docker/fitwebapp && sudo docker compose up -d` en SSH). Un simple *Redémarrer* ne relit pas le fichier : le conteneur doit être recréé.
 
@@ -676,12 +674,12 @@ npm run build            # build web puis server
 npm run e2e              # Playwright (format iPhone) contre le build
 ```
 
-En développement, les données sont écrites dans `server/data` ; au premier démarrage, le lien d'invitation administrateur s'affiche dans la console du serveur (§ 8.1).
+En développement, ouvrez **http://localhost:5173** (et non `127.0.0.1` : les passkeys exigent le nom `localhost`). `npm run dev` fixe `PUBLIC_URL=http://localhost:5173` (origine acceptée par la protection CSRF et par WebAuthn, liens d'invitation), génère une clé `APP_ENCRYPTION_KEY` de développement conservée dans `server/data/dev-encryption-key`, et écrit les données dans `server/data`. Au premier démarrage, le lien d'invitation administrateur s'affiche dans la console du serveur (§ 8.1) ; en cas de besoin : `cd server && DATA_DIR=./data APP_ENCRYPTION_KEY=$(cat data/dev-encryption-key) PUBLIC_URL=http://localhost:5173 npx tsx src/cli.ts invite --role admin`.
 
 **Tests**
 
 - Unitaires et intégration : Vitest ; le backend est testé via `buildApp()` + `app.inject()` sur une base SQLite en mémoire. Aucun test n'appelle de service externe réel (Claude, Open Food Facts et GitHub sont simulés).
-- E2E (`e2e/`, Playwright, appareil « iPhone 14 ») contre le build de production : lancez `npm run build` avant `npm run e2e`. Chaque navigateur démarre son propre serveur compilé, avec une base vierge dans un dossier temporaire (port 3100 pour Chromium, 3101 pour WebKit ; base réglable avec `E2E_PORT`).
+- E2E (`e2e/`, Playwright, appareil « iPhone 14 ») contre le build de production : lancez `npm run build` avant `npm run e2e`. Chaque navigateur démarre son propre serveur compilé, avec une base vierge dans un dossier temporaire (port 3100 pour Chromium, 3101 pour WebKit ; base réglable avec `E2E_PORT`). Les tests créent leurs comptes eux-mêmes : lien d'invitation d'amorçage relevé dans la sortie du serveur, invitations supplémentaires par `server/dist/cli.js`, connexion par mot de passe + code TOTP (calculé par le test) ou par passkey (authentificateur WebAuthn virtuel de Chromium ; les scénarios passkey sont ignorés sous WebKit).
 
   ```bash
   npx --prefix e2e playwright install --with-deps chromium webkit   # une fois

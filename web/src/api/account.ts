@@ -4,6 +4,7 @@
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  AccountUpdate,
   AuditEntry,
   AuthUser,
   LoginRequest,
@@ -11,6 +12,7 @@ import type {
   LoginTotpRequest,
   MeResponse,
   PasskeyInfo,
+  PasswordChangeRequest,
   RecoveryCodesResponse,
   SessionInfo,
   TotpSetupResponse,
@@ -18,7 +20,6 @@ import type {
 import { api, isApiError } from './client';
 import { queryKeys } from './hooks';
 import { loginWithPasskey, registerPasskey, type PasskeyRegistrationResult } from '../lib/passkey';
-import { normalizeAuditList } from '../lib/audit';
 import { clearLocalUserData, onSessionStarted } from '../lib/session';
 import { workoutStore } from '../lib/workoutStore';
 import { unsubscribe as unsubscribePush } from '../lib/push';
@@ -29,44 +30,12 @@ export const accountKeys = {
   audit: ['account', 'audit'] as const,
 };
 
-// ───────────── Requêtes non typées par le contrat (voir rapport) ─────────────
-
-/** POST /api/auth/reauth — mot de passe + code TOTP (ou code de secours). */
-export interface ReauthPasswordRequest {
-  password: string;
-  code?: string;
-  recovery_code?: string;
-}
-/** POST /api/account/password */
-export interface ChangePasswordRequest {
-  current_password?: string;
-  new_password: string;
-}
-/** PUT /api/account */
-export interface AccountUpdate {
-  display_name: string;
-}
-/** GET /api/reset/:token */
-export interface ResetPreview {
-  valid: boolean;
-  username?: string | null;
-  display_name?: string | null;
-  remove_2fa?: boolean;
-  expires_at?: string;
-}
-/** POST /api/reset/accept */
-export interface AcceptResetRequest {
-  token: string;
-  password?: string;
-}
-
-/** Codes de secours d'une réponse (null si absents : 2FA déjà configurée auparavant). */
-export function extractRecoveryCodes(raw: unknown): string[] | null {
-  if (typeof raw === 'object' && raw !== null && Array.isArray((raw as RecoveryCodesResponse).recovery_codes)) {
-    const codes = (raw as RecoveryCodesResponse).recovery_codes.filter((c) => typeof c === 'string');
-    return codes.length ? codes : null;
-  }
-  return null;
+/**
+ * Codes de secours d'une réponse. `POST /api/account/totp/enable` répond 204 (corps absent → null) quand une autre
+ * méthode 2FA existait déjà, et `{ recovery_codes }` si c'est la première.
+ */
+export function extractRecoveryCodes(raw: RecoveryCodesResponse | undefined): string[] | null {
+  return raw?.recovery_codes.length ? raw.recovery_codes : null;
 }
 
 // ───────────── Connexion / déconnexion ─────────────
@@ -104,7 +73,7 @@ export function useLogout() {
       await workoutStore.flush().catch(() => false);
       await unsubscribePush().catch(() => undefined);
       try {
-        await api<unknown>('POST', '/api/auth/logout');
+        await api<{ ok: true }>('POST', '/api/auth/logout');
       } catch (e) {
         // Session déjà expirée : la déconnexion est acquise.
         if (!(isApiError(e) && e.status === 401)) throw e;
@@ -125,8 +94,11 @@ export function useLogout() {
 export function useUpdateAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (body: AccountUpdate) => api<AuthUser | undefined>('PUT', '/api/account', body),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: queryKeys.me }),
+    mutationFn: (body: AccountUpdate) => api<AuthUser>('PUT', '/api/account', body),
+    onSuccess: (user) => {
+      qc.setQueryData<MeResponse | null>(queryKeys.me, (me) => (me ? { ...me, user } : me));
+      void qc.invalidateQueries({ queryKey: queryKeys.me });
+    },
   });
 }
 
@@ -160,7 +132,7 @@ export function useRenamePasskey() {
   const invalidate = useSecurityInvalidation();
   return useMutation({
     mutationFn: ({ id, name }: { id: string; name: string }) =>
-      api<unknown>('PATCH', `/api/account/passkeys/${encodeURIComponent(id)}`, { name }),
+      api<PasskeyInfo>('PATCH', `/api/account/passkeys/${encodeURIComponent(id)}`, { name }),
     onSuccess: invalidate,
   });
 }
@@ -168,7 +140,7 @@ export function useRenamePasskey() {
 export function useDeletePasskey() {
   const invalidate = useSecurityInvalidation();
   return useMutation({
-    mutationFn: (id: string) => api<unknown>('DELETE', `/api/account/passkeys/${encodeURIComponent(id)}`),
+    mutationFn: (id: string) => api<void>('DELETE', `/api/account/passkeys/${encodeURIComponent(id)}`),
     onSuccess: invalidate,
   });
 }
@@ -181,14 +153,15 @@ export function useTotpSetup() {
 
 export function useTotpEnable() {
   return useMutation({
-    mutationFn: async (code: string) => extractRecoveryCodes(await api<unknown>('POST', '/api/account/totp/enable', { code })),
+    mutationFn: async (code: string) =>
+      extractRecoveryCodes(await api<RecoveryCodesResponse | undefined>('POST', '/api/account/totp/enable', { code })),
   });
 }
 
 export function useTotpDisable() {
   const invalidate = useSecurityInvalidation();
   return useMutation({
-    mutationFn: () => api<unknown>('DELETE', '/api/account/totp'),
+    mutationFn: () => api<void>('DELETE', '/api/account/totp'),
     onSuccess: invalidate,
   });
 }
@@ -198,7 +171,7 @@ export function useTotpDisable() {
 export function useChangePassword() {
   const invalidate = useSecurityInvalidation();
   return useMutation({
-    mutationFn: (body: ChangePasswordRequest) => api<unknown>('POST', '/api/account/password', body),
+    mutationFn: (body: PasswordChangeRequest) => api<void>('POST', '/api/account/password', body),
     onSuccess: invalidate,
   });
 }
@@ -206,7 +179,7 @@ export function useChangePassword() {
 export function useRegenerateRecoveryCodes() {
   const invalidate = useSecurityInvalidation();
   return useMutation({
-    mutationFn: async () => extractRecoveryCodes(await api<unknown>('POST', '/api/account/recovery-codes', {})) ?? [],
+    mutationFn: async () => (await api<RecoveryCodesResponse>('POST', '/api/account/recovery-codes', {})).recovery_codes,
     onSuccess: invalidate,
   });
 }
@@ -223,7 +196,7 @@ export function useSessions() {
 export function useRevokeSession() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: string) => api<unknown>('DELETE', `/api/account/sessions/${encodeURIComponent(id)}`),
+    mutationFn: (id: string) => api<void>('DELETE', `/api/account/sessions/${encodeURIComponent(id)}`),
     onSuccess: (_d, id) => {
       qc.setQueryData<SessionInfo[]>(accountKeys.sessions, (list) => list?.filter((s) => s.id !== id));
       void qc.invalidateQueries({ queryKey: accountKeys.sessions });
@@ -234,7 +207,7 @@ export function useRevokeSession() {
 export function useRevokeOtherSessions() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api<unknown>('DELETE', '/api/account/sessions'),
+    mutationFn: () => api<void>('DELETE', '/api/account/sessions'),
     onSuccess: () => {
       qc.setQueryData<SessionInfo[]>(accountKeys.sessions, (list) => list?.filter((s) => s.current));
       void qc.invalidateQueries({ queryKey: accountKeys.sessions });
@@ -247,7 +220,7 @@ export function useRevokeOtherSessions() {
 export function useAccountAudit() {
   return useQuery<AuditEntry[]>({
     queryKey: accountKeys.audit,
-    queryFn: async () => normalizeAuditList(await api<unknown>('GET', '/api/account/audit')),
+    queryFn: () => api<AuditEntry[]>('GET', '/api/account/audit'),
   });
 }
 
@@ -260,7 +233,7 @@ export function useExportAccount() {
 export function useDeleteAccount() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => api<unknown>('DELETE', '/api/account'),
+    mutationFn: () => api<void>('DELETE', '/api/account'),
     onSuccess: async () => {
       await clearLocalUserData(qc);
       qc.setQueryData(queryKeys.me, null);

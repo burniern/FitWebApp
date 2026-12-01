@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { birthDateForAge, daysAgoISO, digitsOnly, login, PASSWORD } from './helpers';
+import { birthDateForAge, daysAgoISO, digitsOnly, login } from './helpers';
 
 /**
  * Phase 2 : onboarding, objectifs, pesées, mensurations, objectifs manuels.
@@ -9,12 +9,10 @@ test.describe.configure({ mode: 'serial' });
 
 test.describe('Profil et suivi corporel', () => {
   test('onboarding complet via l’assistant : 2210 kcal pour le profil de référence', async ({ page }) => {
-    await page.goto('/connexion');
-    await page.getByTestId('login-password').fill(PASSWORD);
-    await page.getByTestId('login-submit').click();
+    await login(page, { onboard: false });
     const nav = page.getByRole('navigation', { name: 'Navigation principale' });
     await expect(page.getByTestId('onb-next').or(nav)).toBeVisible();
-    // Premier lancement (base vierge) → assistant ; sinon on y retourne explicitement.
+    // Premier lancement (compte neuf) → assistant ; sinon on y retourne explicitement.
     if (!/\/bienvenue$/.test(page.url())) await page.goto('/bienvenue');
 
     // Étape 1 : validation en français puis saisie.
@@ -61,7 +59,7 @@ test.describe('Profil et suivi corporel', () => {
     await expect(page.getByTestId('today-weight')).toHaveText('80');
 
     const me = await page.request.get('/api/auth/me');
-    expect(await me.json()).toEqual({ authenticated: true, onboarded: true });
+    expect(await me.json()).toMatchObject({ authenticated: true, onboarded: true, needs_2fa_setup: false });
   });
 
   test('pesées : saisie décimale « 79,4 », remplacement du jour, variation sur 7 jours', async ({ page }) => {

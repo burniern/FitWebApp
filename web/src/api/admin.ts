@@ -11,7 +11,6 @@ import type {
 } from '@shared/types';
 import { api } from './client';
 import { queryKeys } from './hooks';
-import { normalizeAuditList } from '../lib/audit';
 
 export const adminKeys = {
   users: ['admin', 'users'] as const,
@@ -47,7 +46,7 @@ export function useUpdateAdminUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, patch }: { id: number; patch: AdminUserUpdate }) =>
-      api<AdminUser | undefined>('PATCH', `/api/admin/users/${id}`, patch),
+      api<AdminUser>('PATCH', `/api/admin/users/${id}`, patch),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: adminKeys.users });
       void qc.invalidateQueries({ queryKey: queryKeys.me });
@@ -65,7 +64,7 @@ export function useResetAdminUser() {
 export function useDeleteAdminUser() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => api<unknown>('DELETE', `/api/admin/users/${id}`),
+    mutationFn: (id: number) => api<void>('DELETE', `/api/admin/users/${id}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: adminKeys.users }),
   });
 }
@@ -88,7 +87,7 @@ export function useCreateInvitation() {
 export function useRevokeInvitation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) => api<unknown>('DELETE', `/api/admin/invitations/${id}`),
+    mutationFn: (id: number) => api<void>('DELETE', `/api/admin/invitations/${id}`),
     onSuccess: () => void qc.invalidateQueries({ queryKey: adminKeys.invitations }),
   });
 }
@@ -97,7 +96,7 @@ export function useAdminAudit(filter: AdminAuditFilter, enabled = true) {
   return useInfiniteQuery<AuditEntry[], unknown, { pages: AuditEntry[][] }, ReturnType<typeof adminKeys.audit>, number | null>({
     queryKey: adminKeys.audit(filter),
     initialPageParam: null,
-    queryFn: async ({ pageParam }) => normalizeAuditList(await api<unknown>('GET', adminAuditPath(filter, pageParam))),
+    queryFn: ({ pageParam }) => api<AuditEntry[]>('GET', adminAuditPath(filter, pageParam)),
     getNextPageParam: (last) => (last.length >= AUDIT_PAGE_SIZE ? (last[last.length - 1]?.id ?? null) : null),
     enabled,
   });

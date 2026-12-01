@@ -19,7 +19,7 @@ export const AUDIT_LABELS: Record<AuditEvent, string> = {
   user_disabled: 'Compte désactivé',
   user_enabled: 'Compte réactivé',
   user_role_changed: 'Rôle modifié',
-  user_reset: 'Lien de réinitialisation créé',
+  user_reset: 'Réinitialisation du compte',
   user_deleted: 'Compte supprimé',
   ai_limit_changed: 'Quota IA modifié',
   ai_quota_exceeded: 'Quota IA quotidien atteint',
@@ -61,15 +61,34 @@ const DETAIL_LABELS: Record<string, string> = {
   email: 'E-mail',
   target: 'Compte',
   count: 'Nombre',
+  invitation: 'Invitation n°',
+  hours: 'Durée (h)',
+  via: 'Origine',
+  claims: 'Reprise des données existantes',
+  sessions_revoked: 'Sessions fermées',
+  step: 'Étape',
+  changed: 'Modifié',
+  by: 'Par',
+};
+
+/** Valeurs textuelles envoyées par le serveur (identifiants techniques) → libellés français. */
+const VALUE_LABELS: Record<string, Record<string, string>> = {
+  method: { password: 'Mot de passe', reauth: 'Confirmation d’identité' },
+  reason: { missing: 'jeton Access absent', invalid: 'jeton Access invalide', email_mismatch: 'e-mail Access différent' },
+  via: { cli: 'ligne de commande' },
+  step: { created: 'lien créé', accepted: 'lien utilisé' },
+  changed: { password: 'mot de passe', none: 'aucun changement' },
+  by: { self: 'l’utilisateur', admin: 'un administrateur' },
+  to: { active: 'actif', disabled: 'désactivé', pending: 'en attente' },
 };
 
 function detailValue(key: string, v: string | number | boolean | null): string {
   if (v === null) return '—';
   if (typeof v === 'boolean') return v ? 'oui' : 'non';
-  if (typeof v === 'number') return new Intl.NumberFormat('fr-CH').format(v);
+  if (typeof v === 'number') return key === 'invitation' ? String(v) : new Intl.NumberFormat('fr-CH').format(v);
   if (key === 'method' && v in AUTH_METHOD_LABELS) return AUTH_METHOD_LABELS[v as AuthMethod];
   if ((key === 'role' || key === 'from' || key === 'to') && v in ROLE_LABELS) return ROLE_LABELS[v as UserRole];
-  return v;
+  return VALUE_LABELS[key]?.[v] ?? v;
 }
 
 /** Détails lisibles (texte brut, jamais interprété comme HTML). */
@@ -81,14 +100,3 @@ export function auditDetails(entry: Pick<AuditEntry, 'details'>): string {
 
 export const auditLabel = (event: string): string =>
   (AUDIT_LABELS as Record<string, string | undefined>)[event] ?? event;
-
-/** Liste de journal : accepte `AuditEntry[]` ou `{ entries | items: AuditEntry[] }` (forme non précisée par le contrat). */
-export function normalizeAuditList(raw: unknown): AuditEntry[] {
-  if (Array.isArray(raw)) return raw as AuditEntry[];
-  if (typeof raw === 'object' && raw !== null) {
-    const o = raw as Record<string, unknown>;
-    if (Array.isArray(o.entries)) return o.entries as AuditEntry[];
-    if (Array.isArray(o.items)) return o.items as AuditEntry[];
-  }
-  return [];
-}

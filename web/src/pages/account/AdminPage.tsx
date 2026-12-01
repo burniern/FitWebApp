@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react';
+import { Navigate } from 'react-router-dom';
 import type { AdminUser, AuditEvent, CreateInvitationRequest, InvitationInfo, UserRole } from '@shared/types';
 import { errorMessage, isApiError } from '../../api/client';
 import { useMe } from '../../api/hooks';
@@ -61,7 +62,10 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /** `/admin` — gestion des comptes, invitations et journal global (contrôles réels côté serveur). */
 export function AdminPage() {
+  const me = useMe();
   const [tab, setTab] = useState<Tab>('users');
+  // Un non-administrateur ne voit rien de cette page (le serveur répond de toute façon 404 sur /api/admin/*).
+  if (me.data?.user.role !== 'admin') return <Navigate to="/" replace />;
   return (
     <>
       <PageHeader title="Administration" back />

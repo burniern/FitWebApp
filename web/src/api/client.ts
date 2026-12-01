@@ -1,17 +1,7 @@
 import type { ApiError, ErrorCode } from '@shared/types';
 
-/**
- * Codes d'erreur côté client. En plus du contrat (`ErrorCode`), le serveur de la phase 7 renvoie
- * `CSRF`, `ACCESS_DENIED` (Cloudflare Access), `REAUTH_REQUIRED` (mode sensible) et `FORBIDDEN` (403).
- */
-export type ClientErrorCode =
-  | ErrorCode
-  | 'NETWORK'
-  | 'HTTP'
-  | 'CSRF'
-  | 'ACCESS_DENIED'
-  | 'REAUTH_REQUIRED'
-  | 'FORBIDDEN';
+/** Codes d'erreur côté client : ceux du contrat (`ErrorCode`) + erreurs locales (réseau, HTTP sans corps JSON). */
+export type ClientErrorCode = ErrorCode | 'NETWORK' | 'HTTP';
 
 /** Erreur normalisée renvoyée par `api()` : code + message français prêt à afficher. */
 export class ApiErrorClass extends Error {

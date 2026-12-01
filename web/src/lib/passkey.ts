@@ -17,6 +17,7 @@ import type {
   MeResponse,
   PasskeyInfo,
   PasskeyOptionsResponse,
+  PasskeyRegisteredResponse,
   PasskeyVerifyRequest,
   WebAuthnJSON,
 } from '@shared/types';
@@ -139,28 +140,20 @@ export async function reauthWithPasskey(prepared?: PasskeyOptionsResponse): Prom
   const { options, flow } = prepared ?? (await api<PasskeyOptionsResponse>('POST', '/api/auth/reauth/passkey/options', {}));
   const response = await driver.authenticate(options, false);
   const body: PasskeyVerifyRequest = { flow, response };
-  await api<unknown>('POST', '/api/auth/reauth/passkey/verify', body);
+  await api<MeResponse>('POST', '/api/auth/reauth/passkey/verify', body);
 }
 
 /**
- * Réponse de `POST /api/account/passkeys/verify` : la passkey créée et, si c'était la première méthode 2FA,
- * les codes de secours (affichés une seule fois). Le contrat ne précise pas la forme : on tolère les deux.
+ * Résultat de `POST /api/account/passkeys/verify` (`PasskeyRegisteredResponse`) : la passkey créée et, si c'était
+ * la première méthode 2FA, les codes de secours (affichés une seule fois), sinon null.
  */
 export interface PasskeyRegistrationResult {
-  passkey: PasskeyInfo | null;
+  passkey: PasskeyInfo;
   recovery_codes: string[] | null;
 }
 
-export function normalizeRegistration(raw: unknown): PasskeyRegistrationResult {
-  const o = (typeof raw === 'object' && raw !== null ? raw : {}) as Record<string, unknown>;
-  const codes = Array.isArray(o.recovery_codes) ? o.recovery_codes.filter((c): c is string => typeof c === 'string') : null;
-  const passkey =
-    typeof o.passkey === 'object' && o.passkey !== null
-      ? (o.passkey as PasskeyInfo)
-      : typeof o.id === 'string'
-        ? (o as unknown as PasskeyInfo)
-        : null;
-  return { passkey, recovery_codes: codes && codes.length ? codes : null };
+export function toRegistrationResult(res: PasskeyRegisteredResponse): PasskeyRegistrationResult {
+  return { passkey: res.passkey, recovery_codes: res.recovery_codes?.length ? res.recovery_codes : null };
 }
 
 /** Enregistre une nouvelle passkey pour le compte connecté (réauthentification gérée par le client API). */
@@ -168,7 +161,7 @@ export async function registerPasskey(name: string): Promise<PasskeyRegistration
   const { options, flow } = await api<PasskeyOptionsResponse>('POST', '/api/account/passkeys/options', {});
   const response = await driver.register(options);
   const body: PasskeyVerifyRequest = { flow, response, name };
-  return normalizeRegistration(await api<unknown>('POST', '/api/account/passkeys/verify', body));
+  return toRegistrationResult(await api<PasskeyRegisteredResponse>('POST', '/api/account/passkeys/verify', body));
 }
 
 /** Nom proposé pour une nouvelle passkey (« iPhone », « Mac »…), d'après le navigateur. */

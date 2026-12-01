@@ -1,7 +1,12 @@
 // Lance le serveur compilé (server/dist) pour les tests E2E, avec un DATA_DIR temporaire neuf
 // à chaque exécution (base SQLite vierge). Prérequis : `npm run build` à la racine du dépôt.
+//
+// Le serveur affiche au démarrage un lien d'invitation administrateur (amorçage). Ce script le relève dans la
+// sortie d'erreur et écrit l'état du serveur dans `e2e/.run/server-<port>.json` (DATA_DIR, clé de chiffrement,
+// PUBLIC_URL, lien d'amorçage) : les helpers s'en servent pour créer des comptes (CLI `dist/cli.js invite`).
 import { spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -20,19 +25,39 @@ for (const [path, what] of [
   }
 }
 
+const port = process.env.E2E_PORT ?? '3100';
 const dataDir = mkdtempSync(join(tmpdir(), 'fitwebapp-e2e-'));
+const runDir = join(e2eDir, '.run');
+const stateFile = join(runDir, `server-${port}.json`);
+// Comptes de test mémorisés par les helpers : propres à cette base, donc effacés avec elle.
+const accountsFile = join(runDir, `accounts-${port}.json`);
+mkdirSync(runDir, { recursive: true });
+rmSync(stateFile, { force: true });
+rmSync(accountsFile, { force: true });
+
+const state = {
+  port: Number(port),
+  dataDir,
+  // Clé propre à l'exécution (base jetable).
+  encryptionKey: randomBytes(32).toString('base64'),
+  // WebAuthn exige « localhost » (contexte sécurisé, RP ID = nom d'hôte) et non 127.0.0.1.
+  publicUrl: `http://localhost:${port}`,
+  bootstrapUrl: null,
+};
+const writeState = () => writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
+writeState();
 console.log(`[e2e] DATA_DIR temporaire : ${dataDir}`);
 
 const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', serverEntry], {
   cwd: e2eDir,
-  stdio: 'inherit',
+  stdio: ['ignore', 'inherit', 'pipe'],
   env: {
     ...process.env,
-    APP_PASSWORD: process.env.APP_PASSWORD ?? 'e2e-secret',
-    PORT: process.env.E2E_PORT ?? '3100',
+    PORT: port,
     DATA_DIR: dataDir,
+    APP_ENCRYPTION_KEY: state.encryptionKey,
+    PUBLIC_URL: state.publicUrl,
     WEB_DIST_DIR: webDist,
-    COOKIE_SECURE: 'false',
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     // Aucun service externe réel pendant les E2E.
     ANTHROPIC_API_KEY: '',
@@ -42,11 +67,29 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
   },
 });
 
+// Relève le lien d'amorçage (cadre texte écrit sur stderr) tout en relayant la sortie.
+let pending = '';
+child.stderr.on('data', (chunk) => {
+  process.stderr.write(chunk);
+  if (state.bootstrapUrl) return;
+  pending += chunk.toString('utf8');
+  const m = pending.match(/(https?:\/\/\S+\/invitation#[A-Za-z0-9_-]{43})/);
+  if (m) {
+    state.bootstrapUrl = m[1];
+    writeState();
+    pending = '';
+  } else if (pending.length > 64_000) {
+    pending = pending.slice(-4_000);
+  }
+});
+
 const cleanup = () => {
-  try {
-    rmSync(dataDir, { recursive: true, force: true });
-  } catch {
-    /* ignoré */
+  for (const p of [dataDir, stateFile, accountsFile]) {
+    try {
+      rmSync(p, { recursive: true, force: true });
+    } catch {
+      /* ignoré */
+    }
   }
 };
 

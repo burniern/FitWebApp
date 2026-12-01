@@ -1,5 +1,5 @@
 import { devices, expect, test, type ConsoleMessage, type Page } from '@playwright/test';
-import { daysAgoISO, login } from './helpers';
+import { CSRF_HEADERS, daysAgoISO, login } from './helpers';
 
 /**
  * Phase 6 : robustesse. Hors ligne sur chaque onglet (messages français, jamais de page blanche),
@@ -171,7 +171,7 @@ test.describe('CSP', () => {
       [10, 81.2],
       [3, 80.4],
     ] as const) {
-      const res = await page.request.post('/api/weights', { data: { date: daysAgoISO(days), weight_kg: kg } });
+      const res = await page.request.post('/api/weights', { headers: CSRF_HEADERS, data: { date: daysAgoISO(days), weight_kg: kg } });
       expect(res.status()).toBeLessThan(300);
       createdWeights.push(((await res.json()) as { id: number }).id);
     }
@@ -205,7 +205,7 @@ test.describe('CSP', () => {
     await expect(page.getByText('kcal restantes')).toBeVisible();
 
     // Nettoyage : ces pesées fausseraient les variations attendues par profile.spec.ts.
-    for (const id of createdWeights) await page.request.delete(`/api/weights/${id}`);
+    for (const id of createdWeights) await page.request.delete(`/api/weights/${id}`, { headers: CSRF_HEADERS });
 
     expect(violations).toEqual([]);
     expect(errors).toEqual([]);

@@ -15,3 +15,4 @@ playwright-report/
 *.log
 watchtower/config.json
 tunnel.env
+/e2e/.run/
