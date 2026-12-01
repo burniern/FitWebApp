@@ -6,7 +6,6 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
     ok: true,
     version: app.deps.config.version,
     aiEnabled: Boolean(app.deps.config.anthropicApiKey),
-    // Téléchargement des images d'exercices : implémenté en phase 4.
-    exerciseImages: { total: 0, downloaded: 0, status: 'idle' },
+    exerciseImages: app.deps.exerciseImages?.state() ?? { total: 0, downloaded: 0, status: 'idle' },
   }));
 }

@@ -8,6 +8,9 @@ import { openDb } from './db/index';
 import { migrate } from './db/migrate';
 import { ensureSecrets } from './secrets';
 import { scheduleBackups } from './services/backup';
+import { ExerciseImageDownloader } from './services/exerciseImages';
+import { seedPrograms } from './services/programs';
+import { seedExercises } from './services/seedExercises';
 import { seedSwissFoods } from './services/seedFoods';
 import type { PushSender } from './types';
 
@@ -33,6 +36,10 @@ async function main(): Promise<void> {
   const t0 = Date.now();
   const swiss = seedSwissFoods(db, new Date().toISOString());
   const swissMs = Date.now() - t0;
+  const t1 = Date.now();
+  const exercises = seedExercises(db);
+  const exercisesMs = Date.now() - t1;
+  const programs = seedPrograms(db, new Date().toISOString());
 
   webpush.setVapidDetails(config.vapidSubject, secrets.vapidPublicKey, secrets.vapidPrivateKey);
   const push: PushSender = {
@@ -42,9 +49,28 @@ async function main(): Promise<void> {
   };
   const claude = config.anthropicApiKey ? new Anthropic({ apiKey: config.anthropicApiKey }) : null;
 
-  const app = await buildApp({ config, db, claude, push, logger: { level: process.env.LOG_LEVEL ?? 'info' } });
+  const images = new ExerciseImageDownloader({
+    db,
+    dataDir: config.dataDir,
+    baseUrl: config.exerciseImagesUrl,
+    fetch: globalThis.fetch.bind(globalThis),
+    log: (msg, extra) => app.log.info(extra ?? {}, msg),
+  });
+
+  const app = await buildApp({
+    config,
+    db,
+    claude,
+    push,
+    exerciseImages: images,
+    logger: { level: process.env.LOG_LEVEL ?? 'info' },
+  });
   if (applied.length) app.log.info({ applied }, 'Migrations appliquées');
   if (!swiss.skipped) app.log.info({ count: swiss.imported, version: swiss.version, ms: swissMs }, 'Base suisse des aliments importée');
+  if (!exercises.skipped) {
+    app.log.info({ count: exercises.imported, version: exercises.version, ms: exercisesMs }, 'Exercices importés');
+  }
+  if (programs.inserted || programs.updated) app.log.info(programs, 'Programmes tout faits importés');
   if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
 
   scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));
@@ -54,6 +80,7 @@ async function main(): Promise<void> {
     if (closing) return;
     closing = true;
     app.log.info(`${signal} reçu, arrêt en cours…`);
+    images.stop();
     try {
       await app.close();
     } finally {
@@ -65,6 +92,9 @@ async function main(): Promise<void> {
   process.on('SIGINT', () => void shutdown('SIGINT'));
 
   await app.listen({ host: '0.0.0.0', port: config.port });
+
+  // Images d'exercices : en tâche de fond, après le démarrage (n'empêche pas l'écoute).
+  images.start().catch((err: unknown) => app.log.error({ err }, 'Téléchargement des images d’exercices interrompu'));
 }
 
 main().catch((err: unknown) => {

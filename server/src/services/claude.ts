@@ -151,7 +151,7 @@ export function mapClaudeError(err: unknown): AppError {
   return new AppError(502, 'AI_ERROR', 'L’analyse IA a échoué. Réessayez ou saisissez le repas manuellement.');
 }
 
-function logUsage(db: Db, kind: string, msg: BetaMessage, nowIso: string): void {
+export function logUsage(db: Db, kind: string, msg: BetaMessage, nowIso: string): void {
   run(
     db,
     'INSERT INTO ai_usage (kind, model, input_tokens, output_tokens, created_at) VALUES (?, ?, ?, ?, ?)',

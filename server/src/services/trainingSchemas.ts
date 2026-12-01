@@ -1,0 +1,160 @@
+/** Schémas zod des entrées d'entraînement (modèles, programmes, séances, minuteur). Messages en français. */
+import { z } from 'zod';
+
+export const exerciseIdSchema = z
+  .string({ error: 'Identifiant d’exercice obligatoire.' })
+  .trim()
+  .regex(/^[A-Za-z0-9_-]{1,120}$/, 'Identifiant d’exercice invalide.');
+
+export const levelSchema = z.enum(['beginner', 'intermediate', 'expert'], {
+  error: 'Niveau invalide (beginner, intermediate ou expert).',
+});
+export const goalSchema = z.enum(['strength', 'hypertrophy', 'fat_loss', 'general'], {
+  error: 'Objectif invalide (strength, hypertrophy, fat_loss ou general).',
+});
+
+const optionalNotes = z
+  .string()
+  .trim()
+  .max(300, 'Remarque trop longue (300 caractères au maximum).')
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
+export const templateExerciseSchema = z
+  .object({
+    exercise_id: exerciseIdSchema,
+    sets: z.number({ error: 'Nombre de séries invalide.' }).int('Nombre de séries entier attendu.').min(1, 'Au moins 1 série.').max(20, '20 séries au maximum.'),
+    reps: z
+      .string({ error: 'Répétitions obligatoires (ex. « 8-12 »).' })
+      .trim()
+      .min(1, 'Répétitions obligatoires (ex. « 8-12 »).')
+      .max(20, 'Répétitions : 20 caractères au maximum.'),
+    rest_s: z.number({ error: 'Repos invalide.' }).int('Repos en secondes entières.').min(0, 'Repos : minimum 0 s.').max(900, 'Repos : 900 s au maximum.'),
+    notes: optionalNotes,
+  })
+  .transform(({ notes, ...rest }) => (notes ? { ...rest, notes } : rest));
+
+export const templateInputSchema = z.object({
+  name: z.string({ error: 'Nom obligatoire.' }).trim().min(1, 'Nom obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
+  notes: z
+    .string()
+    .trim()
+    .max(2000, 'Notes trop longues (2000 caractères au maximum).')
+    .nullable()
+    .optional()
+    .transform((v) => (v ? v : null)),
+  exercises: z
+    .array(templateExerciseSchema, { error: 'Liste d’exercices obligatoire.' })
+    .min(1, 'Ajoutez au moins un exercice.')
+    .max(40, '40 exercices au maximum.'),
+});
+
+export const programDaySchema = z.object({
+  name: z.string({ error: 'Nom du jour obligatoire.' }).trim().min(1, 'Nom du jour obligatoire.').max(100, 'Nom du jour trop long.'),
+  exercises: z
+    .array(templateExerciseSchema, { error: 'Liste d’exercices obligatoire.' })
+    .min(1, 'Chaque jour doit contenir au moins un exercice.')
+    .max(30, '30 exercices par jour au maximum.'),
+});
+
+export const programInputSchema = z.object({
+  name: z.string({ error: 'Nom obligatoire.' }).trim().min(1, 'Nom obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
+  description: z
+    .string()
+    .trim()
+    .max(2000, 'Description trop longue (2000 caractères au maximum).')
+    .optional()
+    .default(''),
+  days_per_week: z
+    .number({ error: 'Nombre de séances par semaine invalide.' })
+    .int('Nombre de séances par semaine entier attendu.')
+    .min(1, 'Au moins 1 séance par semaine.')
+    .max(7, '7 séances par semaine au maximum.'),
+  level: levelSchema,
+  goal: goalSchema,
+  days: z.array(programDaySchema, { error: 'Liste des jours obligatoire.' }).min(1, 'Au moins un jour.').max(7, '7 jours au maximum.'),
+  // Brouillon IA renvoyé tel quel : `source` ('ai' | 'custom') accepté, `rationale` ignoré.
+  source: z.enum(['ai', 'custom'], { error: 'Source invalide (ai ou custom).' }).optional().default('custom'),
+  rationale: z.string().optional(),
+});
+export type ProgramInputParsed = z.infer<typeof programInputSchema>;
+
+export const programGenerateSchema = z.object({
+  days_per_week: z.number({ error: 'Nombre de séances invalide.' }).int('Nombre entier attendu.').min(2, 'Au moins 2 séances par semaine.').max(6, '6 séances par semaine au maximum.'),
+  session_minutes: z.number({ error: 'Durée invalide.' }).int('Durée entière attendue.').min(30, 'Durée : 30 min au minimum.').max(120, 'Durée : 120 min au maximum.'),
+  level: levelSchema,
+  goal: goalSchema,
+  equipment: z.enum(['full_gym', 'home_dumbbells', 'bodyweight'], {
+    error: 'Matériel invalide (full_gym, home_dumbbells ou bodyweight).',
+  }),
+  notes: z
+    .string()
+    .trim()
+    .max(1000, 'Remarques trop longues (1000 caractères au maximum).')
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+});
+export type ProgramGenerateParsed = z.infer<typeof programGenerateSchema>;
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const uuidSchema = z.string({ error: 'Identifiant obligatoire.' }).regex(UUID_RE, 'Identifiant invalide (UUID attendu).');
+export const uuidParamSchema = z.object({ id: uuidSchema.transform((v) => v.toLowerCase()) });
+
+/** Horodatage ISO 8601 (avec Z ou décalage), normalisé en UTC (`…Z`) pour un tri textuel fiable. */
+const dateTimeSchema = z.iso
+  .datetime({ offset: true, error: 'Horodatage invalide (ISO 8601 attendu).' })
+  .transform((v) => new Date(v).toISOString());
+
+export const workoutSetSchema = z.object({
+  id: uuidSchema.transform((v) => v.toLowerCase()),
+  exercise_id: exerciseIdSchema,
+  exercise_order: z.number({ error: 'Ordre invalide.' }).int('Ordre entier attendu.').min(0, 'Ordre invalide.').max(1000, 'Ordre invalide.'),
+  set_index: z.number({ error: 'Numéro de série invalide.' }).int('Numéro de série entier attendu.').min(0, 'Numéro de série invalide.').max(1000, 'Numéro de série invalide.'),
+  reps: z.number({ error: 'Répétitions invalides.' }).int('Répétitions : nombre entier attendu.').min(0, 'Répétitions : minimum 0.').max(1000, 'Répétitions : 1000 au maximum.').nullable(),
+  weight_kg: z.number({ error: 'Charge invalide.' }).min(0, 'Charge : minimum 0 kg.').max(1000, 'Charge : 1000 kg au maximum.').nullable(),
+  rest_s: z.number({ error: 'Repos invalide.' }).int('Repos en secondes entières.').min(0, 'Repos invalide.').max(3600, 'Repos : 3600 s au maximum.').nullable().optional().default(null),
+  done: z.boolean({ error: 'Série faite : booléen attendu.' }),
+  is_warmup: z.boolean({ error: 'Échauffement : booléen attendu.' }).optional().default(false),
+  completed_at: dateTimeSchema.nullable().optional().default(null),
+});
+
+export const workoutUpsertSchema = z
+  .object({
+    id: uuidSchema.transform((v) => v.toLowerCase()).optional(),
+    name: z.string({ error: 'Nom de séance obligatoire.' }).trim().min(1, 'Nom de séance obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
+    status: z.enum(['active', 'done'], { error: 'Statut invalide (active ou done).' }),
+    started_at: dateTimeSchema,
+    ended_at: dateTimeSchema.nullable().optional().default(null),
+    template_id: z.number().int().positive().nullable().optional().default(null),
+    program_id: z.number().int().positive().nullable().optional().default(null),
+    program_day_index: z.number().int().min(0).max(50).nullable().optional().default(null),
+    notes: z
+      .string()
+      .trim()
+      .max(2000, 'Notes trop longues (2000 caractères au maximum).')
+      .nullable()
+      .optional()
+      .transform((v) => (v ? v : null)),
+    sets: z.array(workoutSetSchema, { error: 'Liste des séries obligatoire.' }).max(500, '500 séries au maximum.'),
+  })
+  .superRefine((w, ctx) => {
+    const seen = new Set<string>();
+    w.sets.forEach((s, i) => {
+      if (seen.has(s.id)) ctx.addIssue({ code: 'custom', path: ['sets', i, 'id'], message: 'Série en double.' });
+      seen.add(s.id);
+    });
+    if (w.ended_at && Date.parse(w.ended_at) < Date.parse(w.started_at)) {
+      ctx.addIssue({ code: 'custom', path: ['ended_at'], message: 'La fin de séance précède son début.' });
+    }
+  });
+export type WorkoutUpsertParsed = z.infer<typeof workoutUpsertSchema>;
+
+export const restTimerSchema = z.object({
+  seconds: z.number({ error: 'Durée obligatoire.' }).int('Durée en secondes entières.').min(10, 'Durée : 10 s au minimum.').max(900, 'Durée : 900 s au maximum.'),
+  exercise_name: z
+    .string()
+    .trim()
+    .max(200, 'Nom d’exercice trop long.')
+    .optional()
+    .transform((v) => (v ? v : undefined)),
+});

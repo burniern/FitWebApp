@@ -1,4 +1,5 @@
 import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
+import type { HealthResponse } from '../../shared/types';
 import type { Config } from './config';
 import type { Db } from './db/index';
 
@@ -35,6 +36,11 @@ export interface PushSender {
 
 export type FetchFn = typeof fetch;
 
+/** Source de l'état du téléchargement des images d'exercices (exposé par /api/health). */
+export interface ExerciseImagesStatus {
+  state(): HealthResponse['exerciseImages'];
+}
+
 /** Dépendances injectées dans buildApp (aucune dépendance globale cachée). */
 export interface AppDeps {
   config: Config;
@@ -43,6 +49,7 @@ export interface AppDeps {
   fetch: FetchFn;
   push: PushSender | null;
   now: () => Date;
+  exerciseImages: ExerciseImagesStatus | null;
 }
 
 declare module 'fastify' {

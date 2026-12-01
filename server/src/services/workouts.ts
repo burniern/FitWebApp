@@ -1,0 +1,335 @@
+/** Séances : dépôt, résumés, statistiques par exercice (dernière fois, progression, records). */
+import type {
+  ExerciseProgress,
+  FinishWorkoutResponse,
+  LastPerformance,
+  PersonalRecord,
+  Workout,
+  WorkoutSet,
+  WorkoutSummary,
+} from '../../../shared/types';
+import { epley1RM, isWorkingSet, volume } from '../../../shared/training';
+import { all, get, type Db } from '../db/index';
+import { exerciseNames } from './exercises';
+
+export interface WorkoutRow {
+  id: string;
+  name: string;
+  status: 'active' | 'done';
+  started_at: string;
+  ended_at: string | null;
+  template_id: number | null;
+  program_id: number | null;
+  program_day_index: number | null;
+  notes: string | null;
+  updated_at: string;
+  new_records: number;
+  program_advanced: number;
+}
+
+export interface SetRow {
+  id: string;
+  workout_id: string;
+  exercise_id: string;
+  exercise_order: number;
+  set_index: number;
+  reps: number | null;
+  weight_kg: number | null;
+  rest_s: number | null;
+  done: number;
+  is_warmup: number;
+  completed_at: string | null;
+}
+
+const r2 = (n: number) => Math.round(n * 100) / 100;
+
+export function rowToSet(r: SetRow): WorkoutSet {
+  return {
+    id: r.id,
+    exercise_id: r.exercise_id,
+    exercise_order: r.exercise_order,
+    set_index: r.set_index,
+    reps: r.reps,
+    weight_kg: r.weight_kg,
+    rest_s: r.rest_s,
+    done: r.done === 1,
+    is_warmup: r.is_warmup === 1,
+    completed_at: r.completed_at,
+  };
+}
+
+export function getWorkoutRow(db: Db, id: string): WorkoutRow | undefined {
+  return get<WorkoutRow>(db, 'SELECT * FROM workouts WHERE id = ?', id);
+}
+
+export function loadWorkout(db: Db, id: string): Workout | null {
+  const w = getWorkoutRow(db, id);
+  if (!w) return null;
+  const sets = all<SetRow>(
+    db,
+    'SELECT * FROM workout_sets WHERE workout_id = ? ORDER BY exercise_order, set_index, id',
+    id,
+  ).map(rowToSet);
+  return {
+    id: w.id,
+    name: w.name,
+    status: w.status,
+    started_at: w.started_at,
+    ended_at: w.ended_at,
+    template_id: w.template_id,
+    program_id: w.program_id,
+    program_day_index: w.program_day_index,
+    notes: w.notes,
+    sets,
+    updated_at: w.updated_at,
+  };
+}
+
+/** Résumé d'une séance (séries faites, volume hors échauffement, durée). */
+export function workoutSummary(db: Db, w: WorkoutRow): WorkoutSummary {
+  const s = get<{ exercise_count: number; set_count: number | null; volume_kg: number | null }>(
+    db,
+    `SELECT COUNT(DISTINCT exercise_id) AS exercise_count,
+            SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS set_count,
+            SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN COALESCE(reps, 0) * COALESCE(weight_kg, 0) ELSE 0 END) AS volume_kg
+       FROM workout_sets WHERE workout_id = ?`,
+    w.id,
+  );
+  const start = Date.parse(w.started_at);
+  const end = w.ended_at ? Date.parse(w.ended_at) : NaN;
+  return {
+    id: w.id,
+    name: w.name,
+    status: w.status,
+    started_at: w.started_at,
+    ended_at: w.ended_at,
+    duration_s: Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, Math.round((end - start) / 1000)) : null,
+    exercise_count: s?.exercise_count ?? 0,
+    set_count: s?.set_count ?? 0,
+    volume_kg: r2(s?.volume_kg ?? 0),
+    new_records: w.new_records ?? 0,
+  };
+}
+
+// ───────────── Statistiques par exercice ─────────────
+
+interface StatSetRow {
+  workout_id: string;
+  started_at: string;
+  exercise_id: string;
+  reps: number | null;
+  weight_kg: number | null;
+  is_warmup: number;
+}
+
+/** Bilan d'un exercice dans une séance (séries faites, hors échauffement). */
+export interface SessionStats {
+  workout_id: string;
+  date: string;
+  exercise_id: string;
+  best_weight_kg: number;
+  best_weight_reps: number;
+  best_e1rm_kg: number;
+  volume_kg: number;
+  sets: number;
+}
+
+/** Séries faites des séances terminées, triées chronologiquement (filtrables par exercice). */
+function doneSets(db: Db, exerciseId?: string): StatSetRow[] {
+  return all<StatSetRow>(
+    db,
+    `SELECT s.workout_id, w.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
+       FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
+      WHERE w.status = 'done' AND s.done = 1 ${exerciseId ? 'AND s.exercise_id = ?' : ''}
+      ORDER BY w.started_at, w.id, s.exercise_order, s.set_index`,
+    ...(exerciseId ? [exerciseId] : []),
+  );
+}
+
+/** Agrège des séries par (séance, exercice), dans l'ordre chronologique. Seules les séances avec ≥ 1 série de travail. */
+export function aggregateSessions(rows: StatSetRow[]): SessionStats[] {
+  const map = new Map<string, SessionStats>();
+  for (const r of rows) {
+    const set = { reps: r.reps, weight_kg: r.weight_kg, is_warmup: r.is_warmup === 1 };
+    if (!isWorkingSet(set)) continue;
+    const key = `${r.workout_id}\u0000${r.exercise_id}`;
+    let s = map.get(key);
+    if (!s) {
+      s = {
+        workout_id: r.workout_id,
+        date: r.started_at,
+        exercise_id: r.exercise_id,
+        best_weight_kg: 0,
+        best_weight_reps: 0,
+        best_e1rm_kg: 0,
+        volume_kg: 0,
+        sets: 0,
+      };
+      map.set(key, s);
+    }
+    const w = r.weight_kg!;
+    const reps = r.reps!;
+    s.sets++;
+    s.volume_kg = r2(s.volume_kg + volume([set]));
+    if (w > s.best_weight_kg || (w === s.best_weight_kg && reps > s.best_weight_reps)) {
+      s.best_weight_kg = w;
+      s.best_weight_reps = reps;
+    }
+    s.best_e1rm_kg = Math.max(s.best_e1rm_kg, r2(epley1RM(w, reps)));
+  }
+  return [...map.values()];
+}
+
+/** Records d'un exercice à partir de ses séances (chronologiques). null si aucune charge enregistrée. */
+export function recordFromSessions(exerciseId: string, name: string, sessions: SessionStats[]): PersonalRecord | null {
+  let rec: PersonalRecord | null = null;
+  for (const s of sessions) {
+    if (!rec) {
+      rec = {
+        exercise_id: exerciseId,
+        exercise_name: name,
+        max_weight_kg: s.best_weight_kg,
+        max_weight_reps: s.best_weight_reps,
+        max_weight_date: s.date,
+        best_e1rm_kg: s.best_e1rm_kg,
+        best_e1rm_date: s.date,
+        best_volume_kg: s.volume_kg,
+        best_volume_date: s.date,
+      };
+      continue;
+    }
+    if (
+      s.best_weight_kg > rec.max_weight_kg ||
+      (s.best_weight_kg === rec.max_weight_kg && s.best_weight_reps > rec.max_weight_reps)
+    ) {
+      rec.max_weight_kg = s.best_weight_kg;
+      rec.max_weight_reps = s.best_weight_reps;
+      rec.max_weight_date = s.date;
+    }
+    if (s.best_e1rm_kg > rec.best_e1rm_kg) {
+      rec.best_e1rm_kg = s.best_e1rm_kg;
+      rec.best_e1rm_date = s.date;
+    }
+    if (s.volume_kg > rec.best_volume_kg) {
+      rec.best_volume_kg = s.volume_kg;
+      rec.best_volume_date = s.date;
+    }
+  }
+  if (!rec || (rec.max_weight_kg <= 0 && rec.best_volume_kg <= 0)) return null;
+  return rec;
+}
+
+/** GET /api/exercises/:id/progress */
+export function exerciseProgress(db: Db, exerciseId: string, name: string): ExerciseProgress {
+  const sessions = aggregateSessions(doneSets(db, exerciseId));
+  return {
+    exercise_id: exerciseId,
+    sessions: sessions.map((s) => ({
+      workout_id: s.workout_id,
+      date: s.date,
+      best_weight_kg: s.best_weight_kg,
+      best_e1rm_kg: s.best_e1rm_kg,
+      volume_kg: s.volume_kg,
+      sets: s.sets,
+    })),
+    records: recordFromSessions(exerciseId, name, sessions),
+  };
+}
+
+/** GET /api/records : records de tous les exercices pratiqués (tri par nom). */
+export function allRecords(db: Db): PersonalRecord[] {
+  const sessions = aggregateSessions(doneSets(db));
+  const byExercise = new Map<string, SessionStats[]>();
+  for (const s of sessions) {
+    const list = byExercise.get(s.exercise_id) ?? [];
+    list.push(s);
+    byExercise.set(s.exercise_id, list);
+  }
+  const names = exerciseNames(db, [...byExercise.keys()]);
+  const out: PersonalRecord[] = [];
+  for (const [id, list] of byExercise) {
+    const rec = recordFromSessions(id, names.get(id) ?? id, list);
+    if (rec) out.push(rec);
+  }
+  return out.sort((a, b) => a.exercise_name.localeCompare(b.exercise_name, 'fr'));
+}
+
+/** GET /api/exercises/:id/last : séries faites lors de la dernière séance terminée contenant l'exercice. */
+export function lastPerformance(db: Db, exerciseId: string): LastPerformance | null {
+  const w = get<{ id: string; started_at: string }>(
+    db,
+    `SELECT w.id, w.started_at FROM workouts w
+      WHERE w.status = 'done'
+        AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.exercise_id = ? AND s.done = 1)
+      ORDER BY w.started_at DESC, w.id DESC LIMIT 1`,
+    exerciseId,
+  );
+  if (!w) return null;
+  const sets = all<{ reps: number | null; weight_kg: number | null; is_warmup: number }>(
+    db,
+    `SELECT reps, weight_kg, is_warmup FROM workout_sets
+      WHERE workout_id = ? AND exercise_id = ? AND done = 1 ORDER BY exercise_order, set_index`,
+    w.id,
+    exerciseId,
+  );
+  return {
+    workout_id: w.id,
+    date: w.started_at,
+    sets: sets.map((s) => ({ reps: s.reps, weight_kg: s.weight_kg, is_warmup: s.is_warmup === 1 })),
+  };
+}
+
+/**
+ * Records battus par une séance : pour chaque exercice, comparaison aux séances terminées antérieures
+ * (début strictement antérieur). Un exercice jamais pratiqué auparavant ne compte pas de record.
+ */
+export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['records'] {
+  const current = aggregateSessions(
+    all<StatSetRow>(
+      db,
+      `SELECT s.workout_id, ? AS started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
+         FROM workout_sets s WHERE s.workout_id = ? AND s.done = 1 ORDER BY s.exercise_order, s.set_index`,
+      w.started_at,
+      w.id,
+    ),
+  );
+  if (current.length === 0) return [];
+  const ids = [...new Set(current.map((c) => c.exercise_id))];
+  const previous = aggregateSessions(
+    all<StatSetRow>(
+      db,
+      `SELECT s.workout_id, x.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
+         FROM workout_sets s JOIN workouts x ON x.id = s.workout_id
+        WHERE x.status = 'done' AND s.done = 1 AND x.id <> ? AND x.started_at < ?
+          AND s.exercise_id IN (${ids.map(() => '?').join(',')})`,
+      w.id,
+      w.started_at,
+      ...ids,
+    ),
+  );
+  const best = new Map<string, { weight: number; e1rm: number; volume: number }>();
+  for (const p of previous) {
+    const b = best.get(p.exercise_id) ?? { weight: 0, e1rm: 0, volume: 0 };
+    b.weight = Math.max(b.weight, p.best_weight_kg);
+    b.e1rm = Math.max(b.e1rm, p.best_e1rm_kg);
+    b.volume = Math.max(b.volume, p.volume_kg);
+    best.set(p.exercise_id, b);
+  }
+  const names = exerciseNames(db, ids);
+  const out: FinishWorkoutResponse['records'] = [];
+  for (const c of current) {
+    const b = best.get(c.exercise_id);
+    if (!b) continue;
+    const name = names.get(c.exercise_id) ?? c.exercise_id;
+    if (b.weight > 0 && c.best_weight_kg > b.weight) {
+      out.push({ exercise_id: c.exercise_id, exercise_name: name, kind: 'weight', value: c.best_weight_kg });
+    }
+    if (b.e1rm > 0 && c.best_e1rm_kg > b.e1rm) {
+      out.push({ exercise_id: c.exercise_id, exercise_name: name, kind: 'e1rm', value: c.best_e1rm_kg });
+    }
+    if (b.volume > 0 && c.volume_kg > b.volume) {
+      out.push({ exercise_id: c.exercise_id, exercise_name: name, kind: 'volume', value: c.volume_kg });
+    }
+  }
+  return out;
+}

@@ -31,6 +31,7 @@ await build({
 
 cpSync(join(root, 'src/db/migrations'), join(dist, 'db/migrations'), { recursive: true });
 if (existsSync(join(root, 'src/seed'))) {
-  cpSync(join(root, 'src/seed'), join(dist, 'seed'), { recursive: true });
+  // Les modules .ts de src/seed (définitions des programmes) sont inclus dans le bundle, seules les données sont copiées.
+  cpSync(join(root, 'src/seed'), join(dist, 'seed'), { recursive: true, filter: (src) => !src.endsWith('.ts') });
 }
 console.log('Ressources copiées : dist/db/migrations, dist/seed');
