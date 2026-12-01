@@ -8,6 +8,7 @@ import { openDb } from './db/index';
 import { migrate } from './db/migrate';
 import { ensureSecrets } from './secrets';
 import { scheduleBackups } from './services/backup';
+import { seedSwissFoods } from './services/seedFoods';
 import type { PushSender } from './types';
 
 function readConfig(): Config {
@@ -29,6 +30,9 @@ async function main(): Promise<void> {
   const db = openDb(join(config.dataDir, 'fitwebapp.db'));
   const applied = migrate(db);
   const secrets = ensureSecrets(db, config);
+  const t0 = Date.now();
+  const swiss = seedSwissFoods(db, new Date().toISOString());
+  const swissMs = Date.now() - t0;
 
   webpush.setVapidDetails(config.vapidSubject, secrets.vapidPublicKey, secrets.vapidPrivateKey);
   const push: PushSender = {
@@ -40,6 +44,7 @@ async function main(): Promise<void> {
 
   const app = await buildApp({ config, db, claude, push, logger: { level: process.env.LOG_LEVEL ?? 'info' } });
   if (applied.length) app.log.info({ applied }, 'Migrations appliquées');
+  if (!swiss.skipped) app.log.info({ count: swiss.imported, version: swiss.version, ms: swissMs }, 'Base suisse des aliments importée');
   if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
 
   scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));

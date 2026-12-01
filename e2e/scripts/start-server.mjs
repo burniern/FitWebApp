@@ -29,7 +29,7 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
   env: {
     ...process.env,
     APP_PASSWORD: process.env.APP_PASSWORD ?? 'e2e-secret',
-    PORT: process.env.PORT ?? '3100',
+    PORT: process.env.E2E_PORT ?? '3100',
     DATA_DIR: dataDir,
     WEB_DIST_DIR: webDist,
     COOKIE_SECURE: 'false',
@@ -37,6 +37,8 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
     // Aucun service externe réel pendant les E2E.
     ANTHROPIC_API_KEY: '',
     EXERCISE_IMAGES_URL: 'http://127.0.0.1:9/',
+    OFF_BASE_URL: 'http://127.0.0.1:9',
+    OFF_SEARCH_URL: 'http://127.0.0.1:9/search',
   },
 });
 

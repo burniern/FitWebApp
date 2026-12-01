@@ -21,6 +21,8 @@ export const queryKeys = {
   weights: ['weights'] as const,
   measurements: ['measurements'] as const,
   dashboard: ['dashboard'] as const,
+  /** Journal (jours et historiques) : contient les objectifs du jour, qui dépendent du profil et du poids. */
+  diary: ['diary'] as const,
 };
 
 /** Session courante : `MeResponse` si connecté, `null` si non authentifié (401). */
@@ -81,6 +83,7 @@ export function useSaveProfile() {
       void qc.invalidateQueries({ queryKey: queryKeys.me });
       void qc.invalidateQueries({ queryKey: queryKeys.weights });
       void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
+      void qc.invalidateQueries({ queryKey: queryKeys.diary });
     },
   });
 }
@@ -102,8 +105,11 @@ function useBodyInvalidation(kind: 'weights' | 'measurements') {
   return () => {
     void qc.invalidateQueries({ queryKey: queryKeys[kind] });
     void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
-    // Le poids du profil suit la dernière pesée côté serveur.
-    if (kind === 'weights') void qc.invalidateQueries({ queryKey: queryKeys.profile });
+    // Le poids du profil suit la dernière pesée côté serveur (et les objectifs automatiques du journal).
+    if (kind === 'weights') {
+      void qc.invalidateQueries({ queryKey: queryKeys.profile });
+      void qc.invalidateQueries({ queryKey: queryKeys.diary });
+    }
   };
 }
 

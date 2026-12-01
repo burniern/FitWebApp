@@ -95,6 +95,8 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | `VAPID_SUBJECT` | non | `mailto:admin@example.invalid` | |
 | `EXERCISE_IMAGES_URL` | non | dépôt free-exercise-db (raw GitHub) | source des images |
 | `OFF_USER_AGENT` | non | `FitWebApp/1.0 (self-hosted)` | User-Agent Open Food Facts |
+| `OFF_BASE_URL` | non | `https://world.openfoodfacts.org` | API produit Open Food Facts (tests / miroir) |
+| `OFF_SEARCH_URL` | non | `https://search.openfoodfacts.org/search` | recherche Open Food Facts (tests / miroir) |
 | `COOKIE_SECURE` | non | `auto` | `auto` = selon `X-Forwarded-Proto` |
 
 ## 5. Modèle de données (SQLite)
@@ -172,7 +174,7 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND`, `AI_DISABLE
 | Journal | `GET /api/diary/:date` → `DiaryDay` (entrées par repas, eau, totaux, objectifs) · `POST /api/diary/entries` · `POST /api/diary/entries/batch` · `PUT /api/diary/entries/:id` · `DELETE /api/diary/entries/:id` · `POST /api/diary/water {date, ml}` · `DELETE /api/diary/water/:id` · `GET /api/diary/summary?from=&to=` (totaux par jour) |
 | Repas favoris | `GET/POST /api/meal-favorites` · `DELETE /api/meal-favorites/:id` · `POST /api/meal-favorites/:id/log {date, meal}` |
 | Recettes | `GET/POST /api/recipes` · `GET/PUT/DELETE /api/recipes/:id` |
-| IA | `POST /api/ai/analyze-photo` (multipart `photo`, JPEG ≤ 1,5 Mo) → `PhotoAnalysis` · `POST /api/ai/generate-program` → `ProgramDraft` · `POST /api/exercises/:id/translate` |
+| IA | `POST /api/ai/analyze-photo` (multipart `photo`, JPEG/PNG/WebP, compressée côté client (~1,5 Mo), limite serveur 4 Mo) → `PhotoAnalysis` · `POST /api/ai/generate-program` → `ProgramDraft` · `POST /api/exercises/:id/translate` |
 | Exercices | `GET /api/exercises?q=&muscle=&equipment=` · `GET /api/exercises/:id` · `POST /api/exercises` (perso) · `GET /api/exercises/:id/last` (séries de la dernière séance) · `GET /api/exercises/:id/progress` (historique + records) · `GET /api/exercises/meta` (listes muscles/matériel) |
 | Modèles | `GET/POST /api/templates` · `PUT/DELETE /api/templates/:id` |
 | Programmes | `GET /api/programs` · `GET /api/programs/:id` · `POST /api/programs` · `PUT /api/programs/:id` · `DELETE /api/programs/:id` · `POST /api/programs/:id/activate` |
