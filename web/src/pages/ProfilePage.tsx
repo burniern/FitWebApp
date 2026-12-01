@@ -1,16 +1,20 @@
+import type { ReactNode } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import type { Profile } from '@shared/types';
 import { api, errorMessage } from '../api/client';
-import { queryKeys, useHealth } from '../api/hooks';
-import { Button, Card, useToast } from '../components';
-import { IconProfile } from '../components/icons';
-import { PlaceholderPage } from './PlaceholderPage';
+import { queryKeys, useHealth, useProfile } from '../api/hooks';
+import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
+import { IconChevronRight, IconInfo, IconProfile } from '../components/icons';
+import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
+import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
 
 export function ProfilePage() {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const toast = useToast();
   const health = useHealth();
+  const profile = useProfile();
 
   const logout = useMutation({
     mutationFn: () => api<unknown>('POST', '/api/auth/logout'),
@@ -23,27 +27,102 @@ export function ProfilePage() {
   });
 
   return (
-    <PlaceholderPage
-      title="Profil"
-      icon={<IconProfile />}
-      description="Profil et objectifs, notifications et rappels, recettes et favoris."
-    >
+    <>
+      <PageHeader title="Profil" />
       <div className="flex flex-col gap-4">
-        <Card title="À propos">
-          <p className="text-sm text-muted">
-            FitWebApp
-            {health.data ? (
-              <>
-                {' '}
-                — version <span className="tabular-nums">{health.data.version}</span>
-              </>
-            ) : null}
-          </p>
+        <Card title="Mon profil">
+          {profile.isPending ? (
+            <div className="flex justify-center py-6 text-accent">
+              <Spinner />
+            </div>
+          ) : profile.isError ? (
+            <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
+          ) : profile.data ? (
+            <ProfileSummary profile={profile.data} />
+          ) : (
+            <div className="flex flex-col gap-3">
+              <p className="text-muted">Votre profil n’est pas encore configuré.</p>
+              <Button block onClick={() => navigate('/bienvenue')}>
+                Configurer mon profil
+              </Button>
+            </div>
+          )}
         </Card>
+
+        <nav aria-label="Réglages" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
+          <ul className="divide-y divide-border/60">
+            <li>
+              <RowLink to="/profil/objectifs" icon={<IconProfile size={22} />} label="Profil et objectifs" testId="profile-edit" />
+            </li>
+            <li>
+              <RowLink to="/profil/a-propos" icon={<IconInfo size={22} />} label="À propos et sources" testId="profile-about" />
+            </li>
+          </ul>
+        </nav>
+
+        <p className="text-center text-sm text-muted">
+          FitWebApp
+          {health.data ? (
+            <>
+              {' '}
+              — version <span className="tabular-nums">{health.data.version}</span>
+            </>
+          ) : null}
+        </p>
         <Button variant="danger" block loading={logout.isPending} onClick={() => logout.mutate()} data-testid="logout">
           Se déconnecter
         </Button>
       </div>
-    </PlaceholderPage>
+    </>
+  );
+}
+
+function RowLink({ to, icon, label, testId }: { to: string; icon: ReactNode; label: string; testId: string }) {
+  return (
+    <Link to={to} data-testid={testId} className="flex min-h-[56px] items-center gap-3 px-4 active:bg-surface2">
+      <span className="text-accent">{icon}</span>
+      <span className="flex-1 font-medium">{label}</span>
+      <IconChevronRight size={20} className="text-muted" />
+    </Link>
+  );
+}
+
+function ProfileSummary({ profile: p }: { profile: Profile }) {
+  const rows: Array<[string, string]> = [
+    ['Sexe', labelOf(SEX_OPTIONS, p.sex)],
+    ['Âge', `${p.age} ans`],
+    ['Taille', formatCm(p.height_cm, 0)],
+    ['Poids', formatKg(p.weight_kg)],
+    ['Activité', labelOf(ACTIVITY_OPTIONS, p.activity_level)],
+    [
+      'Objectif',
+      labelOf(GOAL_OPTIONS, p.goal) + (p.goal !== 'maintain' ? ` (${formatRate(p.weekly_rate_kg)})` : ''),
+    ],
+  ];
+  return (
+    <div className="flex flex-col gap-4">
+      <dl className="grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
+        {rows.map(([k, v]) => (
+          <div key={k} className={k === 'Objectif' || k === 'Activité' ? 'col-span-2' : undefined}>
+            <dt className="text-muted">{k}</dt>
+            <dd className="font-medium tabular-nums">{v}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="rounded-xl bg-surface2 p-3">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+          Objectifs {p.targets_mode === 'manual' ? 'manuels' : 'automatiques'}
+        </p>
+        <p className="mt-1 text-2xl font-bold tabular-nums text-accent" data-testid="profile-kcal">
+          {formatKcal(p.targets.kcal)}
+        </p>
+        <p className="text-sm tabular-nums text-muted">
+          <span className="text-protein">P {formatNumber(p.targets.protein_g, 0)} g</span> ·{' '}
+          <span className="text-carbs">G {formatNumber(p.targets.carbs_g, 0)} g</span> ·{' '}
+          <span className="text-fat">L {formatNumber(p.targets.fat_g, 0)} g</span> ·{' '}
+          <span className="text-water">{formatNumber(p.targets.water_ml, 0)} ml</span>
+        </p>
+      </div>
+    </div>
   );
 }

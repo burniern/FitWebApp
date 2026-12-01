@@ -1,19 +1,23 @@
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { isApiError, setUnauthorizedHandler } from './api/client';
 import { queryKeys } from './api/hooks';
-import { OfflineBanner, ToastProvider, useToast } from './components';
+import { OfflineBanner, PageSpinner, ToastProvider, useToast } from './components';
 import { consumeUpdateFlag, setupPwa } from './lib/pwa';
 import { AppLayout } from './pages/AppLayout';
 import { JournalPage } from './pages/JournalPage';
 import { LoginPage } from './pages/LoginPage';
+import { AboutPage } from './pages/AboutPage';
+import { ProfileGoalsPage } from './pages/ProfileGoalsPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { ProgressPage } from './pages/ProgressPage';
 import { RequireAuth } from './pages/RequireAuth';
 import { TodayPage } from './pages/TodayPage';
 import { TrainingPage } from './pages/TrainingPage';
 import { WelcomePage } from './pages/WelcomePage';
+
+// Graphiques (recharts) chargés à la demande.
+const ProgressPage = lazy(() => import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })));
 
 export function createQueryClient(): QueryClient {
   return new QueryClient({
@@ -67,8 +71,17 @@ export function AppRoutes() {
           <Route index element={<TodayPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/entrainement" element={<TrainingPage />} />
-          <Route path="/progres" element={<ProgressPage />} />
+          <Route
+            path="/progres"
+            element={
+              <Suspense fallback={<PageSpinner />}>
+                <ProgressPage />
+              </Suspense>
+            }
+          />
           <Route path="/profil" element={<ProfilePage />} />
+          <Route path="/profil/objectifs" element={<ProfileGoalsPage />} />
+          <Route path="/profil/a-propos" element={<AboutPage />} />
         </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
