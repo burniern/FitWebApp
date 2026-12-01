@@ -17,3 +17,4 @@ export { ChoiceCard } from './ChoiceCard';
 export { ConfirmSheet } from './ConfirmSheet';
 export { TargetsSummary } from './TargetsSummary';
 export { Switch } from './Switch';
+export { ErrorBoundary } from './ErrorBoundary';

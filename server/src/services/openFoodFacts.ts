@@ -8,6 +8,15 @@ import { AppError } from '../errors';
 import type { FetchFn } from '../types';
 import { getFoodBySource, rowToFood, upsertFoodBySource, type FoodData, type FoodRow } from './foods';
 
+const NON_METRIC_UNIT = /\b(oz|onces?|lbs?|pounds?|cups?|tasses?|tbsp|tsp|fl\.?)\b|°F/i;
+const grams = new Intl.NumberFormat('fr-CH', { maximumFractionDigits: 1 });
+
+/** Libellé de portion OFF, remplacé par « 30 g » s'il contient des unités non métriques (« 1 oz (28 g) »). */
+export function metricServingLabel(servingSize: string | null, servingG: number): string {
+  if (servingSize && !NON_METRIC_UNIT.test(servingSize)) return servingSize.slice(0, 80);
+  return `${grams.format(servingG)} g`;
+}
+
 export const OFF_BASE_URL = 'https://world.openfoodfacts.org';
 export const OFF_SEARCH_URL = 'https://search.openfoodfacts.org/search';
 export const OFF_TIMEOUT_MS = 6000;
@@ -158,7 +167,7 @@ export function mapOffProduct(p: OffProduct, code: string): FoodData & { hasEner
     brand: offBrand(p.brands),
     category: offCategory(p.categories),
     serving_g: servingG,
-    serving_label: servingG === null ? null : (servingSize ?? `${servingG} g`).slice(0, 80),
+    serving_label: servingG === null ? null : metricServingLabel(servingSize, servingG),
     kcal: kcal ?? 0,
     protein_g: g('proteins') ?? 0,
     carbs_g: g('carbohydrates') ?? 0,

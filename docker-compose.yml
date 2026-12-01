@@ -32,7 +32,13 @@ services:
     labels:
       # Seuls les conteneurs portant cette étiquette sont mis à jour par Watchtower.
       - com.centurylinklabs.watchtower.enable=true
-    # Le HEALTHCHECK est défini dans l'image (GET /api/health) : rien à ajouter ici.
+    # Le HEALTHCHECK est défini dans l'image (GET /api/health toutes les 30 s, état « sain » / healthy).
+    # Arrêt propre : le serveur ferme la base SQLite à la réception de SIGTERM (moins d'une seconde
+    # en pratique) ; au-delà de ce délai Docker force l'arrêt.
+    stop_grace_period: 30s
+    # Mémoire : ~50 Mo au repos, davantage lors de l'envoi d'une photo de repas. 512 Mo laissent
+    # une large marge tout en protégeant le NAS en cas de fuite.
+    mem_limit: 512m
     logging:
       driver: json-file
       options:
@@ -57,12 +63,15 @@ services:
       # Un dossier est monté plutôt que le fichier seul : une modification de config.json
       # est ainsi prise en compte sans recréer le conteneur.
       DOCKER_CONFIG: /config
+      # Délai laissé au conteneur pour s'arrêter avant d'être remplacé (aligné sur stop_grace_period).
+      WATCHTOWER_TIMEOUT: "30s"
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - ./watchtower:/config:ro
     labels:
       # Watchtower se met aussi à jour lui-même.
       - com.centurylinklabs.watchtower.enable=true
+    mem_limit: 128m
     logging:
       driver: json-file
       options:

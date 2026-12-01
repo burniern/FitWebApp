@@ -1,21 +1,42 @@
 # Avancement
 
+État au 2026-12-01 : **les 6 phases sont terminées et fusionnées sur `main`**. Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
+
 ## Fait
-- **Phase 1 — Fondations** (fusionnée) : squelette server/web/shared, authentification par mot de passe (session 180 jours, limitation des tentatives), schéma SQLite complet + migrations, PWA (manifest, icônes iOS, service worker), design system sombre, Dockerfile multi-arch, docker-compose (app + Watchtower), CI GitHub Actions (tests, E2E Playwright iPhone, build et push GHCR), README d'installation, sauvegarde quotidienne de la base.
 
-- **Phase 2 — Profil & objectifs** (fusionnée) : onboarding en 4 étapes, calcul Mifflin-St Jeor + activité + objectif, macros, objectifs automatiques (suivent la dernière pesée) ou manuels, pesées et mensurations avec graphiques (tendance 7 jours), écran À propos (sources).
+- **Phase 1 — Fondations** : squelette server/web/shared, authentification par mot de passe (session 180 jours, limitation des tentatives par IP + plafond global), schéma SQLite + migrations, PWA (manifest, icônes iOS, service worker), design system sombre (accent `#C6FF3D`), Dockerfile multi-arch non root, docker-compose (app + Watchtower), CI GitHub Actions → GHCR, README, sauvegarde quotidienne cohérente de la base.
+- **Phase 2 — Profil & objectifs** : onboarding en 4 étapes, Mifflin-St Jeor + facteur d'activité + objectif, macros, objectifs automatiques (suivent la dernière pesée) ou manuels, pesées et mensurations avec graphiques (tendance 7 jours), écran « À propos » (sources).
+- **Phase 3 — Nutrition** : base suisse des valeurs nutritives (1246 aliments) importée au démarrage, Open Food Facts (code-barres, recherche, cache local), recherche plein texte insensible aux accents, journal par repas, eau (+250/+500 ml en un tap), saisie manuelle et ajout rapide, scan de code-barres ZXing, analyse photo par Claude (liste corrigeable), repas favoris, recettes par portion, micronutriments, tableau de bord du jour, historique nutrition 7/30 jours.
+- **Phase 4 — Entraînement** : 876 exercices free-exercise-db (noms en français, images téléchargées sur le NAS au 1er démarrage, consignes traduites à la demande par Claude), recherche classée, séance en cours hors ligne (IndexedDB + synchro idempotente, survit au rechargement), reprise des charges de la dernière fois, minuteur de repos (son + notification push), modèles, 4 programmes tout faits, programmes générés par Claude et modifiables, records (charge max, 1RM Epley, volume), progression par exercice, historique. Correctif de sécurité : contournement de l'authentification par chemin encodé (`/%61pi/...`).
+- **Phase 5 — Notifications** : Web Push (VAPID auto-générées), activation guidée sur iPhone, notification de fin de repos envoyée par le serveur, rappels configurables (repas, eau, séances, personnalisés) au fuseau Europe/Zurich avec contenu utile (kcal restantes, eau bue, prochaine séance).
+- **Phase 6 — Finitions** : audit complet (français, métrique, cibles ≥ 48 px, formats fr-CH), ErrorBoundary, comportement hors ligne homogène, en-têtes de sécurité et CSP stricte, index SQLite, E2E sous WebKit (moteur de Safari) dans la CI, vérification Docker complète (y compris un cycle de mise à jour Watchtower), README final.
 
-- **Phase 3 — Nutrition** (fusionnée) : base suisse (1246 aliments) importée au démarrage, Open Food Facts (code-barres, recherche, cache local), recherche plein texte sans accents, journal par repas, eau, saisie manuelle et ajout rapide, scan ZXing, analyse photo par Claude (corrigeable), repas favoris, recettes par portion, micronutriments, tableau de bord du jour, historique nutrition.
-
-- **Phase 4 — Entraînement** (fusionnée) : 876 exercices free-exercise-db (noms en français, images téléchargées sur le NAS au 1er démarrage, consignes traduites à la demande par Claude), recherche classée, séance en cours hors ligne (IndexedDB + synchro idempotente), reprise des charges de la dernière fois, minuteur de repos avec son et push, modèles, 4 programmes tout faits, programmes générés par Claude et modifiables, records (charge max, 1RM Epley, volume), progression par exercice, historique. Correctif de sécurité : contournement de l'authentification par chemin encodé (`/%61pi/...`) corrigé.
-
-- **Phase 5 — Notifications** (fusionnée) : Web Push (clés VAPID auto-générées), activation guidée sur iPhone (PWA installée), notification de fin de repos planifiée par le serveur, rappels configurables (repas, eau, séances, personnalisés) au fuseau Europe/Zurich, contenus utiles (kcal restantes, eau bue, prochaine séance).
+### Qualité (à la fusion finale)
+- Tests backend (Vitest, intégration via `app.inject`, Claude/OFF/push simulés) : ~255 tests.
+- Tests frontend (Vitest + Testing Library) : ~200 tests.
+- E2E Playwright format iPhone 14 : 33 scénarios, exécutés sous Chromium et WebKit.
 
 ## En cours
-- Phase 6 — Finitions
-
-## Reste à faire
-- (voir phase 6)
+- Rien.
 
 ## Limites connues
-- La limitation des connexions est en mémoire (remise à zéro au redémarrage).
+- **Non testé sur un vrai iPhone ni sur le NAS** depuis l'environnement de développement : caméra, son du minuteur, wake lock, notifications iOS, Tailscale serve et Container Manager ont été vérifiés par simulation, par la documentation et par des tests Docker locaux. À valider lors de la première installation.
+- **Aucun appel réel à l'API Claude** pendant le développement (clé absente, appels toujours simulés) : la qualité des estimations photo et des programmes générés reste à juger à l'usage.
+- **WebKit headless** : deux E2E (rechargement de page hors ligne pendant une séance) sont exclus sous WebKit, `page.reload()` hors ligne y provoquant une erreur interne de Playwright ; ils passent sous Chromium.
+- Consignes des exercices en anglais tant qu'elles n'ont pas été traduites (bouton, nécessite la clé API) ; quelques noms d'exercices exotiques ont une traduction approximative.
+- Recherche Open Food Facts : jusqu'à 10 lectures de fiches par recherche (l'API de recherche ne renvoie pas les nutriments) ; dépend de la disponibilité d'OFF. Un produit OFF sans énergie connue est enregistré à 0 kcal (visible et corrigeable).
+- La limitation des tentatives de connexion est en mémoire (remise à zéro au redémarrage).
+- Records uniquement pour les séries avec charge (pas de record de répétitions au poids du corps).
+- Les photos de repas ne sont pas conservées (choix de confidentialité).
+- Un seul utilisateur par conception.
+
+## Idées d'amélioration
+- Export/import des données (CSV/JSON) ; import du poids depuis Apple Santé (l'écriture dans Santé est impossible depuis une web app).
+- Records de répétitions et de durée pour le poids du corps ; suivi du cardio (distance en km, durée).
+- Surcharge progressive suggérée selon les séances précédentes.
+- Objectifs nutritionnels différents les jours d'entraînement et de repos.
+- Traduction en lot de toutes les consignes d'exercices en tâche de fond, et relecture des noms par un coach.
+- Mémorisation des corrections de l'analyse photo pour affiner les estimations suivantes.
+- Bilan hebdomadaire (moyennes, adhérence, volume par groupe musculaire).
+- Raccourci Apple « Ajouter 250 ml d'eau » via une URL dédiée.
+- Persistance de la limitation des connexions et journal des connexions.

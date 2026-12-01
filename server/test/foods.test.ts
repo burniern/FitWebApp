@@ -488,3 +488,13 @@ describe('CRUD aliments', () => {
     expect(recent.at(-1)!.id).toBe(ids[2]);
   });
 });
+
+describe('metricServingLabel (Open Food Facts)', () => {
+  it('conserve un libellé métrique, remplace les unités impériales par des grammes fr-CH', async () => {
+    const { metricServingLabel } = await import('../src/services/openFoodFacts');
+    expect(metricServingLabel('1 barre (40 g)', 40)).toBe('1 barre (40 g)');
+    expect(metricServingLabel('1 oz (28.35 g)', 28.35)).toBe('28,4 g');
+    expect(metricServingLabel('2 tbsp', 30)).toBe('30 g');
+    expect(metricServingLabel(null, 12.5)).toBe('12,5 g');
+  });
+});

@@ -1,5 +1,6 @@
 # CI/CD FitWebApp
-#  - toutes les branches et PR : tests + typecheck + build, E2E Playwright (Chromium, format iPhone), puis build Docker multi-arch SANS push ;
+#  - toutes les branches et PR : tests + typecheck + build, E2E Playwright format iPhone (Chromium ET WebKit,
+#    le moteur de Safari ; les deux sont bloquants), puis build Docker multi-arch SANS push ;
 #  - main : idem + push de l'image sur GHCR (latest + sha-<court>) → Watchtower la déploie sur le NAS.
 name: CI
 
@@ -46,9 +47,9 @@ jobs:
         run: npm run build
 
   e2e:
-    name: Tests E2E (Playwright, format iPhone)
+    name: Tests E2E (Playwright, format iPhone, Chromium + WebKit)
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v7
 
@@ -67,15 +68,22 @@ jobs:
           npm ci --prefix web --no-audit --no-fund
           npm ci --prefix e2e --no-audit --no-fund
 
+      - name: Vérification des types (specs et configuration Playwright)
+        run: npm run typecheck --prefix e2e
+
       - name: Build (prérequis des E2E)
         run: npm run build
 
-      - name: Installer Chromium pour Playwright
-        run: npx playwright install --with-deps chromium
+      - name: Installer Chromium et WebKit pour Playwright
+        run: npx playwright install --with-deps chromium webkit
         working-directory: e2e
 
-      - name: Tests E2E
+      # Projets « iphone » (Chromium) et « iphone-webkit » (WebKit), chacun avec son serveur et sa base
+      # vierge (voir e2e/playwright.config.ts). Un échec sous l'un OU l'autre moteur bloque la fusion.
+      - name: Tests E2E (Chromium + WebKit)
         run: npm run e2e
+        env:
+          E2E_WEBKIT: "1"
 
       - name: Rapport Playwright (en cas d'échec)
         if: failure()

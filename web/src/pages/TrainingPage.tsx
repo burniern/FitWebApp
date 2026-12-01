@@ -212,14 +212,15 @@ export function TrainingPage() {
           <Button
             variant="secondary"
             size="lg"
-            icon={<IconPlus size={22} />}
+            className="!px-3 !text-base"
+            icon={<IconPlus size={20} />}
             loading={pendingKey === 'empty'}
             onClick={() => start({ kind: 'empty' })}
             data-testid="training-start-empty"
           >
             Séance libre
           </Button>
-          <Button variant="secondary" size="lg" onClick={() => setTemplatesOpen(true)} data-testid="training-start-template">
+          <Button variant="secondary" size="lg" className="!px-3 !text-base" onClick={() => setTemplatesOpen(true)} data-testid="training-start-template">
             Depuis un modèle
           </Button>
         </div>
