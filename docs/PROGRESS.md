@@ -1,6 +1,6 @@
 # Avancement
 
-État au 2026-12-01 : **les 6 phases sont terminées et fusionnées sur `main`**. Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
+État au 2026-12-01 : **les phases 1 à 8 sont terminées et fusionnées sur `main`** (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
 
 ## Fait
 
@@ -10,6 +10,9 @@
 - **Phase 4 — Entraînement** : 876 exercices free-exercise-db (noms en français, images téléchargées sur le NAS au 1er démarrage, consignes traduites à la demande par Claude), recherche classée, séance en cours hors ligne (IndexedDB + synchro idempotente, survit au rechargement), reprise des charges de la dernière fois, minuteur de repos (son + notification push), modèles, 4 programmes tout faits, programmes générés par Claude et modifiables, records (charge max, 1RM Epley, volume), progression par exercice, historique. Correctif de sécurité : contournement de l'authentification par chemin encodé (`/%61pi/...`).
 - **Phase 5 — Notifications** : Web Push (VAPID auto-générées), activation guidée sur iPhone, notification de fin de repos envoyée par le serveur, rappels configurables (repas, eau, séances, personnalisés) au fuseau Europe/Zurich avec contenu utile (kcal restantes, eau bue, prochaine séance).
 - **Phase 6 — Finitions** : audit complet (français, métrique, cibles ≥ 48 px, formats fr-CH), ErrorBoundary, comportement hors ligne homogène, en-têtes de sécurité et CSP stricte, index SQLite, E2E sous WebKit (moteur de Safari) dans la CI, vérification Docker complète (y compris un cycle de mise à jour Watchtower), README final.
+
+- **Phase 7 — Comptes et sécurité** : comptes sur invitation (premier admin par lien affiché dans les journaux, rattachement des données existantes), passkeys (Face ID), mot de passe scrypt + TOTP obligatoire en secours, codes de secours, réauthentification pour les actions sensibles, sessions révocables, administration (invitations, désactivation, réinitialisation, quotas IA, journal d'audit), isolation stricte des données par `user_id` (matrice IDOR sur toutes les routes), CSRF, quota IA par utilisateur, export et suppression du compte. Test d'intrusion indépendant sur la liste « 14/14 » : aucune vulnérabilité critique ou haute.
+- **Phase 8 — Cloudflare** : Tunnel + Access, JWT Access vérifié par le backend, aucun port publié, conteneurs en lecture seule sans capacités, jeton du tunnel isolé (`tunnel.env`), proxys de confiance limités à `cloudflared`, CI de sécurité (gitleaks, npm audit, Trivy, Dependabot, actions épinglées), guide `docs/CLOUDFLARE.md`.
 
 ### Qualité (à la fusion finale)
 - Tests backend (Vitest, intégration via `app.inject`, Claude/OFF/push simulés) : ~255 tests.
@@ -25,7 +28,9 @@
 - **WebKit headless** : deux E2E (rechargement de page hors ligne pendant une séance) sont exclus sous WebKit, `page.reload()` hors ligne y provoquant une erreur interne de Playwright ; ils passent sous Chromium.
 - Consignes des exercices en anglais tant qu'elles n'ont pas été traduites (bouton, nécessite la clé API) ; quelques noms d'exercices exotiques ont une traduction approximative.
 - Recherche Open Food Facts : jusqu'à 10 lectures de fiches par recherche (l'API de recherche ne renvoie pas les nutriments) ; dépend de la disponibilité d'OFF. Un produit OFF sans énergie connue est enregistré à 0 kcal (visible et corrigeable).
-- La limitation des tentatives de connexion est en mémoire (remise à zéro au redémarrage).
+- Passkeys liées au domaine Cloudflare : l'accès de secours par Tailscale n'accepte que mot de passe + TOTP.
+- Limitation de débit Cloudflare fine (20 req/min) réservée au plan Pro ; en plan Free, la limitation applicative fait l'essentiel.
+- 4 vulnérabilités modérées dans des outils de build (`glob` via `workbox-build`), sans correctif publié.
 - Records uniquement pour les séries avec charge (pas de record de répétitions au poids du corps).
 - Les photos de repas ne sont pas conservées (choix de confidentialité).
 - Un seul utilisateur par conception.
