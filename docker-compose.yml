@@ -3,9 +3,13 @@
 # Arborescence attendue sur le NAS (voir README.md) :
 #   /volume1/docker/fitwebapp/
 #   ├─ docker-compose.yml        ce fichier
-#   ├─ .env                      copie remplie de .env.example (secrets, jamais dans Git)
+#   ├─ .env                      copie remplie de .env.example (secrets, jamais dans Git, chmod 600)
 #   ├─ data/                     base SQLite, images d'exercices, sauvegardes (chown 1000:1000)
 #   └─ watchtower/config.json    identifiants GHCR en lecture seule pour Watchtower
+#
+# Exposition : Internet → Cloudflare Access → Cloudflare Tunnel → conteneur « cloudflared »
+# → http://fitwebapp:3000 sur le réseau Docker interne « fitwebapp_net ».
+# AUCUN port n'est publié sur le NAS (voir docs/CLOUDFLARE.md).
 #
 # L'image est privée : faire `docker login ghcr.io` sur le NAS avant le premier démarrage.
 
@@ -22,28 +26,88 @@ services:
       - .env
     volumes:
       - ./data:/data
-    ports:
-      # Lié à 127.0.0.1 : l'application n'est joignable QUE depuis le NAS lui-même,
-      # c'est-à-dire via `tailscale serve` (HTTPS *.ts.net). Rien n'est exposé sur le LAN ni sur Internet.
-      # Pour un accès direct depuis le réseau local (http://IP-du-NAS:3000, sans HTTPS —
-      # caméra, PWA et notifications ne fonctionneront alors pas sur iPhone), remplacer par :
-      #   - "3000:3000"
-      - "127.0.0.1:3000:3000"
+    networks:
+      - fitwebapp_net
+    # Aucun port publié : seul « cloudflared » joint l'application, par le réseau interne.
+    # Accès de secours ou de diagnostic depuis le NAS (par exemple `tailscale serve`,
+    # voir README § Tailscale) : décommenter les deux lignes suivantes. Le port reste lié à
+    # 127.0.0.1, donc invisible depuis le réseau local et Internet.
+    # ports:
+    #   - "127.0.0.1:3000:3000"
     labels:
       # Seuls les conteneurs portant cette étiquette sont mis à jour par Watchtower.
       - com.centurylinklabs.watchtower.enable=true
+    # --- Durcissement -------------------------------------------------------
+    # Système de fichiers de l'image en lecture seule : l'application n'écrit que dans
+    # /data (volume) et /tmp (en mémoire, fichiers temporaires de SQLite).
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    # Aucune capacité Linux n'est nécessaire (utilisateur non root, port 3000 > 1024).
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    # Plafond de processus/threads (Node en utilise ~20) : bloque une éventuelle « fork bomb ».
+    pids_limit: 200
     # Le HEALTHCHECK est défini dans l'image (GET /api/health toutes les 30 s, état « sain » / healthy).
     # Arrêt propre : le serveur ferme la base SQLite à la réception de SIGTERM (moins d'une seconde
     # en pratique) ; au-delà de ce délai Docker force l'arrêt.
     stop_grace_period: 30s
-    # Mémoire : ~50 Mo au repos, davantage lors de l'envoi d'une photo de repas. 512 Mo laissent
-    # une large marge tout en protégeant le NAS en cas de fuite.
+    # Mémoire : ~50 Mo au repos, davantage lors de l'envoi d'une photo de repas ou d'un calcul
+    # scrypt (128 Mo par connexion par mot de passe, 2 au plus en parallèle). 512 Mo laissent
+    # une marge tout en protégeant le NAS en cas de fuite.
     mem_limit: 512m
     logging:
       driver: json-file
       options:
         max-size: "10m"
         max-file: "3"
+
+  cloudflared:
+    # Connecteur Cloudflare Tunnel (connexion sortante uniquement, aucun port entrant).
+    # Version épinglée (Docker Hub cloudflare/cloudflared, publiée le 2026-11-23). Watchtower ne
+    # remplace une version épinglée que si Cloudflare republie ce même tag : pour passer à une
+    # version plus récente, changer le tag ici (Dependabot ouvre une pull request dans le dépôt),
+    # puis Projet › Action › Construire. Voir docs/CLOUDFLARE.md § Mises à jour.
+    image: cloudflare/cloudflared:2026.11.2
+    container_name: fitwebapp-cloudflared
+    restart: unless-stopped
+    command: tunnel --no-autoupdate run
+    environment:
+      # Jeton du tunnel, lu dans .env (Compose remplace ${TUNNEL_TOKEN} au démarrage).
+      # Le « ? » arrête le démarrage avec un message clair si la variable est absente.
+      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN manquant dans .env (voir docs/CLOUDFLARE.md)}
+      # Serveur de métriques limité au conteneur lui-même (utilisé par le contrôle de santé).
+      TUNNEL_METRICS: 127.0.0.1:20241
+    networks:
+      - fitwebapp_net
+    depends_on:
+      fitwebapp:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "cloudflared", "tunnel", "ready"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    labels:
+      - com.centurylinklabs.watchtower.enable=true
+    # --- Durcissement -------------------------------------------------------
+    # Utilisateur « nonroot » de l'image distroless (déjà la valeur par défaut, rendu explicite).
+    user: "65532:65532"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
 
   watchtower:
     # Fork maintenu de Watchtower (containrrr/watchtower n'est plus maintenu).
@@ -53,7 +117,8 @@ services:
     restart: unless-stopped
     environment:
       TZ: Europe/Zurich
-      # Ne surveiller que les conteneurs étiquetés com.centurylinklabs.watchtower.enable=true.
+      # Ne surveiller que les conteneurs étiquetés com.centurylinklabs.watchtower.enable=true
+      # (fitwebapp, cloudflared et watchtower lui-même).
       WATCHTOWER_LABEL_ENABLE: "true"
       # Supprimer l'ancienne image après mise à jour (économise l'espace disque du NAS).
       WATCHTOWER_CLEANUP: "true"
@@ -71,9 +136,19 @@ services:
     labels:
       # Watchtower se met aussi à jour lui-même.
       - com.centurylinklabs.watchtower.enable=true
+    security_opt:
+      - no-new-privileges:true
     mem_limit: 128m
     logging:
       driver: json-file
       options:
         max-size: "5m"
         max-file: "2"
+
+networks:
+  # Réseau dédié à l'application et au tunnel. Il n'est pas « internal » : l'application doit
+  # joindre Open Food Facts, Anthropic et les serveurs push d'Apple, et cloudflared doit
+  # joindre Cloudflare (connexions sortantes uniquement).
+  fitwebapp_net:
+    name: fitwebapp_net
+    driver: bridge

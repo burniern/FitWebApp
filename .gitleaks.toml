@@ -1,0 +1,29 @@
+# Configuration de gitleaks (scan de secrets) : règles par défaut + exceptions documentées.
+# Utilisée par la CI (.github/workflows/security.yml) et en local :
+#   gitleaks git . --redact          (tout l'historique)
+#   gitleaks dir . --redact          (fichiers actuels, y compris non commités)
+#
+# Toute nouvelle exception doit rester ÉTROITE (fichier de test ET valeur précise)
+# et être justifiée ici. Ne jamais ajouter de chemin global ni de règle désactivée.
+
+title = "FitWebApp"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Valeurs Web Push PUBLIQUES utilisées dans les tests (clé VAPID publique d'exemple et clés p256dh/auth fictives d'abonnement) : aucune n'est un secret"
+condition = "AND"
+paths = [
+  '''(^|/)(e2e/tests|server/test|web/src/test)/''',
+  '''\.test\.tsx?$''',
+  '''\.spec\.ts$''',
+]
+regexTarget = "match"
+regexes = [
+  '''BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U''',
+  '''BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM''',
+  '''tBHItJI5svbpez7KI4CCXg''',
+  '''BPk3cbBvDbN0R6k1x8Yw''',
+  '''c2VjcmV0LWF1dGg''',
+]

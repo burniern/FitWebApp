@@ -1,9 +1,15 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { MIGRATIONS_DIR } from '../paths';
-import { all, run, transaction, type Db } from './index';
+import { all, get, run, transaction, type Db } from './index';
 
 const FILE_RE = /^(\d{3})_[\w-]+\.sql$/;
+/**
+ * Directive (commentaire SQL) : désactive les clés étrangères pendant la migration, pour recréer des tables
+ * référencées (procédure de modification de schéma de SQLite). `PRAGMA foreign_keys` est sans effet dans une
+ * transaction : il est donc changé avant BEGIN, puis `PRAGMA foreign_key_check` est exigé vide avant COMMIT.
+ */
+const FK_OFF_RE = /^--\s*migrate:\s*foreign_keys\s*=\s*off\s*$/im;
 
 export interface MigrationFile {
   version: number;
@@ -42,10 +48,24 @@ export function migrate(db: Db, migrations: MigrationFile[] = loadMigrations()):
   const applied: string[] = [];
   for (const m of migrations) {
     if (done.has(m.version)) continue;
-    transaction(db, () => {
-      db.exec(m.sql);
-      run(db, 'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)', m.version, m.name, new Date().toISOString());
-    });
+    const fkOff = FK_OFF_RE.test(m.sql);
+    const fkWasOn = get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys === 1;
+    if (fkOff && fkWasOn) db.exec('PRAGMA foreign_keys = OFF');
+    try {
+      transaction(db, () => {
+        db.exec(m.sql);
+        if (fkOff) {
+          const violations = all<{ table: string; parent: string }>(db, 'PRAGMA foreign_key_check');
+          if (violations.length) {
+            const tables = [...new Set(violations.map((v) => `${v.table} → ${v.parent}`))].join(', ');
+            throw new Error(`Migration ${m.name} : clés étrangères invalides (${tables}).`);
+          }
+        }
+        run(db, 'INSERT INTO schema_migrations (version, name, applied_at) VALUES (?, ?, ?)', m.version, m.name, new Date().toISOString());
+      });
+    } finally {
+      if (fkOff && fkWasOn) db.exec('PRAGMA foreign_keys = ON');
+    }
     applied.push(m.name);
   }
   return applied;
