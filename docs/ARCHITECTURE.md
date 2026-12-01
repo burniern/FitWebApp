@@ -159,7 +159,7 @@ ai_usage(id INTEGER PK, kind TEXT, model TEXT, input_tokens, output_tokens, crea
 
 ## 6. API REST
 
-Préfixe `/api`, JSON, authentification par cookie `fw_session` (httpOnly, SameSite=Lax, Secure si HTTPS, 180 jours, prolongé à l'usage). Toutes les routes sauf `/api/health`, `/api/auth/*` exigent la session (401 sinon). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
+Préfixe `/api`, JSON, authentification par cookie `fw_session` (httpOnly, SameSite=Lax, Secure si HTTPS, 180 jours, prolongé à l'usage). Toutes les routes sauf `/api/health` et `/api/auth/login` exigent la session (401 sinon). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
 
 Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND`, `AI_DISABLED` (pas de clé), `AI_QUOTA` (429 Anthropic / crédit épuisé), `AI_UNRECOGNIZED` (photo sans aliment), `AI_ERROR`, `UPSTREAM_UNAVAILABLE` (OFF injoignable), `RATE_LIMITED`.
 
