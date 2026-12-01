@@ -12,6 +12,9 @@ import {
   setSessionCookie,
 } from '../plugins/auth';
 
+const GLOBAL_KEY = '*';
+const GLOBAL_MAX_FAILURES = 30;
+
 const loginSchema = z.object({
   password: z.string().min(1, 'Le mot de passe est obligatoire.').max(1000),
 });
@@ -23,10 +26,14 @@ function isOnboarded(app: FastifyInstance): boolean {
 
 export async function authRoutes(app: FastifyInstance): Promise<void> {
   const limiter = new LoginRateLimiter(app.deps.now);
+  // Plafond global (toutes IP confondues) : l'IP vue par le serveur dépend de X-Forwarded-For
+  // (trustProxy), qu'un client joignant directement le port pourrait falsifier pour contourner
+  // la limite par IP. Borne aussi la mémoire du limiteur par IP.
+  const globalLimiter = new LoginRateLimiter(app.deps.now, GLOBAL_MAX_FAILURES);
 
   app.post('/api/auth/login', async (request, reply): Promise<MeResponse> => {
     const ip = request.ip;
-    const retryAfter = limiter.retryAfterS(ip);
+    const retryAfter = Math.max(limiter.retryAfterS(ip), globalLimiter.retryAfterS(GLOBAL_KEY));
     if (retryAfter > 0) {
       reply.header('Retry-After', String(retryAfter));
       const minutes = Math.ceil(retryAfter / 60);
@@ -39,6 +46,7 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     const { password } = loginSchema.parse(request.body ?? {});
     if (!passwordMatches(password, app.deps.config.appPassword)) {
       limiter.fail(ip);
+      globalLimiter.fail(GLOBAL_KEY);
       throw new AppError(401, 'UNAUTHORIZED', 'Mot de passe incorrect.');
     }
     limiter.reset(ip);

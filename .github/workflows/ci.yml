@@ -1,5 +1,5 @@
 # CI/CD FitWebApp
-#  - toutes les branches et PR : tests + typecheck + build, puis build Docker multi-arch SANS push ;
+#  - toutes les branches et PR : tests + typecheck + build, E2E Playwright (Chromium, format iPhone), puis build Docker multi-arch SANS push ;
 #  - main : idem + push de l'image sur GHCR (latest + sha-<court>) → Watchtower la déploie sur le NAS.
 name: CI
 
@@ -45,24 +45,51 @@ jobs:
       - name: Build
         run: npm run build
 
-  # Emplacement réservé au job E2E (Playwright, format iPhone) — ajouté dans une phase ultérieure.
-  # e2e:
-  #   name: Tests E2E (Playwright)
-  #   needs: test
-  #   runs-on: ubuntu-latest
-  #   steps:
-  #     - uses: actions/checkout@v7
-  #     - uses: actions/setup-node@v7
-  #       with:
-  #         node-version: 24
-  #     - run: npm run install:all
-  #     - run: npx --prefix e2e playwright install --with-deps webkit chromium
-  #     - run: npm run build
-  #     - run: npm run e2e
+  e2e:
+    name: Tests E2E (Playwright, format iPhone)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Installer les dépendances (server, web, e2e)
+        run: |
+          npm ci --prefix server --no-audit --no-fund
+          npm ci --prefix web --no-audit --no-fund
+          npm ci --prefix e2e --no-audit --no-fund
+
+      - name: Build (prérequis des E2E)
+        run: npm run build
+
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      - name: Tests E2E
+        run: npm run e2e
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
 
   docker:
     name: Image Docker (amd64 + arm64)
-    needs: test # ajouter « e2e » ici quand le job existera
+    needs: [test, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:

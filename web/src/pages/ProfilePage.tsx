@@ -39,6 +39,11 @@ export function ProfilePage() {
               </>
             ) : null}
           </p>
+          <ul className="mt-3 flex flex-col gap-1 text-xs text-muted">
+            <li>Source : Base de données suisse des valeurs nutritives, OSAV, naehrwertdaten.ch (V 7.1).</li>
+            <li>Produits emballés : Open Food Facts (licence ODbL), contributeurs d’Open Food Facts.</li>
+            <li>Exercices et images : free-exercise-db (yuhonas), domaine public (Unlicense).</li>
+          </ul>
         </Card>
         <Button variant="danger" block loading={logout.isPending} onClick={() => logout.mutate()} data-testid="logout">
           Se déconnecter
