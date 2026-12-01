@@ -12,11 +12,16 @@ import { authRoutes } from './routes/auth';
 import { bodyRoutes } from './routes/body';
 import { dashboardRoutes } from './routes/dashboard';
 import { diaryRoutes } from './routes/diary';
+import { exerciseRoutes } from './routes/exercises';
 import { foodRoutes } from './routes/foods';
 import { healthRoutes } from './routes/health';
 import { mealRoutes } from './routes/meals';
 import { profileRoutes } from './routes/profile';
-import type { AppDeps, ClaudeClient, FetchFn, PushSender } from './types';
+import { programRoutes } from './routes/programs';
+import { pushRoutes } from './routes/push';
+import { templateRoutes } from './routes/templates';
+import { workoutRoutes } from './routes/workouts';
+import type { AppDeps, ClaudeClient, ExerciseImagesStatus, FetchFn, PushSender } from './types';
 
 // Messages d'erreur zod en français.
 z.config(z.locales.fr());
@@ -28,6 +33,8 @@ export interface BuildAppOptions {
   fetch?: FetchFn;
   push?: PushSender | null;
   now?: () => Date;
+  /** État du téléchargement des images d'exercices (null : aucun téléchargement). */
+  exerciseImages?: ExerciseImagesStatus | null;
   logger?: FastifyServerOptions['logger'];
 }
 
@@ -47,6 +54,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     fetch: opts.fetch ?? globalThis.fetch.bind(globalThis),
     push: opts.push ?? null,
     now: opts.now ?? (() => new Date()),
+    exerciseImages: opts.exerciseImages ?? null,
   };
   app.decorate('deps', deps);
 
@@ -64,6 +72,11 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(mealRoutes);
   await app.register(aiRoutes);
   await app.register(dashboardRoutes);
+  await app.register(exerciseRoutes);
+  await app.register(templateRoutes);
+  await app.register(programRoutes);
+  await app.register(workoutRoutes);
+  await app.register(pushRoutes);
 
   await registerStatic(app);
   return app;

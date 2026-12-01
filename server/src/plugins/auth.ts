@@ -25,10 +25,25 @@ function pathOf(url: string): string {
   return q === -1 ? url : url.slice(0, q);
 }
 
-export function requiresAuth(url: string): boolean {
-  const path = pathOf(url);
+function isProtectedPath(path: string): boolean {
   if (PUBLIC_PATHS.has(path)) return false;
   return path === '/api' || path.startsWith('/api/') || path === '/media' || path.startsWith('/media/');
+}
+
+/**
+ * Le routeur décode les « %xx » du chemin (`/%61pi/profile` atteint `/api/profile`) : la décision porte sur le
+ * chemin décodé et, s'il est connu, sur le motif de la route atteinte. Chemin indécodable → session exigée.
+ */
+export function requiresAuth(url: string, routePattern?: string): boolean {
+  if (routePattern !== undefined && isProtectedPath(routePattern)) return true;
+  const raw = pathOf(url);
+  let path: string;
+  try {
+    path = decodeURIComponent(raw);
+  } catch {
+    return true;
+  }
+  return isProtectedPath(raw) || isProtectedPath(path);
 }
 
 export function isSecureRequest(app: FastifyInstance, request: FastifyRequest): boolean {
@@ -122,7 +137,7 @@ export function registerAuth(app: FastifyInstance): void {
   app.decorateRequest('sessionId', null);
 
   app.addHook('onRequest', async (request, reply) => {
-    if (!requiresAuth(request.url)) return;
+    if (!requiresAuth(request.url, request.routeOptions.url)) return;
     const { db, now } = app.deps;
     const token = request.cookies[SESSION_COOKIE];
     if (token) {

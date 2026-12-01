@@ -1,10 +1,12 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Dashboard, ProgramDay, WorkoutSummary } from '../../../shared/types';
+import type { Dashboard } from '../../../shared/types';
 import { all, get, type Db } from '../db/index';
 import { isoDateSchema, localDate } from '../services/dates';
 import { totalsForDate } from '../services/diary';
 import { effectiveTargets, latestWeight } from '../services/profile';
+import { parseDays } from '../services/programs';
+import { workoutSummary, type WorkoutRow } from '../services/workouts';
 
 const querySchema = z.object({ date: isoDateSchema.optional() });
 
@@ -32,52 +34,13 @@ function weightTrend(db: Db, latest: { date: string; weight_kg: number } | undef
   return ref ? Math.round((latest.weight_kg - ref.weight_kg) * 100) / 100 : null;
 }
 
-interface WorkoutRow {
-  id: string;
-  name: string;
-  status: 'active' | 'done';
-  started_at: string;
-  ended_at: string | null;
-}
-
-function workoutSummary(db: Db, w: WorkoutRow): WorkoutSummary {
-  const s = get<{ exercise_count: number; set_count: number; volume_kg: number | null }>(
-    db,
-    `SELECT COUNT(DISTINCT exercise_id) AS exercise_count,
-            SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS set_count,
-            SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN COALESCE(reps, 0) * COALESCE(weight_kg, 0) ELSE 0 END) AS volume_kg
-       FROM workout_sets WHERE workout_id = ?`,
-    w.id,
-  );
-  const start = Date.parse(w.started_at);
-  const end = w.ended_at ? Date.parse(w.ended_at) : NaN;
-  return {
-    id: w.id,
-    name: w.name,
-    status: w.status,
-    started_at: w.started_at,
-    ended_at: w.ended_at,
-    duration_s: Number.isFinite(start) && Number.isFinite(end) ? Math.max(0, Math.round((end - start) / 1000)) : null,
-    exercise_count: s?.exercise_count ?? 0,
-    set_count: s?.set_count ?? 0,
-    volume_kg: Math.round((s?.volume_kg ?? 0) * 100) / 100,
-    new_records: 0,
-  };
-}
-
 function nextProgramDay(db: Db): Dashboard['next_program_day'] {
   const p = get<{ id: number; name: string; days: string; next_day_index: number }>(
     db,
     'SELECT id, name, days, next_day_index FROM programs WHERE active = 1 ORDER BY updated_at DESC LIMIT 1',
   );
   if (!p) return null;
-  let days: ProgramDay[] = [];
-  try {
-    const v = JSON.parse(p.days) as unknown;
-    if (Array.isArray(v)) days = v as ProgramDay[];
-  } catch {
-    days = [];
-  }
+  const days = parseDays(p.days);
   if (days.length === 0) return null;
   const idx = ((p.next_day_index % days.length) + days.length) % days.length;
   return { program_id: p.id, program_name: p.name, day_index: idx, day_name: days[idx]?.name ?? `Jour ${idx + 1}` };
@@ -92,7 +55,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
 
     const active = get<WorkoutRow>(
       db,
-      "SELECT id, name, status, started_at, ended_at FROM workouts WHERE status = 'active' ORDER BY started_at DESC LIMIT 1",
+      "SELECT * FROM workouts WHERE status = 'active' ORDER BY started_at DESC, updated_at DESC LIMIT 1",
     );
 
     // Séances terminées de la semaine (lundi → dimanche, dates locales). Marge d'un jour pour le fuseau.

@@ -1,7 +1,10 @@
 import type { FastifyInstance } from 'fastify';
-import type { PhotoAnalysis } from '../../../shared/types';
+import type { PhotoAnalysis, ProgramDraft } from '../../../shared/types';
 import { AppError, badRequest } from '../errors';
+import { profileForAi } from '../services/aiProfile';
+import { generateProgram } from '../services/aiTraining';
 import { aiDisabled, analyzeMealPhoto, type ImageMediaType } from '../services/claude';
+import { programGenerateSchema } from '../services/trainingSchemas';
 
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
@@ -60,6 +63,16 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
       { claude: app.deps.claude, db: app.deps.db, model: app.deps.config.claudeModel, now: app.deps.now },
       buf,
       type,
+    );
+  });
+
+  app.post('/api/ai/generate-program', async (request): Promise<ProgramDraft> => {
+    if (!app.deps.claude) throw aiDisabled();
+    const input = programGenerateSchema.parse(request.body);
+    return generateProgram(
+      { claude: app.deps.claude, db: app.deps.db, model: app.deps.config.claudeModel, now: app.deps.now },
+      input,
+      profileForAi(app.deps.db),
     );
   });
 }
