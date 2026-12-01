@@ -98,7 +98,7 @@ describe('journal de sécurité', () => {
     expect(auditDetails({ details: { method: 'reauth' } })).toBe('Méthode : Confirmation d’identité');
     expect(auditDetails({ details: { reason: 'email_mismatch' } })).toBe('Motif : e-mail Access différent');
     expect(auditDetails({ details: { by: 'self', sessions_revoked: 2, claims: true } })).toBe(
-      'Par : l’utilisateur · Sessions fermées : 2 · Reprise des données existantes : oui',
+      'Par : l’utilisateur · Sessions fermées : 2 · Reprise du compte initial : oui',
     );
   });
 

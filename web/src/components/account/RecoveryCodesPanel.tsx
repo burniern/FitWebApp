@@ -44,7 +44,7 @@ export function RecoveryCodesPanel({ codes, username, onContinue, continueLabel 
           variant="secondary"
           onClick={() => downloadFile(`fitwebapp-codes-de-secours${username ? `-${username}` : ''}.txt`, text)}
         >
-          Télécharger (.txt)
+          Télécharger
         </Button>
       </div>
       <label htmlFor={ackId} className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl bg-surface p-3">

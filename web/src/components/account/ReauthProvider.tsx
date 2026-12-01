@@ -147,7 +147,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
       )}
       {canPasskey && (
         <Button size="lg" block loading={busy === 'passkey'} disabled={busy !== null} onClick={() => void withPasskey()} data-testid="reauth-passkey">
-          Confirmer avec Face ID / une passkey
+          Confirmer avec Face ID
         </Button>
       )}
       {canPasskey && canPassword && (

@@ -123,4 +123,20 @@ describe('App', () => {
     await waitFor(() => expect(window.location.pathname).toBe('/connexion'));
     expect(await screen.findByTestId('login-password')).toBeInTheDocument();
   });
+
+  it('hors ligne sans session connue : la page Profil reste affichée, sans boucle de requêtes /api/auth/me', async () => {
+    const fetchMock = vi.fn(async () => {
+      throw new TypeError('Failed to fetch');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    renderAt('/profil');
+    expect(await screen.findByRole('heading', { level: 1, name: 'Profil' })).toBeInTheDocument();
+    await new Promise((r) => setTimeout(r, 300));
+    const meCalls = () => fetchMock.mock.calls.filter((c) => String((c as unknown[])[0]) === '/api/auth/me').length;
+    const before = meCalls();
+    await new Promise((r) => setTimeout(r, 300));
+    expect(meCalls()).toBe(before);
+    expect(before).toBeLessThanOrEqual(3);
+    expect(screen.getByRole('heading', { level: 1, name: 'Profil' })).toBeInTheDocument();
+  });
 });

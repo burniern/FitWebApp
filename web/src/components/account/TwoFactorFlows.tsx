@@ -134,14 +134,14 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
       <QrCode value={data.otpauth_uri} label="QR code à scanner avec l’application d’authentification" testId="totp-qr" />
       <div className="rounded-xl bg-surface2 p-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Clé de configuration</p>
-        <p data-testid="totp-secret" className="mt-1 select-all break-all font-mono text-lg tracking-wider">
+        <p data-testid="totp-secret" className="mt-1 select-all break-words font-mono text-lg tracking-wider">
           {groupSecret(data.secret)}
         </p>
         <CopyButton text={data.secret} label="Copier la clé" className="mt-2 w-full" successMessage="Clé copiée." />
       </div>
       <a
         href={data.otpauth_uri}
-        className="flex min-h-[48px] items-center justify-center rounded-xl border border-border text-sm font-semibold text-accent"
+        className="flex min-h-[48px] items-center justify-center rounded-xl border border-border px-4 py-2 text-center text-sm font-semibold text-accent"
       >
         Ouvrir dans l’application d’authentification de cet appareil
       </a>

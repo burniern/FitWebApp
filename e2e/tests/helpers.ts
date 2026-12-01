@@ -324,6 +324,9 @@ export async function login(page: Page, opts: { onboard?: boolean } = {}): Promi
   await page.goto('/');
   await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
+  // Laisse finir le chargement (service worker, requêtes) : sous WebKit, une navigation lancée aussitôt après
+  // peut échouer avec « WebKit encountered an internal error ».
+  await page.waitForLoadState('networkidle');
 }
 
 // ───────────── Contexte navigateur supplémentaire (« autre iPhone ») ─────────────
@@ -346,8 +349,22 @@ export const SCREENSHOTS_DIR = process.env.E2E_SCREENSHOTS_DIR ?? null;
 
 export async function shot(page: Page, name: string, opts: { fullPage?: boolean } = {}): Promise<void> {
   if (!SCREENSHOTS_DIR || test.info().project.use.browserName !== 'chromium') return;
+  // Le toast d'installation hors ligne (premier chargement) masquerait le contenu.
+  await expect(page.getByText('L’application est prête à fonctionner hors ligne.')).toBeHidden({ timeout: 10_000 });
   await page.waitForTimeout(450); // fin des animations (feuilles, toasts)
-  await page.screenshot({ path: join(SCREENSHOTS_DIR, `${name}.png`), fullPage: opts.fullPage ?? false });
+  const path = join(SCREENSHOTS_DIR, `${name}.png`);
+  if (!opts.fullPage) {
+    await page.screenshot({ path });
+    return;
+  }
+  // Page entière : fenêtre agrandie à la hauteur du contenu (la barre de navigation fixe reste en bas,
+  // contrairement à `fullPage`, qui la dessine au milieu de la capture).
+  const viewport = page.viewportSize()!;
+  const height = await page.evaluate(() => document.documentElement.scrollHeight);
+  await page.setViewportSize({ width: viewport.width, height: Math.max(viewport.height, height) });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path });
+  await page.setViewportSize(viewport);
 }
 
 // ───────────── Passkeys : authentificateur WebAuthn virtuel (Chromium) ─────────────

@@ -192,7 +192,7 @@ export function LoginPage() {
         {mode === 'passkey' && (
           <>
             <Button size="lg" block loading={passkeyBusy} onClick={() => void onPasskey()} data-testid="login-passkey">
-              Se connecter avec Face ID / une passkey
+              Se connecter avec Face ID
             </Button>
             <Button variant="ghost" block onClick={() => switchMode('password')} data-testid="login-use-password">
               Utiliser un mot de passe

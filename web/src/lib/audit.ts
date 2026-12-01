@@ -64,7 +64,7 @@ const DETAIL_LABELS: Record<string, string> = {
   invitation: 'Invitation n°',
   hours: 'Durée (h)',
   via: 'Origine',
-  claims: 'Reprise des données existantes',
+  claims: 'Reprise du compte initial',
   sessions_revoked: 'Sessions fermées',
   step: 'Étape',
   changed: 'Modifié',

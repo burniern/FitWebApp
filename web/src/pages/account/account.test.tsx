@@ -48,7 +48,7 @@ describe('Connexion', () => {
     });
     renderAt('/journal');
     const button = await screen.findByTestId('login-passkey');
-    expect(button).toHaveTextContent('Se connecter avec Face ID / une passkey');
+    expect(button).toHaveTextContent('Se connecter avec Face ID');
     await waitFor(() => expect(calls(fetchMock, 'POST /api/auth/passkey/login/options')).toHaveLength(1));
     await userEvent.click(button);
     expect(await screen.findByRole('heading', { level: 1, name: 'Journal' })).toBeInTheDocument();
@@ -373,6 +373,35 @@ describe('Sécurité du compte', () => {
     await waitFor(() => expect(screen.getAllByTestId('session-item')).toHaveLength(2));
     expect(screen.queryByTestId('reauth-sheet')).not.toBeInTheDocument();
     expect(calls(fetchMock, 'DELETE /api/account/sessions/s2')).toHaveLength(2);
+  });
+
+  it('compte passkeys + mot de passe sans TOTP : la réauthentification par mot de passe demande un code de secours', async () => {
+    fakeWebAuthn();
+    let reauthed = false;
+    securityApi(
+      {
+        'POST /api/account/recovery-codes': () =>
+          reauthed ? { status: 200, body: { recovery_codes: ['AAAA-BBBB'] } } : { status: 403, body: REAUTH },
+        'POST /api/auth/reauth/passkey/options': () => ({ status: 200, body: { options: {}, flow: 'ra' } }),
+        'POST /api/auth/reauth': (init) => {
+          // Le serveur refuse le mot de passe seul : un second facteur est toujours envoyé.
+          expect(bodyOf(init)).toEqual({ password: 'mon mot de passe', recovery_code: 'CCCC-DDDD' });
+          reauthed = true;
+          return { status: 200, body: meFixture({ user: { totp_enabled: false } }) };
+        },
+      },
+      meFixture({ user: { totp_enabled: false, passkey_count: 1, has_password: true } }),
+    );
+    renderAt('/profil/securite');
+    await userEvent.click(await screen.findByTestId('recovery-regenerate'));
+    await userEvent.click(await screen.findByTestId('confirm-delete'));
+    const sheet = await screen.findByTestId('reauth-sheet');
+    // Pas de bascule vers un code d'application inexistante : champ « Code de secours » directement.
+    expect(within(sheet).queryByText('Utiliser le code de l’application')).not.toBeInTheDocument();
+    await userEvent.type(within(sheet).getByTestId('reauth-password'), 'mon mot de passe');
+    await userEvent.type(within(sheet).getByTestId('reauth-code'), 'ccccdddd');
+    await userEvent.click(within(sheet).getByTestId('reauth-submit'));
+    expect(await screen.findByText('AAAA-BBBB')).toBeInTheDocument();
   });
 
   it('réauthentification par passkey puis export JSON', async () => {
