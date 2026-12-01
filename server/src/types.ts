@@ -1,9 +1,26 @@
-import type Anthropic from '@anthropic-ai/sdk';
+import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import type { Config } from './config';
 import type { Db } from './db/index';
 
-/** Sous-ensemble du client Anthropic utilisé par l'app (simulable dans les tests). */
-export type ClaudeClient = Pick<Anthropic, 'messages'>;
+/**
+ * Sous-ensemble du client Anthropic utilisé par l'app (simulable dans les tests) : `client.beta.messages.create`
+ * non streamé, pour bénéficier du repli serveur en cas de refus (`betas: ['server-side-fallback-2026-07-01']`,
+ * `fallbacks: 'default'`). Une instance `new Anthropic()` satisfait ce type.
+ */
+/** Options de requête du SDK utilisées par l'app (sous-ensemble de RequestOptions). */
+export interface ClaudeRequestOptions {
+  timeout?: number;
+  maxRetries?: number;
+  signal?: AbortSignal;
+}
+
+export interface ClaudeClient {
+  beta: {
+    messages: {
+      create(params: MessageCreateParamsNonStreaming, options?: ClaudeRequestOptions): Promise<BetaMessage>;
+    };
+  };
+}
 
 /** Abonnement Web Push tel que stocké en base. */
 export interface PushTarget {

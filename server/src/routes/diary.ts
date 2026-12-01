@@ -1,0 +1,184 @@
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { DiaryDay, DiaryEntry, DiarySummaryDay, Macros, Meal, WaterEntry } from '../../../shared/types';
+import { sumMacros } from '../../../shared/nutrition';
+import { all, get, run, transaction } from '../db/index';
+import { badRequest, notFound } from '../errors';
+import { idParamSchema, isoDateSchema } from '../services/dates';
+import {
+  createEntry,
+  dayTotals,
+  listEntries,
+  listWater,
+  macrosOnly,
+  MEAL_ORDER,
+  updateEntry,
+} from '../services/diary';
+import { nameSchema, per100Schema, quantitySchema } from '../services/foods';
+import { effectiveTargets } from '../services/profile';
+
+export const mealSchema = z.enum(['breakfast', 'lunch', 'dinner', 'snack'], {
+  error: 'Repas invalide (petit-déjeuner, déjeuner, dîner ou collation).',
+});
+const originSchema = z.enum(['search', 'barcode', 'photo', 'manual', 'favorite', 'recipe', 'quick'], {
+  error: 'Origine de l’entrée invalide.',
+});
+const foodIdSchema = z
+  .number({ error: 'Identifiant d’aliment invalide.' })
+  .int('Identifiant d’aliment invalide.')
+  .positive('Identifiant d’aliment invalide.');
+
+export const entryInputSchema = z
+  .object({
+    date: isoDateSchema,
+    meal: mealSchema,
+    quantity_g: quantitySchema,
+    food_id: foodIdSchema.nullable().optional(),
+    name: nameSchema().optional(),
+    per100: per100Schema.optional(),
+    origin: originSchema,
+  })
+  .superRefine((v, ctx) => {
+    if (v.food_id === undefined || v.food_id === null) {
+      if (!v.name) ctx.addIssue({ code: 'custom', path: ['name'], message: 'Nom obligatoire sans aliment de référence.' });
+      if (!v.per100) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['per100'],
+          message: 'Valeurs nutritionnelles pour 100 g obligatoires sans aliment de référence.',
+        });
+      }
+    }
+  });
+
+const batchSchema = z.object({
+  entries: z
+    .array(entryInputSchema, { error: 'Liste d’entrées attendue.' })
+    .min(1, 'Au moins une entrée est requise.')
+    .max(100, '100 entrées au maximum.'),
+});
+
+const entryUpdateSchema = z
+  .object({ meal: mealSchema.optional(), quantity_g: quantitySchema.optional(), date: isoDateSchema.optional() })
+  .refine((v) => v.meal !== undefined || v.quantity_g !== undefined || v.date !== undefined, {
+    message: 'Aucune modification fournie.',
+  });
+
+const waterSchema = z.object({
+  date: isoDateSchema,
+  ml: z
+    .number({ error: 'Quantité d’eau : nombre de ml attendu.' })
+    .refine(Number.isFinite, 'Quantité d’eau : nombre attendu.')
+    .min(1, 'Quantité d’eau : minimum 1 ml.')
+    .max(3000, 'Quantité d’eau : maximum 3000 ml par ajout.'),
+});
+
+const dateParamSchema = z.object({ date: isoDateSchema });
+
+export const MAX_SUMMARY_DAYS = 366;
+
+const summarySchema = z
+  .object({ from: isoDateSchema, to: isoDateSchema })
+  .refine((v) => v.from <= v.to, { message: 'La date de début doit précéder la date de fin.' })
+  .refine((v) => (Date.parse(v.to) - Date.parse(v.from)) / 86_400_000 + 1 <= MAX_SUMMARY_DAYS, {
+    message: `Période trop longue (${MAX_SUMMARY_DAYS} jours au maximum).`,
+  });
+
+export async function diaryRoutes(app: FastifyInstance): Promise<void> {
+  const nowIso = () => app.deps.now().toISOString();
+
+  app.get('/api/diary/summary', async (request): Promise<DiarySummaryDay[]> => {
+    const parsed = summarySchema.safeParse(request.query ?? {});
+    if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Paramètres invalides.');
+    const { from, to } = parsed.data;
+    const { db } = app.deps;
+    const food = all<{ date: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number }>(
+      db,
+      `SELECT date, SUM(kcal) AS kcal, SUM(protein_g) AS protein_g, SUM(carbs_g) AS carbs_g, SUM(fat_g) AS fat_g
+         FROM diary_entries WHERE date BETWEEN ? AND ? GROUP BY date`,
+      from,
+      to,
+    );
+    const water = all<{ date: string; ml: number }>(
+      db,
+      'SELECT date, SUM(ml) AS ml FROM water_entries WHERE date BETWEEN ? AND ? GROUP BY date',
+      from,
+      to,
+    );
+    const r2 = (n: number) => Math.round(n * 100) / 100;
+    const days = new Map<string, DiarySummaryDay>();
+    const day = (date: string) => {
+      let d = days.get(date);
+      if (!d) {
+        d = { date, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, water_ml: 0 };
+        days.set(date, d);
+      }
+      return d;
+    };
+    for (const f of food) {
+      Object.assign(day(f.date), {
+        kcal: r2(f.kcal),
+        protein_g: r2(f.protein_g),
+        carbs_g: r2(f.carbs_g),
+        fat_g: r2(f.fat_g),
+      });
+    }
+    for (const w of water) day(w.date).water_ml = r2(w.ml);
+    return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
+  });
+
+  app.get('/api/diary/:date', async (request): Promise<DiaryDay> => {
+    const { date } = dateParamSchema.parse(request.params);
+    const { db } = app.deps;
+    const entries = listEntries(db, date);
+    const water = listWater(db, date);
+    const byMeal = Object.fromEntries(
+      MEAL_ORDER.map((m) => [m, macrosOnly(sumMacros(entries.filter((e) => e.meal === m)))]),
+    ) as Record<Meal, Macros>;
+    return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets: effectiveTargets(db, date) };
+  });
+
+  app.post('/api/diary/entries', async (request, reply): Promise<DiaryEntry> => {
+    const input = entryInputSchema.parse(request.body ?? {});
+    const { db } = app.deps;
+    const entry = transaction(db, () => createEntry(db, input, nowIso()));
+    return reply.status(201).send(entry);
+  });
+
+  app.post('/api/diary/entries/batch', async (request, reply): Promise<DiaryEntry[]> => {
+    const { entries } = batchSchema.parse(request.body ?? {});
+    const { db } = app.deps;
+    const now = nowIso();
+    const created = transaction(db, () => entries.map((e) => createEntry(db, e, now)));
+    return reply.status(201).send(created);
+  });
+
+  app.put('/api/diary/entries/:id', async (request): Promise<DiaryEntry> => {
+    const { id } = idParamSchema.parse(request.params);
+    const patch = entryUpdateSchema.parse(request.body ?? {});
+    return updateEntry(app.deps.db, id, patch);
+  });
+
+  app.delete('/api/diary/entries/:id', async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const { changes } = run(app.deps.db, 'DELETE FROM diary_entries WHERE id = ?', id);
+    if (changes === 0) throw notFound('Entrée du journal introuvable.');
+    return reply.status(204).send();
+  });
+
+  app.post('/api/diary/water', async (request, reply): Promise<WaterEntry> => {
+    const { date, ml } = waterSchema.parse(request.body ?? {});
+    const { db } = app.deps;
+    const { lastInsertRowid } = run(db, 'INSERT INTO water_entries (date, ml, created_at) VALUES (?, ?, ?)', date, ml, nowIso());
+    return reply
+      .status(201)
+      .send(get<WaterEntry>(db, 'SELECT id, date, ml, created_at FROM water_entries WHERE id = ?', lastInsertRowid));
+  });
+
+  app.delete('/api/diary/water/:id', async (request, reply) => {
+    const { id } = idParamSchema.parse(request.params);
+    const { changes } = run(app.deps.db, 'DELETE FROM water_entries WHERE id = ?', id);
+    if (changes === 0) throw notFound('Ajout d’eau introuvable.');
+    return reply.status(204).send();
+  });
+}

@@ -7,9 +7,14 @@ import type { Db } from './db/index';
 import { registerAuth } from './plugins/auth';
 import { registerErrorHandler } from './plugins/errors';
 import { registerStatic } from './plugins/static';
+import { aiRoutes } from './routes/ai';
 import { authRoutes } from './routes/auth';
 import { bodyRoutes } from './routes/body';
+import { dashboardRoutes } from './routes/dashboard';
+import { diaryRoutes } from './routes/diary';
+import { foodRoutes } from './routes/foods';
 import { healthRoutes } from './routes/health';
+import { mealRoutes } from './routes/meals';
 import { profileRoutes } from './routes/profile';
 import type { AppDeps, ClaudeClient, FetchFn, PushSender } from './types';
 
@@ -47,13 +52,18 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
 
   registerErrorHandler(app);
   await app.register(fastifyCookie);
-  await app.register(fastifyMultipart, { limits: { fileSize: 1.5 * 1024 * 1024, files: 1, fields: 10 } });
+  await app.register(fastifyMultipart, { limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 10 } });
   registerAuth(app);
 
   await app.register(healthRoutes);
   await app.register(authRoutes);
   await app.register(profileRoutes);
   await app.register(bodyRoutes);
+  await app.register(foodRoutes);
+  await app.register(diaryRoutes);
+  await app.register(mealRoutes);
+  await app.register(aiRoutes);
+  await app.register(dashboardRoutes);
 
   await registerStatic(app);
   return app;
