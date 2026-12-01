@@ -78,21 +78,28 @@ interface SubscriptionRow {
   auth: string;
 }
 
-export function countSubscriptions(db: Db): number {
-  return get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM push_subscriptions')?.n ?? 0;
+export function countSubscriptions(db: Db, userId: number): number {
+  return get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM push_subscriptions WHERE user_id = ?', userId)?.n ?? 0;
 }
 
-/** Enregistre (ou met à jour, par endpoint) un abonnement. */
+/**
+ * Enregistre (ou met à jour, par endpoint) un abonnement de l'utilisateur. Un endpoint identifie un navigateur :
+ * s'il était rattaché à un autre utilisateur (changement de compte sur l'appareil), il passe à l'utilisateur
+ * courant — seul le navigateur qui détient l'abonnement connaît cette URL de capacité.
+ */
 export function upsertSubscription(
   db: Db,
+  userId: number,
   input: z.infer<typeof subscriptionSchema>,
   userAgent: string | null,
   nowIso: string,
 ): void {
   run(
     db,
-    `INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at) VALUES (?, ?, ?, ?, ?)
-     ON CONFLICT(endpoint) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, user_agent = excluded.user_agent`,
+    `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, user_agent, created_at) VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT(endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth,
+       user_agent = excluded.user_agent`,
+    userId,
     input.endpoint,
     input.keys.p256dh,
     input.keys.auth,
@@ -101,8 +108,8 @@ export function upsertSubscription(
   );
 }
 
-export function deleteSubscription(db: Db, endpoint: string): void {
-  run(db, 'DELETE FROM push_subscriptions WHERE endpoint = ?', endpoint);
+export function deleteSubscription(db: Db, userId: number, endpoint: string): void {
+  run(db, 'DELETE FROM push_subscriptions WHERE endpoint = ? AND user_id = ?', endpoint, userId);
 }
 
 function statusCodeOf(err: unknown): number | undefined {
@@ -114,17 +121,22 @@ function statusCodeOf(err: unknown): number | undefined {
 }
 
 /**
- * Envoie la notification à tous les abonnements, en parallèle.
+ * Envoie la notification à tous les appareils abonnés d'UN utilisateur, en parallèle.
  * Un abonnement expiré (404/410) est supprimé ; les autres erreurs sont comptées sans supprimer.
  */
-export async function sendToAll(
+export async function sendToUser(
   db: Db,
   push: PushSender,
+  userId: number,
   payload: PushPayload,
   options: PushSendOptions = REMINDER_OPTIONS,
   log?: (msg: string, extra?: Record<string, unknown>) => void,
 ): Promise<SendResult> {
-  const rows = all<SubscriptionRow>(db, 'SELECT id, endpoint, p256dh, auth FROM push_subscriptions ORDER BY id');
+  const rows = all<SubscriptionRow>(
+    db,
+    'SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE user_id = ? ORDER BY id',
+    userId,
+  );
   // Défense en profondeur (SSRF) : un abonnement enregistré hors validation (base restaurée, ancienne version…)
   // vers un hôte non autorisé n'est jamais contacté ; il est supprimé.
   const subs = rows.filter((s) => {

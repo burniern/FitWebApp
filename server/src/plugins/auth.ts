@@ -1,13 +1,18 @@
 import { createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { get, run, type Db } from '../db/index';
+import { unauthorized } from '../errors';
+import type { RequestUser } from '../types';
 import { sendError } from './errors';
 
 export const SESSION_COOKIE = 'fw_session';
-export const SESSION_MAX_AGE_S = 180 * 24 * 60 * 60;
-const SESSION_MAX_AGE_MS = SESSION_MAX_AGE_S * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Expiration absolue d'une session (docs/SECURITE.md §3). */
+export const SESSION_ABSOLUTE_MS = 90 * DAY_MS;
+/** Expiration d'inactivité, prolongée à l'usage (sans dépasser l'expiration absolue). */
+export const SESSION_IDLE_MS = 30 * DAY_MS;
 /** La prolongation glissante n'écrit en base qu'une fois par jour au plus. */
-const REFRESH_INTERVAL_MS = 24 * 60 * 60 * 1000;
+const REFRESH_INTERVAL_MS = DAY_MS;
 
 /** Routes accessibles sans session. */
 const PUBLIC_PATHS = new Set(['/api/health', '/api/auth/login']);
@@ -58,7 +63,7 @@ export function setSessionCookie(app: FastifyInstance, request: FastifyRequest, 
     httpOnly: true,
     sameSite: 'lax',
     path: '/',
-    maxAge: SESSION_MAX_AGE_S,
+    maxAge: SESSION_ABSOLUTE_MS / 1000,
     secure: isSecureRequest(app, request),
   });
 }
@@ -72,20 +77,36 @@ export function clearSessionCookie(app: FastifyInstance, request: FastifyRequest
   });
 }
 
-/** Crée une session, renvoie le jeton en clair (seul son sha256 est stocké). */
-export function createSession(db: Db, now: Date, userAgent: string | undefined): string {
+export interface NewSession {
+  userId: number;
+  authMethod: string;
+  userAgent?: string | undefined;
+  ip?: string | null;
+  restricted?: boolean;
+}
+
+/** Crée une session pour un utilisateur, renvoie le jeton en clair (seul son sha256 est stocké). */
+export function createSession(db: Db, now: Date, s: NewSession): string {
   const token = randomBytes(32).toString('base64url');
   const iso = now.toISOString();
   run(
     db,
-    'INSERT INTO auth_sessions (id, created_at, expires_at, last_seen_at, user_agent) VALUES (?, ?, ?, ?, ?)',
+    `INSERT INTO auth_sessions (id, public_id, user_id, created_at, last_seen_at, expires_at, idle_expires_at, ip,
+       user_agent, auth_method, reauth_at, restricted)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?)`,
     sha256Hex(token),
+    randomBytes(16).toString('base64url'),
+    s.userId,
     iso,
-    new Date(now.getTime() + SESSION_MAX_AGE_MS).toISOString(),
     iso,
-    userAgent?.slice(0, 300) ?? null,
+    new Date(now.getTime() + SESSION_ABSOLUTE_MS).toISOString(),
+    new Date(now.getTime() + SESSION_IDLE_MS).toISOString(),
+    s.ip?.slice(0, 64) ?? null,
+    s.userAgent?.slice(0, 300) ?? null,
+    s.authMethod,
+    s.restricted ? 1 : 0,
   );
-  run(db, 'DELETE FROM auth_sessions WHERE expires_at <= ?', iso);
+  run(db, 'DELETE FROM auth_sessions WHERE expires_at <= ? OR idle_expires_at <= ?', iso, iso);
   return token;
 }
 
@@ -129,37 +150,53 @@ export class LoginRateLimiter {
   }
 }
 
+interface SessionLookup {
+  id: string;
+  user_id: number;
+  last_seen_at: string;
+  expires_at: string;
+  restricted: number;
+  role: 'admin' | 'user';
+}
+
 /**
  * Authentification par cookie de session : toute route /api/* (sauf santé et connexion) et /media/*
- * exige une session valide, sinon 401 UNAUTHORIZED. Prolongation glissante au plus une fois par jour.
+ * exige une session valide d'un utilisateur non désactivé, sinon 401 UNAUTHORIZED. La session résolue
+ * fournit `request.user` ({ id, role, restricted }) : le rôle est toujours lu en base, jamais dans la requête.
+ * Prolongation glissante de l'expiration d'inactivité au plus une fois par jour, bornée par l'expiration absolue.
  */
 export function registerAuth(app: FastifyInstance): void {
   app.decorateRequest('sessionId', null);
+  app.decorateRequest('user', null);
 
   app.addHook('onRequest', async (request, reply) => {
     if (!requiresAuth(request.url, request.routeOptions.url)) return;
     const { db, now } = app.deps;
     const token = request.cookies[SESSION_COOKIE];
     if (token) {
-      const id = sha256Hex(token);
       const current = now();
-      const session = get<{ id: string; expires_at: string; last_seen_at: string }>(
+      const iso = current.toISOString();
+      const session = get<SessionLookup>(
         db,
-        'SELECT id, expires_at, last_seen_at FROM auth_sessions WHERE id = ? AND expires_at > ?',
-        id,
-        current.toISOString(),
+        `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, s.restricted, u.role
+           FROM auth_sessions s JOIN users u ON u.id = s.user_id
+          WHERE s.id = ? AND s.expires_at > ? AND s.idle_expires_at > ? AND u.status <> 'disabled'`,
+        sha256Hex(token),
+        iso,
+        iso,
       );
       if (session) {
         request.sessionId = session.id;
+        request.user = { id: session.user_id, role: session.role, restricted: session.restricted === 1 };
         if (current.getTime() - Date.parse(session.last_seen_at) >= REFRESH_INTERVAL_MS) {
+          const idle = Math.min(current.getTime() + SESSION_IDLE_MS, Date.parse(session.expires_at));
           run(
             db,
-            'UPDATE auth_sessions SET last_seen_at = ?, expires_at = ? WHERE id = ?',
-            current.toISOString(),
-            new Date(current.getTime() + SESSION_MAX_AGE_MS).toISOString(),
+            'UPDATE auth_sessions SET last_seen_at = ?, idle_expires_at = ? WHERE id = ?',
+            iso,
+            new Date(idle).toISOString(),
             session.id,
           );
-          setSessionCookie(app, request, reply, token);
         }
         return;
       }
@@ -167,3 +204,12 @@ export function registerAuth(app: FastifyInstance): void {
     return sendError(reply, 401, 'UNAUTHORIZED', 'Session absente ou expirée. Veuillez vous reconnecter.');
   });
 }
+
+/** Utilisateur authentifié de la requête (garanti sur les routes protégées par le hook d'authentification). */
+export function currentUser(request: FastifyRequest): RequestUser {
+  if (!request.user) throw unauthorized('Session absente ou expirée. Veuillez vous reconnecter.');
+  return request.user;
+}
+
+/** Identifiant de l'utilisateur authentifié (à passer explicitement aux services). */
+export const userIdOf = (request: FastifyRequest): number => currentUser(request).id;

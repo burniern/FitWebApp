@@ -4,10 +4,13 @@ import type { Config } from '../src/config';
 import { seedPrograms } from '../src/services/programs';
 import { seedExercises } from '../src/services/seedExercises';
 import { request } from './fixtures';
-import { login, makeApp, type TestContext } from './helpers';
+import { run } from '../src/db/index';
+import { createUserWithSession, makeApp, userIdByName, type TestContext } from './helpers';
 
 export interface TrainingContext extends TestContext {
   api: ReturnType<typeof request>;
+  /** Utilisateur de la session de `api`. */
+  userId: number;
 }
 
 /** App de test avec exercices et programmes tout faits importés, session ouverte. */
@@ -18,8 +21,20 @@ export async function makeTrainingApp(
   const ctx = await makeApp(configOverrides, opts);
   seedExercises(ctx.db);
   seedPrograms(ctx.db, '2026-11-01T00:00:00.000Z');
-  const cookie = await login(ctx.app);
-  return { ...ctx, api: request(ctx.app, cookie) };
+  const cookie = await createUserWithSession(ctx.app, { username: 'athlete' });
+  return { ...ctx, api: request(ctx.app, cookie), userId: userIdByName(ctx.db, 'athlete') };
+}
+
+/** Force le prochain jour de la rotation d'un programme pour l'utilisateur (état user_program_state). */
+export function setNextDayIndex(ctx: TrainingContext, programId: number, index: number): void {
+  run(
+    ctx.db,
+    `INSERT INTO user_program_state (user_id, program_id, active, next_day_index, updated_at) VALUES (?, ?, 0, ?, '2026-12-01')
+     ON CONFLICT(user_id, program_id) DO UPDATE SET next_day_index = excluded.next_day_index`,
+    ctx.userId,
+    programId,
+    index,
+  );
 }
 
 export interface SetSpec {

@@ -10,6 +10,13 @@ import { JournalPage } from './pages/JournalPage';
 import { AddFoodPage } from './pages/journal/AddFoodPage';
 import { NutritionDetailsPage } from './pages/journal/NutritionDetailsPage';
 import { LoginPage } from './pages/LoginPage';
+import { AccountPage } from './pages/account/AccountPage';
+import { AdminPage } from './pages/account/AdminPage';
+import { InvitationPage } from './pages/account/InvitationPage';
+import { ResetPage } from './pages/account/ResetPage';
+import { SecurityPage } from './pages/account/SecurityPage';
+import { SecuritySetupPage } from './pages/account/SecuritySetupPage';
+import { ReauthProvider } from './components/account/ReauthProvider';
 import { MealFavoritesPage } from './pages/nutrition/MealFavoritesPage';
 import { RecipeEditorPage } from './pages/nutrition/RecipeEditorPage';
 import { RecipesPage } from './pages/nutrition/RecipesPage';
@@ -17,7 +24,7 @@ import { AboutPage } from './pages/AboutPage';
 import { ProfileGoalsPage } from './pages/ProfileGoalsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { RequireAuth } from './pages/RequireAuth';
+import { RequireAuth, SECURITY_SETUP_PATH } from './pages/RequireAuth';
 import { TodayPage } from './pages/TodayPage';
 import { trainingHubRoutes } from './pages/training/hub/routes';
 import { WelcomePage } from './pages/WelcomePage';
@@ -89,7 +96,11 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
+      <Route path="/invitation" element={<InvitationPage />} />
+      <Route path="/reinitialisation" element={<ResetPage />} />
       <Route element={<RequireAuth />}>
+       {/* Assistant 2FA : hors de WorkoutRuntime (aucune synchro de données en session restreinte). */}
+       <Route path={SECURITY_SETUP_PATH} element={<SecuritySetupPage />} />
        <Route element={<WorkoutRuntime />}>
         <Route path="/bienvenue" element={<WelcomePage />} />
         <Route path="/journal/ajouter" element={<AddFoodPage />} />
@@ -116,6 +127,9 @@ export function AppRoutes() {
           <Route path="/profil/recettes/nouvelle" element={<RecipeEditorPage />} />
           <Route path="/profil/recettes/:id" element={<RecipeEditorPage />} />
           <Route path="/profil/favoris" element={<MealFavoritesPage />} />
+          <Route path="/profil/compte" element={<AccountPage />} />
+          <Route path="/profil/securite" element={<SecurityPage />} />
+          <Route path="/admin" element={<AdminPage />} />
         </Route>
        </Route>
       </Route>
@@ -129,10 +143,12 @@ export function App({ queryClient = createQueryClient() }: { queryClient?: Query
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
         <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-          <AuthRedirector />
-          <PwaUpdates />
-          <OfflineBanner />
-          <RoutesWithBoundary />
+          <ReauthProvider>
+            <AuthRedirector />
+            <PwaUpdates />
+            <OfflineBanner />
+            <RoutesWithBoundary />
+          </ReauthProvider>
         </BrowserRouter>
       </ToastProvider>
     </QueryClientProvider>

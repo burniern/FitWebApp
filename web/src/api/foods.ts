@@ -1,6 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Food, FoodInput, FoodSearchResponse, PhotoAnalysis } from '@shared/types';
 import { api } from './client';
+import { queryKeys } from './hooks';
 
 export const foodKeys = {
   all: ['foods'] as const,
@@ -74,11 +75,14 @@ export function useToggleFoodFavorite() {
 
 /** Analyse IA d'une photo de repas (multipart, champ « photo »). */
 export function useAnalyzePhoto() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (photo: Blob) => {
       const form = new FormData();
       form.append('photo', photo, 'repas.jpg');
       return api<PhotoAnalysis>('POST', '/api/ai/analyze-photo', form);
     },
+    // Quota IA (`me.ai.used_today`) à rafraîchir après chaque appel.
+    onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.me }),
   });
 }

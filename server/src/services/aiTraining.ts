@@ -10,13 +10,15 @@ import { AppError } from '../errors';
 import type { ClaudeClient } from '../types';
 import { aiDisabled, FALLBACK_BETA, logUsage, mapClaudeError } from './claude';
 import { exerciseLabels } from './exerciseLabels';
-import { displayName, existingExerciseIds, parseStringArray, type ExerciseRow } from './exercises';
+import { displayName, EXERCISE_VISIBLE, existingExerciseIds, parseStringArray, type ExerciseRow } from './exercises';
 import type { ProfileForAi } from './aiProfile';
 import type { ProgramGenerateParsed } from './trainingSchemas';
 
 export interface AiDeps {
   claude: ClaudeClient | null;
   db: Db;
+  /** Utilisateur pour qui l'appel est fait (journal ai_usage, exercices visibles). */
+  userId: number;
   model: string;
   now: () => Date;
 }
@@ -49,7 +51,7 @@ async function callClaude(
   } catch (err) {
     throw mapClaudeError(err);
   }
-  logUsage(deps.db, kind, msg, deps.now().toISOString());
+  logUsage(deps.db, deps.userId, kind, msg, deps.now().toISOString());
   if (msg.stop_reason === 'refusal') {
     throw new AppError(422, 'AI_ERROR', 'L’IA n’a pas pu traiter cette demande. Reformulez vos remarques et réessayez.');
   }
@@ -98,12 +100,20 @@ export interface AllowedExercise {
 }
 
 /** Exercices proposables au modèle : hors étirements et cardio, matériel compatible, niveau ≤ demandé. */
-export function allowedExercises(db: Db, equipment: ProgramGenerateParsed['equipment'], level: ExerciseLevel): AllowedExercise[] {
+export function allowedExercises(
+  db: Db,
+  userId: number,
+  equipment: ProgramGenerateParsed['equipment'],
+  level: ExerciseLevel,
+): AllowedExercise[] {
   const labels = exerciseLabels();
   const set = EQUIPMENT_SETS[equipment];
+  // Catalogue + exercices personnalisés de l'utilisateur.
   const rows = all<ExerciseRow>(
     db,
-    "SELECT * FROM exercises WHERE COALESCE(category, '') NOT IN ('stretching', 'cardio') ORDER BY sort_name, id",
+    `SELECT * FROM exercises WHERE ${EXERCISE_VISIBLE} AND COALESCE(category, '') NOT IN ('stretching', 'cardio')
+      ORDER BY sort_name, id`,
+    userId,
   );
   return rows
     .filter((r) => (set ? set.has(r.equipment) : true))
@@ -222,7 +232,7 @@ export async function generateProgram(
   profile: ProfileForAi | null,
 ): Promise<ProgramDraft> {
   if (!deps.claude) throw aiDisabled();
-  const allowed = allowedExercises(deps.db, req.equipment, req.level);
+  const allowed = allowedExercises(deps.db, deps.userId, req.equipment, req.level);
   if (allowed.length === 0) {
     throw new AppError(503, 'AI_ERROR', 'La bibliothèque d’exercices est vide : redémarrez le serveur pour l’importer.');
   }
@@ -254,7 +264,7 @@ export async function generateProgram(
   // Seuls les exercices proposés au modèle (existants, matériel et niveau compatibles) sont conservés.
   const ids = data.days.flatMap((d) => d.exercises.map((e) => e.exercise_id));
   const allowedIds = new Set(allowed.map((e) => e.id));
-  const known = new Set([...existingExerciseIds(deps.db, [...new Set(ids)])].filter((id) => allowedIds.has(id)));
+  const known = new Set([...existingExerciseIds(deps.db, deps.userId, [...new Set(ids)])].filter((id) => allowedIds.has(id)));
 
   const days: ProgramDay[] = data.days.slice(0, req.days_per_week).map((d) => {
     const exercises: TemplateExercise[] = d.exercises

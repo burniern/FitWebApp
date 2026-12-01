@@ -3,7 +3,14 @@ import { isApiError } from '../api/client';
 import { useMe } from '../api/hooks';
 import { ErrorState, PageSpinner } from '../components';
 
-/** Garde d'authentification : 401 → /connexion ; profil non configuré → /bienvenue. */
+export const SECURITY_SETUP_PATH = '/securite/configurer';
+
+/**
+ * Garde d'authentification :
+ * - 401 → /connexion ;
+ * - session restreinte (`needs_2fa_setup`) → assistant 2FA, aucune autre page accessible ;
+ * - profil non configuré → /bienvenue.
+ */
 export function RequireAuth() {
   const me = useMe();
   const location = useLocation();
@@ -24,7 +31,11 @@ export function RequireAuth() {
     return <Navigate to="/connexion" replace state={{ from: location.pathname + location.search }} />;
   }
 
-  if (!me.data.onboarded && location.pathname !== '/bienvenue') {
+  if (me.data.needs_2fa_setup) {
+    return location.pathname === SECURITY_SETUP_PATH ? <Outlet /> : <Navigate to={SECURITY_SETUP_PATH} replace />;
+  }
+
+  if (!me.data.onboarded && location.pathname !== '/bienvenue' && location.pathname !== SECURITY_SETUP_PATH) {
     return <Navigate to="/bienvenue" replace />;
   }
 

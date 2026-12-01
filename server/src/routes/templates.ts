@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import type { WorkoutTemplate } from '../../../shared/types';
 import { all, get, run, type Db } from '../db/index';
 import { notFound } from '../errors';
+import { userIdOf } from '../plugins/auth';
 import { idParamSchema } from '../services/dates';
 import { assertExercisesExist } from '../services/exercises';
 import { templateInputSchema } from '../services/trainingSchemas';
@@ -26,58 +27,66 @@ function rowToTemplate(r: TemplateRow): WorkoutTemplate {
   return { id: r.id, name: r.name, notes: r.notes, exercises, created_at: r.created_at, updated_at: r.updated_at };
 }
 
-function requireTemplate(db: Db, id: number): WorkoutTemplate {
-  const row = get<TemplateRow>(db, 'SELECT * FROM workout_templates WHERE id = ?', id);
+function requireTemplate(db: Db, userId: number, id: number): WorkoutTemplate {
+  const row = get<TemplateRow>(db, 'SELECT * FROM workout_templates WHERE id = ? AND user_id = ?', id, userId);
   if (!row) throw notFound('Modèle de séance introuvable.');
   return rowToTemplate(row);
 }
 
 export async function templateRoutes(app: FastifyInstance): Promise<void> {
-  app.get('/api/templates', async (): Promise<WorkoutTemplate[]> =>
-    all<TemplateRow>(app.deps.db, 'SELECT * FROM workout_templates ORDER BY updated_at DESC, id DESC').map(rowToTemplate),
+  app.get('/api/templates', async (request): Promise<WorkoutTemplate[]> =>
+    all<TemplateRow>(
+      app.deps.db,
+      'SELECT * FROM workout_templates WHERE user_id = ? ORDER BY updated_at DESC, id DESC',
+      userIdOf(request),
+    ).map(rowToTemplate),
   );
 
   app.get('/api/templates/:id', async (request): Promise<WorkoutTemplate> => {
     const { id } = idParamSchema.parse(request.params);
-    return requireTemplate(app.deps.db, id);
+    return requireTemplate(app.deps.db, userIdOf(request), id);
   });
 
   app.post('/api/templates', async (request, reply) => {
     const input = templateInputSchema.parse(request.body);
-    assertExercisesExist(app.deps.db, input.exercises.map((e) => e.exercise_id));
+    const userId = userIdOf(request);
+    assertExercisesExist(app.deps.db, userId, input.exercises.map((e) => e.exercise_id));
     const now = app.deps.now().toISOString();
     const { lastInsertRowid } = run(
       app.deps.db,
-      'INSERT INTO workout_templates (name, notes, exercises, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+      'INSERT INTO workout_templates (user_id, name, notes, exercises, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      userId,
       input.name,
       input.notes,
       JSON.stringify(input.exercises),
       now,
       now,
     );
-    return reply.status(201).send(requireTemplate(app.deps.db, lastInsertRowid));
+    return reply.status(201).send(requireTemplate(app.deps.db, userId, lastInsertRowid));
   });
 
   app.put('/api/templates/:id', async (request): Promise<WorkoutTemplate> => {
     const { id } = idParamSchema.parse(request.params);
-    requireTemplate(app.deps.db, id);
+    const userId = userIdOf(request);
+    requireTemplate(app.deps.db, userId, id);
     const input = templateInputSchema.parse(request.body);
-    assertExercisesExist(app.deps.db, input.exercises.map((e) => e.exercise_id));
+    assertExercisesExist(app.deps.db, userId, input.exercises.map((e) => e.exercise_id));
     run(
       app.deps.db,
-      'UPDATE workout_templates SET name = ?, notes = ?, exercises = ?, updated_at = ? WHERE id = ?',
+      'UPDATE workout_templates SET name = ?, notes = ?, exercises = ?, updated_at = ? WHERE id = ? AND user_id = ?',
       input.name,
       input.notes,
       JSON.stringify(input.exercises),
       app.deps.now().toISOString(),
       id,
+      userId,
     );
-    return requireTemplate(app.deps.db, id);
+    return requireTemplate(app.deps.db, userId, id);
   });
 
   app.delete('/api/templates/:id', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const { changes } = run(app.deps.db, 'DELETE FROM workout_templates WHERE id = ?', id);
+    const { changes } = run(app.deps.db, 'DELETE FROM workout_templates WHERE id = ? AND user_id = ?', id, userIdOf(request));
     if (changes === 0) throw notFound('Modèle de séance introuvable.');
     return reply.status(204).send();
   });

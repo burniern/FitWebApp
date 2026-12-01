@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { DiaryDay, DiaryEntry, Food, FoodSearchResponse, MealFavorite, Recipe } from '../../shared/types';
 import { get } from '../src/db/index';
 import { per100, request } from './fixtures';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -11,7 +11,7 @@ afterEach(async () => {
 
 async function setup() {
   ctx = await makeApp();
-  return request(ctx.app, await login(ctx.app));
+  return request(ctx.app, await createUserWithSession(ctx.app));
 }
 
 const PATES = per100(360, 12, 72, 1.5, { fiber_g: 3, micros: { iron_mg: 1.5 } });
@@ -67,7 +67,7 @@ describe('repas favoris', () => {
       ['Sauce tomate', 75, 'dinner', 'favorite', null],
     ]);
     expect(entries[0]!.micros).toEqual({ iron_mg: 1.2 });
-    expect(get<{ use_count: number }>(ctx.db, 'SELECT use_count FROM foods WHERE id = ?', food.id)!.use_count).toBe(1);
+    expect(get<{ use_count: number }>(ctx.db, 'SELECT use_count FROM user_food_stats WHERE food_id = ?', food.id)!.use_count).toBe(1);
     const day = (await req('GET', '/api/diary/2026-12-01')).json<DiaryDay>();
     expect(day.totals.kcal).toBe(363);
 

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { Measurement, WeightEntry } from '../../../shared/types';
 import { all, get, run } from '../db/index';
 import { badRequest, notFound } from '../errors';
+import { userIdOf } from '../plugins/auth';
 import { idParamSchema, isoDateSchema, localDate } from '../services/dates';
 import { upsertWeight } from '../services/profile';
 
@@ -70,13 +71,14 @@ const MEASURE_COLUMNS = `id, date, ${MEASURE_KEYS.join(', ')}`;
 export async function bodyRoutes(app: FastifyInstance): Promise<void> {
   const today = () => localDate(app.deps.now(), app.deps.config.tz);
 
-  function rangeWhere(query: unknown): { where: string; params: string[] } {
+  /** Clause WHERE : utilisateur courant, puis bornes de dates facultatives. */
+  function rangeWhere(userId: number, query: unknown): { where: string; params: Array<string | number> } {
     const parsed = rangeSchema.safeParse(query ?? {});
     if (!parsed.success) {
       throw badRequest(parsed.error.issues[0]?.message ?? 'Paramètres invalides.');
     }
-    const clauses: string[] = [];
-    const params: string[] = [];
+    const clauses: string[] = ['user_id = ?'];
+    const params: Array<string | number> = [userId];
     if (parsed.data.from) {
       clauses.push('date >= ?');
       params.push(parsed.data.from);
@@ -85,24 +87,24 @@ export async function bodyRoutes(app: FastifyInstance): Promise<void> {
       clauses.push('date <= ?');
       params.push(parsed.data.to);
     }
-    return { where: clauses.length ? `WHERE ${clauses.join(' AND ')}` : '', params };
+    return { where: `WHERE ${clauses.join(' AND ')}`, params };
   }
 
   // ───────── Pesées ─────────
 
   app.get('/api/weights', async (request): Promise<WeightEntry[]> => {
-    const { where, params } = rangeWhere(request.query);
+    const { where, params } = rangeWhere(userIdOf(request), request.query);
     return all<WeightEntry>(app.deps.db, `SELECT id, date, weight_kg, note FROM weights ${where} ORDER BY date ASC`, ...params);
   });
 
   app.post('/api/weights', async (request): Promise<WeightEntry> => {
     const input = weightSchema(today()).parse(request.body ?? {});
-    return upsertWeight(app.deps.db, input.date, input.weight_kg, input.note);
+    return upsertWeight(app.deps.db, userIdOf(request), input.date, input.weight_kg, input.note);
   });
 
   app.delete('/api/weights/:id', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const { changes } = run(app.deps.db, 'DELETE FROM weights WHERE id = ?', id);
+    const { changes } = run(app.deps.db, 'DELETE FROM weights WHERE id = ? AND user_id = ?', id, userIdOf(request));
     if (changes === 0) throw notFound('Pesée introuvable.');
     return reply.status(204).send();
   });
@@ -110,26 +112,34 @@ export async function bodyRoutes(app: FastifyInstance): Promise<void> {
   // ───────── Mensurations ─────────
 
   app.get('/api/measurements', async (request): Promise<Measurement[]> => {
-    const { where, params } = rangeWhere(request.query);
+    const { where, params } = rangeWhere(userIdOf(request), request.query);
     return all<Measurement>(app.deps.db, `SELECT ${MEASURE_COLUMNS} FROM measurements ${where} ORDER BY date ASC`, ...params);
   });
 
   app.post('/api/measurements', async (request): Promise<Measurement> => {
     const input = measurementSchema(today()).parse(request.body ?? {});
     const values = MEASURE_KEYS.map((k) => input[k] ?? null);
+    const userId = userIdOf(request);
     run(
       app.deps.db,
-      `INSERT INTO measurements (date, ${MEASURE_KEYS.join(', ')}) VALUES (?, ${MEASURE_KEYS.map(() => '?').join(', ')})
-       ON CONFLICT(date) DO UPDATE SET ${MEASURE_KEYS.map((k) => `${k} = excluded.${k}`).join(', ')}`,
+      `INSERT INTO measurements (user_id, date, ${MEASURE_KEYS.join(', ')})
+       VALUES (?, ?, ${MEASURE_KEYS.map(() => '?').join(', ')})
+       ON CONFLICT(user_id, date) DO UPDATE SET ${MEASURE_KEYS.map((k) => `${k} = excluded.${k}`).join(', ')}`,
+      userId,
       input.date,
       ...values,
     );
-    return get<Measurement>(app.deps.db, `SELECT ${MEASURE_COLUMNS} FROM measurements WHERE date = ?`, input.date)!;
+    return get<Measurement>(
+      app.deps.db,
+      `SELECT ${MEASURE_COLUMNS} FROM measurements WHERE user_id = ? AND date = ?`,
+      userId,
+      input.date,
+    )!;
   });
 
   app.delete('/api/measurements/:id', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const { changes } = run(app.deps.db, 'DELETE FROM measurements WHERE id = ?', id);
+    const { changes } = run(app.deps.db, 'DELETE FROM measurements WHERE id = ? AND user_id = ?', id, userIdOf(request));
     if (changes === 0) throw notFound('Mensuration introuvable.');
     return reply.status(204).send();
   });

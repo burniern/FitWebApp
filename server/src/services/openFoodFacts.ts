@@ -6,7 +6,7 @@ import type { Food, MicroKey, Micros } from '../../../shared/types';
 import { all, transaction, type Db } from '../db/index';
 import { AppError } from '../errors';
 import type { FetchFn } from '../types';
-import { getFoodBySource, rowToFood, upsertFoodBySource, type FoodData, type FoodRow } from './foods';
+import { getFoodBySource, rowToFood, upsertFoodBySource, type FoodBaseRow, type FoodData } from './foods';
 
 const NON_METRIC_UNIT = /\b(oz|onces?|lbs?|pounds?|cups?|tasses?|tbsp|tsp|fl\.?)\b|°F/i;
 const grams = new Intl.NumberFormat('fr-CH', { maximumFractionDigits: 1 });
@@ -211,14 +211,13 @@ export async function fetchOffProduct(deps: OffDeps, code: string, signal?: Abor
   return b.product as OffProduct;
 }
 
-function isFresh(row: FoodRow, now: Date): boolean {
-  if (row.user_modified === 1) return true; // corrigé par l'utilisateur : jamais écrasé
+function isFresh(row: FoodBaseRow, now: Date): boolean {
   const age = now.getTime() - Date.parse(row.updated_at);
   return Number.isFinite(age) && age < OFF_CACHE_DAYS * 24 * 3600 * 1000;
 }
 
 function cacheProduct(deps: OffDeps, code: string, data: FoodData): Food {
-  upsertFoodBySource(deps.db, 'off', code, data, deps.now().toISOString(), true);
+  upsertFoodBySource(deps.db, 'off', code, data, deps.now().toISOString());
   return rowToFood(getFoodBySource(deps.db, 'off', code)!);
 }
 
@@ -280,7 +279,7 @@ export async function searchOff(deps: OffDeps, q: string, size = OFF_SEARCH_SIZE
 
   const now = deps.now();
   const cachedRows = new Map(
-    all<FoodRow>(
+    all<FoodBaseRow>(
       deps.db,
       `SELECT * FROM foods WHERE source = 'off' AND source_id IN (${codes.map(() => '?').join(', ')})`,
       ...codes,
@@ -306,7 +305,7 @@ export async function searchOff(deps: OffDeps, q: string, size = OFF_SEARCH_SIZE
       // Énergie inconnue ou nulle : non mis en cache (sinon la recherche locale le proposerait ensuite).
       if (!entry || !entry[1].hasEnergy || !(entry[1].kcal > 0)) continue;
       const { hasEnergy: _h, ...data } = entry[1];
-      upsertFoodBySource(deps.db, 'off', entry[0], data, nowIso, true);
+      upsertFoodBySource(deps.db, 'off', entry[0], data, nowIso);
     }
   });
 

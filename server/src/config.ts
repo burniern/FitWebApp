@@ -53,6 +53,15 @@ const envSchema = z.object({
     }
     return value;
   }),
+  AI_DAILY_LIMIT: optionalString.transform((v, ctx) => {
+    if (v === undefined) return 40;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 0 || n > 10000) {
+      ctx.addIssue({ code: 'custom', message: 'AI_DAILY_LIMIT doit être un nombre entier entre 0 et 10000.' });
+      return z.NEVER;
+    }
+    return n;
+  }),
   WEB_DIST_DIR: optionalString,
   APP_VERSION: optionalString,
 });
@@ -75,6 +84,8 @@ export interface Config {
   /** Point d'accès de recherche search-a-licious. */
   offSearchUrl: string;
   cookieSecure: 'auto' | 'true' | 'false';
+  /** Nombre d'appels IA par jour et par utilisateur (surchargeable par `users.ai_daily_limit`). */
+  aiDailyLimit: number;
   /** Dossier du frontend compilé, null si absent (API seule). */
   webDistDir: string | null;
   version: string;
@@ -108,6 +119,7 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     offBaseUrl: e.OFF_BASE_URL,
     offSearchUrl: e.OFF_SEARCH_URL,
     cookieSecure: e.COOKIE_SECURE,
+    aiDailyLimit: e.AI_DAILY_LIMIT,
     webDistDir: resolveWebDist(e.WEB_DIST_DIR),
     version: readVersion(e.APP_VERSION),
   };

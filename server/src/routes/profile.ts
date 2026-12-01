@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { ProfileInput, ProfilePreview, ProfileResponse } from '../../../shared/types';
 import { ageFromBirthDate, computeTargets } from '../../../shared/nutrition';
 import { transaction } from '../db/index';
+import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
 import { loadProfile, saveProfile } from '../services/profile';
 
@@ -85,15 +86,18 @@ export function profilePreviewSchema(today: string) {
 export async function profileRoutes(app: FastifyInstance): Promise<void> {
   const today = () => localDate(app.deps.now(), app.deps.config.tz);
 
-  app.get('/api/profile', async (): Promise<ProfileResponse> => ({ profile: loadProfile(app.deps.db, today()) }));
+  app.get('/api/profile', async (request): Promise<ProfileResponse> => ({
+    profile: loadProfile(app.deps.db, userIdOf(request), today()),
+  }));
 
   app.put('/api/profile', async (request): Promise<ProfileResponse> => {
     const day = today();
     const parsed = profileInputSchema(day).parse(request.body ?? {});
     const input: ProfileInput = { ...parsed, targets: parsed.targets_mode === 'manual' ? parsed.targets : undefined };
     const { db } = app.deps;
-    transaction(db, () => saveProfile(db, input, day, app.deps.now().toISOString()));
-    return { profile: loadProfile(db, day) };
+    const userId = userIdOf(request);
+    transaction(db, () => saveProfile(db, userId, input, day, app.deps.now().toISOString()));
+    return { profile: loadProfile(db, userId, day) };
   });
 
   app.post('/api/profile/preview', async (request): Promise<ProfilePreview> => {

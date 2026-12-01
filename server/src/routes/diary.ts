@@ -4,6 +4,7 @@ import type { DiaryDay, DiaryEntry, DiarySummaryDay, Macros, Meal, WaterEntry } 
 import { sumMacros } from '../../../shared/nutrition';
 import { all, get, run, transaction } from '../db/index';
 import { badRequest, notFound } from '../errors';
+import { userIdOf } from '../plugins/auth';
 import { idParamSchema, isoDateSchema } from '../services/dates';
 import {
   createEntry,
@@ -92,16 +93,19 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     if (!parsed.success) throw badRequest(parsed.error.issues[0]?.message ?? 'Paramètres invalides.');
     const { from, to } = parsed.data;
     const { db } = app.deps;
+    const userId = userIdOf(request);
     const food = all<{ date: string; kcal: number; protein_g: number; carbs_g: number; fat_g: number }>(
       db,
       `SELECT date, SUM(kcal) AS kcal, SUM(protein_g) AS protein_g, SUM(carbs_g) AS carbs_g, SUM(fat_g) AS fat_g
-         FROM diary_entries WHERE date BETWEEN ? AND ? GROUP BY date`,
+         FROM diary_entries WHERE user_id = ? AND date BETWEEN ? AND ? GROUP BY date`,
+      userId,
       from,
       to,
     );
     const water = all<{ date: string; ml: number }>(
       db,
-      'SELECT date, SUM(ml) AS ml FROM water_entries WHERE date BETWEEN ? AND ? GROUP BY date',
+      'SELECT date, SUM(ml) AS ml FROM water_entries WHERE user_id = ? AND date BETWEEN ? AND ? GROUP BY date',
+      userId,
       from,
       to,
     );
@@ -130,18 +134,20 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/diary/:date', async (request): Promise<DiaryDay> => {
     const { date } = dateParamSchema.parse(request.params);
     const { db } = app.deps;
-    const entries = listEntries(db, date);
-    const water = listWater(db, date);
+    const userId = userIdOf(request);
+    const entries = listEntries(db, userId, date);
+    const water = listWater(db, userId, date);
     const byMeal = Object.fromEntries(
       MEAL_ORDER.map((m) => [m, macrosOnly(sumMacros(entries.filter((e) => e.meal === m)))]),
     ) as Record<Meal, Macros>;
-    return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets: effectiveTargets(db, date) };
+    return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets: effectiveTargets(db, userId, date) };
   });
 
   app.post('/api/diary/entries', async (request, reply): Promise<DiaryEntry> => {
     const input = entryInputSchema.parse(request.body ?? {});
     const { db } = app.deps;
-    const entry = transaction(db, () => createEntry(db, input, nowIso()));
+    const userId = userIdOf(request);
+    const entry = transaction(db, () => createEntry(db, userId, input, nowIso()));
     return reply.status(201).send(entry);
   });
 
@@ -149,19 +155,20 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     const { entries } = batchSchema.parse(request.body ?? {});
     const { db } = app.deps;
     const now = nowIso();
-    const created = transaction(db, () => entries.map((e) => createEntry(db, e, now)));
+    const userId = userIdOf(request);
+    const created = transaction(db, () => entries.map((e) => createEntry(db, userId, e, now)));
     return reply.status(201).send(created);
   });
 
   app.put('/api/diary/entries/:id', async (request): Promise<DiaryEntry> => {
     const { id } = idParamSchema.parse(request.params);
     const patch = entryUpdateSchema.parse(request.body ?? {});
-    return updateEntry(app.deps.db, id, patch);
+    return updateEntry(app.deps.db, userIdOf(request), id, patch);
   });
 
   app.delete('/api/diary/entries/:id', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const { changes } = run(app.deps.db, 'DELETE FROM diary_entries WHERE id = ?', id);
+    const { changes } = run(app.deps.db, 'DELETE FROM diary_entries WHERE id = ? AND user_id = ?', id, userIdOf(request));
     if (changes === 0) throw notFound('Entrée du journal introuvable.');
     return reply.status(204).send();
   });
@@ -169,15 +176,30 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/diary/water', async (request, reply): Promise<WaterEntry> => {
     const { date, ml } = waterSchema.parse(request.body ?? {});
     const { db } = app.deps;
-    const { lastInsertRowid } = run(db, 'INSERT INTO water_entries (date, ml, created_at) VALUES (?, ?, ?)', date, ml, nowIso());
+    const userId = userIdOf(request);
+    const { lastInsertRowid } = run(
+      db,
+      'INSERT INTO water_entries (user_id, date, ml, created_at) VALUES (?, ?, ?, ?)',
+      userId,
+      date,
+      ml,
+      nowIso(),
+    );
     return reply
       .status(201)
-      .send(get<WaterEntry>(db, 'SELECT id, date, ml, created_at FROM water_entries WHERE id = ?', lastInsertRowid));
+      .send(
+        get<WaterEntry>(
+          db,
+          'SELECT id, date, ml, created_at FROM water_entries WHERE id = ? AND user_id = ?',
+          lastInsertRowid,
+          userId,
+        ),
+      );
   });
 
   app.delete('/api/diary/water/:id', async (request, reply) => {
     const { id } = idParamSchema.parse(request.params);
-    const { changes } = run(app.deps.db, 'DELETE FROM water_entries WHERE id = ?', id);
+    const { changes } = run(app.deps.db, 'DELETE FROM water_entries WHERE id = ? AND user_id = ?', id, userIdOf(request));
     if (changes === 0) throw notFound('Ajout d’eau introuvable.');
     return reply.status(204).send();
   });

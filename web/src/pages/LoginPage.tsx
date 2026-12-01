@@ -1,75 +1,315 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { LoginRequest, MeResponse } from '@shared/types';
-import { api, errorMessage, isApiError, SESSION_EXPIRED_MESSAGE } from '../api/client';
-import { queryKeys, useMe } from '../api/hooks';
+import type { MeResponse, PasskeyOptionsResponse } from '@shared/types';
+import { errorMessage, isApiError, SESSION_EXPIRED_MESSAGE } from '../api/client';
+import { useMe } from '../api/hooks';
+import { usePasswordLogin, useStartSession, useTotpLogin } from '../api/account';
 import { Button, Input, PageSpinner } from '../components';
+import { OtpInput } from '../components/account/OtpInput';
+import { PasswordField } from '../components/account/PasswordField';
+import { isCompleteRecoveryCode, normalizeRecoveryCode } from '../lib/accountRules';
+import {
+  cancelPasskeyCeremony,
+  fetchLoginOptions,
+  isPasskeyCancel,
+  loginWithPasskey,
+  passkeyAutofillSupported,
+  passkeyErrorMessage,
+  passkeysSupported,
+} from '../lib/passkey';
 
-function loginErrorMessage(e: unknown): string {
-  // 401 sans message serveur : le message générique « session expirée » n'a pas de sens ici.
-  if (isApiError(e) && e.status === 401 && e.message === SESSION_EXPIRED_MESSAGE) return 'Mot de passe incorrect.';
+type Mode = 'passkey' | 'password' | 'totp' | 'recovery';
+
+/** Message d'échec de connexion (jamais d'indication sur l'existence du compte). */
+export function loginErrorMessage(e: unknown): string {
+  if (isApiError(e)) {
+    if (e.status === 401 && (e.message === SESSION_EXPIRED_MESSAGE || e.code === 'UNAUTHORIZED')) return 'Identifiants incorrects.';
+    if (e.status === 429 || e.code === 'RATE_LIMITED') return e.message;
+  }
   return errorMessage(e);
+}
+
+function codeErrorMessage(e: unknown): string {
+  if (isApiError(e) && e.status === 401) return 'Code incorrect ou expiré.';
+  return loginErrorMessage(e);
 }
 
 export function LoginPage() {
   const me = useMe();
-  const qc = useQueryClient();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/';
-  const [password, setPassword] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const startSession = useStartSession();
+  const supported = passkeysSupported();
 
-  const login = useMutation({
-    mutationFn: (body: LoginRequest) => api<MeResponse>('POST', '/api/auth/login', body),
-    onSuccess: (data) => {
-      setPassword('');
-      // La connexion renvoie directement la session (MeResponse) ; repli : relecture de /api/auth/me.
-      if (data && typeof data === 'object' && 'authenticated' in data) qc.setQueryData(queryKeys.me, data);
-      else void qc.invalidateQueries({ queryKey: queryKeys.me });
-    },
-    onError: (e) => setFormError(loginErrorMessage(e)),
-  });
+  const [mode, setMode] = useState<Mode>(supported ? 'passkey' : 'password');
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [ticket, setTicket] = useState<string | null>(null);
+  const [code, setCode] = useState('');
+  const [recovery, setRecovery] = useState('');
+  const [error, setError] = useState<string | null>(null);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const prepared = useRef<PasskeyOptionsResponse | null>(null);
+
+  const passwordLogin = usePasswordLogin();
+  const totpLogin = useTotpLogin();
+
+  const done = useCallback(async (session: MeResponse) => {
+    setPassword('');
+    setCode('');
+    setRecovery('');
+    await startSession(session);
+  }, [startSession]);
+
+  // Options de passkey préparées à l'avance (le toucher déclenche directement Face ID sur iOS).
+  const prepare = useCallback(() => {
+    if (!supported) return;
+    fetchLoginOptions()
+      .then((o) => {
+        prepared.current = o;
+      })
+      .catch(() => {
+        prepared.current = null;
+      });
+  }, [supported]);
+
+  const authenticated = Boolean(me.data);
+  useEffect(() => {
+    if (!authenticated && !me.isPending) prepare();
+  }, [authenticated, me.isPending, prepare]);
+
+  // Remplissage automatique (conditional UI) sur le champ nom d'utilisateur, si le navigateur le permet.
+  useEffect(() => {
+    if (mode !== 'password' || authenticated) return;
+    let cancelled = false;
+    void (async () => {
+      if (!(await passkeyAutofillSupported()) || cancelled) return;
+      try {
+        const session = await loginWithPasskey({ autofill: true });
+        if (!cancelled) await done(session);
+      } catch (e) {
+        if (!cancelled && !isPasskeyCancel(e)) setError(passkeyErrorMessage(e));
+      }
+    })();
+    return () => {
+      cancelled = true;
+      cancelPasskeyCeremony();
+    };
+  }, [mode, authenticated, done]);
 
   if (me.isPending) return <PageSpinner />;
   if (me.data) return <Navigate to={from === '/connexion' ? '/' : from} replace />;
 
-  const onSubmit = (e: FormEvent) => {
+  const onPasskey = async () => {
+    setError(null);
+    setPasskeyBusy(true);
+    const p = prepared.current;
+    prepared.current = null;
+    try {
+      const session = await loginWithPasskey({ prepared: p ?? undefined });
+      await done(session);
+    } catch (e) {
+      if (!isPasskeyCancel(e)) setError(isApiError(e) ? loginErrorMessage(e) : passkeyErrorMessage(e));
+      prepare();
+    } finally {
+      setPasskeyBusy(false);
+    }
+  };
+
+  const onPassword = (e: FormEvent) => {
     e.preventDefault();
-    if (!password) {
-      setFormError('Saisissez votre mot de passe.');
+    if (!username.trim() || !password) {
+      setError('Saisissez votre nom d’utilisateur et votre mot de passe.');
       return;
     }
-    setFormError(null);
-    login.mutate({ password });
+    setError(null);
+    passwordLogin.mutate(
+      { username: username.trim().toLowerCase(), password },
+      {
+        onSuccess: (res) => {
+          if (res.status === 'totp_required') {
+            setTicket(res.ticket);
+            setPassword('');
+            setMode('totp');
+          } else {
+            void done(res.me);
+          }
+        },
+        onError: (err) => setError(loginErrorMessage(err)),
+      },
+    );
+  };
+
+  const submitCode = (value: { code?: string; recovery_code?: string }) => {
+    if (!ticket || totpLogin.isPending) return;
+    setError(null);
+    totpLogin.mutate(
+      { ticket, ...value },
+      {
+        onSuccess: (session) => void done(session),
+        onError: (err) => {
+          setCode('');
+          // Ticket expiré (5 min) : retour au mot de passe.
+          if (isApiError(err) && err.status === 401 && /expir/i.test(err.message)) {
+            setTicket(null);
+            setMode('password');
+          }
+          setError(codeErrorMessage(err));
+        },
+      },
+    );
+  };
+
+  const switchMode = (m: Mode) => {
+    setError(null);
+    setMode(m);
   };
 
   return (
-    <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-6 pb-safe">
+    <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-6 pb-safe pt-safe">
       <div className="flex flex-1 flex-col items-center justify-center gap-4 pt-10 text-center">
         <img src="/favicon.svg" alt="" width={88} height={88} className="rounded-2xl" />
         <h1 className="text-3xl font-bold tracking-tight">FitWebApp</h1>
-        <p className="text-muted">Nutrition et entraînement, au même endroit.</p>
+        <p className="text-muted">
+          {mode === 'totp'
+            ? 'Saisissez le code de votre application d’authentification.'
+            : mode === 'recovery'
+              ? 'Saisissez l’un de vos codes de secours.'
+              : 'Nutrition et entraînement, au même endroit.'}
+        </p>
       </div>
-      <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-8" noValidate>
-        <Input
-          label="Mot de passe"
-          type="password"
-          name="password"
-          autoComplete="current-password"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          value={password}
-          onChange={(e) => setPassword(e.target.value)}
-          error={formError}
-          data-testid="login-password"
-        />
-        <Button type="submit" size="lg" block loading={login.isPending} data-testid="login-submit">
-          Se connecter
-        </Button>
-      </form>
+
+      <div className="flex flex-col gap-4 pb-8">
+        {error && (
+          <p role="alert" className="rounded-xl bg-danger/15 p-3 text-sm text-danger" data-testid="login-error">
+            {error}
+          </p>
+        )}
+
+        {mode === 'passkey' && (
+          <>
+            <Button size="lg" block loading={passkeyBusy} onClick={() => void onPasskey()} data-testid="login-passkey">
+              Se connecter avec Face ID / une passkey
+            </Button>
+            <Button variant="ghost" block onClick={() => switchMode('password')} data-testid="login-use-password">
+              Utiliser un mot de passe
+            </Button>
+          </>
+        )}
+
+        {mode === 'password' && (
+          <form onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
+            {!supported && (
+              <p className="text-sm text-muted">Les passkeys ne sont pas disponibles sur ce navigateur.</p>
+            )}
+            <Input
+              label="Nom d’utilisateur"
+              name="username"
+              autoComplete="username webauthn"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              enterKeyHint="next"
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              data-testid="login-username"
+            />
+            <PasswordField
+              label="Mot de passe"
+              name="password"
+              autoComplete="current-password"
+              enterKeyHint="go"
+              value={password}
+              onChange={setPassword}
+              data-testid="login-password"
+            />
+            <Button type="submit" size="lg" block loading={passwordLogin.isPending} data-testid="login-submit">
+              Se connecter
+            </Button>
+            {supported && (
+              <Button variant="ghost" block onClick={() => switchMode('passkey')}>
+                Utiliser Face ID / une passkey
+              </Button>
+            )}
+          </form>
+        )}
+
+        {mode === 'totp' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (code.length === 6) submitCode({ code });
+            }}
+            className="flex flex-col gap-4"
+            noValidate
+          >
+            <OtpInput
+              id="login-otp"
+              value={code}
+              onChange={setCode}
+              onComplete={(c) => submitCode({ code: c })}
+              disabled={totpLogin.isPending}
+              autoFocus
+              testId="totp-input"
+            />
+            <Button type="submit" size="lg" block loading={totpLogin.isPending} disabled={code.length !== 6}>
+              Valider
+            </Button>
+            <Button variant="ghost" block onClick={() => switchMode('recovery')} data-testid="totp-use-recovery">
+              Utiliser un code de secours
+            </Button>
+          </form>
+        )}
+
+        {mode === 'recovery' && (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!isCompleteRecoveryCode(recovery)) {
+                setError('Format attendu : XXXX-XXXX.');
+                return;
+              }
+              submitCode({ recovery_code: recovery });
+            }}
+            className="flex flex-col gap-4"
+            noValidate
+          >
+            <Input
+              label="Code de secours"
+              value={recovery}
+              onChange={(e) => setRecovery(normalizeRecoveryCode(e.target.value))}
+              autoCapitalize="characters"
+              autoCorrect="off"
+              autoComplete="off"
+              spellCheck={false}
+              placeholder="XXXX-XXXX"
+              className="font-mono"
+              autoFocus
+              data-testid="recovery-input"
+            />
+            <Button type="submit" size="lg" block loading={totpLogin.isPending}>
+              Valider
+            </Button>
+            <Button variant="ghost" block onClick={() => switchMode('totp')}>
+              Utiliser le code de l’application
+            </Button>
+          </form>
+        )}
+
+        {(mode === 'totp' || mode === 'recovery') && (
+          <Button
+            variant="ghost"
+            block
+            onClick={() => {
+              setTicket(null);
+              setCode('');
+              switchMode('password');
+            }}
+          >
+            Recommencer
+          </Button>
+        )}
+      </div>
     </main>
   );
 }

@@ -10,7 +10,7 @@ import { ensureSecrets } from './secrets';
 import { scheduleBackups } from './services/backup';
 import { ExerciseImageDownloader } from './services/exerciseImages';
 import { seedPrograms } from './services/programs';
-import { seedDefaultReminders } from './services/reminders';
+import { seedDefaultRemindersForAll } from './services/reminders';
 import { startScheduler } from './services/scheduler';
 import { seedExercises } from './services/seedExercises';
 import { seedSwissFoods } from './services/seedFoods';
@@ -42,7 +42,7 @@ async function main(): Promise<void> {
   const exercises = seedExercises(db);
   const exercisesMs = Date.now() - t1;
   const programs = seedPrograms(db, new Date().toISOString());
-  const defaultReminders = seedDefaultReminders(db);
+  const defaultReminders = seedDefaultRemindersForAll(db);
 
   webpush.setVapidDetails(config.vapidSubject, secrets.vapidPublicKey, secrets.vapidPrivateKey);
   const push: PushSender = {

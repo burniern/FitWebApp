@@ -285,8 +285,11 @@ export function useDuplicateProgram() {
 
 /** Génération IA (30 à 60 s) : renvoie un brouillon à relire avant enregistrement. */
 export function useGenerateProgram() {
+  const qc = useQueryClient();
   return useMutation<ProgramDraft, unknown, ProgramGenerateRequest>({
     mutationFn: (input) => api<ProgramDraft>('POST', '/api/ai/generate-program', input),
+    // Quota IA (`me.ai.used_today`) à rafraîchir après chaque appel.
+    onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.me }),
   });
 }
 

@@ -7,10 +7,11 @@ import type { QueryClient } from '@tanstack/react-query';
 import type { MeResponse } from '@shared/types';
 import { REST_TIMER_KEY, restTimer } from './restTimer';
 import { workoutStore } from './workoutStore';
+import { CLEAR_USER_CACHES } from './swRoutes';
 
 export const LAST_USER_KEY = 'fw-last-user';
 /** Message envoyé au service worker (qui vide aussi ses caches `api-*`). */
-export const CLEAR_CACHES_MESSAGE = { type: 'CLEAR_USER_CACHES' } as const;
+export const CLEAR_CACHES_MESSAGE = { type: CLEAR_USER_CACHES } as const;
 
 /** Supprime les caches de données (`api-*`) du service worker. Les images (`media`) et l'app shell restent. */
 export async function clearApiCaches(): Promise<number> {

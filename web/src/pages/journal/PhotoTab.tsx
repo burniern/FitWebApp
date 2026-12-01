@@ -11,6 +11,8 @@ import { formatKcal } from '../../lib/format';
 import { compressImage, ImageCompressionError } from '../../lib/image';
 import { itemsTotals, per100Error, previewFor, quantityError, toMealLabel } from '../../lib/nutrition';
 import type { AddContext } from './AddFoodPage';
+import { AiQuotaNote, aiQuotaMessage } from '../../components/AiQuota';
+import { useMe } from '../../api/hooks';
 
 /** Message français pour une erreur d'analyse photo. */
 export function photoErrorMessage(e: unknown): string {
@@ -77,6 +79,7 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
   const [items, setItems] = useState<EditableItem[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const analyze = useAnalyzePhoto();
+  const me = useMe();
   const addAll = useAddEntries();
 
   useEffect(
@@ -102,7 +105,7 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
       setItems(toEditable(result));
       setPhase('result');
     } catch (e) {
-      setError(photoErrorMessage(e));
+      setError(aiQuotaMessage(e, me.data) ?? photoErrorMessage(e));
       setPhase('idle');
     } finally {
       if (inputRef.current) inputRef.current.value = '';
@@ -200,6 +203,8 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
           {error}
         </p>
       )}
+
+      {!busy && phase !== 'result' && <AiQuotaNote />}
 
       {!busy && (
         <Button

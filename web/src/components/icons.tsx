@@ -112,3 +112,10 @@ export const IconBell = (p: IconProps) => (
     <path d="M10 19a2 2 0 0 0 4 0" />
   </svg>
 );
+
+export const IconShield = (p: IconProps) => (
+  <svg {...base(p)}>
+    <path d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3Z" />
+    <path d="m9 12 2 2 4-4" />
+  </svg>
+);

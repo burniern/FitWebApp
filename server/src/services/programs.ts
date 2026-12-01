@@ -3,8 +3,11 @@ import type { Dashboard, ExerciseLevel, Program, ProgramDay, TrainingGoal } from
 import { all, get, run, transaction, type Db } from '../db/index';
 import { BUILTIN_PROGRAMS, type BuiltinProgram } from '../seed/programs';
 
+/** Programme vu par un utilisateur : `active` et `next_day_index` viennent de user_program_state. */
 export interface ProgramRow {
   id: number;
+  /** NULL : programme tout fait (catalogue) ; propriétaire d'un programme ai/custom. */
+  user_id: number | null;
   name: string;
   description: string;
   source: 'builtin' | 'ai' | 'custom';
@@ -28,11 +31,20 @@ export function parseDays(json: string): ProgramDay[] {
   }
 }
 
-/** Prochain jour du programme actif (le plus récemment modifié), null s'il n'y en a pas. */
-export function nextProgramDay(db: Db): Dashboard['next_program_day'] {
+/** Sélection des programmes vus par un utilisateur. Paramètres : userId (état), puis ceux du WHERE. */
+const PROGRAM_SELECT = `SELECT p.*, COALESCE(st.active, 0) AS active, COALESCE(st.next_day_index, 0) AS next_day_index
+  FROM programs p LEFT JOIN user_program_state st ON st.program_id = p.id AND st.user_id = ?`;
+/** Visibilité : programmes tout faits ou programmes de l'utilisateur. Un paramètre : userId. */
+const PROGRAM_VISIBLE = '(p.user_id IS NULL OR p.user_id = ?)';
+
+/** Prochain jour du programme actif de l'utilisateur, null s'il n'y en a pas. */
+export function nextProgramDay(db: Db, userId: number): Dashboard['next_program_day'] {
   const p = get<{ id: number; name: string; days: string; next_day_index: number }>(
     db,
-    'SELECT id, name, days, next_day_index FROM programs WHERE active = 1 ORDER BY updated_at DESC LIMIT 1',
+    `SELECT p.id, p.name, p.days, st.next_day_index FROM user_program_state st JOIN programs p ON p.id = st.program_id
+      WHERE st.user_id = ? AND st.active = 1 AND ${PROGRAM_VISIBLE} LIMIT 1`,
+    userId,
+    userId,
   );
   if (!p) return null;
   const days = parseDays(p.days);
@@ -59,15 +71,68 @@ export function rowToProgram(r: ProgramRow): Program {
   };
 }
 
-export function getProgramRow(db: Db, id: number): ProgramRow | undefined {
-  return get<ProgramRow>(db, 'SELECT * FROM programs WHERE id = ?', id);
+/** Programme visible par l'utilisateur (tout fait ou à lui) avec son état, undefined sinon. */
+export function getProgramRow(db: Db, userId: number, id: number): ProgramRow | undefined {
+  return get<ProgramRow>(db, `${PROGRAM_SELECT} WHERE p.id = ? AND ${PROGRAM_VISIBLE}`, userId, id, userId);
 }
 
-export function listPrograms(db: Db): Program[] {
+export function listPrograms(db: Db, userId: number): Program[] {
   return all<ProgramRow>(
     db,
-    "SELECT * FROM programs ORDER BY active DESC, CASE source WHEN 'builtin' THEN 1 ELSE 0 END, updated_at DESC, id",
+    `${PROGRAM_SELECT} WHERE ${PROGRAM_VISIBLE}
+      ORDER BY active DESC, CASE p.source WHEN 'builtin' THEN 1 ELSE 0 END, p.updated_at DESC, p.id`,
+    userId,
+    userId,
   ).map(rowToProgram);
+}
+
+/** Active un programme pour l'utilisateur (un seul actif) en repartant du premier jour. */
+export function activateProgram(db: Db, userId: number, programId: number, nowIso: string): void {
+  transaction(db, () => {
+    run(
+      db,
+      'UPDATE user_program_state SET active = 0, updated_at = ? WHERE user_id = ? AND active = 1 AND program_id <> ?',
+      nowIso,
+      userId,
+      programId,
+    );
+    run(
+      db,
+      `INSERT INTO user_program_state (user_id, program_id, active, next_day_index, updated_at) VALUES (?, ?, 1, 0, ?)
+       ON CONFLICT(user_id, program_id) DO UPDATE SET active = 1, next_day_index = 0, updated_at = excluded.updated_at`,
+      userId,
+      programId,
+      nowIso,
+    );
+  });
+}
+
+export function deactivateProgram(db: Db, userId: number, programId: number, nowIso: string): void {
+  run(
+    db,
+    'UPDATE user_program_state SET active = 0, updated_at = ? WHERE user_id = ? AND program_id = ?',
+    nowIso,
+    userId,
+    programId,
+  );
+}
+
+/** Fait avancer la rotation d'un programme pour l'utilisateur (prochain jour = `nextIndex`). */
+export function advanceProgram(db: Db, userId: number, programId: number, nextIndex: number, nowIso: string): void {
+  run(
+    db,
+    `INSERT INTO user_program_state (user_id, program_id, active, next_day_index, updated_at) VALUES (?, ?, 0, ?, ?)
+     ON CONFLICT(user_id, program_id) DO UPDATE SET next_day_index = excluded.next_day_index, updated_at = excluded.updated_at`,
+    userId,
+    programId,
+    nextIndex,
+    nowIso,
+  );
+}
+
+/** Après modification des jours d'un programme : rotation ramenée à 0 si le prochain jour n'existe plus. */
+export function clampProgramState(db: Db, programId: number, dayCount: number): void {
+  run(db, 'UPDATE user_program_state SET next_day_index = 0 WHERE program_id = ? AND next_day_index >= ?', programId, dayCount);
 }
 
 export interface SeedProgramsResult {
@@ -80,7 +145,8 @@ const definitionOf = (p: Pick<BuiltinProgram, 'name' | 'description' | 'days_per
 
 /**
  * Importe les programmes tout faits (upsert par builtin_key). Un programme existant n'est modifié que si sa
- * définition a changé ; l'état (actif, prochain jour) est conservé (prochain jour ramené à 0 s'il n'existe plus).
+ * définition a changé ; l'état des utilisateurs (actif, prochain jour) est conservé (prochain jour ramené à 0
+ * s'il n'existe plus).
  */
 export function seedPrograms(
   db: Db,
@@ -91,13 +157,17 @@ export function seedPrograms(
   let updated = 0;
   transaction(db, () => {
     for (const p of programs) {
-      const existing = get<ProgramRow>(db, 'SELECT * FROM programs WHERE builtin_key = ?', p.key);
+      const existing = get<Omit<ProgramRow, 'active' | 'next_day_index'>>(
+        db,
+        'SELECT * FROM programs WHERE builtin_key = ?',
+        p.key,
+      );
       const days = JSON.stringify(p.days);
       if (!existing) {
         run(
           db,
-          `INSERT INTO programs (name, description, source, builtin_key, days_per_week, level, goal, days, active,
-             next_day_index, created_at, updated_at) VALUES (?, ?, 'builtin', ?, ?, ?, ?, ?, 0, 0, ?, ?)`,
+          `INSERT INTO programs (user_id, name, description, source, builtin_key, days_per_week, level, goal, days,
+             created_at, updated_at) VALUES (NULL, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?)`,
           p.name,
           p.description,
           p.key,
@@ -122,8 +192,8 @@ export function seedPrograms(
       if (current === definitionOf(p) && existing.source === 'builtin') continue;
       run(
         db,
-        `UPDATE programs SET name = ?, description = ?, source = 'builtin', days_per_week = ?, level = ?, goal = ?, days = ?,
-           next_day_index = CASE WHEN next_day_index < ? THEN next_day_index ELSE 0 END, updated_at = ?
+        `UPDATE programs SET name = ?, description = ?, source = 'builtin', user_id = NULL, days_per_week = ?, level = ?,
+           goal = ?, days = ?, updated_at = ?
          WHERE id = ?`,
         p.name,
         p.description,
@@ -131,10 +201,10 @@ export function seedPrograms(
         p.level,
         p.goal,
         days,
-        p.days.length,
         nowIso,
         existing.id,
       );
+      clampProgramState(db, existing.id, p.days.length);
       updated++;
     }
   });

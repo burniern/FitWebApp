@@ -63,6 +63,14 @@ export interface AppDeps {
   exerciseImages: ExerciseImagesStatus | null;
 }
 
+/** Utilisateur authentifié de la requête (résolu depuis la session ; le rôle vient toujours de la base). */
+export interface RequestUser {
+  id: number;
+  role: 'admin' | 'user';
+  /** Session restreinte : configuration de la 2FA uniquement (appliqué par la suite de la phase 7). */
+  restricted: boolean;
+}
+
 declare module 'fastify' {
   interface FastifyInstance {
     deps: AppDeps;
@@ -70,5 +78,7 @@ declare module 'fastify' {
   interface FastifyRequest {
     /** Identifiant (sha256) de la session authentifiée, null sinon. */
     sessionId: string | null;
+    /** Utilisateur de la session, null sur les routes publiques. */
+    user: RequestUser | null;
   }
 }

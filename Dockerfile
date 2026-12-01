@@ -4,7 +4,8 @@
 # Construite pour linux/amd64 et linux/arm64 par la CI (docker buildx + QEMU).
 #
 #   docker build -t fitwebapp .
-#   docker run --rm -p 3000:3000 -e APP_PASSWORD=test -v "$PWD/data:/data" fitwebapp
+#   docker run --rm -p 3000:3000 -e APP_ENCRYPTION_KEY="$(openssl rand -base64 32)" \
+#     -e PUBLIC_URL=http://localhost:3000 -v "$PWD/data:/data" fitwebapp
 
 ARG NODE_IMAGE=node:24-bookworm-slim
 
@@ -50,7 +51,9 @@ LABEL org.opencontainers.image.title="FitWebApp" \
 
 # tzdata : fuseau horaire système (rappels à l'heure de Zurich) ;
 # ca-certificates : appels HTTPS (Anthropic, Open Food Facts, GitHub).
+# upgrade : correctifs de sécurité Debian publiés après l'image de base (scan Trivy bloquant).
 RUN apt-get update \
+ && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends tzdata ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 

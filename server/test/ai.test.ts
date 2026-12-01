@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiError, PhotoAnalysis } from '../../shared/types';
 import { all } from '../src/db/index';
 import type { ClaudeClient } from '../src/types';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -67,7 +67,7 @@ function fakeClaude(impl: (p: MessageCreateParamsNonStreaming) => Promise<BetaMe
 
 async function setup(claude: ClaudeClient | null) {
   ctx = await makeApp({ anthropicApiKey: claude ? 'sk-test' : undefined, claudeModel: 'claude-opus-5-5' }, { claude });
-  const cookie = await login(ctx.app);
+  const cookie = await createUserWithSession(ctx.app);
   return (file = JPEG, field = 'photo', type = 'image/jpeg') => {
     const { payload, headers } = multipart(file, field, 'repas', type);
     return ctx.app.inject({ method: 'POST', url: '/api/ai/analyze-photo', cookies: { fw_session: cookie }, payload, headers });
@@ -252,7 +252,7 @@ describe('POST /api/ai/analyze-photo', () => {
     const ok = await send(Buffer.concat([JPEG, Buffer.alloc(3 * 1024 * 1024, 1)]));
     expect(ok.statusCode).toBe(200);
 
-    const cookie = (await login(ctx.app));
+    const cookie = (await createUserWithSession(ctx.app));
     const asJson = await ctx.app.inject({ method: 'POST', url: '/api/ai/analyze-photo', cookies: { fw_session: cookie }, payload: { photo: 'x' } });
     expect(asJson.statusCode).toBe(400);
     expect(calls).toHaveLength(1);

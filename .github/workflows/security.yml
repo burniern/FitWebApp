@@ -1,0 +1,72 @@
+# Contrôles de sécurité périodiques.
+# Les nouvelles vulnérabilités sont publiées en continu : une image ou des dépendances saines au moment
+# de la fusion peuvent devenir vulnérables sans aucun commit. Ce workflow rejoue chaque lundi (et à la
+# demande : onglet Actions › Sécurité › Run workflow) l'audit npm et le scan Trivy de l'image
+# réellement déployée (ghcr.io/<propriétaire>/<dépôt>:latest). Un échec envoie un e-mail GitHub au
+# propriétaire du dépôt ; le correctif passe ensuite par une PR (souvent celle de Dependabot) ou par
+# une reconstruction de l'image (nouvelle fusion sur main).
+name: Sécurité
+
+on:
+  schedule:
+    - cron: "17 5 * * 1" # lundi 05:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: Audit des dépendances de production (npm audit)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+
+      - name: npm audit (server)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: server
+
+      - name: npm audit (web)
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: web
+
+  image:
+    name: Scan de l'image publiée (Trivy)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read # lecture de l'image privée sur GHCR
+    steps:
+      - name: Nom de l'image en minuscules
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}:latest" >> "$GITHUB_ENV"
+
+      - name: Connexion à GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Télécharger l'image déployée (amd64)
+        run: docker pull --platform linux/amd64 "$IMAGE"
+
+      - name: Scan de l'image (Trivy)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          format: table
+          exit-code: "1"

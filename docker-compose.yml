@@ -74,10 +74,10 @@ services:
     container_name: fitwebapp-cloudflared
     restart: unless-stopped
     command: tunnel --no-autoupdate run
+    # Jeton du tunnel dans un fichier séparé (tunnel.env) : il n'est jamais transmis à
+    # l'application (moindre privilège). Fichier absent → Compose refuse de démarrer.
+    env_file: tunnel.env
     environment:
-      # Jeton du tunnel, lu dans .env (Compose remplace ${TUNNEL_TOKEN} au démarrage).
-      # Le « ? » arrête le démarrage avec un message clair si la variable est absente.
-      TUNNEL_TOKEN: ${TUNNEL_TOKEN:?TUNNEL_TOKEN manquant dans .env (voir docs/CLOUDFLARE.md)}
       # Serveur de métriques limité au conteneur lui-même (utilisé par le contrôle de santé).
       TUNNEL_METRICS: 127.0.0.1:20241
     networks:

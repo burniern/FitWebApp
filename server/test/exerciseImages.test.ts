@@ -24,7 +24,7 @@ function smallDb() {
     );
   }
   // les exercices perso n'ont pas d'images à télécharger
-  run(db, `INSERT INTO exercises (id, name_en, images, custom) VALUES ('custom-x', 'x', '["custom-x/0.jpg"]', 1)`);
+  run(db, `INSERT INTO exercises (id, user_id, name_en, images, custom) VALUES ('custom-x', 1, 'x', '["custom-x/0.jpg"]', 1)`);
   return db;
 }
 

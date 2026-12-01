@@ -90,8 +90,10 @@ export type FoodInputParsed = z.infer<typeof foodInputSchema>;
 
 // ───────────── Lignes SQL ↔ DTO ─────────────
 
-export interface FoodRow {
+/** Ligne `foods` (catalogue ou aliment personnel). */
+export interface FoodBaseRow {
   id: number;
+  user_id: number | null;
   source: FoodSource;
   source_id: string | null;
   barcode: string | null;
@@ -109,13 +111,26 @@ export interface FoodRow {
   sat_fat_g: number | null;
   salt_g: number | null;
   micros: string;
-  favorite: number;
-  use_count: number;
-  last_used_at: string | null;
-  user_modified: number;
   created_at: string;
   updated_at: string;
 }
+
+/** Ligne `foods` vue par un utilisateur : avec ses préférences (user_food_stats). */
+export interface FoodRow extends FoodBaseRow {
+  favorite: number;
+  use_count: number;
+  last_used_at: string | null;
+}
+
+/**
+ * Sélection d'aliments vue par un utilisateur : préférences jointes. Paramètre positionnel n° 1 : userId.
+ * À compléter par une clause WHERE incluant `VISIBLE` (paramètre suivant : userId).
+ */
+export const FOOD_SELECT = `SELECT f.*, COALESCE(s.favorite, 0) AS favorite, COALESCE(s.use_count, 0) AS use_count,
+    s.last_used_at AS last_used_at
+  FROM foods f LEFT JOIN user_food_stats s ON s.food_id = f.id AND s.user_id = ?`;
+/** Visibilité : catalogue partagé (user_id NULL) ou aliments de l'utilisateur. Un paramètre : userId. */
+export const VISIBLE = '(f.user_id IS NULL OR f.user_id = ?)';
 
 export function parseMicros(json: string | null | undefined): Micros {
   if (!json) return {};
@@ -132,7 +147,7 @@ export function parseMicros(json: string | null | undefined): Micros {
   }
 }
 
-export function rowToFood(r: FoodRow): Food {
+export function rowToFood(r: FoodBaseRow & { favorite?: number }): Food {
   return {
     id: r.id,
     source: r.source,
@@ -156,6 +171,31 @@ export function rowToFood(r: FoodRow): Food {
   };
 }
 
+/** Aliment visible par l'utilisateur (catalogue ou à lui), avec ses préférences ; undefined sinon. */
+export function getFoodRow(db: Db, userId: number, id: number): FoodRow | undefined {
+  return get<FoodRow>(db, `${FOOD_SELECT} WHERE f.id = ? AND ${VISIBLE}`, userId, id, userId);
+}
+
+export function getFood(db: Db, userId: number, id: number): Food | undefined {
+  const r = getFoodRow(db, userId, id);
+  return r ? rowToFood(r) : undefined;
+}
+
+/** Applique les favoris de l'utilisateur à des aliments du catalogue (résultats Open Food Facts). */
+export function withUserFavorites(db: Db, userId: number, foods: Food[]): Food[] {
+  if (foods.length === 0) return foods;
+  const ids = foods.map((f) => f.id);
+  const fav = new Set(
+    all<{ food_id: number }>(
+      db,
+      `SELECT food_id FROM user_food_stats WHERE user_id = ? AND favorite = 1 AND food_id IN (${ids.map(() => '?').join(',')})`,
+      userId,
+      ...ids,
+    ).map((r) => r.food_id),
+  );
+  return foods.map((f) => ({ ...f, favorite: fav.has(f.id) }));
+}
+
 /** Nutriments pour 100 g d'un aliment (forme MealItem.per100 / DiaryEntry.per100). */
 export function foodPer100(f: Food): Macros & { micros: Micros } {
   return {
@@ -171,17 +211,9 @@ export function foodPer100(f: Food): Macros & { micros: Micros } {
   };
 }
 
-export function getFoodRow(db: Db, id: number): FoodRow | undefined {
-  return get<FoodRow>(db, 'SELECT * FROM foods WHERE id = ?', id);
-}
-
-export function getFood(db: Db, id: number): Food | undefined {
-  const r = getFoodRow(db, id);
-  return r ? rowToFood(r) : undefined;
-}
-
-export function getFoodBySource(db: Db, source: FoodSource, sourceId: string): FoodRow | undefined {
-  return get<FoodRow>(db, 'SELECT * FROM foods WHERE source = ? AND source_id = ?', source, sourceId);
+/** Aliment par (source, source_id) — catalogue (swiss, off) ou aliment de recette ; sans préférences. */
+export function getFoodBySource(db: Db, source: FoodSource, sourceId: string): FoodBaseRow | undefined {
+  return get<FoodBaseRow>(db, 'SELECT * FROM foods WHERE source = ? AND source_id = ?', source, sourceId);
 }
 
 /** Données complètes d'un aliment à écrire (hors id, favori, compteurs). */
@@ -208,8 +240,8 @@ function dataValues(d: FoodData): Array<string | number | null> {
 }
 
 /**
- * Insère ou met à jour un aliment identifié par (source, source_id). Conserve favori, compteurs d'usage.
- * Si `respectUserEdits`, une ligne corrigée par l'utilisateur (user_modified = 1) n'est pas écrasée.
+ * Insère ou met à jour un aliment identifié par (source, source_id) : catalogue (swiss, off : `ownerId` null) ou
+ * aliment de recette (`ownerId` = propriétaire de la recette). Les préférences des utilisateurs sont conservées.
  */
 export function upsertFoodBySource(
   db: Db,
@@ -217,15 +249,16 @@ export function upsertFoodBySource(
   sourceId: string,
   data: FoodData,
   nowIso: string,
-  respectUserEdits = false,
+  ownerId: number | null = null,
 ): number {
   const setClause = DATA_COLUMNS.map((c) => `${c} = excluded.${c}`).join(', ');
   run(
     db,
-    `INSERT INTO foods (source, source_id, ${DATA_COLUMNS.join(', ')}, created_at, updated_at)
-     VALUES (?, ?, ${DATA_COLUMNS.map(() => '?').join(', ')}, ?, ?)
+    `INSERT INTO foods (user_id, source, source_id, ${DATA_COLUMNS.join(', ')}, created_at, updated_at)
+     VALUES (?, ?, ?, ${DATA_COLUMNS.map(() => '?').join(', ')}, ?, ?)
      ON CONFLICT(source, source_id) DO UPDATE SET ${setClause}, updated_at = excluded.updated_at
-     ${respectUserEdits ? 'WHERE foods.user_modified = 0' : ''}`,
+     WHERE foods.user_id IS excluded.user_id`,
+    ownerId,
     source,
     sourceId,
     ...dataValues(data),
@@ -235,35 +268,63 @@ export function upsertFoodBySource(
   return get<{ id: number }>(db, 'SELECT id FROM foods WHERE source = ? AND source_id = ?', source, sourceId)!.id;
 }
 
-/** Crée un aliment sans identifiant source (custom, ai). */
-export function insertFood(db: Db, source: FoodSource, data: FoodData, favorite: boolean, nowIso: string): number {
-  return run(
+/** Crée un aliment personnel sans identifiant source (custom, ai) appartenant à `userId`. */
+export function insertFood(
+  db: Db,
+  userId: number,
+  source: 'custom' | 'ai',
+  data: FoodData,
+  favorite: boolean,
+  nowIso: string,
+): number {
+  const id = run(
     db,
-    `INSERT INTO foods (source, source_id, ${DATA_COLUMNS.join(', ')}, favorite, created_at, updated_at)
-     VALUES (?, NULL, ${DATA_COLUMNS.map(() => '?').join(', ')}, ?, ?, ?)`,
+    `INSERT INTO foods (user_id, source, source_id, ${DATA_COLUMNS.join(', ')}, created_at, updated_at)
+     VALUES (?, ?, NULL, ${DATA_COLUMNS.map(() => '?').join(', ')}, ?, ?)`,
+    userId,
     source,
     ...dataValues(data),
-    favorite ? 1 : 0,
     nowIso,
     nowIso,
   ).lastInsertRowid;
+  if (favorite) setFoodFavorite(db, userId, id, true);
+  return id;
 }
 
-/** Met à jour les données d'un aliment existant (marqué comme corrigé par l'utilisateur). */
-export function updateFoodData(db: Db, id: number, data: FoodData, nowIso: string, userModified: boolean): void {
+/** Met à jour les données d'un aliment personnel de l'utilisateur. */
+export function updateFoodData(db: Db, userId: number, id: number, data: FoodData, nowIso: string): void {
   run(
     db,
-    `UPDATE foods SET ${DATA_COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = ?${userModified ? ', user_modified = 1' : ''}
-     WHERE id = ?`,
+    `UPDATE foods SET ${DATA_COLUMNS.map((c) => `${c} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND user_id = ?`,
     ...dataValues(data),
     nowIso,
     id,
+    userId,
   );
 }
 
-/** Incrémente le compteur d'usage (classement de la recherche, « récents »). */
-export function markFoodUsed(db: Db, id: number, nowIso: string): void {
-  run(db, 'UPDATE foods SET use_count = use_count + 1, last_used_at = ? WHERE id = ?', nowIso, id);
+/** Favori de l'utilisateur sur un aliment (catalogue ou personnel), dans user_food_stats. */
+export function setFoodFavorite(db: Db, userId: number, foodId: number, favorite: boolean): void {
+  run(
+    db,
+    `INSERT INTO user_food_stats (user_id, food_id, favorite) VALUES (?, ?, ?)
+     ON CONFLICT(user_id, food_id) DO UPDATE SET favorite = excluded.favorite`,
+    userId,
+    foodId,
+    favorite ? 1 : 0,
+  );
+}
+
+/** Incrémente le compteur d'usage de l'utilisateur (classement de la recherche, « récents »). */
+export function markFoodUsed(db: Db, userId: number, id: number, nowIso: string): void {
+  run(
+    db,
+    `INSERT INTO user_food_stats (user_id, food_id, use_count, last_used_at) VALUES (?, ?, 1, ?)
+     ON CONFLICT(user_id, food_id) DO UPDATE SET use_count = use_count + 1, last_used_at = excluded.last_used_at`,
+    userId,
+    id,
+    nowIso,
+  );
 }
 
 // ───────────── Recherche locale (FTS5) ─────────────
@@ -298,17 +359,22 @@ const SEARCH_CANDIDATES = 200;
  * pour « pomme »), puis les aliments de référence avant le cache Open Food Facts, puis le rang bm25 (nom
  * pondéré), puis la longueur du nom.
  */
-export function searchLocalFoods(db: Db, q: string, limit: number): Food[] {
+export function searchLocalFoods(db: Db, userId: number, q: string, limit: number): Food[] {
   const match = ftsQuery(q);
   if (!match) return [];
+  // Catalogue partagé + aliments de l'utilisateur uniquement ; favoris et compteurs de l'utilisateur.
   const rows = all<FoodRow>(
     db,
-    `SELECT f.* FROM foods_fts
+    `SELECT f.*, COALESCE(s.favorite, 0) AS favorite, COALESCE(s.use_count, 0) AS use_count, s.last_used_at AS last_used_at
+       FROM foods_fts
        JOIN foods f ON f.id = foods_fts.rowid
-      WHERE foods_fts MATCH ?
-      ORDER BY f.favorite DESC, f.use_count DESC, bm25(foods_fts, 10.0, 3.0, 1.0) ASC, length(f.name) ASC, f.id ASC
+       LEFT JOIN user_food_stats s ON s.food_id = f.id AND s.user_id = ?
+      WHERE foods_fts MATCH ? AND ${VISIBLE}
+      ORDER BY favorite DESC, use_count DESC, bm25(foods_fts, 10.0, 3.0, 1.0) ASC, length(f.name) ASC, f.id ASC
       LIMIT ?`,
+    userId,
     match,
+    userId,
     Math.max(limit, SEARCH_CANDIDATES),
   );
   const first = fold(q).split(/[^\p{L}\p{N}]+/u).find(Boolean) ?? '';

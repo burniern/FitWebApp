@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ApiError, DiaryDay, DiaryEntry, DiarySummaryDay, Food, ProfileInput, WaterEntry } from '../../shared/types';
 import { get } from '../src/db/index';
 import { per100, request } from './fixtures';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, type TestContext } from './helpers';
 
 let ctx: TestContext;
 afterEach(async () => {
@@ -11,7 +11,7 @@ afterEach(async () => {
 
 async function setup() {
   ctx = await makeApp();
-  return request(ctx.app, await login(ctx.app));
+  return request(ctx.app, await createUserWithSession(ctx.app));
 }
 
 const RIZ = {
@@ -78,7 +78,11 @@ describe('POST /api/diary/entries', () => {
       created_at: '2026-12-01T10:00:00.000Z',
     });
     expect(e.per100).toMatchObject({ kcal: 130, protein_g: 2.7, micros: { potassium_mg: 35, iron_mg: 0.2 } });
-    const used = get<{ use_count: number; last_used_at: string }>(ctx.db, 'SELECT use_count, last_used_at FROM foods WHERE id = ?', food.id)!;
+    const used = get<{ use_count: number; last_used_at: string }>(
+      ctx.db,
+      'SELECT use_count, last_used_at FROM user_food_stats WHERE food_id = ?',
+      food.id,
+    )!;
     expect(used).toEqual({ use_count: 1, last_used_at: '2026-12-01T10:00:00.000Z' });
   });
 

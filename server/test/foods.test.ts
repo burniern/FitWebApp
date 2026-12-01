@@ -4,7 +4,7 @@ import { get, run } from '../src/db/index';
 import { seedSwissFoods } from '../src/services/seedFoods';
 import { mapOffProduct } from '../src/services/openFoodFacts';
 import { json, mockFetch, NOT_FOUND, NUTELLA, NUTELLA_CODE, offProduct, request } from './fixtures';
-import { login, makeApp, type TestContext } from './helpers';
+import { createUserWithSession, makeApp, sessionFor, userIdByName, type TestContext } from './helpers';
 import type { FetchFn } from '../src/types';
 
 let ctx: TestContext;
@@ -15,9 +15,12 @@ afterEach(async () => {
 async function setup(fetch?: FetchFn, seed = true) {
   ctx = await makeApp({}, fetch ? { fetch } : {});
   if (seed) seedSwissFoods(ctx.db, '2026-12-01T00:00:00Z');
-  const cookie = await login(ctx.app);
+  const cookie = await createUserWithSession(ctx.app, { username: 'gourmand' });
   return request(ctx.app, cookie);
 }
+
+/** Après un saut d'horloge de plus de 30 jours (expiration d'inactivité) : nouvelle session. */
+const relogin = () => request(ctx.app, sessionFor(ctx.app, 'gourmand'));
 
 const offline = () =>
   mockFetch(() => {
@@ -95,7 +98,12 @@ describe('GET /api/foods/search (local)', () => {
     expect(first.length).toBeGreaterThan(3);
     const used = first[2]!;
     const fav = first[3]!;
-    run(ctx.db, 'UPDATE foods SET use_count = 5 WHERE id = ?', used.id);
+    run(
+      ctx.db,
+      'INSERT INTO user_food_stats (user_id, food_id, use_count) VALUES (?, ?, 5)',
+      userIdByName(ctx.db, 'gourmand'),
+      used.id,
+    );
     await req('POST', `/api/foods/${fav.id}/favorite`, { favorite: true });
     const items = (await req('GET', '/api/foods/search?q=pomme')).json<FoodSearchResponse>().items;
     expect(items[0]!.id).toBe(fav.id);
@@ -153,7 +161,7 @@ describe('GET /api/foods/search (local)', () => {
   it('utilise les URL Open Food Facts configurées (OFF_BASE_URL / OFF_SEARCH_URL)', async () => {
     const { fetch, calls } = offline();
     ctx = await makeApp({ offBaseUrl: 'http://off.invalid', offSearchUrl: 'http://search.invalid/s' }, { fetch });
-    const req = request(ctx.app, await login(ctx.app));
+    const req = request(ctx.app, await createUserWithSession(ctx.app));
     await req('GET', '/api/foods/search?q=pomme');
     await req('GET', '/api/foods/barcode/7610000000001');
     expect(calls.map((c) => c.url.split('?')[0])).toEqual([
@@ -278,18 +286,26 @@ describe('GET /api/foods/barcode/:code', () => {
     const req = await setup(fetch, false);
     await req('GET', `/api/foods/barcode/${NUTELLA_CODE}`);
     ctx.clock.now = new Date('2027-01-15T10:00:00Z');
-    await req('GET', `/api/foods/barcode/${NUTELLA_CODE}`);
+    await relogin()('GET', `/api/foods/barcode/${NUTELLA_CODE}`);
     expect(calls).toHaveLength(2);
   });
 
-  it('produit corrigé par l’utilisateur : jamais écrasé par OFF', async () => {
+  it('produit corrigé par l’utilisateur : copie personnelle prioritaire, cache OFF partagé intact', async () => {
     const { fetch, calls } = mockFetch(() => json(NUTELLA));
     const req = await setup(fetch, false);
     const f = (await req('GET', `/api/foods/barcode/${NUTELLA_CODE}`)).json<Food>();
     const put = await req('PUT', `/api/foods/${f.id}`, { ...CUSTOM, barcode: NUTELLA_CODE, name: 'Nutella corrigé' });
     expect(put.statusCode).toBe(200);
+    const copy = put.json<Food>();
+    expect(copy.id).not.toBe(f.id);
+    expect(copy).toMatchObject({ source: 'custom', source_id: null, name: 'Nutella corrigé' });
+    expect(get<{ name: string; user_id: number | null }>(ctx.db, 'SELECT name, user_id FROM foods WHERE id = ?', f.id)).toEqual({
+      name: 'Nutella',
+      user_id: null,
+    });
     ctx.clock.now = new Date('2027-04-01T10:00:00Z');
-    const again = (await req('GET', `/api/foods/barcode/${NUTELLA_CODE}`)).json<Food>();
+    const again = (await relogin()('GET', `/api/foods/barcode/${NUTELLA_CODE}`)).json<Food>();
+    expect(again.id).toBe(copy.id);
     expect(again.name).toBe('Nutella corrigé');
     expect(calls).toHaveLength(1);
   });
@@ -335,7 +351,7 @@ describe('GET /api/foods/barcode/:code', () => {
     const f = (await req('GET', `/api/foods/barcode/${NUTELLA_CODE}`)).json<Food>();
     up = false;
     ctx.clock.now = new Date('2027-03-01T10:00:00Z');
-    const res = await req('GET', `/api/foods/barcode/${NUTELLA_CODE}`);
+    const res = await relogin()('GET', `/api/foods/barcode/${NUTELLA_CODE}`);
     expect(res.statusCode).toBe(200);
     expect(res.json<Food>().id).toBe(f.id);
   });
@@ -423,7 +439,7 @@ describe('CRUD aliments', () => {
     expect(f).toMatchObject({ fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null, micros: {}, barcode: null, brand: null });
   });
 
-  it('PUT : personnel modifiable, base suisse et recette non', async () => {
+  it('PUT : personnel modifiable ; catalogue → copie personnelle ; recette non', async () => {
     const req = await setup();
     const f = (await req('POST', '/api/foods', CUSTOM)).json<Food>();
     const res = await req('PUT', `/api/foods/${f.id}`, { ...CUSTOM, name: 'Barre v2', kcal: 400 });
@@ -433,10 +449,27 @@ describe('CRUD aliments', () => {
     const found = (await req('GET', '/api/foods/search?q=barre%20v2')).json<FoodSearchResponse>().items;
     expect(found.map((x) => x.id)).toContain(f.id);
 
-    const swiss = get<{ id: number }>(ctx.db, "SELECT id FROM foods WHERE source = 'swiss' LIMIT 1")!;
-    const r2 = await req('PUT', `/api/foods/${swiss.id}`, CUSTOM);
-    expect(r2.statusCode).toBe(400);
-    expect(r2.json<ApiError>().error.message).toMatch(/base suisse/);
+    const swiss = get<{ id: number; name: string }>(ctx.db, "SELECT id, name FROM foods WHERE source = 'swiss' LIMIT 1")!;
+    await req('POST', `/api/foods/${swiss.id}/favorite`, { favorite: true });
+    const r2 = await req('PUT', `/api/foods/${swiss.id}`, { ...CUSTOM, name: 'Ma version' });
+    expect(r2.statusCode).toBe(200);
+    const copy = r2.json<Food>();
+    expect(copy).toMatchObject({ source: 'custom', name: 'Ma version', favorite: true });
+    expect(copy.id).not.toBe(swiss.id);
+    // L'original du catalogue est inchangé ; le favori est transféré à la copie.
+    const orig = (await req('GET', `/api/foods/${swiss.id}`)).json<Food>();
+    expect(orig).toMatchObject({ source: 'swiss', name: swiss.name, favorite: false });
+
+    const recipe = (
+      await req('POST', '/api/recipes', {
+        name: 'Soupe',
+        servings: 2,
+        items: [{ food_id: null, name: 'Eau', quantity_g: 500, per100: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 } }],
+      })
+    ).json<{ food_id: number }>();
+    const r3 = await req('PUT', `/api/foods/${recipe.food_id}`, CUSTOM);
+    expect(r3.statusCode).toBe(400);
+    expect(r3.json<ApiError>().error.message).toMatch(/recette/);
     expect((await req('PUT', '/api/foods/99999', CUSTOM)).statusCode).toBe(404);
   });
 

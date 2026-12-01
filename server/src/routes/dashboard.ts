@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { Dashboard } from '../../../shared/types';
 import { all, get, type Db } from '../db/index';
+import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
 import { totalsForDate } from '../services/diary';
 import { effectiveTargets, latestWeight } from '../services/profile';
@@ -24,11 +25,12 @@ function mondayOf(date: string): string {
 }
 
 /** Variation de poids : dernière pesée − pesée la plus récente datant d'au moins 7 jours avant celle-ci. */
-function weightTrend(db: Db, latest: { date: string; weight_kg: number } | undefined): number | null {
+function weightTrend(db: Db, userId: number, latest: { date: string; weight_kg: number } | undefined): number | null {
   if (!latest) return null;
   const ref = get<{ weight_kg: number }>(
     db,
-    'SELECT weight_kg FROM weights WHERE date <= ? ORDER BY date DESC LIMIT 1',
+    'SELECT weight_kg FROM weights WHERE user_id = ? AND date <= ? ORDER BY date DESC LIMIT 1',
+    userId,
     addDays(latest.date, -7),
   );
   return ref ? Math.round((latest.weight_kg - ref.weight_kg) * 100) / 100 : null;
@@ -39,11 +41,13 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     const { date: requested } = querySchema.parse(request.query ?? {});
     const { db, config } = app.deps;
     const date = requested ?? localDate(app.deps.now(), config.tz);
-    const latest = latestWeight(db, date);
+    const userId = userIdOf(request);
+    const latest = latestWeight(db, userId, date);
 
     const active = get<WorkoutRow>(
       db,
-      "SELECT * FROM workouts WHERE status = 'active' ORDER BY started_at DESC, updated_at DESC LIMIT 1",
+      "SELECT * FROM workouts WHERE user_id = ? AND status = 'active' ORDER BY started_at DESC, updated_at DESC LIMIT 1",
+      userId,
     );
 
     // Séances terminées de la semaine (lundi → dimanche, dates locales). Marge d'un jour pour le fuseau.
@@ -51,7 +55,8 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     const sunday = addDays(monday, 6);
     const candidates = all<{ started_at: string }>(
       db,
-      "SELECT started_at FROM workouts WHERE status = 'done' AND started_at >= ? AND started_at < ?",
+      "SELECT started_at FROM workouts WHERE user_id = ? AND status = 'done' AND started_at >= ? AND started_at < ?",
+      userId,
       addDays(monday, -1),
       addDays(sunday, 2),
     );
@@ -64,12 +69,12 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
 
     return {
       date,
-      targets: effectiveTargets(db, date),
-      totals: totalsForDate(db, date),
+      targets: effectiveTargets(db, userId, date),
+      totals: totalsForDate(db, userId, date),
       latest_weight: latest ?? null,
-      weight_trend_7d_kg: weightTrend(db, latest),
+      weight_trend_7d_kg: weightTrend(db, userId, latest),
       active_workout: active ? workoutSummary(db, active) : null,
-      next_program_day: nextProgramDay(db),
+      next_program_day: nextProgramDay(db, userId),
       workouts_this_week: workoutsThisWeek,
     };
   });
