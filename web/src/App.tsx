@@ -18,8 +18,11 @@ import { ProfileGoalsPage } from './pages/ProfileGoalsPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { RequireAuth } from './pages/RequireAuth';
 import { TodayPage } from './pages/TodayPage';
-import { TrainingPage } from './pages/TrainingPage';
+import { trainingHubRoutes } from './pages/training/hub/routes';
 import { WelcomePage } from './pages/WelcomePage';
+import { WorkoutRuntime } from './components/training';
+import { SessionPage } from './pages/training/session/SessionPage';
+import { SummaryPage } from './pages/training/session/SummaryPage';
 
 // Graphiques (recharts) chargés à la demande.
 const ProgressPage = lazy(() => import('./pages/ProgressPage').then((m) => ({ default: m.ProgressPage })));
@@ -71,13 +74,16 @@ export function AppRoutes() {
     <Routes>
       <Route path="/connexion" element={<LoginPage />} />
       <Route element={<RequireAuth />}>
+       <Route element={<WorkoutRuntime />}>
         <Route path="/bienvenue" element={<WelcomePage />} />
         <Route path="/journal/ajouter" element={<AddFoodPage />} />
+        <Route path="/entrainement/seance" element={<SessionPage />} />
+        <Route path="/entrainement/seance/:id/resume" element={<SummaryPage />} />
         <Route element={<AppLayout />}>
           <Route index element={<TodayPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/journal/:date/details" element={<NutritionDetailsPage />} />
-          <Route path="/entrainement" element={<TrainingPage />} />
+          {trainingHubRoutes()}
           <Route
             path="/progres"
             element={
@@ -94,6 +100,7 @@ export function AppRoutes() {
           <Route path="/profil/recettes/:id" element={<RecipeEditorPage />} />
           <Route path="/profil/favoris" element={<MealFavoritesPage />} />
         </Route>
+       </Route>
       </Route>
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
