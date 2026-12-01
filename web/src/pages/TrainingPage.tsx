@@ -1,28 +1,59 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { Program } from '@shared/types';
 import { SESSION_PATH } from '../api/workouts';
 import { useExerciseMap, usePrograms, useTemplates } from '../api/training';
 import { BottomSheet, Button, Card, EmptyState, ErrorState, PageHeader } from '../components';
 import { IconChevronRight, IconPlus, IconProgress, IconTraining } from '../components/icons';
-import { formatDuration, formatTime } from '../lib/format';
+import { formatTime } from '../lib/format';
 import { useWorkoutStore } from '../lib/workoutStore';
 import { PrescriptionList } from './training/hub/ProgramDayList';
 import { useHubStart } from './training/hub/start';
 import { Badge, LinkButton, LoadingBlock } from './training/hub/ui';
 
+/** Intervalle de rafraîchissement de la durée écoulée de la carte « Reprendre ». */
+export const RESUME_REFRESH_MS = 30_000;
+
+/** Heure courante rafraîchie toutes les `intervalMs` (et au retour au premier plan) tant que `enabled`. */
+function useNow(enabled: boolean, intervalMs: number): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!enabled) return;
+    const refresh = () => setNow(Date.now());
+    refresh();
+    const id = setInterval(refresh, intervalMs);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refresh();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [enabled, intervalMs]);
+  return now;
+}
+
+/** Durée écoulée à la minute (rafraîchie toutes les 30 s) : « 0 min », « 42 min », « 1 h 05 ». */
+export function formatElapsedMinutes(totalSeconds: number): string {
+  const min = Math.floor(Math.max(0, totalSeconds) / 60);
+  const h = Math.floor(min / 60);
+  return h > 0 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
+}
+
 function ActiveWorkoutCard() {
   const { active } = useWorkoutStore();
+  const now = useNow(active !== null, RESUME_REFRESH_MS);
   if (!active) return null;
   const w = active.workout;
   const done = w.sets.filter((s) => s.done).length;
-  const elapsed = (Date.now() - Date.parse(w.started_at)) / 1000;
+  const elapsed = Math.max(0, (now - Date.parse(w.started_at)) / 1000);
   return (
     <section className="rounded-2xl border-2 border-accent/60 bg-accent/10 p-4">
       <p className="text-sm font-semibold uppercase tracking-wide text-accent">Séance en cours</p>
       <p className="mt-1 text-xl font-bold">{w.name}</p>
-      <p className="text-sm tabular-nums text-muted">
-        Depuis {formatTime(w.started_at)} · {formatDuration(elapsed)} · {done} série{done > 1 ? 's' : ''} faite{done > 1 ? 's' : ''}
+      <p className="text-sm tabular-nums text-muted" data-testid="training-resume-elapsed">
+        Depuis {formatTime(w.started_at)} · {formatElapsedMinutes(elapsed)} · {done} série{done > 1 ? 's' : ''} faite{done > 1 ? 's' : ''}
       </p>
       <LinkButton to={SESSION_PATH} variant="primary" className="mt-3 min-h-[56px] w-full text-lg" data-testid="training-resume">
         <IconTraining size={22} />

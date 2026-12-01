@@ -313,3 +313,81 @@ describe('WorkoutStore — terminer / abandonner', () => {
     expect(s.getSnapshot().active).toBeNull();
   });
 });
+
+describe('WorkoutStore — échec de finalisation et fermeture de la page', () => {
+  it('finalisation refusée (409) : gardée en échec visible puis « Réessayer » la rejoue', async () => {
+    let finishStatus = 409;
+    const { fetchMock } = server({
+      [`PUT /api/workouts/${WID}`]: () => ({ status: 200, body: workout() }),
+      [`POST /api/workouts/${WID}/finish`]: () =>
+        finishStatus === 409
+          ? { status: 409, body: { error: { code: 'CONFLICT', message: 'Conflit de séries.' } } }
+          : {
+              status: 200,
+              body: {
+                summary: { id: WID, name: 'Push', status: 'done', started_at: '', ended_at: '', duration_s: 60, exercise_count: 1, set_count: 1, volume_kg: 480, new_records: 0 },
+                records: [],
+              },
+            },
+    });
+    const storage = memoryKV();
+    const s = makeStore(storage);
+    s.begin(session());
+    const sum = await s.finish({ dropUndone: false });
+    expect(sum.pending).toBe(false);
+    expect(sum.error).toBe('Conflit de séries.');
+    expect(s.getSnapshot().queueLength).toBe(0);
+    await s.settled();
+    // Persisté : l'échec reste visible après rechargement.
+    expect((await storage.get<{ error: string }>('workout-summary'))?.error).toBe('Conflit de séries.');
+
+    finishStatus = 200;
+    const retried = await s.retryFinish();
+    expect(retried?.error).toBeNull();
+    expect(retried?.pending).toBe(false);
+    expect(retried?.response?.summary.volume_kg).toBe(480);
+    expect(calls(fetchMock, 'POST', `/api/workouts/${WID}/finish`)).toHaveLength(2);
+  });
+
+  it('retryFinish sans échec : ne fait rien', async () => {
+    const { fetchMock } = server({});
+    const s = makeStore();
+    expect(await s.retryFinish()).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['pagehide', 'visibilitychange'] as const)(
+    '%s : écrit l’état et pousse la synchro sans attendre le débounce',
+    async (eventName) => {
+      const { fetchMock } = server({
+        'GET /api/workouts/active': () => ({ status: 200, body: null }),
+        [`PUT /api/workouts/${WID}`]: () => ({ status: 200, body: workout() }),
+      });
+      const storage = memoryKV();
+      const s = makeStore(storage);
+      await s.init();
+      vi.useFakeTimers();
+      s.begin(session());
+      s.update((x) => ({ ...x, workout: { ...x.workout, notes: 'dernière modif' } }));
+      expect(calls(fetchMock, 'PUT', `/api/workouts/${WID}`)).toHaveLength(0);
+
+      const visibility = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
+      if (eventName === 'pagehide') window.dispatchEvent(new Event('pagehide'));
+      else document.dispatchEvent(new Event('visibilitychange'));
+      await vi.advanceTimersByTimeAsync(0); // aucune attente du débounce de 1 s
+      await s.settled();
+      visibility.mockRestore();
+
+      // (les stores des tests précédents écoutent aussi la page : on ne garde que les envois de celui-ci)
+      const puts = calls(fetchMock, 'PUT', `/api/workouts/${WID}`).filter(
+        ([, i]) => bodyOf<WorkoutUpsert>(i).notes === 'dernière modif',
+      );
+      expect(puts).toHaveLength(1);
+      expect(puts[0]![1]?.keepalive).toBe(true);
+      expect(bodyOf<WorkoutUpsert>(puts[0]![1]).notes).toBe('dernière modif');
+      expect((await storage.get<ActiveSession>(ACTIVE_KEY))?.workout.notes).toBe('dernière modif');
+      expect(s.getSnapshot().status).toBe('synced');
+      await s.reset();
+    },
+  );
+});

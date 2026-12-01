@@ -1,9 +1,9 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ApiError, Reminder, ReminderInput } from '../../shared/types';
 import { all, get, run, setMeta } from '../src/db/index';
 import { isAllowedPushEndpoint } from '../src/services/push';
 import { DEFAULT_REMINDERS, localClock, seedDefaultReminders } from '../src/services/reminders';
-import { tick, type SchedulerDeps } from '../src/services/scheduler';
+import { startScheduler, tick, type SchedulerDeps } from '../src/services/scheduler';
 import type { PushSender, PushSendOptions, PushTarget } from '../src/types';
 import { per100, request } from './fixtures';
 import { login, makeApp, type TestContext } from './helpers';
@@ -373,5 +373,132 @@ describe('Planificateur : rappels (Europe/Zurich, UTC+1 en décembre)', () => {
     );
     await tick(deps(), new Date('2026-12-01T17:00:00Z'));
     expect(mock.calls[0]!.payload).toMatchObject({ title: 'Séance', body: 'Au programme : Jour B (Full body).', url: '/entrainement' });
+  });
+});
+
+describe('Phase 5 — relecture : sécurité et robustesse', () => {
+  it('routes push et rappels : 401 sans session', async () => {
+    await setup();
+    for (const [method, url] of [
+      ['GET', '/api/push/vapid-key'],
+      ['POST', '/api/push/subscribe'],
+      ['POST', '/api/push/unsubscribe'],
+      ['POST', '/api/push/test'],
+      ['POST', '/api/push/rest-timer'],
+      ['DELETE', '/api/push/rest-timer'],
+      ['GET', '/api/reminders'],
+      ['POST', '/api/reminders'],
+      ['PUT', '/api/reminders/1'],
+      ['DELETE', '/api/reminders/1'],
+    ] as const) {
+      const res = await ctx.app.inject({ method, url, payload: method === 'GET' || method === 'DELETE' ? undefined : {} });
+      expect(res.statusCode, `${method} ${url}`).toBe(401);
+    }
+  });
+
+  it('SSRF : un abonnement non autorisé présent en base n’est jamais contacté (supprimé)', async () => {
+    await setup();
+    await subscribe(APPLE);
+    run(
+      ctx.db,
+      'INSERT INTO push_subscriptions (endpoint, p256dh, auth, user_agent, created_at) VALUES (?, ?, ?, NULL, ?)',
+      'http://192.168.1.1:5000/admin',
+      KEYS.p256dh,
+      KEYS.auth,
+      new Date().toISOString(),
+    );
+    expect(isAllowedPushEndpoint('https://web.push.apple.com./x')).toBe(false);
+    const res = await api('POST', '/api/push/test');
+    expect(res.json()).toEqual({ sent: 1, failed: 0 });
+    expect(mock.calls.map((c) => c.endpoint)).toEqual([APPLE]);
+    expect(all<{ endpoint: string }>(ctx.db, 'SELECT endpoint FROM push_subscriptions').map((r) => r.endpoint)).toEqual([APPLE]);
+  });
+
+  it('minuteur de repos : deux passages simultanés n’envoient qu’une notification', async () => {
+    await setup();
+    await subscribe(APPLE);
+    await api('POST', '/api/push/rest-timer', { seconds: 30 });
+    const at = new Date(ctx.clock.now.getTime() + 31_000);
+    const [a, b] = await Promise.all([tick(deps(), at), tick(deps(), at)]);
+    expect(a.restTimers + b.restTimers).toBe(1);
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('un nouveau minuteur remplace le précédent (une seule notification)', async () => {
+    await setup();
+    await subscribe(APPLE);
+    await api('POST', '/api/push/rest-timer', { seconds: 30 });
+    await api('POST', '/api/push/rest-timer', { seconds: 60, exercise_name: 'Squat' });
+    expect(all(ctx.db, 'SELECT * FROM scheduled_pushes')).toHaveLength(1);
+    await tick(deps(), new Date(ctx.clock.now.getTime() + 61_000));
+    expect(mock.calls).toHaveLength(1);
+    expect(mock.calls[0]!.payload.body).toContain('Squat');
+  });
+
+  it('changement d’heure (Europe/Zurich) : printemps envoyé, automne sans doublon', async () => {
+    await setup();
+    await subscribe(APPLE);
+    // 28 mars 2027 : 02:00 → 03:00 ; un rappel à 02:30 n'existe pas, envoyé à 03:00 (30 min de « retard »).
+    ctx.clock.now = new Date('2027-03-27T12:00:00Z');
+    await api('POST', '/api/reminders', reminder({ time: '02:30' }));
+    await tick(deps(), new Date('2027-03-28T00:59:00Z')); // 01:59 locale
+    expect(mock.calls).toHaveLength(0);
+    await tick(deps(), new Date('2027-03-28T01:00:00Z')); // 03:00 locale (CEST)
+    expect(mock.calls).toHaveLength(1);
+
+    // 31 octobre 2027 : 02:30 se produit deux fois → une seule notification.
+    mock.calls.length = 0;
+    ctx.clock.now = new Date('2027-10-30T12:00:00Z');
+    run(ctx.db, 'DELETE FROM reminders');
+    api = request(ctx.app, await login(ctx.app)); // session de 180 jours expirée entre-temps
+    expect((await api('POST', '/api/reminders', reminder({ time: '02:30' }))).statusCode).toBe(201);
+    await tick(deps(), new Date('2027-10-31T00:30:00Z')); // 02:30 CEST
+    await tick(deps(), new Date('2027-10-31T01:30:00Z')); // 02:30 CET
+    expect(mock.calls).toHaveLength(1);
+  });
+
+  it('startScheduler : une exception n’arrête pas le planificateur ; arrêt propre', async () => {
+    await setup();
+    const log = vi.fn();
+    // Fuseau invalide → chaque passage lève une RangeError (attrapée et journalisée).
+    const stop = startScheduler({ db: ctx.db, push: mock.push, tz: 'Fuseau/Inexistant', log }, () => new Date(), 5);
+    await vi.waitFor(() => expect(log.mock.calls.length).toBeGreaterThanOrEqual(3));
+    expect(log.mock.calls[0]![0]).toBe('Erreur du planificateur de notifications');
+    stop();
+    const n = log.mock.calls.length;
+    await new Promise((r) => setTimeout(r, 30));
+    expect(log.mock.calls.length).toBeLessThanOrEqual(n + 1);
+  });
+
+  it('startScheduler : pas de chevauchement si un envoi est lent', async () => {
+    await setup();
+    await subscribe(APPLE);
+    let inFlight = 0;
+    let maxInFlight = 0;
+    let release: () => void = () => undefined;
+    const slow: PushSender = {
+      send: () => {
+        inFlight++;
+        maxInFlight = Math.max(maxInFlight, inFlight);
+        return new Promise<void>((r) => {
+          release = () => {
+            inFlight--;
+            r();
+          };
+        });
+      },
+    };
+    await api('POST', '/api/push/rest-timer', { seconds: 10 });
+    const at = new Date(ctx.clock.now.getTime() + 11_000);
+    const tickSpy = vi.fn(() => at);
+    const stop = startScheduler({ db: ctx.db, push: slow, tz: ctx.config.tz }, tickSpy, 5);
+    await vi.waitFor(() => expect(inFlight).toBe(1));
+    await new Promise((r) => setTimeout(r, 40));
+    // Pendant l'envoi lent, aucun nouveau passage n'a démarré.
+    expect(tickSpy).toHaveBeenCalledTimes(1);
+    release();
+    await vi.waitFor(() => expect(tickSpy.mock.calls.length).toBeGreaterThan(1));
+    stop();
+    expect(maxInFlight).toBe(1);
   });
 });

@@ -8,7 +8,7 @@ import { BottomSheet, Button, ErrorState, Input, PageSpinner, useToast } from '.
 import { ExerciseThumb, useExercise } from '../../../components/training';
 import { formatDuration, formatNumber } from '../../../lib/format';
 import { formatSetValue, groupByExercise, templateFromWorkout, workoutStats } from '../../../lib/workoutLogic';
-import { useWorkoutStore, type CompletedSummary, type ExerciseInfo } from '../../../lib/workoutStore';
+import { useWorkoutStore, workoutStore, type CompletedSummary, type ExerciseInfo } from '../../../lib/workoutStore';
 
 const RECORD_LABEL: Record<FinishWorkoutResponse['records'][number]['kind'], string> = {
   weight: 'Charge max',
@@ -55,6 +55,11 @@ function SummaryView({ data }: { data: CompletedSummary }) {
   const navigate = useNavigate();
   const { workout, response } = data;
   const [saveOpen, setSaveOpen] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const retry = () => {
+    setRetrying(true);
+    void workoutStore.retryFinish().finally(() => setRetrying(false));
+  };
   const stats = workoutStats(workout.sets);
   const duration =
     response?.summary.duration_s ??
@@ -89,6 +94,18 @@ function SummaryView({ data }: { data: CompletedSummary }) {
         ))}
       </dl>
 
+      {data.error && (
+        <div role="alert" className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger/40 bg-danger/10 p-4" data-testid="summary-error">
+          <p className="text-sm">
+            <span className="font-semibold text-danger">La séance n’a pas pu être enregistrée.</span>{' '}
+            <span className="text-muted">{data.error}</span>
+          </p>
+          <Button variant="secondary" block loading={retrying} onClick={retry} data-testid="summary-retry">
+            Réessayer
+          </Button>
+        </div>
+      )}
+
       <section className="mt-4 rounded-2xl bg-surface p-4" data-testid="summary-records">
         <h2 className="mb-2 flex items-center gap-2 font-semibold">
           <span className="text-accent">
@@ -96,7 +113,9 @@ function SummaryView({ data }: { data: CompletedSummary }) {
           </span>
           Records personnels
         </h2>
-        {data.pending ? (
+        {data.error ? (
+          <p className="text-sm text-muted">Les records seront calculés une fois la séance enregistrée.</p>
+        ) : data.pending ? (
           <p className="text-sm text-muted">Séance en attente d’envoi : les records seront calculés au retour du réseau.</p>
         ) : records.length === 0 ? (
           <p className="text-sm text-muted">Pas de nouveau record cette fois-ci. Continuez comme ça !</p>

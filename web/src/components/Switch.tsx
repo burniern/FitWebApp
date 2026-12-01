@@ -35,7 +35,7 @@ export function Switch({ checked, onChange, label, disabled, className, 'data-te
       >
         <span
           className={cn(
-            'absolute top-[2px] h-[27px] w-[27px] rounded-full shadow shadow-black/40 transition-transform',
+            'absolute left-0 top-[2px] h-[27px] w-[27px] rounded-full shadow shadow-black/40 transition-transform',
             checked ? 'translate-x-[22px] bg-bg' : 'translate-x-[2px] bg-text',
           )}
         />

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { Reminder, ReminderInput } from '@shared/types';
 import { App, createQueryClient } from '../App';
@@ -126,6 +126,35 @@ describe('Profil › Notifications : état de l’appareil', () => {
 
     await userEvent.click(screen.getByTestId('notif-disable'));
     await waitFor(() => expect(screen.getByTestId('notif-status')).toHaveAttribute('data-status', 'not-subscribed'));
+  });
+});
+
+describe('Profil › Notifications : geste utilisateur (iOS)', () => {
+  it('requestPermission est appelé de façon synchrone dans le gestionnaire du clic', async () => {
+    const env = installFakePush({ ios: true, standalone: true, permission: 'default' });
+    mockApi({
+      ...reminderRoutes().routes,
+      'GET /api/push/vapid-key': () => ({ status: 200, body: { publicKey: VAPID } }),
+      'POST /api/push/subscribe': () => ({ status: 201, body: { ok: true } }),
+    });
+    renderAt('/profil/notifications');
+    const btn = await screen.findByTestId('notif-enable');
+    fireEvent.click(btn);
+    // Aucune attente : la demande doit déjà être partie (sinon iOS l'ignore hors geste utilisateur).
+    expect(env.requestPermission).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.getByTestId('notif-status')).toHaveAttribute('data-status', 'subscribed'));
+  });
+
+  it('interrupteurs : noms accessibles distincts pour deux rappels de même libellé', async () => {
+    mockApi(
+      reminderRoutes([
+        { id: 1, kind: 'water', label: 'Eau', time: '10:00', days: [1, 2, 3, 4, 5, 6, 7], enabled: false },
+        { id: 2, kind: 'water', label: 'Eau', time: '15:00', days: [1, 2, 3, 4, 5, 6, 7], enabled: false },
+      ]).routes,
+    );
+    renderAt('/profil/notifications');
+    expect(await screen.findByRole('switch', { name: 'Rappel Eau de 10 h 00' })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: 'Rappel Eau de 15 h 00' })).toBeInTheDocument();
   });
 });
 

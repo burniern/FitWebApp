@@ -245,12 +245,12 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
                   <button
                     type="button"
                     onClick={() => open({ id: r.id, input: toReminderInput(r) })}
-                    aria-label={`Modifier le rappel ${r.label}`}
+                    aria-label={`Modifier le rappel ${r.label} de ${formatTime(r.time)}`}
                     className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 px-4 text-left active:bg-surface2"
                   >
                     <span
                       className={cn(
-                        'w-16 shrink-0 text-xl font-bold tabular-nums',
+                        'w-[5.5rem] shrink-0 whitespace-nowrap text-xl font-bold tabular-nums',
                         r.enabled ? 'text-text' : 'text-muted',
                       )}
                     >
@@ -265,7 +265,7 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
                   <Switch
                     checked={r.enabled}
                     onChange={(v) => onToggle(r, v)}
-                    label={`Rappel ${r.label} ${r.enabled ? 'activé' : 'désactivé'}`}
+                    label={`Rappel ${r.label} de ${formatTime(r.time)}`}
                     data-testid="reminder-toggle"
                   />
                 </li>

@@ -39,3 +39,11 @@ describe('loadConfig', () => {
     expect(loadConfig({ APP_PASSWORD: 'x', ANTHROPIC_API_KEY: '  ' }).anthropicApiKey).toBeUndefined();
   });
 });
+
+describe('validation du fuseau horaire', () => {
+  it('refuse un TZ invalide', async () => {
+    const { loadConfig } = await import('../src/config');
+    expect(() => loadConfig({ APP_PASSWORD: 'x', TZ: 'Mars/Olympus' } as NodeJS.ProcessEnv)).toThrow(/TZ/);
+    expect(loadConfig({ APP_PASSWORD: 'x', TZ: 'Europe/Paris' } as NodeJS.ProcessEnv).tz).toBe('Europe/Paris');
+  });
+});

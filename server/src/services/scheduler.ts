@@ -151,10 +151,15 @@ async function fireReminders(deps: SchedulerDeps, now: Date): Promise<number> {
       deps.log?.('Rappel en retard ignoré', { id: r.id, lateMin: late });
       continue;
     }
-    const payload = reminderPayload(db, r, clock.date);
-    if (!payload) continue;
-    await sendToAll(db, deps.push, payload, REMINDER_OPTIONS, deps.log);
-    fired++;
+    try {
+      const payload = reminderPayload(db, r, clock.date);
+      if (!payload) continue;
+      await sendToAll(db, deps.push, payload, REMINDER_OPTIONS, deps.log);
+      fired++;
+    } catch (err) {
+      // Un rappel en erreur ne doit pas empêcher les suivants.
+      deps.log?.('Échec d’un rappel', { id: r.id, err: String(err) });
+    }
   }
   return fired;
 }

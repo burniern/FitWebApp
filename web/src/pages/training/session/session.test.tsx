@@ -262,3 +262,77 @@ describe('écran séance', () => {
     expect(screen.getByTestId('session-add-exercise')).toBeInTheDocument();
   });
 });
+
+describe('récapitulatif : finalisation refusée', () => {
+  it('affiche l’échec avec « Réessayer », qui rejoue la finalisation', async () => {
+    let finishOk = false;
+    const finish: FinishWorkoutResponse = {
+      summary: { id: '', name: 'Push', status: 'done', started_at: '', ended_at: '', duration_s: 60, exercise_count: 1, set_count: 1, volume_kg: 480, new_records: 1 },
+      records: [{ exercise_id: bench.id, exercise_name: 'Développé couché', kind: 'weight', value: 60 }],
+    };
+    const fetchMock = mockApi(baseRoutes());
+    const base = fetchMock.getMockImplementation()!;
+    fetchMock.mockImplementation(async (input, init) => {
+      const url = String(input);
+      const json = (status: number, body: unknown) =>
+        new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+      if (init?.method === 'PUT' && url.startsWith('/api/workouts/')) return json(200, putHandler(init, url).body);
+      if (/\/finish$/.test(url)) {
+        return finishOk
+          ? json(200, finish)
+          : json(409, { error: { code: 'CONFLICT', message: 'Une série porte l’identifiant d’une série d’une autre séance.' } });
+      }
+      return base(input, init);
+    });
+
+    workoutStore.begin(await prepareSession({ name: 'Push', template: [{ exercise_id: bench.id, sets: 1, reps: '8', rest_s: 90 }] }));
+    const id = workoutStore.getSnapshot().active!.workout.id;
+    await act(() => workoutStore.finish({ dropUndone: false }));
+
+    window.history.pushState({}, '', `/entrainement/seance/${id}/resume`);
+    render(<App queryClient={createQueryClient()} />);
+    const alert = await screen.findByTestId('summary-error');
+    expect(alert).toHaveTextContent('La séance n’a pas pu être enregistrée.');
+    expect(alert).toHaveTextContent('Une série porte l’identifiant');
+    expect(screen.getByTestId('summary-records')).toHaveTextContent('Les records seront calculés une fois la séance enregistrée.');
+
+    finishOk = true;
+    await userEvent.click(screen.getByTestId('summary-retry'));
+    await waitFor(() => expect(screen.queryByTestId('summary-error')).not.toBeInTheDocument());
+    expect(screen.getByTestId('summary-records')).toHaveTextContent('Charge max');
+    expect(fetchMock.mock.calls.filter(([u]) => /\/finish$/.test(String(u)))).toHaveLength(2);
+    await act(() => workoutStore.settled());
+  });
+});
+
+describe('carte « Reprendre la séance »', () => {
+  it('rafraîchit la durée écoulée toutes les 30 s', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ['Date', 'setInterval', 'clearInterval'] });
+    try {
+      vi.setSystemTime(new Date('2026-12-01T10:05:00.000Z'));
+      mockApi(baseRoutes({ [`PUT /api/workouts/*`]: putHandler }));
+      const s = await prepareSession({ name: 'Push' });
+      workoutStore.begin({ ...s, workout: { ...s.workout, started_at: '2026-12-01T10:00:00.000Z' } });
+
+      window.history.pushState({}, '', '/entrainement');
+      render(<App queryClient={createQueryClient()} />);
+      const line = await screen.findByTestId('training-resume-elapsed');
+      expect(line).toHaveTextContent('5 min');
+
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(line).toHaveTextContent('5 min');
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(line).toHaveTextContent('6 min');
+      act(() => {
+        vi.advanceTimersByTime(60 * 60_000);
+      });
+      expect(line).toHaveTextContent('1 h 06');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

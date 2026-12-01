@@ -124,7 +124,15 @@ export async function sendToAll(
   options: PushSendOptions = REMINDER_OPTIONS,
   log?: (msg: string, extra?: Record<string, unknown>) => void,
 ): Promise<SendResult> {
-  const subs = all<SubscriptionRow>(db, 'SELECT id, endpoint, p256dh, auth FROM push_subscriptions ORDER BY id');
+  const rows = all<SubscriptionRow>(db, 'SELECT id, endpoint, p256dh, auth FROM push_subscriptions ORDER BY id');
+  // Défense en profondeur (SSRF) : un abonnement enregistré hors validation (base restaurée, ancienne version…)
+  // vers un hôte non autorisé n'est jamais contacté ; il est supprimé.
+  const subs = rows.filter((s) => {
+    if (isAllowedPushEndpoint(s.endpoint)) return true;
+    run(db, 'DELETE FROM push_subscriptions WHERE id = ?', s.id);
+    log?.('Abonnement push vers un hôte non autorisé supprimé', { id: s.id });
+    return false;
+  });
   const body = JSON.stringify(payload);
   const results = await Promise.allSettled(
     subs.map((s) => {
