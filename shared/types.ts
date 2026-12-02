@@ -788,3 +788,115 @@ export interface Dashboard {
   next_program_day: { program_id: number; program_name: string; day_index: number; day_name: string } | null;
   workouts_this_week: number;
 }
+
+// ───────────────────────── Batch cooking (phase 9, voir docs/BATCH_COOKING.md) ─────────────────────────
+
+export type DietTag = 'vegetarian' | 'vegan' | 'gluten_free' | 'lactose_free' | 'pork_free';
+
+/** POST /api/batch/plans → 202 { plan: BatchPlanSummary } (génération asynchrone, quota BATCH_DAILY_LIMIT). */
+export interface BatchPlanRequest {
+  days: number; // 2..7
+  meals: Meal[]; // repas couverts (au moins 1)
+  recipe_count: number; // 2..5
+  max_active_minutes: number; // 30..300
+  diet: DietTag[];
+  exclusions: string[]; // aliments exclus / allergies (≤ 20, ≤ 40 caractères chacun)
+  wishes?: string | null; // envies libres (≤ 200 caractères)
+  extra_people: number; // 0..6 convives adultes en plus
+  start_date: ISODate; // premier jour couvert
+}
+
+export type BatchPlanStatus = 'queued' | 'searching' | 'fetching' | 'matching' | 'done' | 'failed';
+
+export interface BatchPlanSummary {
+  id: number;
+  status: BatchPlanStatus;
+  progress: number; // 0..100
+  message: string | null; // étape en cours ou erreur, en français
+  request: BatchPlanRequest;
+  created_at: ISODateTime;
+  recipe_titles: string[];
+}
+
+/** Ingrédient tel que publié par le site + correspondance calculée. */
+export interface BatchIngredient {
+  original: string; // ligne exacte du site (« 2 oignons émincés »)
+  quantity: number | null; // quantité publiée (pour la recette d'origine)
+  unit: string | null; // unité normalisée métrique (g, ml, pièce…) ou null
+  grams: number | null; // poids pour la recette d'origine (null si inconnu)
+  grams_estimated: boolean; // true si converti depuis une pièce/cuillère via la table embarquée ou l'IA
+  food_id: number | null; // aliment de la base (suisse/OFF) utilisé pour la nutrition
+  food_name: string | null;
+  aisle: Aisle;
+  pantry: boolean; // ingrédient du placard (sel, huile…)
+}
+
+export type Aisle =
+  | 'fruits_legumes'
+  | 'viandes_poissons'
+  | 'cremerie_oeufs'
+  | 'epicerie'
+  | 'conserves'
+  | 'surgeles'
+  | 'epices_condiments'
+  | 'boulangerie'
+  | 'boissons'
+  | 'autres';
+
+export interface BatchRecipe {
+  id: number;
+  title: string; // titre publié par le site
+  source_url: string; // URL finale vérifiée
+  source_site: string; // ex. « marmiton.org »
+  image_url: string | null; // image publiée (affichée via l'URL d'origine, jamais téléchargée)
+  servings_original: number | null; // portions de la recette publiée
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  total_minutes: number | null;
+  ingredients: BatchIngredient[];
+  steps: string[]; // étapes exactes publiées
+  storage: string | null; // conservation (texte du site si présent, sinon conseil générique marqué)
+  /** Nutrition calculée pour 100 g de plat cuit (base suisse × grammes, cuisson ignorée). */
+  per100: Macros;
+  site_nutrition: { kcal: number | null; per: 'serving' | 'unknown' } | null; // contrôle croisé si publié
+  nutrition_coverage: number; // part (0..1) du poids des ingrédients reliés à la base
+  recipe_id: number | null; // copie dans « Mes recettes »
+}
+
+export interface BatchMealSlot {
+  date: ISODate;
+  meal: Meal;
+  batch_recipe_id: number;
+  portion_g: number; // portion de l'utilisateur, ajustée à son objectif du repas
+  nutrition: Macros; // pour la portion
+  logged_entry_id: number | null; // entrée du journal si ajoutée
+}
+
+export interface ShoppingItem {
+  key: string; // identifiant stable (aliment ou ligne)
+  label: string; // « Oignons »
+  quantity: number | null;
+  unit: string | null; // g, kg, ml, l, pièce(s)
+  aisle: Aisle;
+  pantry: boolean;
+  checked: boolean;
+  from_recipes: number[]; // ids BatchRecipe
+}
+
+export interface BatchPlan extends BatchPlanSummary {
+  recipes: BatchRecipe[];
+  slots: BatchMealSlot[];
+  shopping: ShoppingItem[];
+  session_plan: string[] | null; // ordre de préparation SUGGÉRÉ par l'IA (marqué comme suggestion)
+  targets_per_meal: Partial<Record<Meal, { kcal: number; protein_g: number }>>;
+  warnings: string[]; // ex. « Protéines sous l'objectif au dîner (−18 g) »
+}
+
+/* Routes :
+ * GET  /api/batch/plans → BatchPlanSummary[]           GET /api/batch/plans/:id → BatchPlan
+ * POST /api/batch/plans → 202 BatchPlanSummary          DELETE /api/batch/plans/:id → 204
+ * POST /api/batch/plans/:id/recipes/:recipeId/replace → 202 BatchPlanSummary (nouvelle recherche ciblée)
+ * PATCH /api/batch/plans/:id/shopping/:key { checked } → ShoppingItem
+ * POST /api/batch/plans/:id/slots/log { date, meal } → DiaryEntry (ajout au journal de la portion exacte)
+ * GET/PUT /api/batch/pantry → { items: string[] }      (placard personnel, ≤ 100 éléments)
+ */

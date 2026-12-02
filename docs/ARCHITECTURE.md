@@ -215,6 +215,7 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Invitations / réinitialisation (publiques) | `GET /api/invitations/:token` · `POST /api/invitations/accept` · `GET /api/reset/:token` · `POST /api/reset/accept` |
 | Mon compte | `GET/PUT /api/account` · `POST /api/account/password` · `POST /api/account/totp/setup` · `POST /api/account/totp/enable` · `DELETE /api/account/totp` · `GET /api/account/passkeys` · `POST /api/account/passkeys/options` · `POST /api/account/passkeys/verify` · `PATCH/DELETE /api/account/passkeys/:id` · `POST /api/account/recovery-codes` · `GET /api/account/sessions` · `DELETE /api/account/sessions/:id` · `DELETE /api/account/sessions` (toutes les autres) · `GET /api/account/audit` · `GET /api/account/export` · `DELETE /api/account` |
 | Administration | `GET /api/admin/users` · `PATCH /api/admin/users/:id` · `POST /api/admin/users/:id/reset` · `DELETE /api/admin/users/:id` · `GET/POST /api/admin/invitations` · `DELETE /api/admin/invitations/:id` · `GET /api/admin/audit` |
+| Batch cooking (phase 9, voir `docs/BATCH_COOKING.md`) | `GET/POST /api/batch/plans` · `GET/DELETE /api/batch/plans/:id` · `POST /api/batch/plans/:id/recipes/:recipeId/replace` · `PATCH /api/batch/plans/:id/shopping/:key` · `POST /api/batch/plans/:id/slots/log` · `GET/PUT /api/batch/pantry` |
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
@@ -272,4 +273,5 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 | 3 | `phase/3-nutrition` | aliments (base suisse, OFF, recherche, code-barres, manuel), journal, eau, favoris, recettes, photo IA, tableau de bord |
 | 4 | `phase/4-entrainement` | exercices + images, séance en cours hors ligne, modèles, programmes tout faits et IA, minuteur, records, progression |
 | 5 | `phase/5-notifications` | Web Push, VAPID, rappels planifiés, push de fin de repos |
+| 9 | `phase/9-batch-cooking` | plans de batch cooking à partir de vraies recettes (JSON-LD), liste des courses, placard |
 | 6 | `phase/6-finitions` | E2E complets, robustesse, docs finales |
