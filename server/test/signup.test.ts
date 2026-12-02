@@ -205,23 +205,49 @@ describe('inscription sur invitation et anti-robots', () => {
       const b = JSON.parse(String(init?.body)) as Record<string, unknown>;
       calls.push({ url, body: b });
       if (down) throw new Error('réseau');
-      return new Response(JSON.stringify({ success: b.response === 'jeton-valide', 'error-codes': [] }), { headers: { 'content-type': 'application/json' } });
+      const valid = String(b.response).startsWith('jeton-valide');
+      return new Response(JSON.stringify({ success: valid, 'error-codes': [], hostname: 'localhost' }), { headers: { 'content-type': 'application/json' } });
     }) as typeof globalThis.fetch;
     ctx = await makeApp({ turnstile: { siteKey: 'site', secretKey: 'secret-ts' } }, { fetch });
     expect(errorOf(await signup(body())).message).toMatch(/anti-robot/);
     expect(calls).toHaveLength(0); // jeton absent : refus sans appel
     expect((await signup(body({ turnstile_token: 'faux' }))).statusCode).toBe(400);
-    const ok = await signup(body({ turnstile_token: 'jeton-valide' }), '198.51.100.30');
+    const ok = await signup(body({ turnstile_token: 'jeton-valide-1' }), '198.51.100.30');
     expect(ok.statusCode, ok.body).toBe(201);
-    expect(calls.at(-1)).toEqual({ url: TURNSTILE_VERIFY_URL, body: { secret: 'secret-ts', response: 'jeton-valide', remoteip: '198.51.100.30' } });
+    expect(calls.at(-1)).toEqual({ url: TURNSTILE_VERIFY_URL, body: { secret: 'secret-ts', response: 'jeton-valide-1', remoteip: '198.51.100.30' } });
+    // Rejeu du même jeton : refusé localement, sans nouvel appel à Cloudflare.
+    const n = calls.length;
+    expect((await signup(body({ turnstile_token: 'jeton-valide-1' }), '198.51.100.32')).statusCode).toBe(400);
+    expect(calls).toHaveLength(n);
     down = true;
-    const unavailable = await signup(body({ turnstile_token: 'jeton-valide' }), '198.51.100.31');
+    const unavailable = await signup(body({ turnstile_token: 'jeton-valide-2' }), '198.51.100.31');
     expect(unavailable.statusCode).toBe(503);
     expect(errorOf(unavailable).code).toBe('UPSTREAM_UNAVAILABLE');
     // Mot de passe oublié : même vérification.
     down = false;
     expect((await post(ctx, '/api/auth/password/forgot', { email: 'x@example.ch' })).statusCode).toBe(400);
-    expect((await post(ctx, '/api/auth/password/forgot', { email: 'x@example.ch', turnstile_token: 'jeton-valide' })).statusCode).toBe(204);
+    expect((await post(ctx, '/api/auth/password/forgot', { email: 'x@example.ch', turnstile_token: 'jeton-valide-3' })).statusCode).toBe(204);
+  });
+
+  it('Turnstile : « success » strictement vrai, nom d’hôte de l’application, action du formulaire', async () => {
+    let reply: Record<string, unknown> = {};
+    const fetch = (async () =>
+      new Response(JSON.stringify(reply), { headers: { 'content-type': 'application/json' } })) as unknown as typeof globalThis.fetch;
+    ctx = await makeApp({ turnstile: { siteKey: 'site', secretKey: 'secret-ts' } }, { fetch });
+    const attempt = async (r: Record<string, unknown>, ip: string) => {
+      reply = r;
+      return (await signup(body({ turnstile_token: `jeton-${ip}` }), ip)).statusCode;
+    };
+    // « success » doit être le booléen true (pas une chaîne, pas absent).
+    expect(await attempt({ success: 'true', hostname: 'localhost' }, '192.0.2.1')).toBe(400);
+    expect(await attempt({ hostname: 'localhost' }, '192.0.2.2')).toBe(400);
+    // Jeton obtenu sur un autre site avec la même clé (ou clé de test « example.com ») : refusé.
+    expect(await attempt({ success: true, hostname: 'evil.example' }, '192.0.2.3')).toBe(400);
+    expect(await attempt({ success: true }, '192.0.2.4')).toBe(400);
+    // Jeton du formulaire « mot de passe oublié » présenté à l'inscription : refusé.
+    expect(await attempt({ success: true, hostname: 'localhost', action: 'forgot' }, '192.0.2.5')).toBe(400);
+    expect(await attempt({ success: true, hostname: 'LOCALHOST', action: 'signup' }, '192.0.2.6')).toBe(201);
+    expect(get<{ n: number }>(ctx.db, "SELECT COUNT(*) AS n FROM users WHERE email IS NOT NULL")!.n).toBe(1);
   });
 });
 

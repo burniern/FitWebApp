@@ -135,7 +135,7 @@ export async function signupRoutes(app: FastifyInstance): Promise<void> {
       throw badRequest('Les adresses e-mail jetables ne sont pas acceptées : utilisez une adresse durable.');
     }
     const settings = getSettings(db, app.deps.config);
-    await verifyTurnstile(app.deps, body.turnstile_token, request.clientIp);
+    await verifyTurnstile(app.deps, body.turnstile_token, request.clientIp, 'signup');
 
     let inviteId: number | null = null;
     if (settings.signup_mode === 'invite_only') {
@@ -300,7 +300,7 @@ export async function signupRoutes(app: FastifyInstance): Promise<void> {
       throw tooMany('Trop de demandes depuis cette connexion. Réessayez dans une heure.');
     }
     const body = forgotSchema.parse(request.body ?? {});
-    await verifyTurnstile(app.deps, body.turnstile_token, request.clientIp);
+    await verifyTurnstile(app.deps, body.turnstile_token, request.clientIp, 'forgot');
     recordAttempt(db, 'forgot', prefix, now);
     const user = getUserByEmail(db, body.email);
     // Compte inconnu, désactivé ou trop de liens récents : même réponse (204), aucun e-mail.

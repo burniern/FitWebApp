@@ -10,8 +10,9 @@ import { LegalLinks } from '../../components/LegalLinks';
 import { PublicShell } from '../../components/account/PublicShell';
 
 const TEXTS = {
-  title: 'Nos conditions ont évolué',
-  intro: 'Pour continuer à utiliser FitWebApp, merci de lire et d’accepter les documents mis à jour.',
+  // Même écran pour un compte créé avant la phase 10 (aucun consentement) et pour une nouvelle version des documents.
+  title: 'Avant de continuer',
+  intro: 'Pour utiliser FitWebApp, merci de lire et d’accepter nos conditions (elles ont pu évoluer depuis votre dernière visite).',
   summary: [
     'L’app reste gratuite, sans publicité, financée par des dons.',
     'Vos données de santé servent uniquement à votre suivi et ne sont jamais vendues.',
@@ -23,7 +24,7 @@ const TEXTS = {
   retry: 'Réessayer',
 } as const;
 
-/** Écran bloquant affiché quand `me.needs_consent` (nouvelle version des documents légaux). */
+/** Écran bloquant affiché quand `me.needs_consent` (aucun consentement enregistré, ou nouvelle version des documents légaux). */
 export function ConsentGate() {
   const config = usePublicConfig();
   const accept = useAcceptConsent();

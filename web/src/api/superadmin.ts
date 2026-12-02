@@ -1,6 +1,6 @@
 /** Super admin (rôle `superadmin` + réauthentification ; aucune donnée de santé). */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { AdminUser, InviteCodeInfo, PlatformSettings, PlatformStats, UserRole, UserStatus } from '@shared/types';
+import type { AdminUser, InviteCodeInfo, PlatformHealth, PlatformSettings, PlatformStats, UserRole, UserStatus } from '@shared/types';
 import { api } from './client';
 import { adminKeys } from './admin';
 import { publicKeys } from './public';
@@ -20,8 +20,8 @@ export const superKeys = {
   health: ['superadmin', 'health'] as const,
 };
 
-/** `GET /api/superadmin/health` : état de la configuration des services externes. */
-export type PlatformHealth = Record<string, { ok: boolean; message: string }>;
+/** `GET /api/superadmin/health` : état de la configuration des services externes (contrat partagé). */
+export type { PlatformHealth };
 
 export function usePlatformHealth() {
   return useQuery<PlatformHealth>({

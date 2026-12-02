@@ -22,6 +22,7 @@ import {
 } from '../services/authFlow';
 import { randomToken, sha256Hex } from '../services/crypto';
 import { clearAccountFailures } from '../services/rateLimit';
+import { canonicalEmail } from '../services/emailAddress';
 import { buildMe, getUserByLogin, getUserRow, hasSecondFactor } from '../services/users';
 import { authenticationOptions, verifyAuthentication } from '../services/webauthn';
 
@@ -69,7 +70,9 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/auth/login', async (request, reply): Promise<LoginResponse> => {
     const body = loginSchema.parse(request.body ?? {});
     const login = body.username.replace(/\s+/g, '').toLowerCase();
-    const key = { kind: 'login' as const, ip: request.clientIp, account: login };
+    // Délai par compte : une adresse compte sous sa forme canonique (« +étiquette », points Gmail, majuscules) pour
+    // qu'on ne puisse pas multiplier les essais sur un même compte en variant l'écriture de l'adresse.
+    const key = { kind: 'login' as const, ip: request.clientIp, account: login.includes('@') ? canonicalEmail(login) : login };
     throwIfLimited(app, reply, key);
     const user = getUserByLogin(db, login);
     // Compte inconnu ou sans mot de passe : calcul scrypt factice (même durée, même message).

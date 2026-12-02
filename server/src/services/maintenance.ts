@@ -29,13 +29,19 @@ export const UNVERIFIED_RETENTION_DAYS = 7;
 /**
  * Supprime (avec toutes leurs données) les comptes `user` créés par inscription dont l'adresse n'a jamais été
  * vérifiée après 7 jours. À n'appeler que si les e-mails sont activés (sinon aucune vérification n'est possible).
- * Les comptes historiques sans adresse ne sont jamais concernés. Renvoie le nombre de comptes supprimés.
+ * Seuls les comptes à qui un lien de vérification a été envoyé **à l'inscription** (jeton `verify` créé dans les
+ * 10 minutes suivant la création du compte) sont concernés : les comptes créés en mode « e-mails désactivés »
+ * (phase amis), les comptes historiques sans adresse et ceux dont l'adresse a été ajoutée plus tard ne sont jamais
+ * supprimés automatiquement lorsque RESEND_API_KEY est configurée ensuite. Renvoie le nombre de comptes supprimés.
  */
 export function purgeUnverifiedAccounts(db: Db, now: Date): number {
   const limit = new Date(now.getTime() - UNVERIFIED_RETENTION_DAYS * DAY_MS).toISOString();
   const users = all<{ id: number; username: string }>(
     db,
-    `SELECT id, username FROM users WHERE role = 'user' AND email IS NOT NULL AND email_verified_at IS NULL AND created_at <= ?`,
+    `SELECT u.id, u.username FROM users u
+      WHERE u.role = 'user' AND u.email IS NOT NULL AND u.email_verified_at IS NULL AND u.created_at <= ?
+        AND EXISTS (SELECT 1 FROM email_tokens t WHERE t.user_id = u.id AND t.purpose = 'verify'
+                     AND julianday(t.created_at) <= julianday(u.created_at) + 10.0 / 1440)`,
     limit,
   );
   for (const u of users) {

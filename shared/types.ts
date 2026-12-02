@@ -1124,7 +1124,6 @@ export type PlatformHealth = Record<PlatformHealthKey, { ok: boolean; message: s
  * GET/PUT /api/superadmin/settings → PlatformSettings
  * GET /api/superadmin/stats → PlatformStats
  * GET /api/superadmin/health → PlatformHealth
- * GET /api/superadmin/health → Record<'emails' | 'antibot' | 'donations' | 'ai' | 'backups', { ok: boolean; message: string }>
  * GET /api/superadmin/users?q=&status=&role=&before= → AdminUser[] (+ email, supporter_until)
  * POST /api/superadmin/users/:id/supporter { months: 0..24 } → AdminUser (0 = retirer)
  * POST /api/superadmin/users/:id/reset-email → 204 (envoie un lien de réinitialisation par e-mail)

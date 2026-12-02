@@ -100,6 +100,20 @@ describe('journal de sécurité', () => {
     expect(auditDetails({ details: { by: 'self', sessions_revoked: 2, claims: true } })).toBe(
       'Par : l’utilisateur · Sessions fermées : 2 · Reprise du compte initial : oui',
     );
+    // Phase 10 : détails des nouveaux événements, aucun identifiant technique affiché tel quel.
+    expect(auditDetails({ details: { mode: 'invite_only', invite: true, passkey_only: false } })).toBe(
+      'Mode d’inscription : sur invitation · Code d’invitation : oui · Passkey seule : non',
+    );
+    expect(auditDetails({ details: { reason: 'email_taken' } })).toBe('Motif : adresse déjà utilisée');
+    expect(auditDetails({ details: { invite: 1234, uses: 5, days: 30 } })).toBe(
+      'Code d’invitation : 1234 · Utilisations : 5 · Durée (jours) : 30',
+    );
+    expect(auditDetails({ details: { changed: 'signup_mode,quotas', signup_mode: 'open', ai_enabled: true, budget_chf: 30 } })).toBe(
+      'Modifié : mode d’inscription, quotas IA · Mode d’inscription : libre · IA activée : oui · Budget IA (CHF) : 30',
+    );
+    expect(auditDetails({ details: { feature: 'photo', limit: 3 } })).toBe('Fonction : analyse photo · Limite : 3');
+    expect(auditDetails({ details: { via: 'email', step: 'created' } })).toBe('Origine : e-mail · Étape : lien créé');
+    expect(auditDetails({ details: { months: 3, until: '2027-03-02T12:00:00.000Z' } })).toBe('Mois : 3 · Jusqu’au : 2 mars 2027');
   });
 
   it('pagination et filtres du journal admin', () => {

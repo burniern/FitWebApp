@@ -1,5 +1,5 @@
 /** Super admin : logique d'affichage pure (statistiques agrégées, réglages, codes d'invitation). */
-import type { AiFeature, AiTier, InviteCodeInfo, PlatformSettings, PlatformStats } from '@shared/types';
+import type { AiFeature, AiTier, InviteCodeInfo, PlatformHealthKey, PlatformSettings, PlatformStats } from '@shared/types';
 import { safeExternalUrl } from './batch';
 
 export const nfCHF = new Intl.NumberFormat('fr-CH', { style: 'currency', currency: 'CHF', minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -59,19 +59,29 @@ export const INVITE_CODE_STATUS_LABELS: Record<InviteCodeStatus, string> = {
 };
 
 /** Libellés des services du bloc « Configuration » (clés inconnues affichées telles quelles). */
-export const HEALTH_LABELS: Record<string, string> = {
+export const HEALTH_LABELS: Record<PlatformHealthKey, string> = {
   emails: 'E-mails',
-  antibot: 'Anti-robots',
+  turnstile: 'Anti-robots (Turnstile)',
   donations: 'Dons',
   ai: 'IA',
   backups: 'Sauvegardes',
+  cloudflare_access: 'Cloudflare Access',
 };
-export const HEALTH_ORDER = ['emails', 'antibot', 'donations', 'ai', 'backups'] as const;
+export const HEALTH_ORDER: readonly PlatformHealthKey[] = ['emails', 'turnstile', 'donations', 'ai', 'backups', 'cloudflare_access'];
 
 /** Entrées du bloc « Configuration » : ordre connu d'abord, puis les autres clés. */
 export function healthEntries(h: Record<string, { ok: boolean; message: string }>): Array<{ key: string; label: string; ok: boolean; message: string }> {
   const keys = [...HEALTH_ORDER.filter((k) => k in h), ...Object.keys(h).filter((k) => !(HEALTH_ORDER as readonly string[]).includes(k))];
-  return keys.map((k) => ({ key: k, label: HEALTH_LABELS[k] ?? k, ok: h[k]!.ok, message: h[k]!.message }));
+  return keys.map((k) => ({ key: k, label: (HEALTH_LABELS as Record<string, string>)[k] ?? k, ok: h[k]!.ok, message: h[k]!.message }));
+}
+
+/**
+ * Texte du badge d'un service : « Actif » / « À configurer », sauf Cloudflare Access dont l'état correct est
+ * « désactivé » (incompatible avec l'inscription libre).
+ */
+export function healthBadge(key: string, ok: boolean): string {
+  if (key === 'cloudflare_access') return ok ? 'Retiré' : 'À retirer';
+  return ok ? 'Actif' : 'À configurer';
 }
 
 /** Mois de soutien proposés (0 = retirer). */

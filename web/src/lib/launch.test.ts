@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { InviteCodeInfo, PlatformSettings } from '@shared/types';
 import { birthYearError, buildSignupRequest, emailError, normalizeInviteCode, validateSignup, type SignupForm } from './signup';
-import { budgetUsage, healthEntries, inviteCodeStatus, signupsTotal, validateSettings } from './superadmin';
+import { budgetUsage, healthBadge, healthEntries, inviteCodeStatus, signupsTotal, validateSettings } from './superadmin';
 import { isSupporter, safeDonationLinks } from './support';
 
 const NOW = new Date('2026-12-02T12:00:00Z');
@@ -121,5 +121,17 @@ describe('super admin', () => {
   it('bloc « Configuration » : ordre connu puis clés inconnues', () => {
     const e = healthEntries({ backups: { ok: false, message: 'à configurer' }, emails: { ok: true, message: 'Resend' }, autre: { ok: true, message: '' } });
     expect(e.map((x) => `${x.label}:${x.ok}`)).toEqual(['E-mails:true', 'Sauvegardes:false', 'autre:true']);
+    // Clés du contrat (PlatformHealthKey) : toutes libellées, dans l'ordre.
+    const all = healthEntries({
+      cloudflare_access: { ok: true, message: '' },
+      turnstile: { ok: false, message: '' },
+      emails: { ok: false, message: '' },
+      ai: { ok: true, message: '' },
+      donations: { ok: false, message: '' },
+      backups: { ok: true, message: '' },
+    });
+    expect(all.map((x) => x.label)).toEqual(['E-mails', 'Anti-robots (Turnstile)', 'Dons', 'IA', 'Sauvegardes', 'Cloudflare Access']);
+    expect(healthBadge('cloudflare_access', true)).toBe('Retiré');
+    expect(healthBadge('turnstile', false)).toBe('À configurer');
   });
 });

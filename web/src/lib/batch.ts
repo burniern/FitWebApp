@@ -304,26 +304,38 @@ export function safeExternalUrl(raw: string | null | undefined): string | null {
 }
 
 /**
- * Hôtes d'images connus des sites autorisés quand ils ne sont pas un sous-domaine du site lui-même
- * (ex. Marmiton sert ses photos depuis assets.afcdn.com). À garder aligné avec la CSP `img-src` du serveur.
+ * Hôtes d'images connus des sites autorisés quand ils ne sont pas un sous-domaine du site lui-même (repli tant que
+ * `PublicConfig.recipe_image_hosts` n'est pas chargée). Même liste que `KNOWN_IMAGE_HOSTS` du serveur
+ * (server/src/services/recipeImageHosts.ts), reprise dans la CSP `img-src`.
  */
-export const KNOWN_IMAGE_HOSTS: ReadonlyArray<string> = ['assets.afcdn.com'];
+export const KNOWN_IMAGE_HOSTS: ReadonlyArray<string> = ['assets.afcdn.com', 'res.cloudinary.com', 'ucarecdn.com'];
 
-/** Hôtes d'images autorisés : sites de recettes (et leurs sous-domaines) + hôtes connus + liste fournie par le serveur. */
-export function imageHostAllowed(host: string, extraHosts: ReadonlyArray<string> = []): boolean {
+/** Liste par défaut au format du serveur : « site », « *.site », hôtes connus. */
+export const DEFAULT_IMAGE_HOSTS: ReadonlyArray<string> = [
+  ...DEFAULT_RECIPE_SITES.flatMap((s) => [s, `*.${s}`]),
+  ...KNOWN_IMAGE_HOSTS,
+];
+
+/**
+ * Hôte autorisé selon une liste au format de `PublicConfig.recipe_image_hosts` (mêmes règles que la CSP) :
+ * « *.site » = sous-domaines de site uniquement ; sinon nom d'hôte exact.
+ */
+export function imageHostAllowed(host: string, hosts: ReadonlyArray<string> = DEFAULT_IMAGE_HOSTS): boolean {
   const h = host.toLowerCase().replace(/\.$/, '');
   if (!h) return false;
-  const domains = [...DEFAULT_RECIPE_SITES, ...KNOWN_IMAGE_HOSTS, ...extraHosts].map((d) => d.toLowerCase());
-  return domains.some((d) => h === d || h.endsWith(`.${d}`));
+  return hosts.some((raw) => {
+    const d = raw.toLowerCase();
+    return d.startsWith('*.') ? h.endsWith(d.slice(1)) && h.length > d.length - 1 : h === d;
+  });
 }
 
 /**
- * Photo d'une recette : URL **d'origine** du site (phase 10), `https:` uniquement, sans identifiants, hôte autorisé.
- * Sinon null (illustration de repli). Les anciennes URL du proxy de l'app restent acceptées.
+ * Photo d'une recette : URL **d'origine** du site (phase 10, plus de proxy), `https:` uniquement, sans identifiants
+ * ni port, hôte autorisé par `hosts` (liste `recipe_image_hosts` du serveur, sinon liste par défaut). Sinon null
+ * (illustration de repli).
  */
-export function safeImageSrc(raw: string | null | undefined, extraHosts: ReadonlyArray<string> = []): string | null {
+export function safeImageSrc(raw: string | null | undefined, hosts?: ReadonlyArray<string> | null): string | null {
   if (!raw) return null;
-  if (/^\/api\/batch\/image\/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_-]*)?$/.test(raw)) return raw;
   let u: URL;
   try {
     u = new URL(raw);
@@ -331,7 +343,7 @@ export function safeImageSrc(raw: string | null | undefined, extraHosts: Readonl
     return null;
   }
   if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
-  return imageHostAllowed(u.hostname, extraHosts) ? u.href : null;
+  return imageHostAllowed(u.hostname, hosts && hosts.length > 0 ? hosts : DEFAULT_IMAGE_HOSTS) ? u.href : null;
 }
 
 /** Vérifie une adresse à importer : https et site autorisé. Message d'erreur ou null. */

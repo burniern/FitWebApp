@@ -120,7 +120,7 @@ export function completeLogin(
     reauth: opts.reauth ?? !restricted,
   });
   clearAccountFailures(db, 'login', user.username);
-  if (user.email) clearAccountFailures(db, 'login', user.email);
+  if (user.email_canonical) clearAccountFailures(db, 'login', user.email_canonical);
   if (opts.auditLogin ?? true) {
     audit(db, now(), { event: 'login_success', userId: user.id, ip: request.clientIp, details: { method } });
   }

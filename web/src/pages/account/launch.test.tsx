@@ -339,6 +339,16 @@ describe('Consentement et pages légales', () => {
     expect(await screen.findByTestId('support-link')).toBeInTheDocument();
   });
 
+  it('l’assistant 2FA passe avant le consentement (codes de secours affichés une seule fois)', async () => {
+    mockApi({
+      'GET /api/auth/me': () => ({ status: 200, body: meFixture({ needs_consent: true }) }),
+      'GET /api/public/config': () => ({ status: 200, body: config() }),
+    });
+    renderAt('/securite/configurer');
+    await waitFor(() => expect(window.location.pathname).toBe('/securite/configurer'));
+    expect(screen.queryByTestId('consent-gate')).not.toBeInTheDocument();
+  });
+
   it.each(['conditions', 'confidentialite', 'mentions', 'avertissement-medical'])('page légale %s accessible sans connexion', async (page) => {
     mockApi({ 'GET /api/auth/me': () => ({ status: 401, body: UNAUTH }) });
     renderAt(`/legal/${page}`);

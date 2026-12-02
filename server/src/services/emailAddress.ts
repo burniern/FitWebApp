@@ -66,11 +66,24 @@ export function isDisposableEmail(email: string): boolean {
   return false;
 }
 
-/** Préfixe réseau d'une IP pour la limitation : IPv4 complète, IPv6 ramenée à son /64. */
-export function ipPrefix(ip: string): string {
+/**
+ * Préfixe réseau d'une IP pour la limitation : IPv4 complète, IPv6 ramenée à son /64. Une IPv4 mappée
+ * (« ::ffff:192.0.2.1 » ou « ::ffff:c000:201 ») est ramenée à l'IPv4 (sinon toutes les IPv4 partageraient le même
+ * /64 « 0:0:0:0 ») ; l'identifiant de zone (« %eth0 ») est ignoré.
+ */
+export function ipPrefix(raw: string): string {
+  const ip = raw.trim().toLowerCase().replace(/%.*$/, '');
   if (!ip.includes(':')) return ip;
+  const dotted = /^(?:::|(?:0{1,4}:){5})ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(ip);
+  if (dotted) return dotted[1]!;
+  const hex = /^(?:::|(?:0{1,4}:){5})ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/.exec(ip);
+  if (hex) {
+    const a = parseInt(hex[1]!, 16);
+    const b = parseInt(hex[2]!, 16);
+    return `${a >> 8}.${a & 255}.${b >> 8}.${b & 255}`;
+  }
   // Développe « :: » puis garde les 4 premiers groupes.
-  const [head = '', tail = ''] = ip.toLowerCase().split('::');
+  const [head = '', tail = ''] = ip.split('::');
   const h = head ? head.split(':') : [];
   const t = tail ? tail.split(':') : [];
   const groups = ip.includes('::') ? [...h, ...Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h;

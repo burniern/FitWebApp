@@ -159,8 +159,9 @@ describe('sécurité des liens et images', () => {
     expect(safeExternalUrl('https://user:pw@marmiton.org/')).toBeNull();
     expect(safeExternalUrl('pas une url')).toBeNull();
   });
-  it('images : proxy de l’app uniquement', () => {
-    expect(safeImageSrc('/api/batch/image/12')).toBe('/api/batch/image/12');
+  it('images : URL d’origine des hôtes autorisés (liste recipe_image_hosts du serveur), plus de proxy', () => {
+    // Phase 10 : le proxy /api/batch/image/:id est supprimé.
+    expect(safeImageSrc('/api/batch/image/12')).toBeNull();
     expect(safeImageSrc('https://evil.example/x.jpg')).toBeNull();
     expect(safeImageSrc('//evil.example/x.jpg')).toBeNull();
     expect(safeImageSrc('/api/batch/image/12/../../x')).toBeNull();
@@ -175,7 +176,17 @@ describe('sécurité des liens et images', () => {
     expect(safeImageSrc('https://www.marmiton.org:8443/a.jpg')).toBeNull();
     expect(safeImageSrc('javascript:alert(1)')).toBeNull();
     expect(safeImageSrc('data:image/png;base64,AAAA')).toBeNull();
-    expect(safeImageSrc('https://cdn.example.net/a.jpg', ['cdn.example.net'])).toBe('https://cdn.example.net/a.jpg');
+    expect(safeImageSrc('https://res.cloudinary.com/swissmilk/a.jpg')).toBe('https://res.cloudinary.com/swissmilk/a.jpg');
+    // Liste du serveur : « *.site » = sous-domaines seulement, sinon hôte exact.
+    const hosts = ['cdn.example.net', '*.example.org'];
+    expect(safeImageSrc('https://cdn.example.net/a.jpg', hosts)).toBe('https://cdn.example.net/a.jpg');
+    expect(safeImageSrc('https://img.cdn.example.net/a.jpg', hosts)).toBeNull();
+    expect(safeImageSrc('https://img.example.org/a.jpg', hosts)).toBe('https://img.example.org/a.jpg');
+    expect(safeImageSrc('https://example.org/a.jpg', hosts)).toBeNull();
+    expect(safeImageSrc('https://badexample.org/a.jpg', hosts)).toBeNull();
+    // La liste du serveur remplace la liste par défaut (site retiré de RECIPE_SITES → plus dans la CSP).
+    expect(safeImageSrc('https://www.marmiton.org/a.jpg', hosts)).toBeNull();
+    expect(safeImageSrc('https://www.marmiton.org/a.jpg', [])).toBe('https://www.marmiton.org/a.jpg');
   });
   it('import par lien : https et sites autorisés', () => {
     expect(checkImportUrl('https://www.fooby.ch/fr/recettes/1')).toBeNull();

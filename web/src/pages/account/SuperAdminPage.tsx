@@ -36,6 +36,7 @@ import { DONATION_KIND_LABELS, isSupporter } from '../../lib/support';
 import {
   budgetUsage,
   FEATURE_LABELS,
+  healthBadge,
   healthEntries,
   INVITE_CODE_STATUS_LABELS,
   inviteCodeStatus,
@@ -160,7 +161,7 @@ function ConfigurationCard() {
                 <span className="block font-medium">{e.label}</span>
                 {e.message && <span className="block text-sm text-muted">{e.message}</span>}
               </span>
-              <Badge tone={e.ok ? 'ok' : 'warn'}>{e.ok ? 'Actif' : 'À configurer'}</Badge>
+              <Badge tone={e.ok ? 'ok' : 'warn'}>{healthBadge(e.key, e.ok)}</Badge>
             </li>
           ))}
         </ul>

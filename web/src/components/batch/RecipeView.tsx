@@ -14,6 +14,7 @@ import {
   servingsEquivalent,
   safeImageSrc,
 } from '../../lib/batch';
+import { usePublicConfig } from '../../api/public';
 import { MacroLine } from '../food/MacroLine';
 import { IconExternal, IconPot } from '../icons';
 
@@ -189,7 +190,9 @@ function Badge({ tone, children }: { tone: 'warn' | 'danger'; children: ReactNod
  * sans `crossOrigin` ; repli sur une illustration si l'adresse n'est pas autorisée ou si le chargement échoue.
  */
 export function RecipeImage({ src, title, className }: { src: string | null; title: string; className?: string }) {
-  const safe = safeImageSrc(src);
+  // Hôtes autorisés fournis par le serveur (identiques à la CSP img-src) ; liste par défaut tant qu'ils chargent.
+  const hosts = usePublicConfig().data?.recipe_image_hosts;
+  const safe = safeImageSrc(src, hosts);
   const [failed, setFailed] = useState(false);
   if (!safe || failed) {
     return (
