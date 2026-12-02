@@ -102,10 +102,13 @@ describe('comptes', () => {
     expect((await call('PATCH', '/api/admin/users/999', { status: 'disabled' })).statusCode).toBe(404);
     const events = all<{ event: string; details: string }>(ctx.db, "SELECT event, details FROM audit_log WHERE event IN ('user_disabled','user_enabled','user_role_changed','ai_limit_changed') ORDER BY id");
     expect(events.map((e) => e.event)).toEqual(['user_disabled', 'user_enabled', 'user_role_changed', 'ai_limit_changed']);
-    // Réactiver un compte sans 2FA le remet « en attente ».
-    const nina = await createAccount(ctx, { username: 'nina', totp: false });
+    // Réactiver un admin sans 2FA le remet « en attente » ; un user avec mot de passe est actif (2FA facultative).
+    const nina = await createAccount(ctx, { username: 'nina', totp: false, role: 'admin' });
     await call('PATCH', `/api/admin/users/${nina.id}`, { status: 'disabled' });
     expect((await call('PATCH', `/api/admin/users/${nina.id}`, { status: 'active' })).json<AdminUser>().status).toBe('pending');
+    const leo = await createAccount(ctx, { username: 'leo', totp: false });
+    await call('PATCH', `/api/admin/users/${leo.id}`, { status: 'disabled' });
+    expect((await call('PATCH', `/api/admin/users/${leo.id}`, { status: 'active' })).json<AdminUser>().status).toBe('active');
   });
 
   it('dernier admin actif : ni désactivation, ni rétrogradation, ni suppression', async () => {

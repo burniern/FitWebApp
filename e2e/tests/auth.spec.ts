@@ -32,7 +32,7 @@ test.describe('Authentification', () => {
       if (r.url().includes('/api/auth/login')) calls += 1;
     });
     await page.getByTestId('login-submit').click();
-    await expect(page.getByTestId('login-error')).toHaveText('Saisissez votre nom d’utilisateur et votre mot de passe.');
+    await expect(page.getByTestId('login-error')).toHaveText('Saisissez votre e-mail ou nom d’utilisateur et votre mot de passe.');
     expect(calls).toBe(0);
   });
 

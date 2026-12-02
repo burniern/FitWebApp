@@ -193,13 +193,4 @@ describe('RecipeFetcher', () => {
     await fetcher.fetchPage('https://www.swissmilk.ch/a'); // autre site : robots (404) + page
     expect(time.slept).toEqual([1000, 3000, 1000]);
   });
-
-  it('image : hôte d’image enregistré accepté, autre hôte refusé', async () => {
-    const { fetcher } = make({
-      'https://assets.afcdn.com/a.jpg': () => new Response(new Uint8Array([0xff, 0xd8, 0xff, 1]), { headers: { 'content-type': 'image/jpeg' } }),
-    });
-    expect((await fetcher.fetchImage('https://assets.afcdn.com/a.jpg', 'assets.afcdn.com')).body.length).toBe(4);
-    expect(await refusal(fetcher.fetchImage('https://assets.afcdn.com/a.jpg', null))).toBe('host');
-    expect(await refusal(fetcher.fetchImage('https://169.254.169.254/latest', '169.254.169.254'))).toBe('host');
-  });
 });

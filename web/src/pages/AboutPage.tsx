@@ -1,5 +1,8 @@
+import { Link } from 'react-router-dom';
 import { useHealth } from '../api/hooks';
 import { Card, PageHeader } from '../components';
+import { IconChevronRight, IconHeart } from '../components/icons';
+import { LegalLinks } from '../components/LegalLinks';
 
 const SOURCES: ReadonlyArray<{ title: string; text: string; href?: string }> = [
   {
@@ -19,7 +22,7 @@ const SOURCES: ReadonlyArray<{ title: string; text: string; href?: string }> = [
   },
   {
     title: 'Intelligence artificielle',
-    text: 'Analyse des photos de repas et génération de programmes par Claude (Anthropic).',
+    text: 'Assistant facultatif : analyse des photos de repas et proposition de programmes par Claude (Anthropic). Les résultats sont des estimations à vérifier.',
     href: 'https://www.anthropic.com',
   },
 ];
@@ -33,7 +36,7 @@ export function AboutPage() {
         <Card>
           <p className="font-semibold">FitWebApp</p>
           <p className="text-sm text-muted">
-            Suivi nutrition et entraînement personnel.
+            Suivi nutrition et entraînement, gratuit pour tous et sans publicité grâce aux dons.
             {health.data && (
               <>
                 {' '}
@@ -61,6 +64,18 @@ export function AboutPage() {
               </li>
             ))}
           </ul>
+        </Card>
+        <Link
+          to="/soutenir"
+          data-testid="about-support-link"
+          className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-border/60 bg-surface px-4 active:bg-surface2"
+        >
+          <IconHeart className="text-accent" />
+          <span className="flex-1 font-medium">Soutenir l’app</span>
+          <IconChevronRight size={20} className="text-muted" />
+        </Link>
+        <Card title="Informations légales">
+          <LegalLinks className="justify-start" />
         </Card>
         <p className="px-2 text-xs text-muted">
           Les valeurs calculées (métabolisme, objectifs) sont des estimations et ne remplacent pas l’avis d’un professionnel de

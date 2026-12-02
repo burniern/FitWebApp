@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { CONTENT_SECURITY_POLICY } from '../src/plugins/security';
-import { createUserWithSession, makeApp } from './helpers';
+import { CONTENT_SECURITY_POLICY, contentSecurityPolicy } from '../src/plugins/security';
+import { recipeImageCspSources } from '../src/services/recipeImageHosts';
+import { createUserWithSession, makeApp, makeConfig } from './helpers';
 import { registeredRoutes } from './routes.helpers';
 
 /** Routes publiques (docs/SECURITE.md) : santé, connexion, invitations et réinitialisations par jeton. */
@@ -20,6 +21,12 @@ const PUBLIC = new Set([
   'GET /api/reset/:token',
   'HEAD /api/reset/:token',
   'POST /api/reset/accept',
+  'GET /api/public/config',
+  'HEAD /api/public/config',
+  'POST /api/auth/signup',
+  'POST /api/auth/email/verify',
+  'POST /api/auth/password/forgot',
+  'POST /api/auth/password/reset',
 ]);
 
 function concrete(path: string): string {
@@ -66,7 +73,7 @@ describe('sécurité : en-têtes', () => {
     expect(headers['x-content-type-options']).toBe('nosniff');
     expect(headers['referrer-policy']).toBe('same-origin');
     expect(headers['x-frame-options']).toBe('DENY');
-    expect(headers['content-security-policy']).toBe(CONTENT_SECURITY_POLICY);
+    expect(headers['content-security-policy']).toBe(contentSecurityPolicy({ imageSources: recipeImageCspSources(makeConfig().recipeSites) }));
   };
 
   it('présents sur l’API, les erreurs 401/404 et le frontend', async () => {
@@ -80,6 +87,19 @@ describe('sécurité : en-têtes', () => {
     const page = await app.inject({ url: '/journal' });
     expect(page.statusCode).toBe(200);
     expectHeaders(page.headers);
+  });
+
+  it('CSP phase 10 : photos des recettes depuis les sites autorisés et leurs hôtes d’images ; Turnstile si configuré', async () => {
+    const { app } = await makeApp({ recipeSites: ['marmiton.org', 'bettybossi.ch'] });
+    const csp = String((await app.inject({ url: '/api/health' })).headers['content-security-policy']);
+    const img = csp.split('; ').find((d) => d.startsWith('img-src'))!;
+    expect(img).toBe("img-src 'self' data: blob: https://*.bettybossi.ch https://*.marmiton.org https://assets.afcdn.com https://bettybossi.ch https://marmiton.org");
+    expect(csp).not.toContain('challenges.cloudflare.com');
+    const t = await makeApp({ turnstile: { siteKey: 's', secretKey: 'k' } });
+    const csp2 = String((await t.app.inject({ url: '/api/health' })).headers['content-security-policy']);
+    expect(csp2).toContain("script-src 'self' https://challenges.cloudflare.com");
+    expect(csp2).toContain('frame-src https://challenges.cloudflare.com');
+    expect(csp2).not.toContain('unsafe-inline');
   });
 
   it('CSP : sources limitées à l’application, caméra et aperçu photo autorisés', () => {

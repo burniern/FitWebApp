@@ -26,7 +26,6 @@ export const USER_AGENT = 'FitWebApp/1.0 (usage personnel)';
 /** Jeton d'agent recherché dans robots.txt. */
 export const ROBOTS_AGENT = 'fitwebapp';
 export const PAGE_MAX_BYTES = 3 * 1024 * 1024;
-export const IMAGE_MAX_BYTES = 2 * 1024 * 1024;
 export const FETCH_TIMEOUT_MS = 10_000;
 export const MAX_REDIRECTS = 3;
 export const MIN_INTERVAL_MS = 1000;
@@ -305,23 +304,6 @@ export class RecipeFetcher {
       throw new FetchRefusedError('content_type', ct.slice(0, 60));
     }
     return { finalUrl: res.finalUrl, html: decodeBody(res.body, res.contentType) };
-  }
-
-  /** Image (2 Mo max) : hôtes autorisés + hôte d'image enregistré pour la recette. */
-  async fetchImage(rawUrl: string, imageHost: string | null): Promise<FetchedResource> {
-    let url: URL;
-    try {
-      url = new URL(rawUrl);
-    } catch {
-      throw new FetchRefusedError('protocol');
-    }
-    const extra = new Set<string>(imageHost ? [imageHost.toLowerCase()] : []);
-    return this.get(url, {
-      maxBytes: IMAGE_MAX_BYTES,
-      accept: 'image/avif,image/webp,image/jpeg,image/png;q=0.9',
-      extraHosts: extra,
-      robots: true,
-    });
   }
 }
 

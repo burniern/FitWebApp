@@ -1,6 +1,7 @@
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import type { AdminUser, DiaryDay, Food, MeResponse, SessionInfo, WorkoutSummary } from '../../shared/types';
 import {
+  acceptConsentUi,
   addVirtualAuthenticator,
   apiLogin,
   cliInvite,
@@ -120,12 +121,15 @@ test('amorçage : le premier administrateur crée son compte avec le lien des jo
   }
 
   adminAccount.recoveryCodes = await finishRecoveryCodes(admin, '06a-codes-de-secours-admin');
+  // Phase 10 : consentement (CGU + données de santé) demandé après les codes de secours.
+  await acceptConsentUi(admin);
   // Profil nutritionnel pas encore rempli → assistant de bienvenue.
   await expect(admin).toHaveURL(/\/bienvenue$/);
   await completeOnboardingApi(admin.request);
 
   const me = (await (await admin.request.get('/api/auth/me')).json()) as MeResponse;
-  expect(me.user).toMatchObject({ username: adminAccount.username, role: 'admin', recovery_codes_left: 10 });
+  // Phase 10 : l'invitation d'amorçage crée le super administrateur.
+  expect(me.user).toMatchObject({ username: adminAccount.username, role: 'superadmin', recovery_codes_left: 10 });
   expect(me.needs_2fa_setup).toBe(false);
   if (authenticator) {
     expect(me.user.passkey_count).toBe(1);
@@ -203,16 +207,24 @@ test('l’administrateur invite un utilisateur, qui crée son compte avec mot de
   await shot(user, '04-invitation-choix-mot-de-passe');
   await user.getByTestId('inv-submit').click();
 
-  // Assistant 2FA obligatoire : aucune autre page accessible tant qu'il n'est pas terminé.
-  await expect(user).toHaveURL(/\/securite\/configurer$/);
+  // Phase 10 : 2FA facultative pour un utilisateur (aucun assistant imposé) ; consentement exigé avant tout accès.
+  await expect(user.getByTestId('consent-gate')).toBeVisible();
+  const blocked = await user.request.get('/api/profile');
+  expect(blocked.status()).toBe(403);
+  expect(((await blocked.json()) as { error: { code: string } }).error.code).toBe('CONSENT_REQUIRED');
+  await acceptConsentUi(user);
+  await expect(user).toHaveURL(/\/bienvenue$/);
+  await completeOnboardingApi(user.request);
+
+  // Activation volontaire du code à 6 chiffres depuis Sécurité (recommandée, pas obligatoire).
+  await user.goto('/profil/securite');
+  await expect(user.getByTestId('security-2fa-recommend')).toBeVisible();
+  await user.getByTestId('totp-enable').click();
   await expect(user.getByTestId('totp-qr')).toBeVisible();
-  expect((await user.request.get('/api/profile')).status()).toBe(403);
   await shot(user, '05-assistant-totp', { fullPage: true });
   userAccount.totpSecret = (await user.getByTestId('totp-secret').textContent())!.replace(/\s/g, '');
   await user.getByTestId('totp-verify-input').fill(await nextTotp(userAccount));
   userAccount.recoveryCodes = await finishRecoveryCodes(user, '06-codes-de-secours');
-  await expect(user).toHaveURL(/\/bienvenue$/);
-  await completeOnboardingApi(user.request);
   await user.goto('/');
   await expect(user.getByRole('navigation', { name: 'Navigation principale' })).toBeVisible();
   saveAccount(USER2_KEY, userAccount);

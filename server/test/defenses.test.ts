@@ -8,6 +8,7 @@ import type { MeResponse } from '../../shared/types';
 import { all, run } from '../src/db/index';
 import { createSession } from '../src/plugins/auth';
 import { withAiQuota } from '../src/services/aiQuota';
+import type { ClaudeClient } from '../src/types';
 import { createAccount, errorOf, totpCode } from './auth.helpers';
 import { json, mockFetch } from './fixtures';
 import { createUserWithSession, makeApp, type TestContext } from './helpers';
@@ -184,16 +185,16 @@ describe('en-têtes', () => {
 
 describe('quota IA', () => {
   it('dépassement journalisé (ai_quota_exceeded), une fois par jour', async () => {
-    ctx = await makeApp({ aiDailyLimit: 0 });
+    ctx = await makeApp({ aiDailyLimit: 0, anthropicApiKey: 'sk-test' }, { claude: {} as ClaudeClient });
     await createUserWithSession(ctx.app, { username: 'quota' });
     const uid = (ctx.db.prepare("SELECT id FROM users WHERE username = 'quota'").get() as { id: number }).id;
-    const deps = { db: ctx.db, now: () => ctx.clock.now, tz: 'Europe/Zurich', defaultLimit: 0 };
-    for (let i = 0; i < 3; i++) await expect(withAiQuota(deps, uid, async () => 1)).rejects.toMatchObject({ code: 'AI_QUOTA' });
+    const deps = ctx.app.deps;
+    for (let i = 0; i < 3; i++) await expect(withAiQuota(deps, uid, 'photo', async () => 1)).rejects.toMatchObject({ code: 'AI_QUOTA' });
     expect(all(ctx.db, "SELECT user_id, details FROM audit_log WHERE event = 'ai_quota_exceeded'")).toEqual([
-      { user_id: uid, details: '{"limit":0}' },
+      { user_id: uid, details: '{"feature":"photo","limit":0}' },
     ]);
     ctx.clock.now = new Date(ctx.clock.now.getTime() + 24 * 3600_000);
-    await expect(withAiQuota(deps, uid, async () => 1)).rejects.toMatchObject({ code: 'AI_QUOTA' });
+    await expect(withAiQuota(deps, uid, 'photo', async () => 1)).rejects.toMatchObject({ code: 'AI_QUOTA' });
     expect(all(ctx.db, "SELECT id FROM audit_log WHERE event = 'ai_quota_exceeded'")).toHaveLength(2);
   });
 });

@@ -19,8 +19,8 @@ import { formatAgo } from './datetime';
 import { defaultPasskeyName, isPasskeyCancel, passkeyErrorMessage, toRegistrationResult } from './passkey';
 import { ApiErrorClass } from '../api/client';
 import { adminAuditPath, invitationStatus } from '../api/admin';
-import { aiQuotaMessage } from '../components/AiQuota';
-import { meFixture } from '../test/accountFixtures';
+import { aiQuotaErrorMessage } from './ai';
+import { aiStatusFixture } from '../test/accountFixtures';
 
 describe('règles de compte', () => {
   it('nom d’utilisateur : 3–32 caractères [a-z0-9._-]', () => {
@@ -79,7 +79,7 @@ describe('règles de compte', () => {
 
 describe('journal de sécurité', () => {
   it('chaque événement a un libellé français', () => {
-    expect(AUDIT_EVENTS).toHaveLength(23);
+    expect(AUDIT_EVENTS).toHaveLength(35);
     for (const e of AUDIT_EVENTS) expect(AUDIT_LABELS[e]).toMatch(/\S/);
     expect(auditLabel('login_failure')).toBe('Échec de connexion');
     expect(auditLabel('inconnu')).toBe('inconnu');
@@ -100,6 +100,20 @@ describe('journal de sécurité', () => {
     expect(auditDetails({ details: { by: 'self', sessions_revoked: 2, claims: true } })).toBe(
       'Par : l’utilisateur · Sessions fermées : 2 · Reprise du compte initial : oui',
     );
+    // Phase 10 : détails des nouveaux événements, aucun identifiant technique affiché tel quel.
+    expect(auditDetails({ details: { mode: 'invite_only', invite: true, passkey_only: false } })).toBe(
+      'Mode d’inscription : sur invitation · Code d’invitation : oui · Passkey seule : non',
+    );
+    expect(auditDetails({ details: { reason: 'email_taken' } })).toBe('Motif : adresse déjà utilisée');
+    expect(auditDetails({ details: { invite: 1234, uses: 5, days: 30 } })).toBe(
+      'Code d’invitation : 1234 · Utilisations : 5 · Durée (jours) : 30',
+    );
+    expect(auditDetails({ details: { changed: 'signup_mode,quotas', signup_mode: 'open', ai_enabled: true, budget_chf: 30 } })).toBe(
+      'Modifié : mode d’inscription, quotas IA · Mode d’inscription : libre · IA activée : oui · Budget IA (CHF) : 30',
+    );
+    expect(auditDetails({ details: { feature: 'photo', limit: 3 } })).toBe('Fonction : analyse photo · Limite : 3');
+    expect(auditDetails({ details: { via: 'email', step: 'created' } })).toBe('Origine : e-mail · Étape : lien créé');
+    expect(auditDetails({ details: { months: 3, until: '2027-03-02T12:00:00.000Z' } })).toBe('Mois : 3 · Jusqu’au : 2 mars 2027');
   });
 
   it('pagination et filtres du journal admin', () => {
@@ -154,13 +168,10 @@ describe('divers', () => {
     expect(invitationStatus({ ...base, expires_at: '2026-12-02T00:00:00Z', revoked: true }, now)).toBe('revoked');
   });
 
-  it('quota IA : message dédié seulement si le quota de l’utilisateur est épuisé', () => {
+  it('quota IA : message positif sur un refus 429 AI_QUOTA, rien pour les autres erreurs', () => {
     const err = new ApiErrorClass('AI_QUOTA', 'Quota.', 429);
-    expect(aiQuotaMessage(err, meFixture({ ai: { daily_limit: 40, used_today: 39, enabled: true } }))).toMatch(
-      /limite quotidienne d’utilisation de l’IA \(40 par jour\)/,
-    );
-    expect(aiQuotaMessage(err, meFixture({ ai: { daily_limit: 40, used_today: 3, enabled: true } }))).toBeNull();
-    expect(aiQuotaMessage(new ApiErrorClass('AI_ERROR', 'x', 502), meFixture())).toBeNull();
+    expect(aiQuotaErrorMessage(err, 'photo', aiStatusFixture({ period: 'week' }))).toMatch(/^Plus d’analyses cette semaine/);
+    expect(aiQuotaErrorMessage(new ApiErrorClass('AI_ERROR', 'x', 502), 'photo', aiStatusFixture())).toBeNull();
   });
 });
 

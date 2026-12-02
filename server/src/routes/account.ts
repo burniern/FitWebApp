@@ -8,6 +8,7 @@ import { z } from 'zod';
 import type {
   AuditEntry,
   AuthUser,
+  MeResponse,
   PasskeyInfo,
   PasskeyOptionsResponse,
   PasskeyRegisteredResponse,
@@ -27,6 +28,11 @@ import {
   rotateSession,
 } from '../plugins/auth';
 import { exportAccount } from '../services/accountExport';
+import { canonicalEmail, emailSchema, isDisposableEmail } from '../services/emailAddress';
+import { emailChangeMail, signupExistingMail } from '../services/emailTemplates';
+import { TOKEN_HOURS, createEmailToken, tokensSince, verifyEmailUrl } from '../services/emailTokens';
+import { dispatch, recipientFor } from '../services/mailDelivery';
+import { emailsEnabled } from '../services/mailer';
 import { audit, detachAuditUser, listAudit } from '../services/audit';
 import { canStillLogIn, decryptTotp, encryptTotp, recordAuthFailure, throwIfLimited } from '../services/authFlow';
 import { base32Decode } from '../services/crypto';
@@ -37,6 +43,8 @@ import {
   DISPLAY_NAME_RE,
   activateIfReady,
   activeAdminCount,
+  activeSuperadminCount,
+  buildMe,
   displayNameSchema,
   getUserRow,
   hasSecondFactor,
@@ -66,6 +74,15 @@ const passkeyVerifySchema = z
   })
   .strict();
 const passkeyRenameSchema = z.object({ name: passkeyNameSchema }).strict();
+const consentSchema = z
+  .object({
+    legal_version: z.string().max(32),
+    consent_health_data: z.boolean({ error: 'Consentement au traitement des données de santé : booléen attendu.' }),
+  })
+  .strict();
+const emailChangeSchema = z.object({ email: emailSchema }).strict();
+/** Demandes de changement d'adresse par heure et par compte. */
+const EMAIL_CHANGES_PER_HOUR = 3;
 const idParams = z.object({ id: z.string().min(1).max(512) }).strict();
 export const auditQuerySchema = z
   .object({
@@ -113,6 +130,75 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const user = me(request);
     run(db, 'UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?', body.display_name, nowIso(), user.id);
     return toAuthUser(db, getUserRow(db, user.id)!);
+  });
+
+  // ───────────── Consentement (phase 10) ─────────────
+
+  app.post('/api/account/consent', async (request): Promise<MeResponse> => {
+    const body = consentSchema.parse(request.body ?? {});
+    const legal = app.deps.config.legalVersion;
+    if (body.legal_version !== legal) {
+      throw new AppError(409, 'CONFLICT', 'Les conditions ont été mises à jour entre-temps : rechargez la page et relisez-les.');
+    }
+    if (!body.consent_health_data) {
+      throw badRequest('Votre consentement au traitement de vos données de santé est nécessaire pour utiliser FitWebApp.');
+    }
+    const user = me(request);
+    const iso = nowIso();
+    run(
+      db,
+      'UPDATE users SET consent_version = ?, consent_at = ?, health_consent_at = ?, updated_at = ? WHERE id = ?',
+      legal,
+      iso,
+      iso,
+      iso,
+      user.id,
+    );
+    audit(db, app.deps.now(), { event: 'consent_accepted', userId: user.id, ip: request.clientIp, details: { version: legal } });
+    return buildMe(app.deps, user.id, request.sessionId);
+  });
+
+  // ───────────── Adresse e-mail (phase 10) ─────────────
+
+  /**
+   * Changement (ou ajout, pour les comptes historiques sans adresse) : réauthentification, lien de confirmation
+   * envoyé à la nouvelle adresse ; l'adresse ne change qu'après confirmation. Adresse déjà utilisée : même réponse
+   * (204), le titulaire est prévenu. Mode « e-mails désactivés » : adresse enregistrée directement (non vérifiable).
+   */
+  app.put('/api/account/email', async (request, reply) => {
+    requireRecentReauth(app, request);
+    const { email } = emailChangeSchema.parse(request.body ?? {});
+    const user = me(request);
+    if (isDisposableEmail(email)) throw badRequest('Les adresses e-mail jetables ne sont pas acceptées : utilisez une adresse durable.');
+    if (user.email === email) return reply.status(204).send();
+    const now = app.deps.now();
+    const holder = get<{ id: number }>(db, 'SELECT id FROM users WHERE email_canonical = ? AND id <> ?', canonicalEmail(email), user.id);
+    if (!emailsEnabled(app.deps.config)) {
+      if (holder) throw new AppError(409, 'CONFLICT', 'Cette adresse ne peut pas être associée à votre compte. Choisissez-en une autre.');
+      run(
+        db,
+        'UPDATE users SET email = ?, email_canonical = ?, email_verified_at = NULL, updated_at = ? WHERE id = ?',
+        email,
+        canonicalEmail(email),
+        now.toISOString(),
+        user.id,
+      );
+      audit(db, now, { event: 'email_changed', userId: user.id, ip: request.clientIp, details: { verified: false } });
+      return reply.status(204).send();
+    }
+    if (tokensSince(db, user.id, 'email_change', new Date(now.getTime() - 60 * 60 * 1000)) >= EMAIL_CHANGES_PER_HOUR) {
+      throw new AppError(429, 'RATE_LIMITED', 'Trop de changements d’adresse demandés. Réessayez dans une heure.');
+    }
+    if (holder) {
+      const r = recipientFor(app, holder.id);
+      if (r) dispatch(app, r.to, 'signup_existing', signupExistingMail(r.ctx));
+    } else {
+      const { token } = createEmailToken(db, now, { userId: user.id, purpose: 'email_change', email });
+      const r = recipientFor(app, user.id, email)!;
+      dispatch(app, email, 'email_change', emailChangeMail(r.ctx, verifyEmailUrl(app.deps.config.publicUrl, token), TOKEN_HOURS.email_change));
+    }
+    audit(db, now, { event: 'email_change_requested', userId: user.id, ip: request.clientIp });
+    return reply.status(204).send();
   });
 
   // ───────────── Mot de passe ─────────────
@@ -329,8 +415,11 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/api/account', async (request, reply) => {
     requireRecentReauth(app, request);
     const user = me(request);
-    if (user.role === 'admin' && user.status === 'active' && activeAdminCount(db, user.id) === 0) {
+    if (user.role !== 'user' && user.status === 'active' && activeAdminCount(db, user.id) === 0) {
       throw new AppError(409, 'CONFLICT', 'Impossible de supprimer le dernier administrateur actif : nommez d’abord un autre administrateur.');
+    }
+    if (user.role === 'superadmin' && user.status === 'active' && activeSuperadminCount(db, user.id) === 0) {
+      throw new AppError(409, 'CONFLICT', 'Impossible de supprimer le dernier super administrateur : promouvez d’abord un autre compte (CLI).');
     }
     deleteUser(app, user, null, request.clientIp);
     clearSessionCookie(app, request, reply);

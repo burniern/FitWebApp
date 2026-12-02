@@ -1,13 +1,15 @@
 /**
  * Limitation des échecs d'authentification, persistée en base (table `auth_failures`, docs/SECURITE.md §3) :
- * - par IP : 5 échecs / 15 min ;
+ * - par IP : 5 échecs / 15 min (IPv6 : par préfixe /64) ;
  * - par compte (nom saisi, qu'il existe ou non : aucune énumération) : délai progressif après 5 échecs
  *   (1 s, 2 s, 4 s… plafonné à 15 min), levé par une connexion réussie ;
  * - global : 50 échecs / 15 min toutes IP confondues.
  * `kind` sépare les familles : 'login' (mot de passe, TOTP, réauthentification), 'token' (invitations, réinitialisations).
  */
+import { createHash } from 'node:crypto';
 import { get, run, type Db } from '../db/index';
 import { AppError } from '../errors';
+import { ipPrefix } from './emailAddress';
 
 export type FailureKind = 'login' | 'token';
 
@@ -26,7 +28,18 @@ export interface LimitKey {
   account?: string | null;
 }
 
-const normAccount = (a: string | null | undefined) => (a ? a.trim().toLowerCase().slice(0, 64) : null);
+/** Identifiant de compte normalisé ; au-delà de 64 caractères (adresse longue), empreinte (aucune collision par troncature). */
+const normAccount = (a: string | null | undefined): string | null => {
+  if (!a) return null;
+  const v = a.trim().toLowerCase();
+  return v.length <= 64 ? v : `h:${createHash('sha256').update(v).digest('hex').slice(0, 62)}`;
+};
+
+/**
+ * Clé « IP » de la limitation : IPv4 complète, IPv6 ramenée à son /64 (un client IPv6 dispose de tout un /64 et
+ * pourrait sinon changer d'adresse à chaque essai).
+ */
+const ipKey = (ip: string): string => ipPrefix(ip);
 
 /** Secondes d'attente avant une nouvelle tentative (0 : autorisé). */
 export function retryAfterS(db: Db, now: Date, k: LimitKey): number {
@@ -39,7 +52,7 @@ export function retryAfterS(db: Db, now: Date, k: LimitKey): number {
     `SELECT COUNT(*) AS n, MIN(at) AS oldest FROM (
        SELECT at FROM auth_failures WHERE kind = ? AND ip = ? AND at > ? ORDER BY at DESC LIMIT ?)`,
     k.kind,
-    k.ip,
+    ipKey(k.ip),
     since,
     IP_MAX_FAILURES,
   )!;
@@ -86,7 +99,7 @@ export function recordFailure(db: Db, now: Date, k: LimitKey): void {
     db,
     'INSERT INTO auth_failures (kind, ip, account, at) VALUES (?, ?, ?, ?)',
     k.kind,
-    k.ip,
+    ipKey(k.ip),
     normAccount(k.account),
     now.toISOString(),
   );

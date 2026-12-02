@@ -66,7 +66,7 @@ function fakeClaude(impl: (p: MessageCreateParamsNonStreaming) => Promise<BetaMe
 }
 
 async function setup(claude: ClaudeClient | null) {
-  ctx = await makeApp({ anthropicApiKey: claude ? 'sk-test' : undefined, claudeModel: 'claude-opus-5-5' }, { claude });
+  ctx = await makeApp({ anthropicApiKey: claude ? 'sk-test' : undefined }, { claude });
   const cookie = await createUserWithSession(ctx.app);
   return (file = JPEG, field = 'photo', type = 'image/jpeg') => {
     const { payload, headers } = multipart(file, field, 'repas', type);
@@ -123,10 +123,11 @@ describe('POST /api/ai/analyze-photo', () => {
     });
 
     const p = calls[0]! as MessageCreateParamsNonStreaming & { fallbacks?: unknown };
-    expect(p.model).toBe('claude-opus-5-5');
+    // Modèle de la fonction photo (Claude Haiku 5.5) : aucun repli serveur (ni bêta, ni `fallbacks`).
+    expect(p.model).toBe('claude-haiku-5-5');
     expect(p.max_tokens).toBe(16000);
-    expect(p.betas).toEqual(['server-side-fallback-2026-07-01']);
-    expect(p.fallbacks).toBe('default');
+    expect(p.betas).toBeUndefined();
+    expect(p.fallbacks).toBeUndefined();
     expect(p.output_config?.effort).toBe('medium');
     expect(p.output_config?.format?.type).toBe('json_schema');
     expect(p.system).toMatch(/expert en nutrition/);
@@ -275,9 +276,10 @@ describe('quota quotidien d’appels IA (par utilisateur)', () => {
     expect((await send(alice)).statusCode).toBe(200);
     const blocked = await send(alice);
     expect(blocked.statusCode).toBe(429);
-    expect(blocked.json<ApiError>().error).toEqual({
+    expect(blocked.json<ApiError>().error).toMatchObject({
       code: 'AI_QUOTA',
       message: 'Quota quotidien d’analyses IA atteint (2/jour).',
+      details: { reason: 'quota' },
     });
     expect(calls).toHaveLength(2);
     // La génération de programme partage le même quota.

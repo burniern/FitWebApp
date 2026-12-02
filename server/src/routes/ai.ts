@@ -2,10 +2,10 @@ import type { FastifyInstance } from 'fastify';
 import type { PhotoAnalysis, ProgramDraft } from '../../../shared/types';
 import { AppError, badRequest } from '../errors';
 import { userIdOf } from '../plugins/auth';
-import { aiQuotaDeps, withAiQuota } from '../services/aiQuota';
+import { assertAiAvailable, withAiQuota } from '../services/aiQuota';
 import { profileForAi } from '../services/aiProfile';
 import { generateProgram } from '../services/aiTraining';
-import { aiDisabled, analyzeMealPhoto, type ImageMediaType } from '../services/claude';
+import { analyzeMealPhoto, type ImageMediaType } from '../services/claude';
 import { programGenerateSchema } from '../services/trainingSchemas';
 
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
@@ -30,8 +30,9 @@ const tooLarge = () => new AppError(413, 'VALIDATION', 'Photo trop volumineuse (
 
 export async function aiRoutes(app: FastifyInstance): Promise<void> {
   app.post('/api/ai/analyze-photo', async (request): Promise<PhotoAnalysis> => {
-    if (!app.deps.claude) throw aiDisabled();
     const userId = userIdOf(request);
+    // Capacité vérifiée avant de lire la photo (clé, coupures, e-mail vérifié, budget, quota).
+    assertAiAvailable(app.deps, userId, 'photo');
     if (!request.isMultipart()) throw badRequest('Envoyez la photo en multipart/form-data (champ « photo »).');
 
     let file;
@@ -63,9 +64,9 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     if (!type) throw new AppError(415, 'VALIDATION', 'Format d’image non pris en charge (JPEG, PNG ou WebP).');
 
     const claude = app.deps.claude;
-    return withAiQuota(aiQuotaDeps(app.deps), userId, () =>
+    return withAiQuota(app.deps, userId, 'photo', () =>
       analyzeMealPhoto(
-        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModel, now: app.deps.now },
+        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModelPhoto, now: app.deps.now },
         buf,
         type,
       ),
@@ -73,13 +74,13 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/ai/generate-program', async (request): Promise<ProgramDraft> => {
-    if (!app.deps.claude) throw aiDisabled();
-    const input = programGenerateSchema.parse(request.body);
     const userId = userIdOf(request);
+    assertAiAvailable(app.deps, userId, 'program');
+    const input = programGenerateSchema.parse(request.body);
     const claude = app.deps.claude;
-    return withAiQuota(aiQuotaDeps(app.deps), userId, () =>
+    return withAiQuota(app.deps, userId, 'program', () =>
       generateProgram(
-        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModel, now: app.deps.now },
+        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModelProgram, now: app.deps.now },
         input,
         profileForAi(app.deps.db, userId),
       ),

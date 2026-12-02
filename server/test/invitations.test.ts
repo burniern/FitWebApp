@@ -23,14 +23,30 @@ const accept = (body: object) => post(ctx, '/api/invitations/accept', body);
 const tokenOf = (url: string) => url.slice(url.indexOf('#') + 1);
 
 describe('invitations', () => {
-  it('aperçu public puis acceptation : compte en attente, session restreinte, invitation consommée', async () => {
+  it('user invité avec mot de passe : 2FA facultative → compte actif, session pleine, consentement à donner', async () => {
     ctx = await makeApp();
-    const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'user', suggestedName: 'Zoé' });
+    const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    const res = await accept({ token, username: 'ugo', display_name: 'Ugo', password: STRONG_PASSWORD });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<MeResponse>()).toMatchObject({ needs_2fa_setup: false, needs_consent: true, needs_email_verification: false });
+    expect(get(ctx.db, "SELECT status FROM users WHERE username = 'ugo'")).toEqual({ status: 'active' });
+    const cookie = sessionCookie(res);
+    const blocked = await ctx.app.inject({ url: '/api/profile', cookies: { fw_session: cookie } });
+    expect(blocked.statusCode).toBe(403);
+    expect(blocked.json<{ error: { code: string } }>().error.code).toBe('CONSENT_REQUIRED');
+    const ok = await post(ctx, '/api/account/consent', { legal_version: ctx.config.legalVersion, consent_health_data: true }, { cookie });
+    expect(ok.json<MeResponse>().needs_consent).toBe(false);
+    expect((await ctx.app.inject({ url: '/api/profile', cookies: { fw_session: cookie } })).statusCode).toBe(200);
+  });
+
+  it('aperçu public puis acceptation (admin) : compte en attente, session restreinte, invitation consommée', async () => {
+    ctx = await makeApp();
+    const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'admin', suggestedName: 'Zoé' });
     const p = await preview(token);
     expect(p.statusCode).toBe(200);
     expect(p.json<InvitationPreview>()).toEqual({
       valid: true,
-      role: 'user',
+      role: 'admin',
       suggested_name: 'Zoé',
       claims_existing_data: false,
       expires_at: new Date(ctx.clock.now.getTime() + 24 * 3600_000).toISOString(),
@@ -38,7 +54,7 @@ describe('invitations', () => {
     const res = await accept({ token, username: 'Zoe.M', display_name: 'Zoé M.', password: STRONG_PASSWORD });
     expect(res.statusCode, res.body).toBe(200);
     const me = res.json<MeResponse>();
-    expect(me).toMatchObject({ needs_2fa_setup: true, user: { username: 'zoe.m', display_name: 'Zoé M.', role: 'user', has_password: true } });
+    expect(me).toMatchObject({ needs_2fa_setup: true, user: { username: 'zoe.m', display_name: 'Zoé M.', role: 'admin', has_password: true } });
     expect(get(ctx.db, "SELECT status FROM users WHERE username = 'zoe.m'")).toEqual({ status: 'pending' });
     expect(get(ctx.db, "SELECT auth_method, restricted FROM auth_sessions")).toEqual({ auth_method: 'invitation', restricted: 1 });
     // Usage unique.
@@ -52,9 +68,10 @@ describe('invitations', () => {
 
   it('parcours : invitation → TOTP (setup/enable) → codes de secours, session pleine → reconnexion mot de passe + TOTP', async () => {
     ctx = await makeApp();
-    const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'admin' });
     const res = await accept({ token, username: 'marc', display_name: 'Marc', password: STRONG_PASSWORD });
     const restricted = sessionCookie(res);
+    run(ctx.db, "UPDATE users SET consent_version = ? WHERE username = 'marc'", ctx.config.legalVersion);
     const setup = await post(ctx, '/api/account/totp/setup', {}, { cookie: restricted });
     expect(setup.statusCode, setup.body).toBe(200);
     const { secret, otpauth_uri } = setup.json<TotpSetupResponse>();
@@ -161,9 +178,13 @@ describe('amorçage', () => {
     expect(p).toMatchObject({ role: 'admin', claims_existing_data: true, expires_at: new Date(ctx.clock.now.getTime() + 3600_000).toISOString() });
     const res = await accept({ token: tokenOf(url2), username: 'nicolas', display_name: 'Nicolas', password: STRONG_PASSWORD });
     expect(res.statusCode, res.body).toBe(200);
-    expect(res.json<MeResponse>().user).toMatchObject({ id: 1, username: 'nicolas', role: 'admin' });
+    // Phase 10 : l'amorçage crée le super admin (aucun super admin actif).
+    expect(res.json<MeResponse>().user).toMatchObject({ id: 1, username: 'nicolas', role: 'superadmin' });
     // Données existantes conservées par le compte réclamé.
     const cookie = sessionCookie(res);
+    // Simule une 2FA et le consentement (le compte reste « pending » tant que la 2FA n'est pas configurée par l'API).
+    run(ctx.db, "INSERT INTO passkeys (id, user_id, public_key, name, created_at) VALUES ('k1', 1, x'00', 'iPhone', 'x')");
+    run(ctx.db, 'UPDATE users SET consent_version = ? WHERE id = 1', ctx.config.legalVersion);
     run(ctx.db, 'UPDATE auth_sessions SET restricted = 0');
     expect((await ctx.app.inject({ url: '/api/weights', cookies: { fw_session: cookie } })).json()).toHaveLength(1);
     // Tant que l'admin n'a pas configuré sa 2FA, il reste « pending » : nouvelle invitation au démarrage suivant.
@@ -183,7 +204,7 @@ describe('amorçage', () => {
 describe('réinitialisation', () => {
   it('avec retrait de la 2FA : aperçu, nouveau mot de passe, sessions révoquées, session restreinte', async () => {
     ctx = await makeApp();
-    const alice = await createAccount(ctx, { username: 'alice' });
+    const alice = await createAccount(ctx, { username: 'alice', role: 'admin' });
     run(ctx.db, "INSERT INTO passkeys (id, user_id, public_key, name, created_at) VALUES ('k', ?, x'00', 'iPhone', 'x')", alice.id);
     const old = createSession(ctx.db, ctx.clock.now, { userId: alice.id, authMethod: 'passkey' });
     const { token, row } = createReset(ctx.db, ctx.clock.now, { userId: alice.id, remove2fa: true, createdBy: null });

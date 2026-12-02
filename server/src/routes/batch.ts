@@ -1,6 +1,9 @@
 /**
  * Batch cooking (phase 9, docs/BATCH_COOKING.md) — 100 % gratuit, sans IA.
  * Toutes les requêtes sont filtrées par l'utilisateur de la session ; ressource d'autrui → 404.
+ * Phase 10 (lancement public) : recherche automatique désactivée par défaut (BATCH_AUTO_SEARCH), génération à partir
+ * de la bibliothèque personnelle (import par lien) ; photos chargées depuis le site d'origine (`image_url` externe,
+ * hôtes autorisés dans la CSP) : plus de proxy d'images (`/api/batch/image/:id` supprimée).
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -14,7 +17,6 @@ import { getKitchen, getPlan, getPlanRow, getSlot, listPlans, saveKitchen, slotP
 import { idParamSchema, isoDateSchema } from '../services/dates';
 import { getEntry, insertEntry } from '../services/diary';
 import { getFoodRow } from '../services/foods';
-import { recipeImage } from '../services/recipeImages';
 
 const MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const DIET_KEYS = ['vegetarian', 'vegan', 'gluten_free', 'lactose_free', 'pork_free'] as const;
@@ -110,7 +112,6 @@ const shoppingParamSchema = z.object({
   key: z.string().regex(/^[a-z0-9-]{1,80}$/, 'Article invalide.'),
 });
 const slotParamSchema = z.object({ slotId: idParamSchema.shape.id });
-const recipeIdParamSchema = z.object({ recipeId: idParamSchema.shape.id });
 const checkedSchema = z.object({ checked: z.boolean({ error: 'Coche : booléen attendu.' }) }).strict();
 const slotsQuerySchema = z.object({ date: isoDateSchema });
 
@@ -243,19 +244,6 @@ export async function batchRoutes(app: FastifyInstance): Promise<void> {
     const { id } = idParamSchema.parse(request.params);
     if (!deleteLibraryRecipe(db, userIdOf(request), id)) throw notFound('Recette introuvable.');
     return reply.status(204).send();
-  });
-
-  // ── Proxy d'images ──
-
-  app.get('/api/batch/image/:recipeId', { config: { cacheable: true } }, async (request, reply) => {
-    const { recipeId } = recipeIdParamSchema.parse(request.params);
-    const img = await recipeImage(db, app.recipeFetcher, app.deps.config.dataDir, userIdOf(request), recipeId, app.deps.now());
-    return reply
-      .header('Content-Type', img.contentType)
-      .header('Cache-Control', 'private, max-age=604800')
-      .header('X-Content-Type-Options', 'nosniff')
-      .header('Content-Disposition', 'inline')
-      .send(img.body);
   });
 
   // ── Ma cuisine ──

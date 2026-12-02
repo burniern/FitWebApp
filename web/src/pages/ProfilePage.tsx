@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Profile } from '@shared/types';
 import { errorMessage } from '../api/client';
@@ -6,8 +6,9 @@ import { useHealth, useMe, useProfile } from '../api/hooks';
 import { useLogout } from '../api/account';
 import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
-import { IconBell, IconChevronRight, IconInfo, IconJournal, IconPot, IconProfile, IconShield } from '../components/icons';
-import { ROLE_LABELS } from '../lib/audit';
+import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShield } from '../components/icons';
+import { isAdminRole, ROLE_LABELS } from '../lib/audit';
+import { dismissThanks, isSupporter, isThanksDismissed, SUPPORT_TEXTS } from '../lib/support';
 import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
 import { PUSH_STATUS_LABELS } from '../lib/push';
 import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
@@ -32,6 +33,7 @@ export function ProfilePage() {
     <>
       <PageHeader title="Profil" />
       <div className="flex flex-col gap-4">
+        {user && isSupporter(user) && user.supporter_until && <SupporterThanks until={user.supporter_until} />}
         <Card title="Mon profil">
           {profile.isPending ? (
             <div className="flex justify-center py-6 text-accent">
@@ -71,9 +73,14 @@ export function ProfilePage() {
                   testId="profile-security"
                 />
               </li>
-              {user.role === 'admin' && (
+              {isAdminRole(user.role) && (
                 <li>
                   <RowLink to="/admin" icon={<IconShield size={22} />} label="Administration" detail={ROLE_LABELS.admin} testId="admin-link" />
+                </li>
+              )}
+              {user.role === 'superadmin' && (
+                <li>
+                  <RowLink to="/superadmin" icon={<IconShield size={22} />} label="Super admin" detail="Plateforme" testId="superadmin-link" />
                 </li>
               )}
             </ul>
@@ -112,6 +119,10 @@ export function ProfilePage() {
           </ul>
         </nav>
 
+        <nav aria-label="Soutenir" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
+          <RowLink to="/soutenir" icon={<IconHeart size={22} />} label="Soutenir l’app" detail="Dons" testId="support-link" />
+        </nav>
+
         <p className="text-center text-sm text-muted">
           FitWebApp
           {health.data ? (
@@ -126,6 +137,33 @@ export function ProfilePage() {
         </Button>
       </div>
     </>
+  );
+}
+
+/** Carte de remerciement fermable (jamais de pop-up), réaffichée pour une nouvelle période de soutien. */
+function SupporterThanks({ until }: { until: string }) {
+  const [hidden, setHidden] = useState(() => isThanksDismissed(until));
+  if (hidden) return null;
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-accent/40 bg-accent/10 p-4" data-testid="supporter-thanks">
+      <IconHeart className="mt-0.5 shrink-0 text-accent" />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{SUPPORT_TEXTS.profileCardTitle}</p>
+        <p className="text-sm">{SUPPORT_TEXTS.profileCardText(until)}</p>
+      </div>
+      <button
+        type="button"
+        aria-label={SUPPORT_TEXTS.profileCardClose}
+        onClick={() => {
+          dismissThanks(until);
+          setHidden(true);
+        }}
+        className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full active:bg-surface2"
+        data-testid="supporter-thanks-close"
+      >
+        <IconClose size={20} />
+      </button>
+    </div>
   );
 }
 

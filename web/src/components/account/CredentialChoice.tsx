@@ -11,10 +11,22 @@ interface CredentialChoiceProps {
   onPassword: (v: string) => void;
   username?: string;
   passwordError?: string | null;
+  /** Préfixe des data-testid (`<prefix>-choose-passkey`, `<prefix>-password`…). */
+  testIdPrefix?: string;
+  passwordDescription?: string;
 }
 
 /** Choix « Face ID / passkey (recommandé) » ou « Mot de passe » (avec indicateur de robustesse). */
-export function CredentialChoice({ method, onMethod, password, onPassword, username, passwordError }: CredentialChoiceProps) {
+export function CredentialChoice({
+  method,
+  onMethod,
+  password,
+  onPassword,
+  username,
+  passwordError,
+  testIdPrefix = 'inv',
+  passwordDescription = 'Avec une application d’authentification (code à 6 chiffres).',
+}: CredentialChoiceProps) {
   const supported = passkeysSupported();
   return (
     <fieldset className="flex flex-col gap-3">
@@ -29,15 +41,15 @@ export function CredentialChoice({ method, onMethod, password, onPassword, usern
               ? 'Aucun mot de passe : Face ID ou Touch ID suffit.'
               : 'Non disponible sur ce navigateur : choisissez un mot de passe.'
           }
-          testId="inv-choose-passkey"
+          testId={`${testIdPrefix}-choose-passkey`}
           className={supported ? undefined : 'opacity-50'}
         />
         <ChoiceCard
           selected={method === 'password'}
           onSelect={() => onMethod('password')}
           title="Mot de passe"
-          description="Avec une application d’authentification (code à 6 chiffres)."
-          testId="inv-choose-password"
+          description={passwordDescription}
+          testId={`${testIdPrefix}-choose-password`}
         />
       </div>
       {method === 'password' && (
@@ -51,7 +63,7 @@ export function CredentialChoice({ method, onMethod, password, onPassword, usern
           showStrength
           hint="Une phrase de plusieurs mots est idéale. Les mots de passe trop courants sont refusés."
           error={passwordError}
-          data-testid="inv-password"
+          data-testid={`${testIdPrefix}-password`}
         />
       )}
     </fieldset>

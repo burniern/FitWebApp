@@ -15,7 +15,7 @@ import {
   type Page,
 } from '@playwright/test';
 import { devices } from '@playwright/test';
-import type { LoginResponse, MeResponse, ProfileInput, RecoveryCodesResponse, TotpSetupResponse } from '../../shared/types';
+import type { LoginResponse, MeResponse, ProfileInput, PublicConfig, RecoveryCodesResponse, TotpSetupResponse } from '../../shared/types';
 
 /**
  * Helpers E2E (phase 7 : comptes multi-utilisateurs).
@@ -63,14 +63,19 @@ export function serverState(): ServerState {
   return JSON.parse(readFileSync(file, 'utf8')) as ServerState;
 }
 
-/** Lien d'invitation créé par la CLI du serveur (même DATA_DIR / clé que le serveur en cours). */
-export function cliInvite(role: 'admin' | 'user'): string {
+/** Exécute la CLI du serveur (même DATA_DIR / clé que le serveur en cours) et renvoie sa sortie. */
+export function cli(args: string[]): string {
   const s = serverState();
-  const out = execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', cliEntry, 'invite', '--role', role], {
+  return execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', cliEntry, ...args], {
     cwd: e2eDir,
     env: { ...process.env, DATA_DIR: s.dataDir, APP_ENCRYPTION_KEY: s.encryptionKey, PUBLIC_URL: s.publicUrl, NODE_ENV: '' },
     encoding: 'utf8',
   });
+}
+
+/** Lien d'invitation créé par la CLI du serveur. */
+export function cliInvite(role: 'admin' | 'user'): string {
+  const out = cli(['invite', '--role', role]);
   const m = out.match(/https?:\/\/\S+\/invitation#[A-Za-z0-9_-]{43}/);
   if (!m) throw new Error(`Lien d'invitation absent de la sortie de la CLI :\n${out}`);
   return m[0];
@@ -227,7 +232,11 @@ export async function createAccountViaApi(opts: { role?: 'user' | 'admin'; prefi
       data: { token: tokenOf(url), username: account.username, display_name: account.displayName, password: account.password },
     });
     expect(accepted.status(), await accepted.text()).toBe(200);
-    expect(((await accepted.json()) as MeResponse).needs_2fa_setup).toBe(true);
+    const created = (await accepted.json()) as MeResponse;
+    // Phase 10 : 2FA facultative pour un `user` (session pleine), obligatoire pour un admin ; consentement à donner.
+    expect(created.needs_2fa_setup).toBe((opts.role ?? 'user') !== 'user');
+    expect(created.needs_consent).toBe(true);
+    // Les comptes de test gardent un TOTP (connexion mot de passe + code, réauthentification).
     const setup = await api.post('/api/account/totp/setup', { data: {} });
     expect(setup.status()).toBe(200);
     account.totpSecret = ((await setup.json()) as TotpSetupResponse).secret;
@@ -235,11 +244,35 @@ export async function createAccountViaApi(opts: { role?: 'user' | 'admin'; prefi
     expect(enabled.status(), await enabled.text()).toBe(200);
     account.recoveryCodes = ((await enabled.json()) as RecoveryCodesResponse).recovery_codes;
     expect(account.recoveryCodes).toHaveLength(10);
+    await acceptConsentApi(api);
     await api.post('/api/auth/logout');
     return account;
   } finally {
     await api.dispose();
   }
+}
+
+/** Consentement (CGU + données de santé, version courante) via l'API, pour la session du contexte donné. */
+export async function acceptConsentApi(request: APIRequestContext): Promise<void> {
+  const config = (await (await request.get('/api/public/config')).json()) as PublicConfig;
+  const res = await request.post('/api/account/consent', {
+    headers: CSRF_HEADERS,
+    data: { legal_version: config.legal_version, consent_health_data: true },
+  });
+  expect(res.status(), await res.text()).toBe(200);
+  expect(((await res.json()) as MeResponse).needs_consent).toBe(false);
+}
+
+/** Écran de consentement (compte sans consentement ou nouvelle version des CGU) : cases puis « Accepter ». */
+export async function acceptConsentUi(page: Page, screenshot?: string): Promise<void> {
+  const gate = page.getByTestId('consent-gate');
+  await expect(gate).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Navigation principale' })).toHaveCount(0);
+  if (screenshot) await shot(page, screenshot, { fullPage: true });
+  await page.getByTestId('consent-terms').click();
+  await page.getByTestId('consent-health').click();
+  await page.getByTestId('consent-submit').click();
+  await expect(gate).toBeHidden();
 }
 
 /** Connexion par l'API (mot de passe + TOTP) dans le contexte donné ; le cookie de session y est déposé. */
@@ -332,7 +365,10 @@ export async function login(page: Page, opts: { onboard?: boolean } = {}): Promi
 
 // ───────────── Contexte navigateur supplémentaire (« autre iPhone ») ─────────────
 
-export async function newIphoneContext(browser: Browser, opts: { deviceScaleFactor?: number } = {}): Promise<BrowserContext> {
+export async function newIphoneContext(
+  browser: Browser,
+  opts: { deviceScaleFactor?: number; extraHTTPHeaders?: Record<string, string>; serviceWorkers?: 'allow' | 'block' } = {},
+): Promise<BrowserContext> {
   const project = test.info().project.use;
   return browser.newContext({
     ...devices['iPhone 14'],

@@ -169,13 +169,16 @@ describe('passkeys : parcours complet', () => {
     expect((await passkeyLogin(auth)).statusCode).toBe(401);
   });
 
-  it('gestion : liste, renommage, suppression (réauth), refus de supprimer la dernière méthode 2FA', async () => {
+  it('gestion : liste, renommage, suppression (réauth), refus de supprimer la dernière méthode 2FA (admin)', async () => {
     ctx = await makeApp();
-    const alice = await createAccount(ctx, { username: 'alice', totp: false });
-    const cookie = createSession(ctx.db, ctx.clock.now, { userId: alice.id, authMethod: 'passkey', reauth: true });
+    const alice = await createAccount(ctx, { username: 'alice', totp: false, role: 'admin' });
+    const restricted = createSession(ctx.db, ctx.clock.now, { userId: alice.id, authMethod: 'passkey', reauth: true });
     const k1 = new FakeAuthenticator();
     const k2 = new FakeAuthenticator({ backedUp: false });
-    expect((await register(cookie, k1, 'iPhone')).statusCode).toBe(200);
+    // Admin sans 2FA : session restreinte, tournée à l'ajout de la 1re passkey.
+    const first = await register(restricted, k1, 'iPhone');
+    expect(first.statusCode).toBe(200);
+    const cookie = sessionCookie(first);
     const second = await register(cookie, k2, 'Clé USB');
     expect(second.statusCode).toBe(200);
     expect(second.json<PasskeyRegisteredResponse>().recovery_codes).toBeUndefined(); // pas la 1re méthode

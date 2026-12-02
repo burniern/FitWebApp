@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
-import { isApiError, setUnauthorizedHandler } from './api/client';
+import { isApiError, setConsentRequiredHandler, setUnauthorizedHandler } from './api/client';
 import { queryKeys } from './api/hooks';
 import { ErrorBoundary, OfflineBanner, PageSpinner, ToastProvider, useToast } from './components';
 import { consumeUpdateFlag, setupPwa } from './lib/pwa';
@@ -40,6 +40,15 @@ const SecurityPage = lazy(() => import('./pages/account/SecurityPage').then((m) 
 const SecuritySetupPage = lazy(() => import('./pages/account/SecuritySetupPage').then((m) => ({ default: m.SecuritySetupPage })));
 const InvitationPage = lazy(() => import('./pages/account/InvitationPage').then((m) => ({ default: m.InvitationPage })));
 const ResetPage = lazy(() => import('./pages/account/ResetPage').then((m) => ({ default: m.ResetPage })));
+const SuperAdminPage = lazy(() => import('./pages/account/SuperAdminPage').then((m) => ({ default: m.SuperAdminPage })));
+const SignupPage = lazy(() => import('./pages/account/SignupPage').then((m) => ({ default: m.SignupPage })));
+const emailPages = () => import('./pages/account/EmailPages');
+const CheckEmailPage = lazy(() => emailPages().then((m) => ({ default: m.CheckEmailPage })));
+const VerifyEmailPage = lazy(() => emailPages().then((m) => ({ default: m.VerifyEmailPage })));
+const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.ForgotPasswordPage })));
+const EmailResetPage = lazy(() => emailPages().then((m) => ({ default: m.EmailResetPage })));
+const LegalPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
+const SupportPage = lazy(() => import('./pages/SupportPage').then((m) => ({ default: m.SupportPage })));
 
 const lazyPage = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
 
@@ -74,6 +83,8 @@ function AuthRedirector() {
       qc.setQueryData(queryKeys.me, null);
       navigate('/connexion', { replace: true });
     });
+    // Nouvelle version des documents légaux : la session rafraîchie affiche l'écran de consentement.
+    setConsentRequiredHandler(() => void qc.invalidateQueries({ queryKey: queryKeys.me }));
   }, [navigate, qc]);
   return null;
 }
@@ -106,9 +117,15 @@ export function AppRoutes() {
       <Route path="/connexion" element={<LoginPage />} />
       <Route path="/invitation" element={lazyPage(<InvitationPage />)} />
       <Route path="/reinitialisation" element={lazyPage(<ResetPage />)} />
+      <Route path="/inscription" element={lazyPage(<SignupPage />)} />
+      <Route path="/verifier-email" element={lazyPage(<VerifyEmailPage />)} />
+      <Route path="/mot-de-passe-oublie" element={lazyPage(<ForgotPasswordPage />)} />
+      <Route path="/reinitialiser" element={lazyPage(<EmailResetPage />)} />
+      <Route path="/legal/:page" element={lazyPage(<LegalPage />)} />
       <Route element={<RequireAuth />}>
        {/* Assistant 2FA : hors de WorkoutRuntime (aucune synchro de données en session restreinte). */}
        <Route path={SECURITY_SETUP_PATH} element={lazyPage(<SecuritySetupPage />)} />
+       <Route path="/inscription/e-mail" element={lazyPage(<CheckEmailPage />)} />
        <Route element={<WorkoutRuntime />}>
         <Route path="/bienvenue" element={<WelcomePage />} />
         <Route path="/journal/ajouter" element={<AddFoodPage />} />
@@ -144,6 +161,8 @@ export function AppRoutes() {
           <Route path="/profil/compte" element={<AccountPage />} />
           <Route path="/profil/securite" element={lazyPage(<SecurityPage />)} />
           <Route path="/admin" element={lazyPage(<AdminPage />)} />
+          <Route path="/superadmin" element={lazyPage(<SuperAdminPage />)} />
+          <Route path="/soutenir" element={lazyPage(<SupportPage />)} />
         </Route>
        </Route>
       </Route>

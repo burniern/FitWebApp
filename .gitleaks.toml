@@ -29,4 +29,6 @@ regexTarget = "match"
 regexes = [
   '''alice-1234567''',
   '''e2e-Nouvelle-Phrase-Secrete-7''',
+  # Phase 10 (server/test/signup.test.ts) : mot de passe refusé car il contient le nom d'utilisateur « alice ».
+  '''alice123456789''',
 ]

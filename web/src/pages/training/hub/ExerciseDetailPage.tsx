@@ -2,18 +2,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import type { Exercise, ExerciseProgress, LastPerformance } from '@shared/types';
 import { errorMessage } from '../../../api/client';
-import { useHealth } from '../../../api/hooks';
 import {
   metaLabel,
   useExercise,
   useExerciseLast,
   useExerciseMeta,
   useExerciseProgress,
-  useTranslateExercise,
 } from '../../../api/training';
-import { Button, Card, ErrorState, PageHeader, useToast } from '../../../components';
+import { Card, ErrorState, PageHeader } from '../../../components';
 import { TimeChart } from '../../../components/body/TimeChart';
-import { IconSparkle } from '../../../components/icons';
 import { ExerciseThumb } from '../../../components/training';
 import { formatDateWithYear, formatKg, formatNumber } from '../../../lib/format';
 import { LEVEL_LABELS, formatVolume } from './labels';
@@ -160,9 +157,6 @@ export function ExerciseDetailPage() {
   const meta = useExerciseMeta();
   const progress = useExerciseProgress(id);
   const last = useExerciseLast(id);
-  const health = useHealth();
-  const translate = useTranslateExercise();
-  const toast = useToast();
 
   if (exercise.isPending) {
     return (
@@ -182,7 +176,6 @@ export function ExerciseDetailPage() {
   }
   const ex = exercise.data;
   const m = meta.data;
-  const canTranslate = ex.instructions_lang === 'en' && ex.instructions.length > 0 && health.data?.aiEnabled === true;
 
   return (
     <>
@@ -229,9 +222,9 @@ export function ExerciseDetailPage() {
             <p className="text-sm text-muted">Aucune consigne.</p>
           ) : (
             <>
-              {ex.instructions_lang === 'en' && !canTranslate && (
+              {ex.instructions_lang === 'en' && (
                 <p className="mb-2 text-sm text-muted" data-testid="exercise-instructions-en">
-                  Consignes d’origine en anglais : la traduction automatique nécessite la clé API Claude.
+                  Consignes d’origine en anglais.
                 </p>
               )}
               <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
@@ -240,23 +233,6 @@ export function ExerciseDetailPage() {
                 ))}
               </ol>
             </>
-          )}
-          {canTranslate && (
-            <Button
-              variant="secondary"
-              block
-              className="mt-3"
-              icon={<IconSparkle size={20} />}
-              loading={translate.isPending}
-              data-testid="exercise-translate"
-              onClick={() =>
-                translate.mutate(ex.id, {
-                  onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
-                })
-              }
-            >
-              Traduire en français
-            </Button>
           )}
         </Card>
         {progress.isSuccess && progress.data.sessions.length > 0 && (

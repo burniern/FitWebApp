@@ -3,13 +3,17 @@ import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { isApiError } from '../api/client';
 import { useMe } from '../api/hooks';
 import { ErrorState, PageSpinner } from '../components';
+import { ConsentGate } from './account/ConsentGate';
 
 export const SECURITY_SETUP_PATH = '/securite/configurer';
+/** Pages accessibles avant la configuration du profil (onboarding). */
+const BEFORE_ONBOARDING = new Set(['/bienvenue', SECURITY_SETUP_PATH, '/inscription/e-mail']);
 
 /**
  * Garde d'authentification :
  * - 401 → /connexion ;
  * - session restreinte (`needs_2fa_setup`) → assistant 2FA, aucune autre page accessible ;
+ * - consentements manquants (`needs_consent`) → écran bloquant d'acceptation ;
  * - profil non configuré → /bienvenue.
  */
 export function RequireAuth() {
@@ -42,7 +46,11 @@ export function RequireAuth() {
     return location.pathname === SECURITY_SETUP_PATH ? <Outlet /> : <Navigate to={SECURITY_SETUP_PATH} replace />;
   }
 
-  if (!me.data.onboarded && location.pathname !== '/bienvenue' && location.pathname !== SECURITY_SETUP_PATH) {
+  // L'assistant 2FA passe avant le consentement : les codes de secours, affichés une seule fois à la fin de la
+  // configuration, ne doivent pas être remplacés par l'écran de consentement (qui suit au clic sur « Continuer »).
+  if (me.data.needs_consent && location.pathname !== SECURITY_SETUP_PATH) return <ConsentGate />;
+
+  if (!me.data.onboarded && !BEFORE_ONBOARDING.has(location.pathname)) {
     return <Navigate to="/bienvenue" replace />;
   }
 

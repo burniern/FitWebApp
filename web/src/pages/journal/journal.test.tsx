@@ -14,6 +14,8 @@ import type {
 import { App, createQueryClient } from '../../App';
 import { formatNumber, todayISO } from '../../lib/format';
 import { bodyOf, mockApi, type Handler } from '../../test/mockApi';
+import { aiFeaturesFixture, meFixture } from '../../test/accountFixtures';
+import type { AiFeatureStatus } from '@shared/types';
 
 vi.mock('../../lib/pwa', () => ({ setupPwa: vi.fn(), consumeUpdateFlag: () => false }));
 vi.mock('../../lib/image', async (importOriginal) => {
@@ -88,8 +90,13 @@ function day(entries: DiaryEntry[]): DiaryDay {
   };
 }
 
-const base = (aiEnabled = true): Record<string, Handler> => ({
-  'GET /api/auth/me': () => ({ status: 200, body: { authenticated: true, onboarded: true } }),
+const base = (aiEnabled = true, photo: Partial<AiFeatureStatus> = {}): Record<string, Handler> => ({
+  'GET /api/auth/me': () => ({
+    status: 200,
+    body: meFixture({
+      ai_features: aiFeaturesFixture({ photo: aiEnabled ? photo : { available: false, reason: 'disabled', ...photo } }),
+    }),
+  }),
   'GET /api/health': () => ({
     status: 200,
     body: { ok: true, version: 't', aiEnabled, exerciseImages: { total: 0, downloaded: 0, status: 'idle' } },
@@ -413,8 +420,8 @@ describe('Ajout d’aliments', () => {
 
   it.each([
     ['AI_UNRECOGNIZED', 422, /Aucun aliment reconnu.*plus nette/],
-    ['AI_QUOTA', 429, /Quota de l’API dépassé/],
-    ['AI_DISABLED', 503, /nécessite une clé API Anthropic configurée sur le serveur/],
+    ['AI_QUOTA', 429, /^Plus d’analyses cette semaine/],
+    ['AI_DISABLED', 503, /assistant photo n’est pas disponible.*recherche ou la saisie manuelle/],
   ])('photo : erreur %s', async (code, status, message) => {
     mockApi({
       ...base(),
@@ -449,6 +456,67 @@ describe('Ajout d’aliments', () => {
     expect(await screen.findByTestId('add-tab-search')).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('add-tab-photo')).not.toBeInTheDocument());
     expect(screen.getByTestId('add-tab-favorites')).toBeInTheDocument();
+  });
+
+  it('onglet Photo en dernier, quota restant affiché avant l’action', async () => {
+    mockApi(base(true, { used: 1, limit: 3, period: 'week' }));
+    const user = userEvent.setup();
+    renderAt(`/journal/ajouter?date=${DATE}&repas=lunch`);
+    await screen.findByTestId('add-tab-photo');
+    const tabs = screen.getAllByRole('tab').map((t) => t.getAttribute('data-testid'));
+    expect(tabs).toEqual(['add-tab-search', 'add-tab-scan', 'add-tab-manual', 'add-tab-favorites', 'add-tab-photo']);
+    await user.click(screen.getByTestId('add-tab-photo'));
+    expect(await screen.findByTestId('ai-remaining')).toHaveTextContent('2 analyses restantes cette semaine');
+    expect(screen.getByTestId('ai-supporter-hint')).toHaveTextContent('Les personnes qui soutiennent l’app ont plus d’analyses.');
+    expect(screen.getByTestId('photo-pick')).toBeInTheDocument();
+  });
+
+  it('onglet Photo jamais visible pendant le chargement de la session', async () => {
+    let release: (() => void) | null = null;
+    const gate = new Promise<void>((r) => (release = r));
+    const routes = base();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+        const url = String(input).split('?')[0];
+        if (url === '/api/auth/me') await gate;
+        const h = routes[`${init?.method ?? 'GET'} ${url}`];
+        const r = h ? h(init, String(input)) : { status: 404, body: { error: { code: 'NOT_FOUND', message: 'x' } } };
+        return new Response(JSON.stringify(r.body), { status: r.status, headers: { 'Content-Type': 'application/json' } });
+      }),
+    );
+    renderAt(`/journal/ajouter?date=${DATE}&repas=lunch`);
+    // RequireAuth affiche le chargement : l'onglet ne peut pas apparaître.
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByTestId('add-tab-photo')).not.toBeInTheDocument();
+    release!();
+    expect(await screen.findByTestId('add-tab-photo')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['quota', /^Plus d’analyses aujourd’hui, renouvelées le /],
+    ['budget', /L’assistant photo fait une pause ce mois-ci/],
+    ['email_unverified', /Vérifiez votre e-mail pour utiliser l’assistant/],
+  ] as const)('photo indisponible (%s) : message positif et alternatives directes', async (reason, message) => {
+    mockApi(base(true, { available: false, reason, period: 'day', used: 3, limit: 3 }));
+    const user = userEvent.setup();
+    renderAt(`/journal/ajouter?date=${DATE}&repas=lunch`);
+    const tab = await screen.findByTestId('add-tab-photo');
+    expect(tab).toHaveAttribute('data-disabled', 'true');
+    await user.click(tab);
+    const panel = await screen.findByTestId('ai-unavailable');
+    expect(panel).toHaveTextContent(message);
+    expect(screen.queryByTestId('photo-pick')).not.toBeInTheDocument();
+    for (const kind of ['search', 'scan', 'manual', 'favorites']) expect(screen.getByTestId(`ai-alternative-${kind}`)).toBeInTheDocument();
+    await user.click(screen.getByTestId('ai-alternative-manual'));
+    expect(screen.getByTestId('add-tab-manual')).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('masque l’onglet Photo si l’IA n’est pas configurée', async () => {
+    mockApi(base(false, { reason: 'not_configured' }));
+    renderAt(`/journal/ajouter?date=${DATE}&repas=lunch`);
+    expect(await screen.findByTestId('add-tab-search')).toBeInTheDocument();
+    expect(screen.queryByTestId('add-tab-photo')).not.toBeInTheDocument();
   });
 
   it('favoris : ajoute un repas favori au repas choisi', async () => {

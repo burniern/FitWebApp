@@ -1,6 +1,6 @@
 /**
  * Batch cooking (phase 9, docs/BATCH_COOKING.md) : logique d'affichage pure et testée.
- * Aucune IA : le serveur cherche, lit et calcule ; l'interface met en forme (fr-CH, métrique).
+ * Aucune IA : le serveur lit les recettes importées par lien et calcule ; l'interface met en forme (fr-CH, métrique).
  * Les textes venant des sites sont des données non fiables : toujours rendus comme texte (jamais de HTML).
  */
 import type {
@@ -50,7 +50,7 @@ export const SITES_LIST_TEXT = RECIPE_SITES.map((s) => s.label).join(', ');
 
 export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = {
   queued: 'En attente',
-  searching: 'Recherche de recettes',
+  searching: 'Préparation',
   fetching: 'Lecture des recettes',
   computing: 'Calcul de la nutrition et du plan',
   done: 'Prêt',
@@ -60,8 +60,7 @@ export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = {
 /** Étapes affichées pendant la génération (dans l'ordre). */
 export const PROGRESS_STEPS: ReadonlyArray<{ status: BatchPlanStatus; label: string }> = [
   { status: 'queued', label: 'Mise en file' },
-  { status: 'searching', label: 'Recherche sur les sites de recettes' },
-  { status: 'fetching', label: 'Lecture des recettes publiées' },
+  { status: 'fetching', label: 'Lecture de votre bibliothèque' },
   { status: 'computing', label: 'Calcul de la nutrition et des portions' },
   { status: 'done', label: 'Plan prêt' },
 ];
@@ -78,7 +77,8 @@ export function stepState(step: BatchPlanStatus, current: BatchPlanStatus): 'don
   if (current === 'done') return 'done';
   const order = PROGRESS_STEPS.map((s) => s.status);
   const i = order.indexOf(step);
-  const c = order.indexOf(current);
+  // Phase 10 : plus de recherche automatique ; un ancien statut « searching » équivaut à la lecture.
+  const c = order.indexOf(current === 'searching' ? 'fetching' : current);
   if (c < 0) return 'todo';
   if (i < c) return 'done';
   return i === c ? 'current' : 'todo';
@@ -303,10 +303,47 @@ export function safeExternalUrl(raw: string | null | undefined): string | null {
   }
 }
 
-/** Image : uniquement le proxy de l'app (CSP `img-src 'self'`). */
-export function safeImageSrc(raw: string | null | undefined): string | null {
+/**
+ * Hôtes d'images connus des sites autorisés quand ils ne sont pas un sous-domaine du site lui-même (repli tant que
+ * `PublicConfig.recipe_image_hosts` n'est pas chargée). Même liste que `KNOWN_IMAGE_HOSTS` du serveur
+ * (server/src/services/recipeImageHosts.ts), reprise dans la CSP `img-src`.
+ */
+export const KNOWN_IMAGE_HOSTS: ReadonlyArray<string> = ['assets.afcdn.com', 'res.cloudinary.com', 'ucarecdn.com'];
+
+/** Liste par défaut au format du serveur : « site », « *.site », hôtes connus. */
+export const DEFAULT_IMAGE_HOSTS: ReadonlyArray<string> = [
+  ...DEFAULT_RECIPE_SITES.flatMap((s) => [s, `*.${s}`]),
+  ...KNOWN_IMAGE_HOSTS,
+];
+
+/**
+ * Hôte autorisé selon une liste au format de `PublicConfig.recipe_image_hosts` (mêmes règles que la CSP) :
+ * « *.site » = sous-domaines de site uniquement ; sinon nom d'hôte exact.
+ */
+export function imageHostAllowed(host: string, hosts: ReadonlyArray<string> = DEFAULT_IMAGE_HOSTS): boolean {
+  const h = host.toLowerCase().replace(/\.$/, '');
+  if (!h) return false;
+  return hosts.some((raw) => {
+    const d = raw.toLowerCase();
+    return d.startsWith('*.') ? h.endsWith(d.slice(1)) && h.length > d.length - 1 : h === d;
+  });
+}
+
+/**
+ * Photo d'une recette : URL **d'origine** du site (phase 10, plus de proxy), `https:` uniquement, sans identifiants
+ * ni port, hôte autorisé par `hosts` (liste `recipe_image_hosts` du serveur, sinon liste par défaut). Sinon null
+ * (illustration de repli).
+ */
+export function safeImageSrc(raw: string | null | undefined, hosts?: ReadonlyArray<string> | null): string | null {
   if (!raw) return null;
-  return /^\/api\/batch\/image\/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_-]*)?$/.test(raw) ? raw : null;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+  return imageHostAllowed(u.hostname, hosts && hosts.length > 0 ? hosts : DEFAULT_IMAGE_HOSTS) ? u.href : null;
 }
 
 /** Vérifie une adresse à importer : https et site autorisé. Message d'erreur ou null. */

@@ -90,12 +90,19 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | `APP_ENCRYPTION_KEY` | oui | — | 32 octets base64 (`openssl rand -base64 32`) : chiffrement AES-256-GCM des secrets TOTP, poivre des codes de secours. Ne plus la changer ensuite |
 | `PUBLIC_URL` | oui en production | `http://localhost:3000` | origine publique sans `/` final : RP ID des passkeys, origine CSRF/WebAuthn autorisée, liens d'invitation et de réinitialisation |
 | `EXTRA_ORIGINS` | non | — (en dev sans `PUBLIC_URL` : `http://localhost:5173`) | origines supplémentaires acceptées (accès de secours Tailscale : mot de passe + TOTP seulement) |
-| `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` | non (recommandé) | — | vérification du JWT Cloudflare Access sur chaque requête (voir `docs/CLOUDFLARE.md`) |
+| `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` | non (**à laisser vides** depuis la phase 10) | — | vérification du JWT Cloudflare Access sur chaque requête ; incompatible avec l'inscription libre |
 | `CF_ACCESS_EXEMPT_CIDRS` | non | — | sources dispensées du JWT Access (accès de secours) |
 | `TRUSTED_PROXIES` | non | `127.0.0.1/32,::1/128` (Compose : `172.30.97.2/32`, adresse fixe de `cloudflared`) | proxys dont `CF-Connecting-IP` est cru |
-| `AI_DAILY_LIMIT` | non | `40` | appels IA par jour et par utilisateur (surchargeable par l'admin) |
-| `ANTHROPIC_API_KEY` | non | — | active les fonctions IA (photo, programmes, traduction) |
-| `CLAUDE_MODEL` | non | `claude-opus-5-5` | modèle Claude |
+| `AI_DAILY_LIMIT` | non | `40` | plafond quotidien de sécurité par utilisateur, toutes fonctions IA (surchargeable par l'admin) |
+| `ANTHROPIC_API_KEY` | non | — | active les fonctions IA (photo, programmes) |
+| `CLAUDE_MODEL_PHOTO` / `CLAUDE_MODEL_PROGRAM` | non | `claude-haiku-5-5` / `claude-sonnet-5-5` | modèle par fonction (`CLAUDE_MODEL` n'est plus lue) |
+| `AI_MONTHLY_BUDGET_CHF` / `USD_CHF_RATE` / `AI_PRICES` | non | `30` / `0.9` / tarifs intégrés | budget IA mensuel initial et calcul du coût |
+| `SIGNUP_MODE` / `SIGNUP_DAILY_LIMIT` | non | `invite_only` / `50` | mode d'inscription initial, plafond global d'inscriptions par 24 h |
+| `LEGAL_VERSION` | non | `2026-12-02` | version des CGU (la changer redemande le consentement) |
+| `RESEND_API_KEY` / `MAIL_FROM` | non | — | e-mails Resend ; absents : mode « e-mails désactivés » |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | non | — | anti-robots Cloudflare Turnstile (inscription, mot de passe oublié) |
+| `DONATION_TWINT_URL` / `DONATION_PAYPAL_URL` / `DONATION_STRIPE_URL` | non | — | liens de dons initiaux |
+| `BATCH_AUTO_SEARCH` | non | `false` | recherche automatique sur les sites de recettes (phase 10 : import par lien seul) |
 | `PORT` | non | `3000` | |
 | `DATA_DIR` | non | `/data` | base SQLite + images |
 | `TZ` | non | `Europe/Zurich` | fuseau des rappels |
@@ -116,7 +123,10 @@ meta(key TEXT PK, value TEXT)                       -- secrets générés, état
 users(id INTEGER PK, username TEXT UNIQUE COLLATE NOCASE /*3–32 [a-z0-9._-]*/, display_name TEXT /*1–40*/,
       role TEXT /*admin|user*/, status TEXT /*pending|active|disabled*/, password_hash TEXT NULL /*scrypt$N$r$p$sel$hash*/,
       totp_secret_enc TEXT NULL /*AES-256-GCM*/, totp_last_step INTEGER /*anti-rejeu*/, totp_pending_enc, totp_pending_at,
-      webauthn_user_id TEXT UNIQUE, access_email TEXT NULL, ai_daily_limit INTEGER NULL, created_at, updated_at, last_login_at)
+      webauthn_user_id TEXT UNIQUE, access_email TEXT NULL, ai_daily_limit INTEGER NULL, created_at, updated_at, last_login_at,
+      -- phase 10 (migration 009) : role ∈ superadmin|admin|user
+      email TEXT NULL, email_canonical TEXT UNIQUE NULL, email_verified_at, birth_year, locale,
+      consent_version, consent_at, health_consent_at, supporter_until)
 auth_sessions(id TEXT PK /*sha256 du jeton*/, public_id TEXT UNIQUE, user_id → users, created_at, last_seen_at,
       expires_at /*absolue 90 j*/, idle_expires_at /*inactivité 30 j*/, ip, user_agent, auth_method, reauth_at, restricted INTEGER)
 passkeys(id TEXT PK /*credential id base64url*/, user_id → users, public_key BLOB, counter, transports, device_type,
@@ -130,6 +140,14 @@ webauthn_challenges(id TEXT PK /*sha256 du flow*/, purpose /*login|register|reau
 login_tickets(id TEXT PK /*sha256 du ticket*/, user_id, ip, attempts, created_at, expires_at /*5 min*/)
 auth_failures(id INTEGER PK, kind, ip, account, at)          -- limitation des tentatives (persistée)
 audit_log(id INTEGER PK, at, event, user_id, actor_id, username, ip, details TEXT /*JSON, jamais de secret*/)
+-- ── Phase 10 (migration 009, docs/LANCEMENT_PUBLIC.md) ──
+email_tokens(id INTEGER PK, user_id → users, purpose /*verify|reset|email_change*/, token_hash UNIQUE /*SHA-256*/, email,
+      created_by → users NULL, created_at, expires_at, used_at)
+invite_codes(id INTEGER PK, code_hash UNIQUE /*HMAC-SHA-256*/, uses_total, uses_left, created_by, created_at, expires_at, revoked_at)
+platform_settings(key TEXT PK, value TEXT /*JSON*/, updated_at, updated_by)   -- réglages du super admin
+signup_attempts(id INTEGER PK, kind /*signup|forgot|resend*/, ip_prefix /*IPv4 ou /64*/, created_at)
+email_log(id INTEGER PK, kind, ok, created_at)                             -- statistiques, sans adresse ni contenu
+-- supprimée : recipe_image_cache (photos des recettes chargées depuis le site d'origine)
 
 -- ── Données personnelles : toutes portent user_id NOT NULL → users ON DELETE CASCADE ──
 -- (profile a user_id pour clé primaire ; les colonnes listées ci-dessous restent valables, avec user_id en plus).
@@ -186,14 +204,14 @@ push_subscriptions(id INTEGER PK, endpoint TEXT UNIQUE, p256dh, auth, user_agent
 reminders(id INTEGER PK, kind TEXT /*meal|workout|water|custom*/, label TEXT, time TEXT /*HH:MM*/,
           days TEXT /*JSON [1..7], 1=lundi*/, enabled INTEGER, last_fired_on TEXT)
 scheduled_pushes(id INTEGER PK, kind TEXT /*rest_timer*/, fire_at TEXT, payload TEXT, sent INTEGER DEFAULT 0)
-ai_usage(id INTEGER PK, kind TEXT, model TEXT, input_tokens, output_tokens, created_at)
+ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conservé pour le budget*/, kind TEXT /*photo|program*/, model TEXT, input_tokens, output_tokens, created_at)
 ```
 
 ## 6. API REST
 
-Préfixe `/api`, JSON. Authentification par cookie de session opaque (jeton 256 bits, seule son empreinte est en base) : `__Host-fw_session` (httpOnly, Secure, SameSite=Lax, Path=/) dès que `PUBLIC_URL` ou la requête est en HTTPS, `fw_session` en développement HTTP ; expiration d'inactivité 30 jours (prolongée à l'usage), absolue 90 jours ; détails dans `docs/SECURITE.md` §3. Toutes les routes exigent la session (401 sinon), sauf `/api/health`, la connexion (`/api/auth/login`, `/api/auth/login/totp`, `/api/auth/passkey/login/*`) et les routes publiques d'invitation et de réinitialisation. Une session restreinte (compte sans 2FA) n'accède qu'à `/api/auth/me`, à la déconnexion et à la configuration de la 2FA (403 `FORBIDDEN` sinon). Toute méthode non sûre exige l'en-tête `X-FW-Requested-With: fitwebapp` (403 `CSRF`). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
+Préfixe `/api`, JSON. Authentification par cookie de session opaque (jeton 256 bits, seule son empreinte est en base) : `__Host-fw_session` (httpOnly, Secure, SameSite=Lax, Path=/) dès que `PUBLIC_URL` ou la requête est en HTTPS, `fw_session` en développement HTTP ; expiration d'inactivité 30 jours (prolongée à l'usage), absolue 90 jours ; détails dans `docs/SECURITE.md` §3. Toutes les routes exigent la session (401 sinon), sauf `/api/health`, la connexion (`/api/auth/login`, `/api/auth/login/totp`, `/api/auth/passkey/login/*`), les routes publiques d'invitation et de réinitialisation et, depuis la phase 10, `/api/public/config`, `/api/auth/signup`, `/api/auth/email/verify`, `/api/auth/password/forgot|reset`. Une session restreinte (admin/superadmin sans 2FA, ou compte sans aucun moyen de connexion) n'accède qu'à `/api/auth/me`, à la déconnexion, au consentement et à la configuration de la 2FA (403 `FORBIDDEN` sinon). Sans consentement à la version courante des CGU, seules les routes `/api/account*`, réauthentification, `/me`, déconnexion et renvoi du lien de vérification répondent (403 `CONSENT_REQUIRED` sinon). Toute méthode non sûre exige l'en-tête `X-FW-Requested-With: fitwebapp` (403 `CSRF`). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
 
-Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris ressource d'un autre utilisateur, route admin pour un non-admin, jeton d'invitation invalide), `CONFLICT`, `CSRF`, `ACCESS_DENIED` (Cloudflare Access), `REAUTH_REQUIRED` (action sensible : réauthentification de moins de 10 min), `FORBIDDEN` (session restreinte), `AI_DISABLED` (pas de clé), `AI_QUOTA` (quota quotidien de l'utilisateur, ou 429 Anthropic / crédit épuisé), `AI_UNRECOGNIZED` (photo sans aliment), `AI_ERROR`, `UPSTREAM_UNAVAILABLE` (OFF injoignable), `RATE_LIMITED`.
+Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris ressource d'un autre utilisateur, route admin pour un non-admin, jeton d'invitation invalide), `CONFLICT`, `CSRF`, `ACCESS_DENIED` (Cloudflare Access), `REAUTH_REQUIRED` (action sensible : réauthentification de moins de 10 min), `FORBIDDEN` (session restreinte), `CONSENT_REQUIRED` (CGU / consentement santé à accepter), `AI_DISABLED` (pas de clé, IA coupée, e-mail non vérifié), `AI_QUOTA` (quota du palier, plafond quotidien, budget mensuel, ou 429 Anthropic / crédit épuisé), `AI_UNRECOGNIZED` (photo sans aliment), `AI_ERROR`, `UPSTREAM_UNAVAILABLE` (OFF injoignable), `RATE_LIMITED`.
 
 | Domaine | Routes |
 |---|---|
@@ -204,7 +222,7 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Journal | `GET /api/diary/:date` → `DiaryDay` (entrées par repas, eau, totaux, objectifs) · `POST /api/diary/entries` · `POST /api/diary/entries/batch` · `PUT /api/diary/entries/:id` · `DELETE /api/diary/entries/:id` · `POST /api/diary/water {date, ml}` · `DELETE /api/diary/water/:id` · `GET /api/diary/summary?from=&to=` (totaux par jour) |
 | Repas favoris | `GET/POST /api/meal-favorites` · `DELETE /api/meal-favorites/:id` · `POST /api/meal-favorites/:id/log {date, meal}` |
 | Recettes | `GET/POST /api/recipes` · `GET/PUT/DELETE /api/recipes/:id` |
-| IA | `POST /api/ai/analyze-photo` (multipart `photo`, JPEG/PNG/WebP, compressée côté client (~1,5 Mo), limite serveur 4 Mo) → `PhotoAnalysis` · `POST /api/ai/generate-program` → `ProgramDraft` · `POST /api/exercises/:id/translate` |
+| IA | `POST /api/ai/analyze-photo` (multipart `photo`, JPEG/PNG/WebP, compressée côté client (~1,5 Mo), limite serveur 4 Mo) → `PhotoAnalysis` · `POST /api/ai/generate-program` → `ProgramDraft` (phase 10 : `POST /api/exercises/:id/translate` supprimée) |
 | Exercices | `GET /api/exercises?q=&muscle=&equipment=` · `GET /api/exercises/:id` · `POST /api/exercises` (perso) · `GET /api/exercises/:id/last` (séries de la dernière séance) · `GET /api/exercises/:id/progress` (historique + records) · `GET /api/exercises/meta` (listes muscles/matériel) |
 | Modèles | `GET/POST /api/templates` · `PUT/DELETE /api/templates/:id` |
 | Programmes | `GET /api/programs` · `GET /api/programs/:id` · `POST /api/programs` · `PUT /api/programs/:id` · `DELETE /api/programs/:id` · `POST /api/programs/:id/activate` |
@@ -213,9 +231,11 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Rappels | `GET/POST /api/reminders` · `PUT/DELETE /api/reminders/:id` |
 | Comptes (phase 7, voir `docs/SECURITE.md`) | `POST /api/auth/login` · `POST /api/auth/login/totp` · `POST /api/auth/passkey/login/options` · `POST /api/auth/passkey/login/verify` · `POST /api/auth/logout` · `GET /api/auth/me` · `POST /api/auth/reauth` (mot de passe + code) · `POST /api/auth/reauth/passkey/options` · `POST /api/auth/reauth/passkey/verify` |
 | Invitations / réinitialisation (publiques) | `GET /api/invitations/:token` · `POST /api/invitations/accept` · `GET /api/reset/:token` · `POST /api/reset/accept` |
-| Mon compte | `GET/PUT /api/account` · `POST /api/account/password` · `POST /api/account/totp/setup` · `POST /api/account/totp/enable` · `DELETE /api/account/totp` · `GET /api/account/passkeys` · `POST /api/account/passkeys/options` · `POST /api/account/passkeys/verify` · `PATCH/DELETE /api/account/passkeys/:id` · `POST /api/account/recovery-codes` · `GET /api/account/sessions` · `DELETE /api/account/sessions/:id` · `DELETE /api/account/sessions` (toutes les autres) · `GET /api/account/audit` · `GET /api/account/export` · `DELETE /api/account` |
-| Administration | `GET /api/admin/users` · `PATCH /api/admin/users/:id` · `POST /api/admin/users/:id/reset` · `DELETE /api/admin/users/:id` · `GET/POST /api/admin/invitations` · `DELETE /api/admin/invitations/:id` · `GET /api/admin/audit` |
-| Batch cooking (phase 9, voir `docs/BATCH_COOKING.md`, sans IA) | `GET/POST /api/batch/plans` · `GET/DELETE /api/batch/plans/:id` · `POST /api/batch/plans/:id/recipes/:recipeId/replace` · `PATCH /api/batch/plans/:id/shopping/:key` · `GET /api/batch/slots?date=` · `POST /api/batch/slots/:slotId/log|skip` · `GET/POST /api/batch/library` · `DELETE /api/batch/library/:id` · `GET /api/batch/image/:recipeId` · `GET/PUT /api/batch/kitchen` |
+| Lancement public (phase 10, publiques) | `GET /api/public/config` → `PublicConfig` · `POST /api/auth/signup` → 201 `MeResponse` · `POST /api/auth/email/verify` → `EmailVerifyResponse` · `POST /api/auth/email/resend` (session) → 204 · `POST /api/auth/password/forgot` → 204 · `POST /api/auth/password/reset` → `{status:'password_reset'}` |
+| Mon compte | `GET/PUT /api/account` · `POST /api/account/password` · `POST /api/account/totp/setup` · `POST /api/account/totp/enable` · `DELETE /api/account/totp` · `GET /api/account/passkeys` · `POST /api/account/passkeys/options` · `POST /api/account/passkeys/verify` · `PATCH/DELETE /api/account/passkeys/:id` · `POST /api/account/recovery-codes` · `GET /api/account/sessions` · `DELETE /api/account/sessions/:id` · `DELETE /api/account/sessions` (toutes les autres) · `GET /api/account/audit` · `GET /api/account/export` · `DELETE /api/account` · phase 10 : `POST /api/account/consent` · `PUT /api/account/email` |
+| Administration | `GET /api/admin/users` · `PATCH /api/admin/users/:id` · `POST /api/admin/users/:id/reset` · `DELETE /api/admin/users/:id` · `GET/POST /api/admin/invitations` · `DELETE /api/admin/invitations/:id` · `GET /api/admin/audit` (admin et superadmin, 2FA obligatoire) |
+| Super admin (phase 10, rôle `superadmin` + 2FA + réauthentification, 404 pour les autres) | `GET/PUT /api/superadmin/settings` · `GET /api/superadmin/stats` · `GET /api/superadmin/health` · `GET /api/superadmin/users?q=&status=&role=&supporter=&before=&limit=` · `POST /api/superadmin/users/:id/supporter` · `POST /api/superadmin/users/:id/reset-email` · `GET/POST /api/superadmin/invite-codes` · `DELETE /api/superadmin/invite-codes/:id` |
+| Batch cooking (phase 9, voir `docs/BATCH_COOKING.md`, sans IA) | `GET/POST /api/batch/plans` · `GET/DELETE /api/batch/plans/:id` · `POST /api/batch/plans/:id/recipes/:recipeId/replace` · `PATCH /api/batch/plans/:id/shopping/:key` · `GET /api/batch/slots?date=` · `POST /api/batch/slots/:slotId/log|skip` · `GET/POST /api/batch/library` · `DELETE /api/batch/library/:id` · `GET/PUT /api/batch/kitchen` (phase 10 : `GET /api/batch/image/:recipeId` supprimée, `image_url` = URL d'origine) |
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
@@ -238,6 +258,7 @@ Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source 
 5. **Profil** : profil & objectifs (recalcul / mode manuel), notifications & rappels, recettes & favoris, à propos (attributions des sources), déconnexion.
 
 Pages hors onglets : Connexion, Onboarding (assistant en 4 étapes au premier lancement).
+Phase 10 : `/inscription` (libre ou sur code), `/inscription/e-mail`, `/verifier-email#jeton`, `/mot-de-passe-oublie`, `/reinitialiser#jeton` (lien e-mail ; le lien admin reste `/reinitialisation#jeton`), `/legal/:page` (publiques), écran de consentement bloquant, `/soutenir`, `/superadmin` (tableau de bord + Configuration, réglages, utilisateurs, codes d'invitation, audit).
 
 Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#C6FF3D`** (énergie, sport), secondaires : protéines `#4FC3F7`, glucides `#FFB74D`, lipides `#F06292`, eau `#29B6F6`. Typo système (`-apple-system`, chiffres `tabular-nums`). Cibles tactiles ≥ 48 px, actions principales en bas de l'écran (pouce), `safe-area-inset` respectées.
 
@@ -258,7 +279,7 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 
 ## 11. Intégration Claude (Anthropic)
 
-- SDK officiel `@anthropic-ai/sdk`, modèle `claude-opus-5-5` (recommandé par la doc officielle, vision incluse), configurable par `CLAUDE_MODEL`.
+- SDK officiel `@anthropic-ai/sdk`, modèle par fonction (phase 10) : `CLAUDE_MODEL_PHOTO` (défaut `claude-haiku-5-5`, sans repli serveur) et `CLAUDE_MODEL_PROGRAM` (défaut `claude-sonnet-5-5`, repli serveur). Quotas par palier, budget mensuel global et capacité par utilisateur (`MeResponse.ai_features`) : voir `docs/SECURITE.md` §4.
 - Sorties structurées (`output_config.format` JSON Schema) → JSON validé par zod.
 - Photo : compressée côté client (côté max 1280 px, JPEG qualité 0,8, ≤ 1,5 Mo), envoyée en base64. Réponse : liste d'aliments `{name, quantity_g, kcal, protein_g, carbs_g, fat_g, fiber_g, sugars_g, salt_g}` (valeurs **pour 100 g**) + `confidence` + `notes`, corrigeable avant enregistrement.
 - Erreurs : `RateLimitError` / crédit épuisé → `AI_QUOTA` ; aucun aliment → `AI_UNRECOGNIZED` ; clé absente → `AI_DISABLED` (fonctions IA masquées dans l'UI).
@@ -273,5 +294,6 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 | 3 | `phase/3-nutrition` | aliments (base suisse, OFF, recherche, code-barres, manuel), journal, eau, favoris, recettes, photo IA, tableau de bord |
 | 4 | `phase/4-entrainement` | exercices + images, séance en cours hors ligne, modèles, programmes tout faits et IA, minuteur, records, progression |
 | 5 | `phase/5-notifications` | Web Push, VAPID, rappels planifiés, push de fin de repos |
+| 10 | `phase/10-ouverture` | ouverture au public : inscription libre / codes d'invitation, e-mails Resend, Turnstile, consentement, super admin, quotas IA par palier et budget, batch par import (voir `docs/LANCEMENT_PUBLIC.md`) |
 | 9 | `phase/9-batch-cooking` | plans de batch cooking à partir de vraies recettes (JSON-LD), liste des courses, placard |
 | 6 | `phase/6-finitions` | E2E complets, robustesse, docs finales |

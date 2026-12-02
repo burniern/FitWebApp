@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { Program } from '@shared/types';
-import { useHealth } from '../../../api/hooks';
+import { useAiFeature } from '../../../components/AiFeature';
 import { usePrograms } from '../../../api/training';
 import { EmptyState, ErrorState, PageHeader } from '../../../components';
 import { IconChevronRight, IconPlus, IconSparkle, IconTraining } from '../../../components/icons';
@@ -38,18 +38,39 @@ function ProgramRow({ p }: { p: Program }) {
 /** `/entrainement/programmes` : programmes tout faits, IA et personnels. */
 export function ProgramsPage() {
   const programs = usePrograms();
-  const health = useHealth();
-  const aiEnabled = health.data?.aiEnabled === true;
+  const ai = useAiFeature('program');
 
   return (
     <>
       <PageHeader title="Programmes" back />
       <div className="flex flex-col gap-4 pb-4">
-        {aiEnabled && (
-          <LinkButton to="/entrainement/programmes/generer" variant="primary" data-testid="program-generate" className="min-h-[56px] text-lg">
-            <IconSparkle size={22} />
-            Générer avec l’IA
-          </LinkButton>
+        {ai.visibility === 'available' && (
+          <div className="flex flex-col gap-1">
+            <LinkButton to="/entrainement/programmes/generer" variant="primary" data-testid="program-generate" className="min-h-[56px] text-lg">
+              <IconSparkle size={22} />
+              Générer avec l’IA
+            </LinkButton>
+            {ai.remaining && (
+              <p className="text-center text-sm text-muted" data-testid="ai-remaining">
+                {ai.remaining}
+              </p>
+            )}
+          </div>
+        )}
+        {ai.visibility === 'unavailable' && (
+          <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-surface p-3" data-testid="ai-unavailable">
+            <button
+              type="button"
+              disabled
+              data-testid="program-generate"
+              className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-surface2 px-5 text-lg font-semibold text-muted"
+            >
+              <IconSparkle size={22} />
+              Générer avec l’IA
+            </button>
+            <p className="text-center text-sm">{ai.message}</p>
+            <p className="text-center text-sm text-muted">Choisissez un programme tout fait ci-dessous ou créez le vôtre.</p>
+          </div>
         )}
         {programs.isPending ? (
           <LoadingBlock />

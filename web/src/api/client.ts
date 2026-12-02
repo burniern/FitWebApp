@@ -83,6 +83,14 @@ export function setUnauthorizedHandler(handler: () => void): void {
   unauthorizedHandler = handler;
 }
 
+/** Action exécutée sur un 403 `CONSENT_REQUIRED` (par défaut : aucune ; l'application rafraîchit la session). */
+let consentRequiredHandler: () => void = () => {};
+
+/** Branché par l'application : rafraîchit `/api/auth/me`, ce qui affiche l'écran de consentement. */
+export function setConsentRequiredHandler(handler: () => void): void {
+  consentRequiredHandler = handler;
+}
+
 /** Ouvre la feuille de réauthentification ; résout `true` si l'identité est confirmée, `false` si annulé. */
 export type ReauthHandler = () => Promise<boolean>;
 let reauthHandler: ReauthHandler | null = null;
@@ -122,7 +130,10 @@ function isApiErrorBody(v: unknown): v is ApiError {
 
 /** Les routes publiques ou d'authentification gèrent elles-mêmes leurs 401. */
 const isAuthPath = (path: string) =>
-  path.startsWith('/api/auth/') || path.startsWith('/api/invitations') || path.startsWith('/api/reset');
+  path.startsWith('/api/auth/') ||
+  path.startsWith('/api/invitations') ||
+  path.startsWith('/api/reset') ||
+  path.startsWith('/api/public/');
 
 /** Pas de réauthentification interactive sur les routes de réauthentification elles-mêmes (boucle). */
 const isReauthPath = (path: string) => path.startsWith('/api/auth/');
@@ -203,6 +214,7 @@ async function rawApi<T>(method: HttpMethod, path: string, body?: unknown, init?
     const retryAfter = parseRetryAfter(res.headers.get('Retry-After'));
     if (isApiErrorBody(data)) {
       const code = data.error.code as ClientErrorCode;
+      if (code === 'CONSENT_REQUIRED') consentRequiredHandler();
       let message = data.error.message;
       if (code === 'CSRF') message = CSRF_MESSAGE;
       else if (code === 'ACCESS_DENIED') message = ACCESS_DENIED_MESSAGE;

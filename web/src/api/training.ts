@@ -151,14 +151,6 @@ export function useCreateExercise() {
   });
 }
 
-export function useTranslateExercise() {
-  const qc = useQueryClient();
-  return useMutation<Exercise, unknown, string>({
-    mutationFn: (id) => api<Exercise>('POST', `/api/exercises/${encodeURIComponent(id)}/translate`),
-    onSuccess: (ex) => qc.setQueryData(trainingKeys.exercise(ex.id), ex),
-  });
-}
-
 // ───────────── Modèles ─────────────
 
 export function useTemplates() {

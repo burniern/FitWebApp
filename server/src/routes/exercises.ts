@@ -5,15 +5,11 @@ import type { Exercise, ExerciseMeta, ExerciseProgress, ExerciseSummary, LastPer
 import { run } from '../db/index';
 import { notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
-import { aiQuotaDeps, withAiQuota } from '../services/aiQuota';
-import { aiDisabled } from '../services/claude';
-import { translateInstructions } from '../services/aiTraining';
 import { exerciseLabels, exerciseMeta } from '../services/exerciseLabels';
 import {
   displayName,
   getExerciseRow,
   indexExercise,
-  parseStringArray,
   rowToExercise,
   rowToSummary,
   searchExercises,
@@ -126,32 +122,5 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     const row = requireExercise(userId, id);
     return exerciseProgress(app.deps.db, userId, id, displayName(row));
-  });
-
-  app.post('/api/exercises/:id/translate', async (request): Promise<Exercise> => {
-    const { id } = idParam.parse(request.params);
-    const userId = userIdOf(request);
-    // Catalogue (traduction mise en cache pour tous) ou exercice personnalisé de l'utilisateur uniquement.
-    const row = requireExercise(userId, id);
-    const en = parseStringArray(row.instructions_en);
-    // Idempotent : déjà traduit (ou consignes saisies en français), ou rien à traduire.
-    if (row.instructions_fr !== null || en.length === 0) return rowToExercise(row, dataDir());
-    if (!app.deps.claude) throw aiDisabled();
-    const claude = app.deps.claude;
-    const fr = await withAiQuota(aiQuotaDeps(app.deps), userId, () =>
-      translateInstructions(
-        { claude, db: app.deps.db, userId, model: app.deps.config.claudeModel, now: app.deps.now },
-        row.name_en,
-        en,
-      ),
-    );
-    run(
-      app.deps.db,
-      'UPDATE exercises SET instructions_fr = ? WHERE id = ? AND instructions_fr IS NULL AND (user_id IS NULL OR user_id = ?)',
-      JSON.stringify(fr),
-      id,
-      userId,
-    );
-    return rowToExercise(requireExercise(userId, id), dataDir());
   });
 }

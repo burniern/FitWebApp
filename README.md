@@ -1,10 +1,10 @@
 # FitWebApp
 
-Application web progressive (PWA) de suivi **fitness et nutrition**, inspirée de MyFitnessCoach et Foodvisor. Elle est auto-hébergée sur un NAS Synology (Docker) et s'utilise sur iPhone comme une app installée sur l'écran d'accueil. Elle accueille **plusieurs utilisateurs sur invitation**, chacun avec ses propres données, et se publie sur Internet via **Cloudflare Tunnel + Cloudflare Access**, sans ouvrir aucun port.
+Application web progressive (PWA) de suivi **fitness et nutrition**, inspirée de MyFitnessCoach et Foodvisor. Elle est auto-hébergée sur un NAS Synology (Docker) et s'utilise sur iPhone comme une app installée sur l'écran d'accueil. Elle accueille **plusieurs utilisateurs** (inscription libre ou sur code d'invitation, au choix du super admin), chacun avec ses propres données, et se publie sur Internet via **Cloudflare Tunnel**, sans ouvrir aucun port. Gratuite pour tous, financée par des dons ; l'IA est un bonus soumis à quota (voir [docs/LANCEMENT_PUBLIC.md](docs/LANCEMENT_PUBLIC.md)).
 
 - Interface entièrement en français, système métrique (g, kg, ml, cm, kcal), dates et nombres au format suisse (`fr-CH`).
 - Vos données restent sur votre NAS (base SQLite dans le dossier `data`).
-- Aucun port ouvert : le NAS établit lui-même une connexion sortante vers Cloudflare ; seules les adresses e-mail que vous autorisez passent Cloudflare Access, puis chaque personne se connecte à son compte (passkey Face ID, ou mot de passe + code à usage unique).
+- Aucun port ouvert : le NAS établit lui-même une connexion sortante vers Cloudflare (Tunnel, WAF, Turnstile) ; Cloudflare Access n'est plus placé devant l'app depuis la phase 10 (incompatible avec l'inscription libre). Chaque personne se connecte à son compte (passkey Face ID, ou e-mail / nom d'utilisateur + mot de passe, avec double authentification facultative ; obligatoire pour les administrateurs).
 - Mises à jour automatiques : chaque fusion sur `main` est testée, scannée (secrets, dépendances, image), publiée sur GitHub Container Registry, puis installée sur le NAS par Watchtower.
 
 ## Sommaire
@@ -76,9 +76,10 @@ L'application comporte cinq onglets : **Aujourd'hui**, **Journal**, **Entraînem
 
 ### Comptes et sécurité
 
-- **Plusieurs utilisateurs, sur invitation uniquement** : chacun a ses propres journaux, séances, objectifs et rappels ; personne ne voit les données des autres (l'administrateur non plus).
-- **Connexion par passkey** (Face ID / Touch ID), ou par **mot de passe + code TOTP** (application d'authentification) ; **double authentification obligatoire** ; 10 **codes de secours** pour les appareils perdus.
-- **Administration** : invitations, désactivation et réinitialisation des comptes, quota d'appels IA par personne, journal d'audit.
+- **Inscription libre** (18 ans minimum, CGU et consentement exprès aux données de santé) ou **sur code d'invitation** (phase « amis ») ; chacun a ses propres journaux, séances, objectifs et rappels ; personne ne voit les données des autres (les administrateurs non plus).
+- **Connexion par passkey** (Face ID / Touch ID), ou par **e-mail ou nom d'utilisateur + mot de passe** ; **double authentification facultative** pour les utilisateurs (recommandée), **obligatoire** pour les administrateurs et le super admin ; 10 **codes de secours**.
+- **E-mails (Resend, facultatifs)** : vérification de l'adresse, « mot de passe oublié », alertes de connexion. Sans clé, l'app fonctionne en mode « e-mails désactivés ».
+- **Super admin** : statistiques agrégées (aucune donnée de santé), état de la configuration, réglages (inscription, IA, budget, quotas, dons), statut « Soutien », codes d'invitation, journal d'audit. **Administration** : comptes, invitations, réinitialisations.
 
 ---
 
@@ -98,13 +99,12 @@ L'application comporte cinq onglets : **Aujourd'hui**, **Journal**, **Entraînem
 
 ```
 iPhone (PWA, Safari) ──HTTPS──► Cloudflare : WAF, limitation de débit
-                                  └─► Cloudflare Access (e-mails autorisés)
-                                        └─► Cloudflare Tunnel ◄── connexion sortante du NAS
+                                  └─► Cloudflare Tunnel ◄── connexion sortante du NAS
                                                                        │
             réseau Docker interne « fitwebapp_net » (aucun port publié sur le NAS)
             ├─ conteneur « fitwebapp-cloudflared »  ──►  http://fitwebapp:3000
             └─ conteneur « fitwebapp » (Node 24, non root, système de fichiers en lecture seule)
-               API Fastify + frontend React + SQLite ; vérifie le jeton Access, puis le compte
+               API Fastify + frontend React + SQLite ; sessions, comptes, limites par IP
                planificateur (rappels, fin de repos, sauvegarde)
                                        │
                               ./data  →  /data
@@ -113,7 +113,7 @@ conteneur « fitwebapp-watchtower » : surveille les images toutes les 5 min et 
 
 - **Une seule image Docker** (`ghcr.io/burniern/fitwebapp`, privée) contient le frontend et le backend, pour `linux/amd64` et `linux/arm64` (Synology x86-64 et ARM64). Elle tourne avec l'utilisateur non administrateur `node` (uid/gid 1000). Taille : environ 95 Mo compressée, 430 Mo une fois installée.
 - **Le dossier `data/`** contient tout l'état : `fitwebapp.db` (base SQLite), `exercises/` (images, ~100 Mo), `backups/` (copies quotidiennes). C'est le seul endroit où l'application peut écrire (avec `/tmp`, en mémoire).
-- **Services externes** appelés par le NAS : Cloudflare (tunnel, connexion sortante), Open Food Facts (recherche et codes-barres), GitHub (images d'exercices, une seule fois), API Anthropic (fonctions IA, facultatives), serveurs push d'Apple (notifications).
+- **Services externes** appelés par le NAS : Cloudflare (tunnel, connexion sortante ; vérification Turnstile si configurée), Open Food Facts (recherche et codes-barres), GitHub (images d'exercices, une seule fois), API Anthropic (fonctions IA, facultatives), Resend (e-mails, facultatifs), sites de recettes autorisés (import par lien du batch cooking), serveurs push d'Apple (notifications). Les photos des recettes sont chargées par le navigateur depuis le site d'origine.
 - **Chaîne de livraison** : GitHub Actions exécute le scan de secrets, l'audit des dépendances, les tests (unitaires, intégration, E2E Playwright au format iPhone sous Chromium et WebKit), construit l'image multi-architecture, la scanne avec Trivy et la publie sur GHCR (uniquement depuis `main`). Watchtower l'installe ensuite sur le NAS.
 
 Pile : Node.js 24, Fastify 5, SQLite (`node:sqlite`, FTS5), React 18, Vite, Tailwind CSS, React Query, vite-plugin-pwa. Détails : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md), [docs/SECURITE.md](docs/SECURITE.md) et [docs/DECISIONS.md](docs/DECISIONS.md).
@@ -129,9 +129,10 @@ Pile : Node.js 24, Fastify 5, SQLite (`node:sqlite`, FTS5), React 18, Vite, Tail
 | Accès SSH au NAS | *Panneau de configuration › Terminal et SNMP › Activer le service SSH* (désactivable ensuite) |
 | Compte GitHub | Accès au dépôt, pour créer un jeton en lecture seule (image privée) |
 | Nom de domaine | Géré par **Cloudflare** (serveurs DNS Cloudflare), par exemple `mondomaine.ch` |
-| Compte Cloudflare Zero Trust | Le plan gratuit suffit (jusqu'à 50 utilisateurs) ; tunnel et Access y sont inclus |
+| Compte Cloudflare (Zero Trust gratuit) | Pour le tunnel et, facultativement, Turnstile (Access n'est plus utilisé) |
+| Compte Resend | **Facultatif** : e-mails (vérification, mot de passe oublié) depuis votre domaine (SPF/DKIM/DMARC) |
 | iPhone | **iOS 16.4** ou plus récent (notifications des PWA), Safari ; Face ID / Touch ID pour les passkeys |
-| Clé API Anthropic | Facultative, pour les fonctions IA (photo, programmes, traduction) |
+| Clé API Anthropic | Facultative, pour les fonctions IA (photo, programmes) |
 | Tailscale | **Facultatif** : accès de secours sans passer par Cloudflare (§ 7.2) |
 
 Les commandes ci-dessous supposent que vos dossiers Docker se trouvent sur `/volume1/docker`. Adaptez si votre volume porte un autre numéro. Les commandes `sudo` demandent le mot de passe de votre compte administrateur DSM.
@@ -226,7 +227,7 @@ Le contrôle de santé (`HEALTHCHECK` sur `/api/health`, toutes les 30 s) est in
 
 ### 5.5 Préparer Cloudflare, puis créer le fichier `.env`
 
-**D'abord, Cloudflare** : suivez [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) **§ 1 et § 2 (étapes 1 à 3)** pour créer l'application Access et le tunnel. Vous en retirez quatre valeurs : le **jeton du tunnel** (`TUNNEL_TOKEN`), votre **adresse publique** (`PUBLIC_URL`, par exemple `https://fit.mondomaine.ch`), le **domaine d'équipe** (`CF_ACCESS_TEAM_DOMAIN`) et le **tag AUD** (`CF_ACCESS_AUD`).
+**D'abord, Cloudflare** : suivez [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) **§ 2 (étapes 1 à 3)** pour créer le tunnel (l'application Access du § 1 n'est plus utilisée depuis la phase 10). Vous en retirez deux valeurs : le **jeton du tunnel** (`TUNNEL_TOKEN`) et votre **adresse publique** (`PUBLIC_URL`, par exemple `https://fit.mondomaine.ch`). Facultatif, plus tard : les clés **Turnstile** (anti-robots de l'inscription).
 
 **Ensuite, le fichier `.env`.** File Station masque les fichiers commençant par un point : le plus simple est de passer par SSH.
 
@@ -245,8 +246,8 @@ Si le dépôt est public, vous pouvez aussi le télécharger directement :
    ```
 
    Collez le résultat dans **`APP_ENCRYPTION_KEY`**. Ne la changez plus ensuite et **sauvegardez-la hors du NAS** (gestionnaire de mots de passe) : sans elle, les codes TOTP et les codes de secours de tous les comptes deviennent inutilisables.
-2. Renseignez **`PUBLIC_URL`**, **`CF_ACCESS_TEAM_DOMAIN`** et **`CF_ACCESS_AUD`** avec les valeurs obtenues chez Cloudflare, puis copiez `tunnel.env.example` en **`tunnel.env`** et collez-y **`TUNNEL_TOKEN`** (le jeton n'est lu que par le conteneur `cloudflared`, jamais par l'application).
-3. Facultatif : **`ANTHROPIC_API_KEY`** pour activer les fonctions IA.
+2. Renseignez **`PUBLIC_URL`** (laissez `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` **vides**), puis copiez `tunnel.env.example` en **`tunnel.env`** et collez-y **`TUNNEL_TOKEN`** (le jeton n'est lu que par le conteneur `cloudflared`, jamais par l'application).
+3. Facultatif (configurable à la fin du chantier, voir § 6) : **`ANTHROPIC_API_KEY`** (IA), **`RESEND_API_KEY`** + **`MAIL_FROM`** (e-mails), **`TURNSTILE_SITE_KEY`** + **`TURNSTILE_SECRET_KEY`** (anti-robots), liens de dons. Sans eux, l'application fonctionne entièrement (bloc « Configuration » du super admin).
 4. Protégez le fichier : `sudo chmod 600 .env`.
 
 Toutes les variables sont décrites au [§ 6](#6-le-fichier-env).
@@ -273,7 +274,7 @@ Sans cette étape, le conteneur s'arrête immédiatement et son journal affiche 
 ### 5.8 Vérifier le démarrage
 
 1. **Container Manager › Conteneur** : `fitwebapp` doit être **En cours d'exécution**, puis **sain** (*healthy*) en moins d'une minute ; `fitwebapp-cloudflared` démarre ensuite.
-2. **Journal** du conteneur `fitwebapp` au premier démarrage : `Migrations appliquées`, `Base suisse des aliments importée` (`count: 1246`), `Exercices importés` (`count: 876`), `Programmes tout faits importés`, `Server listening…`, `Téléchargement des images d'exercices`, et **le lien d'invitation administrateur** (§ 8.1).
+2. **Journal** du conteneur `fitwebapp` au premier démarrage : `Migrations appliquées`, `Base suisse des aliments importée` (`count: 1246`), `Exercices importés` (`count: 876`), `Programmes tout faits importés`, `Server listening…`, `Téléchargement des images d'exercices`, et **le lien d'invitation d'amorçage du super admin** (§ 8.1), ainsi que des avertissements pour les services facultatifs non configurés (e-mails, Turnstile, dons).
 3. **Journal** de `fitwebapp-cloudflared` : des lignes `Registered tunnel connection`. Dans le tableau de bord Cloudflare (*Networking › Tunnels*), le tunnel passe à **Healthy**.
 4. En SSH, état de santé vu de l'intérieur du conteneur (aucun port n'est publié sur le NAS) :
 
@@ -297,13 +298,22 @@ Modèle commenté : [`.env.example`](.env.example). Syntaxe `NOM=valeur`, sans e
 | `APP_ENCRYPTION_KEY` | **oui** | — | 32 octets en base64 (`openssl rand -base64 32`). Chiffre les secrets TOTP et protège les codes de secours. **À ne jamais changer ni perdre** (sauvegarder hors du NAS) |
 | `PUBLIC_URL` | **oui** (production) | — | Adresse publique, ex. `https://fit.mondomaine.ch`, sans `/` final. Identifiant des passkeys et vérification de l'origine des requêtes. La changer rend les passkeys existantes inutilisables |
 | `TUNNEL_TOKEN` | **oui** | — | Jeton du tunnel Cloudflare (`eyJ…`), lu par le conteneur `cloudflared` uniquement. À mettre dans **`tunnel.env`** (pas dans `.env`) |
-| `CF_ACCESS_TEAM_DOMAIN` | recommandé | *(vide)* | Domaine d'équipe Zero Trust, ex. `monequipe.cloudflareaccess.com`. Avec `CF_ACCESS_AUD`, active la vérification du jeton Access sur chaque requête |
-| `CF_ACCESS_AUD` | recommandé | *(vide)* | Tag AUD de l'application Access (64 caractères hexadécimaux). Sans ces deux variables, un avertissement est journalisé au démarrage |
+| `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` | **à laisser vides** | *(vide)* | Phase 10 : Cloudflare Access est retiré (incompatible avec l'inscription libre). Renseignées, elles imposent un jeton Access sur chaque requête (réservé à un usage privé) |
 | `EXTRA_ORIGINS` | non | *(vide)* | Origines supplémentaires séparées par des virgules, ex. l'adresse Tailscale de secours. Les passkeys n'y fonctionnent pas (mot de passe + TOTP uniquement) |
 | `TRUSTED_PROXIES` | non | `127.0.0.1/32,::1/128` | Proxys dont l'en-tête `CF-Connecting-IP` (IP réelle du visiteur) est cru. Ne pas le mettre dans `.env` : `docker-compose.yml` l'impose à `172.30.97.2/32`, l'adresse fixe du conteneur `cloudflared` (le réseau local n'est jamais cru) |
-| `ANTHROPIC_API_KEY` | non | *(vide)* | Clé API Anthropic (`sk-ant-…`). Active l'analyse photo, la génération de programmes et la traduction des consignes. Vide : fonctions IA masquées |
-| `AI_DAILY_LIMIT` | non | `40` | Appels IA maximum par jour et par utilisateur (modifiable compte par compte par l'admin) |
-| `CLAUDE_MODEL` | non | `claude-opus-5-5` | Modèle Claude utilisé (doit accepter les images et les sorties structurées) |
+| `ANTHROPIC_API_KEY` | non | *(vide)* | Clé API Anthropic (`sk-ant-…`). Active l'analyse photo et la génération de programmes. Vide : fonctions IA masquées, alternatives sans IA proposées |
+| `CLAUDE_MODEL_PHOTO` | non | `claude-haiku-5-5` | Modèle de l'analyse photo (économique). **`CLAUDE_MODEL` n'est plus lue** |
+| `CLAUDE_MODEL_PROGRAM` | non | `claude-sonnet-5-5` | Modèle de la génération de programmes |
+| `AI_MONTHLY_BUDGET_CHF` | non | `30` | Budget IA mensuel global (valeur initiale, modifiable par le super admin) : au-delà, IA gratuite coupée ; à 120 %, toute l'IA |
+| `USD_CHF_RATE` / `AI_PRICES` | non | `0.9` / tarifs intégrés | Conversion et prix (USD par million de jetons, JSON) pour le calcul du coût |
+| `AI_DAILY_LIMIT` | non | `40` | Plafond quotidien de sécurité par utilisateur, toutes fonctions IA (les quotas par palier « gratuit » / « Soutien » se règlent dans l'écran super admin) |
+| `SIGNUP_MODE` | non | `invite_only` | Mode d'inscription initial : `invite_only` (codes d'invitation, phase « amis ») ou `open`. Modifiable ensuite par le super admin |
+| `SIGNUP_DAILY_LIMIT` | non | `50` | Inscriptions maximum par 24 h, toutes IP confondues (en plus de 3 par jour et par IP, préfixe /64 en IPv6) |
+| `LEGAL_VERSION` | non | `2026-12-02` | Version des CGU / confidentialité. La changer redemande le consentement à chaque utilisateur |
+| `RESEND_API_KEY` / `MAIL_FROM` | non | *(vide)* | E-mails par Resend (`MAIL_FROM` obligatoire avec la clé, ex. `FitWebApp <no-reply@mondomaine.ch>`). Vide : mode « e-mails désactivés » |
+| `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | non | *(vide)* | Cloudflare Turnstile (anti-robots de l'inscription et du « mot de passe oublié »), à définir ensemble. Vide : seules les limites applicatives protègent l'inscription |
+| `DONATION_TWINT_URL` / `DONATION_PAYPAL_URL` / `DONATION_STRIPE_URL` | non | *(vide)* | Liens de dons (https) initiaux, modifiables par le super admin. Vides : la page « Soutenir » affiche « bientôt » |
+| `BATCH_AUTO_SEARCH` | non | `false` | Recherche automatique sur les sites de recettes (désactivée : import par lien uniquement) |
 | `TZ` | non | `Europe/Zurich` | Fuseau horaire IANA : heure des rappels et de la sauvegarde de 03:00. Une valeur invalide empêche le démarrage |
 | `LOG_LEVEL` | non | `info` | Niveau du journal : `fatal`, `error`, `warn`, `info`, `debug`, `trace` |
 | `PORT` | non | `3000` | Port d'écoute **dans** le conteneur. Laisser 3000 |
@@ -327,17 +337,15 @@ Modèle commenté : [`.env.example`](.env.example). Syntaxe `NOM=valeur`, sans e
 
 Sur iPhone, l'appareil photo (scan, photo de repas), l'installation de la PWA, le service worker, les passkeys et les notifications exigent **HTTPS** avec un certificat valide. Cloudflare le fournit pour `https://fit.mondomaine.ch`.
 
-### 7.1 Cloudflare Tunnel + Access (voie principale)
+### 7.1 Cloudflare Tunnel (voie principale)
 
-Le guide complet, pas à pas, est dans **[docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)**. En résumé :
+Le guide complet, pas à pas, est dans **[docs/CLOUDFLARE.md](docs/CLOUDFLARE.md)**. Depuis la phase 10 (ouverture au public), **Cloudflare Access n'est plus placé devant l'application** : l'inscription libre et les liens reçus par e-mail doivent être joignables par tous. En résumé :
 
-1. **Access** : méthode de connexion (code à usage unique par e-mail, ou Google/Apple), stratégie *Allow* limitée à une liste d'e-mails, application *Self-hosted* sur `fit.mondomaine.ch`, session d'un mois, cookies *SameSite Lax* + *HTTP Only* + *Binding Cookie*, aucun *Bypass* global.
-2. **Tunnel** : connecteur *Cloudflared*, jeton dans `TUNNEL_TOKEN`, route `fit.mondomaine.ch` → `http://fitwebapp:3000`.
-3. **Zone** : *Always Use HTTPS*, TLS 1.2 minimum, HSTS, limitation de débit sur `/api/auth/*` et `/api/invitations/*`, Bot Fight Mode désactivé (ou testé), géoblocage facultatif.
-4. **`.env`** : `PUBLIC_URL`, `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` (le serveur revérifie le jeton Access sur chaque requête).
-5. **Vérifier** : sans session Access, `curl -sI https://fit.mondomaine.ch/` renvoie une redirection vers `…cloudflareaccess.com` ; aucun port n'est ouvert sur le NAS.
-
-Pour ajouter une personne : ajoutez son e-mail à la stratégie Access **et** créez-lui une invitation (§ 8.2).
+1. **Tunnel** : connecteur *Cloudflared*, jeton dans `TUNNEL_TOKEN`, route `fit.mondomaine.ch` → `http://fitwebapp:3000`.
+2. **Zone** : *Always Use HTTPS*, TLS 1.2 minimum, HSTS, règles WAF / limitation de débit gratuites sur `/api/auth/*`, `/api/invitations/*` et `/api/reset/*`.
+3. **Turnstile** (facultatif) : widget *Managed* pour `fit.mondomaine.ch`, clés dans `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY`. Le serveur vérifie chaque jeton (succès, nom d'hôte, action, rejeu).
+4. **`.env`** : `PUBLIC_URL` ; `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` **vides**. Si une application Access existait, supprimez-la dans Zero Trust.
+5. **Vérifier** : `curl -sI https://fit.mondomaine.ch/` renvoie `200` ; aucun port n'est ouvert sur le NAS.
 
 ### 7.2 Tailscale : accès de secours (facultatif)
 
@@ -356,7 +364,7 @@ Tailscale permet de joindre l'app par votre réseau privé si Cloudflare est ind
    (chemin complet si besoin : `/var/packages/Tailscale/target/bin/tailscale`). Vérifier : `sudo tailscale serve status`. Désactiver : `sudo tailscale serve --https=443 off`.
 6. Sur l'iPhone : app **Tailscale** (même compte), VPN actif, puis `https://<nom-du-nas>.<tailnet>.ts.net` dans Safari.
 
-> Quand `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` sont définis, le serveur exige un jeton Access sur chaque requête ; les requêtes arrivant par Tailscale n'en portent pas. Vérifiez le comportement de votre version (journal du conteneur, réponse 403) ; au besoin, videz temporairement ces deux variables le temps du dépannage, puis remettez-les.
+> Si vous avez gardé `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` (déconseillé depuis la phase 10), les requêtes arrivant par Tailscale sont refusées (403) faute de jeton Access.
 
 Limite connue du paquet Tailscale sous DSM 7 : il ne crée pas d'interface TUN, donc les applications du NAS ne peuvent pas *initier* de connexions vers le tailnet. Cela ne gêne pas FitWebApp (c'est l'iPhone qui se connecte au NAS).
 
@@ -364,64 +372,61 @@ Limite connue du paquet Tailscale sous DSM 7 : il ne crée pas d'interface TUN, 
 
 ## 8. Premier démarrage et comptes
 
-### 8.1 Premier administrateur
+### 8.1 Premier démarrage → super admin
 
-Au démarrage, s'il n'existe aucun administrateur actif, le serveur crée une **invitation administrateur à usage unique, valable 1 heure**, et l'affiche **uniquement dans le journal du conteneur** :
+Au démarrage, s'il n'existe aucun administrateur actif, le serveur crée une **invitation d'amorçage à usage unique, valable 1 heure**, et l'affiche **uniquement dans le journal du conteneur**. Le compte créé avec ce lien devient **super admin** (rôle `superadmin`) :
 
 1. **Container Manager** → **Conteneur** → `fitwebapp` → **Journal** (ou `sudo docker logs fitwebapp` en SSH).
-2. Repérez le lien de la forme `https://fit.mondomaine.ch/invitation#…` et ouvrez-le **sur l'iPhone** (passez d'abord la page Access avec votre e-mail autorisé).
-3. Choisissez votre nom d'utilisateur, puis suivez le § 8.3.
+2. Repérez le lien de la forme `https://fit.mondomaine.ch/invitation#…` et ouvrez-le **sur l'iPhone**.
+3. Choisissez votre nom d'utilisateur, configurez la double authentification (**obligatoire** pour le super admin, § 8.3), notez vos codes de secours, puis acceptez les conditions.
 
-Le lien a expiré ? Redémarrez le conteneur (une nouvelle invitation est générée à chaque démarrage tant qu'aucun admin n'existe), ou créez-en une en SSH :
+Le lien a expiré ? Redémarrez le conteneur, ou en SSH : `sudo docker exec fitwebapp node dist/cli.js invite --role admin`. Un super admin ne se nomme **que par la ligne de commande** : `sudo docker exec fitwebapp node dist/cli.js promote --role superadmin <nom_utilisateur>`.
 
-```bash
-sudo docker exec fitwebapp node dist/cli.js invite --role admin
-```
+**Installation existante** : la migration de la phase 10 promeut le premier administrateur actif en super admin ; les comptes existants (créés sur invitation, sans e-mail) gardent leurs données et l'écran de consentement (CGU + données de santé) leur est présenté à la prochaine visite. La 2FA devient facultative pour les comptes « utilisateur ».
 
-**Installation existante (mise à jour depuis la version mono-utilisateur)** : vos données actuelles sont rattachées au premier compte ; l'invitation administrateur « réclame » ce compte et vous retrouvez tout votre historique. `APP_PASSWORD` ne sert plus.
+### 8.2 Phase « amis » : inscription sur code d'invitation
 
-### 8.2 Inviter d'autres personnes
+Par défaut (`SIGNUP_MODE=invite_only`), l'inscription exige un **code d'invitation** :
 
-1. Dans Cloudflare, ajoutez l'e-mail de la personne à la stratégie Access ([docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) § 1.3).
-2. Dans FitWebApp, en tant qu'admin : créez une **invitation** (rôle, nom suggéré et e-mail Access facultatifs). Le lien est à usage unique, valable 24 heures par défaut (7 jours au plus) et révocable.
-3. Transmettez le lien par un canal privé (Signal, iMessage…). La partie après `#` est le secret : elle n'est jamais envoyée au serveur dans les journaux.
-4. La personne ouvre le lien, passe la page Access avec son e-mail, choisit son nom d'utilisateur et configure sa connexion (§ 8.3).
+1. Super admin → **Codes d'invitation** → nombre d'utilisations (1 à 1000) et validité → **Créer un code**. Le code `XXXX-XXXX-XXXX` n'est affiché **qu'une fois** (seule son empreinte est conservée) ; il est révocable.
+2. Transmettez-le par un canal privé. La personne touche **« J'ai un code d'invitation »** sur l'écran de connexion, remplit le formulaire (e-mail, nom d'utilisateur, année de naissance — 18 ans minimum —, passkey ou mot de passe, CGU et consentement aux données de santé) et saisit le code.
 
-Il n'y a **aucune inscription libre** et aucun e-mail envoyé par l'application.
+Pour l'ouverture au public : super admin → **Réglages** → *Mode d'inscription* → **Ouvertes à tous**. Les liens d'invitation nominatifs de l'administration (§ 8.3 de la phase 7) restent disponibles.
 
-### 8.3 Connexion par Face ID (passkey) et double authentification
+Limites de l'inscription : 3 par jour et par IP (préfixe /64 en IPv6), `SIGNUP_DAILY_LIMIT` par 24 h au total, adresses jetables refusées, une adresse par compte (« +étiquette », points Gmail et majuscules ne permettent pas de doublon), Turnstile si configuré.
 
-À la création du compte, la double authentification est **obligatoire avant tout accès** :
+### 8.3 Connexion et double authentification
 
-- **Passkey (recommandé)** : l'iPhone propose d'enregistrer une clé d'accès protégée par Face ID / Touch ID, synchronisée par le trousseau iCloud. Ensuite, la connexion se fait d'un regard, sans nom d'utilisateur ni mot de passe.
-- **Mot de passe + TOTP** (secours, ou appareil sans passkey) : mot de passe de 12 caractères au moins (les mots de passe trop courants sont refusés), puis scan d'un QR code dans une application d'authentification (*Mots de passe* d'iOS 18 et plus récent, Google Authenticator, 1Password…) et saisie du code à 6 chiffres.
-- **10 codes de secours** (`XXXX-XXXX`) s'affichent **une seule fois** : enregistrez-les dans votre gestionnaire de mots de passe ou imprimez-les. Chacun ne sert qu'une fois.
+- **Passkey (recommandé)** : clé d'accès protégée par Face ID / Touch ID, synchronisée par le trousseau iCloud ; connexion d'un regard.
+- **E-mail ou nom d'utilisateur + mot de passe** (12 caractères au moins, mots de passe courants refusés). Pour un **utilisateur**, la double authentification (code à 6 chiffres d'une application d'authentification, ou passkey) est **facultative mais recommandée** (*Profil › Sécurité*). Pour un **admin ou le super admin**, elle est **obligatoire** : tant qu'elle n'est pas configurée, aucune page d'administration n'est accessible.
+- **10 codes de secours** (`XXXX-XXXX`) s'affichent **une seule fois** à l'activation de la 2FA.
 
-Vous pouvez ajouter plusieurs passkeys (iPhone, Mac…), les renommer et les supprimer, et consulter ou révoquer vos sessions ouvertes. Changer le mot de passe, la 2FA, les passkeys ou les codes de secours, exporter ou supprimer ses données demande de **se réauthentifier** (valable 10 minutes).
+Changer le mot de passe, la 2FA, les passkeys, l'adresse e-mail ou les codes de secours, exporter ou supprimer ses données, et toute action d'administration demandent de **se réauthentifier** (valable 10 minutes).
 
-### 8.4 Récupération
+### 8.4 Mode « e-mails désactivés » et récupération
+
+Tant que `RESEND_API_KEY` n'est pas définie : aucune vérification d'adresse n'est exigée, l'écran de connexion n'affiche pas « Mot de passe oublié ? » (mais « En cas d'oubli, contactez l'administrateur »), et **aucun lien n'est jamais renvoyé à l'utilisateur** : c'est un admin ou le super admin qui génère un lien de réinitialisation (*Super admin › Utilisateurs* ou *Administration*, bouton « Réinitialiser »), **affiché à l'écran** pour qu'il le transmette lui-même. Avec Resend : « Mot de passe oublié » par e-mail (lien d'une heure), vérification de l'adresse (lien de 48 h ; comptes jamais vérifiés supprimés après 7 jours), alerte de connexion depuis une nouvelle adresse, envoi du lien par le super admin.
 
 | Situation | Solution |
 |---|---|
 | iPhone perdu ou remplacé, passkey synchronisée par iCloud | Connexion par passkey sur le nouvel appareil (même identifiant Apple) |
-| Plus de passkey, mais mot de passe connu | Mot de passe + code TOTP, ou mot de passe + **code de secours** si l'application TOTP est perdue ; puis reconfigurez la 2FA et régénérez les codes |
-| Plus aucun moyen de connexion | Un **admin** crée un lien de réinitialisation (24 h, usage unique). Sans option : le lien permet seulement de choisir un nouveau mot de passe, puis on se connecte normalement avec sa passkey, son code à 6 chiffres ou un code de secours. Avec l'option « retirer la 2FA et les passkeys » (appareil perdu) : nouvelle méthode de connexion puis nouvelle 2FA |
-| Le seul admin a tout perdu | En SSH : `sudo docker exec fitwebapp node dist/cli.js invite --role admin` |
-| Compte compromis | L'admin le **désactive** (toutes ses sessions sont révoquées), puis le réinitialise |
-
-Sans service d'e-mail, **les codes de secours et l'administrateur sont les seuls moyens de récupération** : gardez vos codes en lieu sûr.
+| Mot de passe oublié | Avec e-mails : « Mot de passe oublié ? ». Sans : un admin génère un lien de réinitialisation (24 h, usage unique) affiché à l'écran |
+| Plus de passkey ni d'application TOTP, mot de passe connu | Mot de passe + **code de secours**, puis reconfigurez la 2FA |
+| Plus aucun moyen de connexion | Lien de réinitialisation d'un admin, avec l'option « retirer la 2FA et les passkeys » si l'appareil est perdu |
+| Le seul super admin a tout perdu | En SSH : `node dist/cli.js invite --role admin`, puis `promote --role superadmin` |
+| Compte compromis | Un admin le **désactive** (toutes ses sessions sont révoquées), puis le réinitialise |
 
 ---
 
 ## 9. Installation de la PWA sur l'iPhone
 
-1. Dans **Safari**, ouvrez `https://fit.mondomaine.ch` : la page **Cloudflare Access** demande votre e-mail, puis le code reçu.
-2. Connectez-vous à FitWebApp (passkey) ou acceptez votre invitation.
+1. Dans **Safari**, ouvrez `https://fit.mondomaine.ch`.
+2. Connectez-vous à FitWebApp (passkey ou mot de passe), créez un compte ou acceptez votre invitation.
 3. Touchez **Partager** (carré avec une flèche) → **Sur l'écran d'accueil** → **Ajouter**.
-4. Lancez **FitWebApp depuis l'icône de l'écran d'accueil** (plein écran, sans barre Safari). L'app installée ne partage pas les cookies de Safari : la page Access s'affiche **une fois** de plus, puis la connexion FitWebApp (Face ID).
+4. Lancez **FitWebApp depuis l'icône de l'écran d'accueil** (plein écran, sans barre Safari). L'app installée ne partage pas les cookies de Safari : connectez-vous une fois de plus (Face ID).
 5. Au premier lancement, l'assistant vous demande votre profil et calcule vos objectifs.
 
-Ensuite, Access ne redemande un code qu'environ une fois par mois (durée de session Access), et la session FitWebApp dure 30 jours sans utilisation (90 jours au maximum). Si l'icône installée n'est pas le logo FitWebApp, voir [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) § 4.2.
+Ensuite, la session FitWebApp dure 30 jours sans utilisation (90 jours au maximum). Si l'icône installée n'est pas le logo FitWebApp, voir [docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) § 4.2.
 
 Les notifications ne sont disponibles **que** dans l'app lancée depuis l'écran d'accueil (§ 10). Une séance d'entraînement commencée continue de fonctionner sans réseau.
 
@@ -549,11 +554,11 @@ Les fonctions IA sont **facultatives** et n'appellent l'API Anthropic que lorsqu
 |---|---|---|---|
 | **Analyse photo** (`photo`) | *Journal › Ajouter › Photo* | La photo, réduite dans le navigateur (1280 px de côté au plus, ≤ 1,5 Mo) | Une requête par photo |
 | **Génération de programme** (`program`) | *Entraînement › Programmes › Générer* | Vos critères, la liste des exercices disponibles, et sexe, date de naissance, taille, poids et objectif du profil | Une requête par programme |
-| **Traduction des consignes** (`translate`) | *Traduire en français* sur une fiche d'exercice | Les consignes en anglais de l'exercice | Une seule fois par exercice (traduction gardée en base) |
 
-- **Modèle** : `claude-opus-5-5` par défaut, modifiable avec `CLAUDE_MODEL` dans `.env` (le modèle doit accepter les images et les sorties structurées). Un modèle plus petit coûte moins cher mais estime les portions moins finement.
+- **Modèles par fonction** : `CLAUDE_MODEL_PHOTO` (défaut `claude-haiku-5-5`, économique) et `CLAUDE_MODEL_PROGRAM` (défaut `claude-sonnet-5-5`). L'ancienne variable `CLAUDE_MODEL` n'est plus lue. La traduction IA des consignes a été retirée (traductions intégrées au dépôt, phase 13).
 - **Coût** : facturé au jeton d'entrée et de sortie selon les tarifs en vigueur (<https://www.anthropic.com/pricing>). Une photo représente de l'ordre de 1 500 à 2 000 jetons d'image ; la génération d'un programme est la requête la plus volumineuse (liste d'exercices en entrée, programme complet en sortie). Chaque réponse est plafonnée à 16 000 jetons de sortie.
-- **Quota par utilisateur** : au plus `AI_DAILY_LIMIT` appels par jour et par personne (40 par défaut, ajustable compte par compte par l'admin) ; au-delà, l'app affiche un message explicite jusqu'au lendemain.
+- **Quotas par palier** (réglables par le super admin) : gratuit — 3 analyses photo par semaine, 1 programme par mois ; « Soutien » (remerciement discrétionnaire après un don) — 5 analyses par jour, 4 programmes par mois. Plafond quotidien de sécurité `AI_DAILY_LIMIT`. Le palier vient uniquement de la base (`supporter_until`), jamais de la requête. Quand l'IA n'est pas disponible, l'app propose toujours l'alternative sans IA (recherche, scan, saisie manuelle, favoris ; programmes tout faits ou personnels).
+- **Budget global** : `AI_MONTHLY_BUDGET_CHF` (30 CHF par défaut) calculé depuis les jetons consommés ; au-delà, l'IA gratuite est coupée, à 120 % toute l'IA ; coupures manuelles dans l'écran super admin.
 - **Limiter la dépense** : dans la Console Anthropic (<https://console.anthropic.com/>), fixez une limite de dépenses mensuelle et utilisez une clé dédiée à FitWebApp (révocable à tout moment).
 - **Confidentialité** : les photos de repas ne sont **pas** conservées sur le NAS ; seule l'analyse (aliments, quantités) est enregistrée.
 
@@ -578,13 +583,13 @@ Le modèle de sécurité complet, **normatif**, est décrit dans [docs/SECURITE.
 **Exposition**
 
 - Aucun port publié sur le NAS : `cloudflared` établit une connexion sortante vers Cloudflare et joint l'app par un réseau Docker interne.
-- Trois barrières successives : **Cloudflare Access** (liste d'e-mails autorisés), **vérification du jeton Access par le serveur** (signature, audience, émetteur, expiration ; 403 sinon), puis **le compte FitWebApp**.
+- Cloudflare (WAF, limitation de débit, Turnstile si configuré) puis **le compte FitWebApp** ; Cloudflare Access est retiré depuis la phase 10 (inscription libre).
 - L'adresse IP réelle du visiteur (`CF-Connecting-IP`) n'est crue que si la requête vient d'un proxy de confiance (`TRUSTED_PROXIES`) : uniquement le conteneur `cloudflared`, à l'adresse fixe `172.30.97.2` du réseau `fitwebapp_net` (`172.30.97.0/24`). Un appareil du réseau local ne peut donc pas usurper une adresse IP pour contourner la limitation des tentatives. Si ce sous-réseau est déjà utilisé sur votre NAS, changez-le aux trois endroits de `docker-compose.yml` (sous-réseau, `ipv4_address`, `TRUSTED_PROXIES`).
 
 **Comptes et sessions**
 
-- Inscription sur invitation uniquement (jeton aléatoire de 256 bits, usage unique, expirant) ; rôle stocké en base, jamais accepté depuis une requête.
-- Passkeys (WebAuthn, vérification biométrique exigée) ; mots de passe hachés avec scrypt, 12 caractères minimum, mots de passe courants refusés ; **2FA obligatoire** ; secrets TOTP chiffrés (AES-256-GCM, `APP_ENCRYPTION_KEY`) avec protection contre le rejeu ; codes de secours hachés.
+- Inscription libre ou sur code d'invitation : 18 ans minimum, consentements horodatés, 3 inscriptions par jour et par IP (/64 en IPv6) + plafond global, adresses jetables refusées, unicité de l'adresse sous forme canonique, réponses identiques si l'adresse ou le nom est pris, Turnstile vérifié côté serveur ; rôle et palier stockés en base, jamais acceptés depuis une requête.
+- Passkeys (WebAuthn, vérification biométrique exigée) ; mots de passe hachés avec scrypt, 12 caractères minimum, mots de passe courants refusés ; **2FA facultative pour les utilisateurs, obligatoire pour les admins et le super admin** ; secrets TOTP chiffrés (AES-256-GCM, `APP_ENCRYPTION_KEY`) avec protection contre le rejeu ; codes de secours hachés.
 - Limitation des tentatives par IP, par compte (délai progressif) et globale ; messages identiques pour un compte inexistant (pas d'énumération).
 - Sessions : jeton opaque haché en base, cookie `__Host-` *httpOnly*, *Secure*, *SameSite=Lax*, expiration d'inactivité (30 j) et absolue (90 j), révocables ; réauthentification pour toute action sensible et toute action d'administration.
 
@@ -592,7 +597,7 @@ Le modèle de sécurité complet, **normatif**, est décrit dans [docs/SECURITE.
 
 - Chaque donnée personnelle est liée à son propriétaire ; chaque requête est filtrée par utilisateur (la ressource d'un autre répond 404). Le catalogue partagé (aliments, exercices, programmes tout faits) est en lecture seule.
 - Protection CSRF (en-tête obligatoire, contrôle de `Origin` et `Sec-Fetch-Site`), CSP stricte, HSTS, `Cache-Control: no-store` sur l'API, requêtes SQL paramétrées, fichiers vérifiés par signature, sorties IA validées et bornées.
-- Quota d'appels IA par utilisateur et par jour (`AI_DAILY_LIMIT`), journal d'audit (connexions, changements de sécurité, actions admin) sans aucun secret.
+- Quotas IA par palier et budget mensuel global, journal d'audit (connexions, changements de sécurité, actions admin) sans aucun secret.
 
 **Conteneurs**
 
@@ -614,8 +619,8 @@ Le contrôle hebdomadaire est le workflow *Sécurité* (`.github/workflows/secur
 
 - [ ] `.env` en `chmod 600`, jamais copié dans Git ni dans un ticket ; `APP_ENCRYPTION_KEY` sauvegardée hors du NAS.
 - [ ] `docker-compose.yml` : aucune ligne `ports:` active (sauf accès de secours voulu, lié à `127.0.0.1`).
-- [ ] Cloudflare : stratégie *Allow* limitée aux e-mails voulus, aucun *Bypass* global, `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` renseignés (pas d'avertissement Access dans le journal au démarrage).
-- [ ] Comptes : retirer de la stratégie Access et désactiver dans l'app toute personne qui n'utilise plus FitWebApp ; consulter le journal d'audit.
+- [ ] Cloudflare : règles WAF / limitation de débit actives, Turnstile configuré avant l'ouverture publique, `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` vides.
+- [ ] Super admin : bloc « Configuration » au vert (ou écarts assumés), budget IA et quotas revus, codes d'invitation inutiles supprimés ; journal d'audit consulté.
 - [ ] Jeton GitHub du NAS (`read:packages` seulement) et sa date d'expiration ; version de `cloudflared` à jour.
 - [ ] Derniers workflows *CI* et *Sécurité* au vert ; PR Dependabot traitées.
 
@@ -632,8 +637,9 @@ Le contrôle hebdomadaire est le workflow *Sécurité* (`.github/workflows/secur
 | Container Manager refuse de construire : « tunnel.env: no such file » | Créer `tunnel.env` (copie de `tunnel.env.example`) avec le jeton du tunnel ([docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) § 2) |
 | Plus de lien d'invitation admin / lien expiré (1 h) | Redémarrer le conteneur `fitwebapp` (nouveau lien dans le journal), ou `sudo docker exec fitwebapp node dist/cli.js invite --role admin` |
 | Journal « Fuseau horaire TZ invalide » | Corriger `TZ` (nom IANA, par exemple `Europe/Zurich`) |
-| Journal : avertissement au démarrage au sujet de Cloudflare Access | Renseigner `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` (§ 6) |
-| Page Access passée, puis « Accès refusé » (403) partout | `CF_ACCESS_AUD` ou `CF_ACCESS_TEAM_DOMAIN` ne correspond pas à l'application Access ; vérifier aussi l'e-mail Access lié au compte |
+| Journal : avertissement « Cloudflare Access est vérifié par le serveur » | Vider `CF_ACCESS_TEAM_DOMAIN` et `CF_ACCESS_AUD` (§ 6) : Access est incompatible avec l'inscription libre |
+| « Accès refusé » (403) partout | Variables Cloudflare Access encore renseignées : les vider |
+| Avertissements « RESEND_API_KEY absente » / « Turnstile non configuré » | Normal en phase « amis » (mode dégradé prévu) ; à configurer avant l'ouverture publique |
 | Erreur Cloudflare 1033 / 502 / « Bad gateway » | Tunnel déconnecté ou app arrêtée : état et journal de `fitwebapp-cloudflared` (`Registered tunnel connection`), `fitwebapp` *healthy* ? Route du tunnel = `http://fitwebapp:3000` ? |
 | Boucle de redirections (`ERR_TOO_MANY_REDIRECTS`) après la page Access | Cookie Access en *SameSite Strict*, ou Zaraz / Google tag gateway actifs avec le *Binding Cookie* ([docs/CLOUDFLARE.md](docs/CLOUDFLARE.md) § 1.4) |
 | Face ID ne propose pas la passkey | Ouvrir l'app par `PUBLIC_URL` exactement (pas par l'adresse Tailscale) ; passkey enregistrée pour ce compte ? Sinon mot de passe + code TOTP |

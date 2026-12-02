@@ -507,8 +507,8 @@ describe('Sécurité du compte', () => {
     expect(calls(fetchMock, 'DELETE /api/account/sessions')).toHaveLength(1);
   });
 
-  it('interdit de supprimer la dernière méthode 2FA', async () => {
-    securityApi({}, meFixture({ user: { passkey_count: 1, totp_enabled: false } }));
+  it('interdit de supprimer la dernière méthode 2FA (administrateur)', async () => {
+    securityApi({}, meFixture({ user: { role: 'admin', passkey_count: 1, totp_enabled: false } }));
     renderAt('/profil/securite');
     await userEvent.click(await screen.findByTestId('passkey-delete'));
     expect(await screen.findByText(LAST_METHOD_MESSAGE)).toBeInTheDocument();

@@ -1,8 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { Appliance, BatchPlanRequest, DietTag, Meal } from '@shared/types';
 import { APPLIANCES, MEALS } from '@shared/types';
-import { useCreatePlan, useKitchen } from '../../api/batch';
+import { useBatchLibrary, useCreatePlan, useKitchen } from '../../api/batch';
 import { errorMessage } from '../../api/client';
 import { useProfile } from '../../api/hooks';
 import { Button, Card, PageHeader, Switch } from '../../components';
@@ -31,6 +31,8 @@ export function BatchNewPage() {
   const kitchen = useKitchen();
   const profile = useProfile();
   const create = useCreatePlan();
+  const library = useBatchLibrary();
+  const libraryCount = library.data?.length ?? null;
   const [req, setReq] = useState<BatchPlanRequest>(() => defaultBatchRequest(todayISO(), FALLBACK_APPLIANCES));
   const appliancesTouched = useRef(false);
   const [exclusionText, setExclusionText] = useState('');
@@ -72,7 +74,9 @@ export function BatchNewPage() {
     setReq(final);
     setExclusionText('');
     setWishText('');
-    const err = validateBatchRequest(final);
+    // Phase 10 : plus de recherche automatique, le plan n'utilise que la bibliothèque.
+    final = { ...final, use_library: true };
+    const err = libraryCount === 0 ? LIBRARY_EMPTY : validateBatchRequest(final);
     if (err) {
       setFormError(err);
       return;
@@ -268,22 +272,12 @@ export function BatchNewPage() {
               </Chip>
             ))}
           </div>
-          <div className="mt-3 flex items-center gap-3">
-            <span className="flex-1">
-              <span className="block font-medium">Inclure ma bibliothèque</span>
-              <span className="block text-sm text-muted">Recettes importées par lien, utilisées en priorité.</span>
-            </span>
-            <Switch
-              checked={req.use_library}
-              onChange={(v) => set('use_library', v)}
-              label="Inclure ma bibliothèque"
-              data-testid="batch-use-library"
-            />
-          </div>
         </Card>
 
+        <LibraryNotice count={libraryCount} wanted={req.recipe_count} />
+
         <p className="px-1 text-sm text-muted">
-          Recettes de vrais sites (Marmiton, Swissmilk et votre bibliothèque), valeurs calculées avec la base suisse — gratuit.
+          Le plan utilise les recettes de votre bibliothèque (importées par lien), valeurs calculées avec la base suisse — gratuit.
         </p>
 
         {formError && (
@@ -312,6 +306,37 @@ export function BatchNewPage() {
         </div>
       </form>
     </>
+  );
+}
+
+const LIBRARY_EMPTY = 'Votre bibliothèque est vide : importez d’abord quelques recettes par lien.';
+
+/** Le plan ne puise que dans la bibliothèque : on prévient si elle contient moins de recettes que demandé. */
+function LibraryNotice({ count, wanted }: { count: number | null; wanted: number }) {
+  if (count === null) return null;
+  const short = count < wanted;
+  return (
+    <div
+      className={short ? 'rounded-2xl border border-carbs/40 bg-carbs/10 p-4' : 'rounded-2xl border border-border/60 bg-surface p-4'}
+      data-testid="batch-library-notice"
+    >
+      <p className="text-sm">
+        {count === 0
+          ? LIBRARY_EMPTY
+          : short
+            ? `Votre bibliothèque contient ${count} recette${count > 1 ? 's' : ''} pour ${wanted} demandée${wanted > 1 ? 's' : ''} : le plan les répétera. Importez-en d’autres pour plus de variété.`
+            : `${count} recette${count > 1 ? 's' : ''} dans votre bibliothèque.`}
+      </p>
+      {(short || count === 0) && (
+        <Link
+          to="/nutrition/batch/bibliotheque"
+          data-testid="batch-import-link"
+          className="mt-1 inline-flex min-h-[48px] items-center font-semibold text-accent"
+        >
+          Importer des recettes
+        </Link>
+      )}
+    </div>
   );
 }
 

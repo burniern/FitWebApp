@@ -1,4 +1,9 @@
 /**
+ * Phase 10 (lancement public) : Cloudflare Access est **retiré** devant l'application et ce plugin est désactivé
+ * par défaut (variables absentes). L'inscription libre exige de le laisser désactivé : avec Access actif, seules les
+ * identités autorisées par Access atteindraient l'application (inscription, liens reçus par e-mail). Le Tunnel
+ * Cloudflare et la confiance limitée à `cloudflared` pour l'IP cliente (TRUSTED_PROXIES) sont conservés.
+ *
  * Vérification du JWT Cloudflare Access (docs/SECURITE.md §4), si CF_ACCESS_TEAM_DOMAIN et CF_ACCESS_AUD sont
  * définis : chaque requête doit porter `Cf-Access-Jwt-Assertion` (RS256, clés JWKS de l'équipe mises en cache,
  * `aud`, `iss`, `exp`, horloge ±60 s), sinon 403 ACCESS_DENIED (+ audit `access_denied`, limité en fréquence).

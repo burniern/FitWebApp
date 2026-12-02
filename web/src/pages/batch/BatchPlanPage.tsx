@@ -167,8 +167,8 @@ function ProgressView({ plan }: { plan: BatchPlan }) {
         </ol>
       </Card>
       <p className="px-1 text-sm text-muted">
-        La recherche respecte les sites (une requête par seconde) : comptez une à quelques minutes. Vous pouvez quitter
-        cet écran, vous serez prévenu à la fin.
+        Le plan est composé à partir de votre bibliothèque : comptez quelques instants. Vous pouvez quitter cet écran, vous
+        serez prévenu à la fin.
       </p>
       <Link
         to="/nutrition/batch"
@@ -349,7 +349,7 @@ function RecipesTab({ plan }: { plan: BatchPlan }) {
       <ConfirmSheet
         open={replacing !== null}
         title="Remplacer cette recette ?"
-        message={replacing ? `« ${replacing.title} » sera remplacée par une autre recette compatible ; les portions et la liste des courses seront recalculées.` : undefined}
+        message={replacing ? `« ${replacing.title} » sera remplacée par une autre recette compatible de votre bibliothèque ; les portions et la liste des courses seront recalculées.` : undefined}
         confirmLabel="Remplacer"
         loading={replace.isPending}
         onClose={() => setReplacing(null)}
@@ -358,7 +358,7 @@ function RecipesTab({ plan }: { plan: BatchPlan }) {
           replace.mutate(replacing.id, {
             onSuccess: () => {
               setReplacing(null);
-              toast.show('Recherche d’une autre recette…');
+              toast.show('Choix d’une autre recette…');
             },
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
           });

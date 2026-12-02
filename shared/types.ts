@@ -25,6 +25,7 @@ export type ErrorCode =
   | 'ACCESS_DENIED' // 403 : JWT Cloudflare Access absent/invalide ou e-mail non lié
   | 'REAUTH_REQUIRED' // 403 : action sensible, réauthentification récente requise
   | 'FORBIDDEN' // 403 : session restreinte (2FA à configurer)
+  | 'CONSENT_REQUIRED' // 403 : CGU / consentement santé (legal_version courante) à accepter (phase 10)
   | 'INTERNAL';
 
 export interface ApiError {
@@ -42,9 +43,16 @@ export interface HealthResponse {
 
 /* Voir docs/SECURITE.md. Toutes les routes non sûres exigent l'en-tête `X-FW-Requested-With: fitwebapp`. */
 
-export type UserRole = 'admin' | 'user';
+export type UserRole = 'superadmin' | 'admin' | 'user';
 export type UserStatus = 'pending' | 'active' | 'disabled';
-export type AuthMethod = 'passkey' | 'password_totp' | 'password_recovery' | 'invitation' | 'reset';
+export type AuthMethod =
+  | 'passkey'
+  | 'password_totp'
+  | 'password_recovery'
+  | 'invitation'
+  | 'reset'
+  | 'password' // phase 10 : mot de passe seul (compte « user » sans 2FA, facultative)
+  | 'signup'; // phase 10 : session ouverte par l'inscription
 
 export interface AuthUser {
   id: number;
@@ -56,6 +64,9 @@ export interface AuthUser {
   passkey_count: number;
   recovery_codes_left: number;
   created_at: ISODateTime;
+  email: string | null; // phase 10 : e-mail (obligatoire pour les comptes créés par inscription libre)
+  email_verified: boolean;
+  supporter_until: ISODateTime | null; // statut « Soutien » (remerciement discrétionnaire)
 }
 
 /** GET /api/auth/me (et réponse des connexions réussies). */
@@ -67,7 +78,14 @@ export interface MeResponse {
   needs_2fa_setup: boolean;
   /** Réauthentification valable jusqu'à (mode sensible), null si aucune. */
   reauth_until: ISODateTime | null;
+  /** @deprecated remplacé par `ai_features` (phase 10) ; conservé pour compatibilité. */
   ai: { daily_limit: number; used_today: number; enabled: boolean };
+  /** Capacité IA de CET utilisateur, par fonction (phase 10). Aucun parcours ne dépend de l'IA. */
+  ai_features: Record<AiFeature, AiFeatureStatus>;
+  /** L'utilisateur doit vérifier son e-mail (accès limité tant que non vérifié : voir LANCEMENT_PUBLIC.md). */
+  needs_email_verification: boolean;
+  /** Consentements requis manquants (version des documents acceptés). */
+  needs_consent: boolean;
 }
 
 /** POST /api/auth/login */
@@ -148,7 +166,20 @@ export type AuditEvent =
   | 'ai_limit_changed'
   | 'ai_quota_exceeded'
   | 'access_denied'
-  | 'account_exported';
+  | 'account_exported'
+  // Phase 10
+  | 'signup'
+  | 'signup_rejected' // e-mail ou nom déjà pris (anti-énumération), domaine jetable, limite
+  | 'email_verified'
+  | 'email_change_requested'
+  | 'email_changed'
+  | 'password_reset_requested'
+  | 'consent_accepted'
+  | 'supporter_changed'
+  | 'platform_settings_changed'
+  | 'invite_code_created'
+  | 'invite_code_revoked'
+  | 'account_purged'; // compte jamais vérifié supprimé après 7 jours
 
 export interface AuditEntry {
   id: number;
@@ -908,7 +939,12 @@ export interface BatchRecipe {
   title: string; // titre publié
   source_url: string; // URL finale vérifiée
   source_site: string; // ex. « marmiton.org »
-  image_url: string | null; // URL du proxy de l'app (/api/batch/image/:id), jamais l'URL externe
+  /**
+   * Phase 10 : URL **d'origine** (https) de la photo, chargée directement depuis le site (pas de copie ni de proxy ;
+   * afficher avec `referrerpolicy="no-referrer"`). Hôte limité aux sites autorisés et à leurs hôtes d'images connus
+   * (liste reprise dans la CSP `img-src` du serveur), sinon null.
+   */
+  image_url: string | null;
   servings_original: number | null;
   prep_minutes: number | null;
   cook_minutes: number | null;
@@ -929,7 +965,7 @@ export interface BatchMealSlot {
   meal: Meal;
   batch_recipe_id: number;
   recipe_title: string; // titre de la recette (affichage dans le journal)
-  image_url: string | null; // proxy de l'app, comme BatchRecipe.image_url
+  image_url: string | null; // URL d'origine, comme BatchRecipe.image_url
   portion_g: number; // portion de l'utilisateur ajustée à son objectif
   nutrition: Macros; // pour la portion
   status: 'planned' | 'logged' | 'skipped';
@@ -969,6 +1005,128 @@ export interface BatchImportRequest {
  * POST /api/batch/slots/:slotId/log → DiaryEntry          POST /api/batch/slots/:slotId/skip → BatchMealSlot
  * GET  /api/batch/slots?date=YYYY-MM-DD → BatchMealSlot[] (repas « prévus » affichés dans le journal)
  * GET  /api/batch/library → BatchRecipe[]   POST /api/batch/library   DELETE /api/batch/library/:id → 204
- * GET  /api/batch/image/:recipeId → image (proxy sécurisé, mis en cache)
+ * (phase 10 : GET /api/batch/image/:recipeId supprimée — photos chargées depuis le site d'origine)
  * GET/PUT /api/batch/kitchen → KitchenSettings
+ */
+
+
+// ───────────────────────── Lancement public (phase 10, voir docs/LANCEMENT_PUBLIC.md) ─────────────────────────
+
+export type AiFeature = 'photo' | 'program';
+export type AiTier = 'free' | 'supporter';
+export interface AiFeatureStatus {
+  available: boolean;
+  tier: AiTier;
+  used: number; // dans la période
+  limit: number;
+  period: 'day' | 'week' | 'month';
+  resets_at: ISODateTime;
+  /** Raison si indisponible : désactivée par l'admin, quota atteint, budget global atteint, e-mail non vérifié, pas de clé. */
+  reason: 'disabled' | 'quota' | 'budget' | 'email_unverified' | 'not_configured' | null;
+}
+
+/** GET /api/public/config (public) — ce que l'écran d'accueil doit savoir. */
+export interface PublicConfig {
+  signup_mode: 'open' | 'invite_only';
+  turnstile_site_key: string | null; // null = anti-robots désactivé (développement)
+  min_age: number; // 18
+  legal_version: string; // version des CGU/confidentialité à accepter
+  donation_links: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
+  ai_enabled: boolean;
+  emails_enabled: boolean; // false tant que RESEND_API_KEY n'est pas configurée (aucune vérification exigée)
+  /**
+   * Hôtes autorisés pour les photos des recettes (`image_url`), mêmes que la CSP `img-src` : domaine nu, joker de
+   * sous-domaines (« *.marmiton.org ») ou hôte d'images (« assets.afcdn.com »).
+   */
+  recipe_image_hosts: string[];
+}
+
+/** POST /api/auth/signup → 201 MeResponse (session ouverte, e-mail à vérifier). */
+export interface SignupRequest {
+  email: string;
+  username: string;
+  display_name: string;
+  password?: string; // absent si l'utilisateur choisit une passkey (créée juste après, session restreinte jusque-là)
+  invite_code?: string; // obligatoire si signup_mode = invite_only
+  birth_year: number; // contrôle de l'âge minimum (18)
+  accept_terms: boolean; // CGU + confidentialité (legal_version)
+  consent_health_data: boolean; // consentement exprès au traitement de données de santé
+  turnstile_token?: string;
+  locale?: string; // ex. 'fr-CH'
+}
+/** POST /api/auth/email/verify { token } → MeResponse ; POST /api/auth/email/resend → 204 (limité). */
+export interface EmailVerifyRequest {
+  token: string;
+}
+/** POST /api/auth/password/forgot { email, turnstile_token? } → 204 toujours (anti-énumération). */
+export interface ForgotPasswordRequest {
+  email: string;
+  turnstile_token?: string;
+}
+/** POST /api/auth/password/reset { token, password } → { status: 'password_reset' } (aucune session ouverte). */
+export interface EmailResetRequest {
+  token: string;
+  password: string;
+}
+/** POST /api/account/consent { legal_version, consent_health_data: true } → MeResponse */
+export interface ConsentRequest {
+  legal_version: string;
+  consent_health_data: boolean;
+}
+/** PUT /api/account/email { email } (réauth) → 204 ; un e-mail de vérification est envoyé à la nouvelle adresse. */
+export interface EmailChangeRequest {
+  email: string;
+}
+
+/* ── Super admin (rôle `superadmin` + réauthentification ; aucun accès aux données de santé) ── */
+export interface PlatformSettings {
+  signup_mode: 'open' | 'invite_only';
+  ai_enabled: boolean; // coupure globale
+  ai_free_enabled: boolean; // coupure de l'IA gratuite seule
+  ai_monthly_budget_chf: number; // coupe-circuit (défaut 30)
+  quotas: Record<AiTier, Record<AiFeature, { limit: number; period: 'day' | 'week' | 'month' }>>;
+  donation_links: PublicConfig['donation_links'];
+}
+/** GET /api/superadmin/stats */
+export interface PlatformStats {
+  users_total: number;
+  users_active_7d: number;
+  users_active_30d: number;
+  signups_by_day: Array<{ date: ISODate; count: number }>; // 30 derniers jours
+  supporters_active: number;
+  ai_cost_month_chf: number;
+  ai_calls_month: Record<AiFeature, number>;
+  ai_budget_chf: number;
+  db_size_mb: number;
+  emails_sent_month: number;
+}
+/** GET /api/superadmin/invite-codes → InviteCodeInfo[] ; la création renvoie aussi `code` (affiché une seule fois). */
+export interface InviteCodeInfo {
+  id: number;
+  uses_total: number;
+  uses_left: number;
+  created_at: ISODateTime;
+  expires_at: ISODateTime;
+  revoked: boolean;
+  code?: string; // uniquement dans la réponse de création (seul le hachage est conservé)
+}
+/**
+ * POST /api/auth/email/verify sans session (lien ouvert sur un autre appareil) : `{ status: 'email_verified' }` ;
+ * avec la session du même compte : MeResponse.
+ */
+export type EmailVerifyResponse = MeResponse | { status: 'email_verified' };
+
+/** GET /api/superadmin/health — bloc « Configuration » : services actifs ou manquants (aucune donnée personnelle). */
+export type PlatformHealthKey = 'emails' | 'turnstile' | 'donations' | 'ai' | 'backups' | 'cloudflare_access';
+export type PlatformHealth = Record<PlatformHealthKey, { ok: boolean; message: string }>; // message en français
+
+/** Routes super admin :
+ * GET/PUT /api/superadmin/settings → PlatformSettings
+ * GET /api/superadmin/stats → PlatformStats
+ * GET /api/superadmin/health → PlatformHealth
+ * GET /api/superadmin/users?q=&status=&role=&before= → AdminUser[] (+ email, supporter_until)
+ * POST /api/superadmin/users/:id/supporter { months: 0..24 } → AdminUser (0 = retirer)
+ * POST /api/superadmin/users/:id/reset-email → 204 (envoie un lien de réinitialisation par e-mail)
+ * POST /api/superadmin/invite-codes { uses, expires_in_days } → { code } ; GET /api/superadmin/invite-codes ; DELETE …/:id
+ * Les routes /api/admin/* existantes restent accessibles au superadmin.
  */

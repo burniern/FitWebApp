@@ -9,11 +9,14 @@ import { AppError } from '../errors';
 import { accessEmailMatches, accessEmailMismatch } from '../plugins/access';
 import { startSession } from '../plugins/auth';
 import { audit } from './audit';
+import { loginAlertMail } from './emailTemplates';
+import { dispatch, recipientFor } from './mailDelivery';
+import { emailsEnabled } from './mailer';
 import { base32Decode, decryptSecret, encryptSecret } from './crypto';
 import { clearAccountFailures, rateLimitedError, recordFailure, retryAfterS, type LimitKey } from './rateLimit';
 import { consumeRecoveryCode } from './recoveryCodes';
 import { verifyTotp } from './totp';
-import { buildMe, getUserRow, hasSecondFactor, type UserRow } from './users';
+import { buildMe, getUserRow, isAdminRole, needsSecondFactorSetup, type UserRow } from './users';
 
 export const INVALID_CREDENTIALS = 'Identifiants incorrects.';
 export const invalidCredentials = () => new AppError(401, 'UNAUTHORIZED', INVALID_CREDENTIALS);
@@ -89,7 +92,9 @@ export function checkSecondFactor(
 
 /**
  * Ouvre la session après une authentification réussie. Compte désactivé → identifiants incorrects ; e-mail
- * Cloudflare Access différent de celui lié au compte → 403 ACCESS_DENIED. Sans 2FA : session restreinte.
+ * Cloudflare Access différent de celui lié au compte → 403 ACCESS_DENIED. Admin sans 2FA (ou compte sans méthode
+ * de connexion) : session restreinte. Connexion depuis une nouvelle adresse IP d'un compte à l'e-mail vérifié :
+ * alerte par e-mail.
  */
 export function completeLogin(
   app: FastifyInstance,
@@ -106,7 +111,8 @@ export function completeLogin(
     accessEmailMismatch(app, request, user.id);
     throw new AppError(403, 'ACCESS_DENIED', 'Ce compte n’est pas associé à votre identité Cloudflare Access.');
   }
-  const restricted = !hasSecondFactor(db, user);
+  const restricted = needsSecondFactorSetup(db, user);
+  const knownIp = get(db, 'SELECT 1 FROM auth_sessions WHERE user_id = ? AND ip = ? LIMIT 1', user.id, request.clientIp.slice(0, 64)) !== undefined;
   const sessionId = startSession(app, request, reply, {
     userId: user.id,
     authMethod: method,
@@ -114,8 +120,17 @@ export function completeLogin(
     reauth: opts.reauth ?? !restricted,
   });
   clearAccountFailures(db, 'login', user.username);
+  if (user.email_canonical) clearAccountFailures(db, 'login', user.email_canonical);
   if (opts.auditLogin ?? true) {
     audit(db, now(), { event: 'login_success', userId: user.id, ip: request.clientIp, details: { method } });
+  }
+  // Alerte « nouvelle connexion » (e-mail vérifié uniquement : aucun e-mail non essentiel avant vérification).
+  if (emailsEnabled(app.deps.config) && !knownIp && user.last_login_at !== null && user.email !== null && user.email_verified_at !== null) {
+    const r = recipientFor(app, user.id);
+    if (r) {
+      const when = new Intl.DateTimeFormat('fr-CH', { timeZone: app.deps.config.tz, dateStyle: 'long', timeStyle: 'short' }).format(now());
+      dispatch(app, r.to, 'login_alert', loginAlertMail(r.ctx, when, request.clientIp || 'inconnue'));
+    }
   }
   return buildMe(app.deps, user.id, sessionId);
 }
@@ -135,7 +150,10 @@ export function removeSecondFactors(app: FastifyInstance, userId: number): void 
   });
 }
 
-/** Le compte ne garde qu'un moyen de connexion avec 2FA : passkey, ou mot de passe + TOTP. */
+/**
+ * Le compte garde un moyen de connexion après le retrait demandé : `user` → passkey ou mot de passe (2FA
+ * facultative) ; `admin`/`superadmin` → passkey, ou mot de passe + TOTP (2FA obligatoire).
+ */
 export function canStillLogIn(app: FastifyInstance, userId: number, without: { totp?: boolean; passkeyId?: string }): boolean {
   const { db } = app.deps;
   const u = getUserRow(db, userId)!;
@@ -146,5 +164,6 @@ export function canStillLogIn(app: FastifyInstance, userId: number, without: { t
     without.passkeyId ?? '',
   )!.n;
   const totp = u.totp_secret_enc !== null && !without.totp;
+  if (!isAdminRole(u.role)) return passkeys > 0 || u.password_hash !== null;
   return passkeys > 0 || (totp && u.password_hash !== null);
 }

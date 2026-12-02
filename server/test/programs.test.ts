@@ -268,7 +268,8 @@ describe('POST /api/ai/generate-program', () => {
     expect(calls).toHaveLength(1);
     const call = calls[0]!;
     expect(call).toMatchObject({
-      model: 'claude-opus-5-5',
+      // Modèle de la fonction programme (Claude Sonnet 5.5) : repli serveur et effort explicite.
+      model: 'claude-sonnet-5-5',
       betas: ['server-side-fallback-2026-07-01'],
       fallbacks: 'default',
       output_config: { format: { type: 'json_schema' } },

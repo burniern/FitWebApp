@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test, type Page } from '@playwright/test';
-import type { BatchPlan, BatchRecipe, DiaryDay } from '../../shared/types';
+import type { BatchPlan, BatchRecipe, DiaryDay, PublicConfig } from '../../shared/types';
 import { AISLES } from '../../shared/types';
 import {
   apiLogin,
@@ -17,10 +17,13 @@ import {
 
 /**
  * Phase 9 : batch cooking (100 % gratuit, sans IA), parcours complet contre le vrai serveur.
+ * Phase 10 : plus de recherche automatique (BATCH_AUTO_SEARCH désactivée par défaut) ni de proxy d'images : le plan est
+ * construit avec la seule BIBLIOTHÈQUE personnelle (import par lien) et les photos sont chargées depuis le site
+ * d'origine (`image_url` externe, hôtes de la CSP, sans Referer).
  *
  * Aucun accès réseau réel : le serveur E2E est lancé avec `scripts/no-network.mjs` (fetch et DNS bloqués hors boucle
- * locale) ; les sources de recherche (Marmiton, Swissmilk) échouent donc proprement et le plan est construit avec la
- * BIBLIOTHÈQUE de l'utilisateur, alimentée ici à partir de pages de recettes réelles enregistrées
+ * locale) et le navigateur n'a le droit qu'à la boucle locale (les photos externes sont interceptées : illustration
+ * de repli). La bibliothèque est alimentée à partir de pages de recettes réelles enregistrées
  * (server/test/fixtures/recipes) et analysées par les vraies fonctions de service (scripts/seed-batch-library.ts).
  */
 test.describe.configure({ mode: 'serial' });
@@ -73,8 +76,22 @@ async function stubShareAndClipboard(page: Page): Promise<void> {
 let planId = 0;
 let seeded: SeededRecipe[] = [];
 
+/** Requêtes du navigateur vers l'extérieur (photos des sites) : bloquées et relevées. */
+async function blockExternal(page: Page): Promise<string[]> {
+  const external: string[] = [];
+  await page.context().route(/^https?:\/\/(?!localhost[:/]|127\.0\.0\.1[:/])/, async (route) => {
+    // `referrerpolicy=no-referrer` : le site d'origine ne reçoit jamais l'adresse de la page.
+    const referer = (await route.request().allHeaders())['referer'];
+    external.push(referer ? `referer:${route.request().url()}` : route.request().url());
+    await route.abort();
+  });
+  return external;
+}
+
 test.describe('Batch cooking', () => {
+  let external: string[] = [];
   test.beforeEach(async ({ page }) => {
+    external = await blockExternal(page);
     await login(page);
   });
 
@@ -98,7 +115,7 @@ test.describe('Batch cooking', () => {
     await expect(page.getByTestId('kitchen-appliance-pressure_cooker')).toBeChecked();
   });
 
-  test('nouveau plan (3 jours, dîner + souper, 2 recettes, bibliothèque) → Prêt → Plan, Recettes, Courses, Session', async ({ page }) => {
+  test('nouveau plan (3 jours, dîner + souper, 2 recettes, bibliothèque) → Prêt → Plan, Recettes, Courses, Session', async ({ page, browserName }) => {
     const account = await mainAccount();
     seeded = seedLibrary(account.username);
     expect(seeded.length).toBe(5);
@@ -116,7 +133,9 @@ test.describe('Batch cooking', () => {
     await expect(page.getByTestId('batch-start-date')).toHaveValue(today());
     await page.getByTestId('batch-days').selectOption('3');
     await page.getByTestId('batch-recipe-count').selectOption('2');
-    await expect(page.getByTestId('batch-use-library')).toHaveAttribute('aria-checked', 'true');
+    // Plus d'interrupteur « Inclure ma bibliothèque » : elle est la seule source.
+    await expect(page.getByTestId('batch-use-library')).toHaveCount(0);
+    await expect(page.getByTestId('batch-library-notice')).toContainText('5 recettes dans votre bibliothèque');
     // Appareils pré-remplis depuis « Ma cuisine » (autocuiseur ajouté au test précédent).
     await expect(page.getByTestId('batch-appliance-pressure_cooker')).toHaveAttribute('aria-pressed', 'true');
     await page.getByTestId('batch-submit').click();
@@ -130,12 +149,21 @@ test.describe('Batch cooking', () => {
     expect(plan.status).toBe('done');
     expect(plan.request).toMatchObject({ days: 3, meals: ['lunch', 'dinner'], recipe_count: 2, use_library: true });
     expect(plan.recipes).toHaveLength(2);
-    // Recettes de la bibliothèque uniquement (sources injoignables, signalées) ; la blanquette (190 min) est écartée.
+    // Recettes de la bibliothèque uniquement (aucune recherche sur les sites) ; la blanquette (190 min) est écartée.
     expect(plan.recipes.every((r) => seeded.some((s) => s.id === r.id))).toBe(true);
     expect(plan.recipes.some((r) => r.title === 'Blanquette de veau')).toBe(false);
-    expect(plan.sources_used.length).toBeGreaterThan(0);
-    expect(plan.sources_used.every((s) => !s.ok)).toBe(true);
+    expect(plan.sources_used).toEqual([]);
     expect(plan.slots).toHaveLength(6);
+    // Photos : URL d'origine https des hôtes autorisés (plus de /api/batch/image/:id).
+    const config = (await (await page.request.get('/api/public/config')).json()) as PublicConfig;
+    for (const r of plan.recipes.filter((x) => x.image_url)) {
+      const u = new URL(r.image_url!);
+      expect(u.protocol).toBe('https:');
+      expect(
+        config.recipe_image_hosts.some((h) => (h.startsWith('*.') ? u.hostname.endsWith(h.slice(1)) : u.hostname === h)),
+        u.hostname,
+      ).toBe(true);
+    }
 
     // Onglet Plan : 3 jours × (Dîner, Souper), portion, kcal, statut « Prévu ».
     const items = page.getByTestId('batch-plan-item');
@@ -145,7 +173,7 @@ test.describe('Batch cooking', () => {
     await expect(items.nth(0)).toContainText(/\d\s?g/);
     await expect(items.nth(0)).toContainText(/kcal/);
     await expect(page.getByTestId('batch-plan-item-status').first()).toHaveText('Prévu');
-    await expect(page.getByTestId('batch-sources')).toContainText('indisponible');
+    await expect(page.getByTestId('batch-sources')).toHaveCount(0);
 
     // Onglet Recettes : lien source https, ingrédients publiés + correspondance base suisse.
     await page.getByTestId('batch-tab-recipes').click();
@@ -161,6 +189,19 @@ test.describe('Batch cooking', () => {
       await expect(card.getByText('→').first()).toBeVisible();
       await expect(card.getByTestId('batch-recipe-portion')).toBeVisible();
     }
+    // Photo chargée depuis le site d'origine, sans Referer ; bloquée ici (aucun réseau) → illustration de repli.
+    const imageUrl = plan.recipes[0]!.image_url;
+    if (imageUrl) {
+      // Requêtes émises par le service worker : interceptées par Playwright sous Chromium seulement.
+      if (browserName === 'chromium') await expect.poll(() => external.includes(imageUrl)).toBe(true);
+      await expect(
+        cards
+          .first()
+          .getByTestId('batch-recipe-noimage')
+          .or(cards.first().locator(`img[src="${imageUrl}"][referrerpolicy="no-referrer"]`)),
+      ).toBeVisible();
+    }
+    expect(external.filter((u) => u.startsWith('referer:'))).toEqual([]);
     const first = plan.recipes[0]!;
     await expect(cards.first()).toContainText(first.ingredients[0]!.original);
     const linked = first.ingredients.find((x) => x.food_name)!;
@@ -264,6 +305,7 @@ test.describe('Batch cooking', () => {
       expect(await (await page.request.get('/api/batch/plans')).json()).toEqual([]);
       expect(await (await page.request.get('/api/batch/library')).json()).toEqual([]);
       expect((await page.request.get(`/api/batch/plans/${planId}`)).status()).toBe(404);
+      // Le proxy d'images n'existe plus (phase 10) : 404 pour tout le monde.
       expect((await page.request.get(`/api/batch/image/${seeded[0]!.id}`)).status()).toBe(404);
       expect(await (await page.request.get(`/api/batch/slots?date=${today()}`)).json()).toEqual([]);
 

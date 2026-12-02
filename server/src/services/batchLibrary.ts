@@ -1,6 +1,8 @@
 /**
- * Bibliothèque de recettes batch (par utilisateur) : lecture des pages (cache partagé 7 jours), import par lien,
- * conversion en DTO du contrat, copie dans « Mes recettes ».
+ * Bibliothèque de recettes batch (par utilisateur) : lecture des pages, import par lien, conversion en DTO du
+ * contrat, copie dans « Mes recettes ». Phase 10 : chaque recette est stockée **par utilisateur** (bibliothèque
+ * personnelle) ; `recipe_page_cache` n'est qu'un cache technique de récupération (24 h, jamais affiché tel quel) ;
+ * les photos ne sont plus copiées : `image_url` = URL d'origine validée (services/recipeImageHosts.ts).
  */
 import type { Appliance, BatchIngredient, BatchRecipe, DietTag, Macros, MealItem } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
@@ -11,10 +13,12 @@ import { siteOfHost } from './netGuard';
 import { analyzeRecipe, isBatchFriendly, storability, type StoredIngredient } from './recipeAnalysis';
 import { FetchRefusedError, type RecipeFetcher } from './recipeFetcher';
 import { extractRecipe, type ExtractedRecipe } from './recipeJsonLd';
+import { publicImageUrl } from './recipeImageHosts';
 import { insertRecipe } from './recipes';
 import type { Candidate } from './batchPlanner';
 
-export const PAGE_CACHE_MS = 7 * 24 * 60 * 60 * 1000;
+/** Cache technique de récupération des pages (évite de solliciter un site deux fois de suite pour la même page). */
+export const PAGE_CACHE_MS = 24 * 60 * 60 * 1000;
 export const SEARCH_CACHE_MS = 24 * 60 * 60 * 1000;
 
 export interface LibraryRow {
@@ -66,8 +70,9 @@ export function parsePer100(json: string): Macros {
   }
 }
 
-export const imageProxyUrl = (row: Pick<LibraryRow, 'id' | 'image_source_url'>): string | null =>
-  row.image_source_url ? `/api/batch/image/${row.id}` : null;
+/** URL d'origine de la photo (https, hôte autorisé pour le site de la recette), sinon null. */
+export const externalImageUrl = (row: Pick<LibraryRow, 'image_source_url' | 'source_site'>): string | null =>
+  publicImageUrl(row.image_source_url, row.source_site);
 
 export function rowToBatchRecipe(row: LibraryRow): BatchRecipe {
   const ingredients = parseArr<StoredIngredient>(row.ingredients).map(
@@ -87,7 +92,7 @@ export function rowToBatchRecipe(row: LibraryRow): BatchRecipe {
     title: row.title,
     source_url: row.source_url,
     source_site: row.source_site,
-    image_url: imageProxyUrl(row),
+    image_url: externalImageUrl(row),
     servings_original: row.servings_original,
     prep_minutes: row.prep_minutes,
     cook_minutes: row.cook_minutes,
@@ -151,7 +156,7 @@ export function canonicalUrl(raw: string): string {
   return u.toString();
 }
 
-/** Recette extraite d'une page (cache partagé 7 jours, y compris l'absence de recette). */
+/** Recette extraite d'une page (cache technique de 24 h, y compris l'absence de recette). */
 export async function loadRecipePage(
   db: Db,
   fetcher: RecipeFetcher,

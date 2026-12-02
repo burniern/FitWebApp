@@ -23,7 +23,7 @@ export function recipe(over: Partial<BatchRecipe> = {}): BatchRecipe {
     title: 'Curry de lentilles corail',
     source_url: 'https://www.marmiton.org/recettes/recette_curry-de-lentilles_1.aspx',
     source_site: 'marmiton.org',
-    image_url: '/api/batch/image/11',
+    image_url: 'https://assets.afcdn.com/recipe/20200101/curry_w600.jpg',
     servings_original: 4,
     prep_minutes: 15,
     cook_minutes: 30,

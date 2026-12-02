@@ -1,7 +1,10 @@
 /**
  * Routes publiques d'invitation et de réinitialisation (docs/SECURITE.md §2). Les jetons invalides, expirés,
  * utilisés ou révoqués répondent tous 404 (aucune distinction) et comptent dans la limitation par IP.
- * L'acceptation ouvre une session restreinte tant qu'aucune 2FA n'est configurée.
+ * L'acceptation ouvre une session, restreinte tant qu'une 2FA reste à configurer (obligatoire pour les admins ;
+ * pour un `user`, seulement s'il n'a encore aucun moyen de connexion — passkey seule à créer). Phase 10 : une
+ * invitation d'amorçage crée (ou réclame) le compte **superadmin** s'il n'en existe aucun actif. Le consentement
+ * (CGU, données de santé) est demandé ensuite (`needs_consent`).
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -20,7 +23,17 @@ import {
   type InvitationRow,
 } from '../services/invitations';
 import { passwordPolicyError } from '../services/passwords';
-import { buildMe, createUser, displayNameSchema, getUserByUsername, getUserRow, hasSecondFactor, usernameSchema } from '../services/users';
+import {
+  activateIfReady,
+  activeSuperadminCount,
+  buildMe,
+  createUser,
+  displayNameSchema,
+  getUserByUsername,
+  getUserRow,
+  needsSecondFactorSetup,
+  usernameSchema,
+} from '../services/users';
 
 const TOKEN_RE = /^[A-Za-z0-9_-]{43}$/;
 const tokenSchema = z.string().regex(TOKEN_RE, 'Lien invalide.');
@@ -92,11 +105,8 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       ip: request.clientIp,
       details: { role: inv.role, claims: inv.claims_user_id !== null },
     });
-    const sessionId = startSession(app, request, reply, {
-      userId,
-      authMethod: 'invitation',
-      restricted: !hasSecondFactor(db, getUserRow(db, userId)!),
-    });
+    const restricted = needsSecondFactorSetup(db, getUserRow(db, userId)!);
+    const sessionId = startSession(app, request, reply, { userId, authMethod: 'invitation', restricted, reauth: !restricted });
     return buildMe(app.deps, userId, sessionId);
   });
 
@@ -110,6 +120,8 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       iso,
     );
     if (used.changes !== 1) throw invalidInvitation();
+    // Amorçage d'une installation sans super admin actif : le compte créé (ou réclamé) devient super admin.
+    const role = inv.bootstrap === 1 && inv.role === 'admin' && activeSuperadminCount(db) === 0 ? 'superadmin' : inv.role;
     let userId: number;
     if (inv.claims_user_id !== null) {
       // Amorçage : le compte n° 1 (données existantes) est réclamé tant qu'il est en attente.
@@ -120,7 +132,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
         username,
         displayName,
         passwordHash,
-        inv.role,
+        role,
         inv.access_email,
         iso,
         inv.claims_user_id,
@@ -134,7 +146,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
         {
           username,
           display_name: displayName,
-          role: inv.role,
+          role,
           status: 'pending',
           password_hash: passwordHash,
           access_email: inv.access_email,
@@ -143,6 +155,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       );
     }
     run(db, 'UPDATE invitations SET used_by = ? WHERE id = ?', userId, inv.id);
+    activateIfReady(db, userId, iso);
     return userId;
   }
 
@@ -185,7 +198,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       if (reset.remove_2fa === 1) removeSecondFactors(app, user.id);
       revokeUserSessions(db, user.id);
       const after = getUserRow(db, user.id)!;
-      if (!hasSecondFactor(db, after) && after.status === 'active') {
+      if (needsSecondFactorSetup(db, after) && after.status === 'active') {
         run(db, "UPDATE users SET status = 'pending', updated_at = ? WHERE id = ?", iso, user.id);
       }
     });
@@ -199,7 +212,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
     // existante (passkey, TOTP ou code de secours). Le lien seul ne doit jamais suffire à contourner la 2FA.
     if (keeps2fa) return { status: 'password_reset' };
     // 2FA retirée : session restreinte (configuration d'une nouvelle 2FA obligatoire avant tout accès).
-    const restricted = !hasSecondFactor(db, getUserRow(db, user.id)!);
+    const restricted = needsSecondFactorSetup(db, getUserRow(db, user.id)!);
     const sessionId = startSession(app, request, reply, { userId: user.id, authMethod: 'reset', restricted, reauth: false });
     return buildMe(app.deps, user.id, sessionId);
   });
