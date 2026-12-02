@@ -11,6 +11,10 @@ import type {
   BatchPlan,
   BatchPlanSummary,
   BatchRecipe,
+  CoachSuggestion,
+  ExerciseEquipmentLink,
+  GymEquipment,
+  GymLocation,
   Dashboard,
   DiaryEntry,
   ExerciseProgress,
@@ -90,6 +94,9 @@ interface Ids {
   shoppingKey: string;
   slot: number;
   libraryRecipe: number;
+  location: number;
+  equipment: number;
+  link: number;
 }
 
 let ctx: TestContext;
@@ -173,6 +180,14 @@ async function createResourcesOfA(): Promise<Ids> {
     201,
   );
   await ok(A('POST', `/api/programs/${program.id}/activate`));
+  // Coach (phase 11) : lieu, équipement, lien, fourchette de l'exercice personnel.
+  const location = await ok<GymLocation>(A('POST', '/api/coach/locations', { name: `${MARK} salle`, is_default: true }), 201);
+  const equipment = await ok<GymEquipment>(
+    A('POST', '/api/coach/equipment', { location_id: location.id, name: `${MARK} barre`, kind: 'barbell', bar_kg: 20, plates_kg: [{ kg: 10, pairs: 2 }] }),
+    201,
+  );
+  const link = await ok<ExerciseEquipmentLink>(A('POST', '/api/coach/links', { exercise_id: BENCH, equipment_id: equipment.id }), 201);
+  await ok(A('PUT', `/api/coach/targets/${exercise.id}`, { rep_min: 6, rep_max: 10, work_sets: 4 }));
   const workoutId = randomUUID();
   const setId = randomUUID();
   const body = workoutBody(
@@ -183,6 +198,8 @@ async function createResourcesOfA(): Promise<Ids> {
     ],
     { name: `${MARK} séance`, started_at: '2026-12-01T08:00:00.000Z', program_id: program.id, program_day_index: 0 },
   );
+  (body as { location_id?: number }).location_id = location.id;
+  (body.sets[1] as { equipment_id?: number }).equipment_id = equipment.id;
   await ok(A('PUT', `/api/workouts/${workoutId}`, body));
   await ok(A('POST', `/api/workouts/${workoutId}/finish`));
   // Une seconde séance active (tableau de bord, /api/workouts/active).
@@ -239,6 +256,9 @@ async function createResourcesOfA(): Promise<Ids> {
     shoppingKey: plan.shopping[0]!.key,
     slot: plan.slots[0]!.id,
     libraryRecipe: libraryRecipe.id,
+    location: location.id,
+    equipment: equipment.id,
+    link: link.id,
   };
 }
 
@@ -280,6 +300,13 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     '/api/batch/library',
     `/api/batch/slots?date=${DATE}`,
     '/api/batch/kitchen',
+    '/api/coach/locations',
+    `/api/coach/equipment?location_id=${ids.location}`,
+    '/api/coach/links',
+    '/api/coach/targets',
+    `/api/coach/targets/${ids.exercise}`,
+    `/api/exercises/${BENCH}/last?equipment_id=${ids.equipment}`,
+    `/api/exercises/${BENCH}/progress?equipment_id=${ids.equipment}`,
   ];
   const out: Record<string, unknown> = {};
   for (const url of urls) {
@@ -292,7 +319,7 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
   out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
   out.invite_codes = all(ctx.db, 'SELECT * FROM invite_codes ORDER BY id');
   out.email_tokens = all(ctx.db, 'SELECT * FROM email_tokens ORDER BY id');
-  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage']) {
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
   return out;
@@ -381,6 +408,19 @@ const MATRIX: Record<string, Attempt> = {
   'POST /api/superadmin/users/:id/supporter': { url: (i) => `/api/superadmin/users/${i.user}/supporter`, body: () => ({ months: 12 }) },
   'POST /api/superadmin/users/:id/reset-email': { url: (i) => `/api/superadmin/users/${i.user}/reset-email`, body: () => ({}) },
   'DELETE /api/superadmin/invite-codes/:id': { url: (i) => `/api/superadmin/invite-codes/${i.inviteCode}` },
+  // Coach (phase 11).
+  'PUT /api/coach/locations/:id': { url: (i) => `/api/coach/locations/${i.location}`, body: () => ({ name: 'Piraté', is_default: true }) },
+  'DELETE /api/coach/locations/:id': { url: (i) => `/api/coach/locations/${i.location}` },
+  'PUT /api/coach/equipment/:id': {
+    url: (i) => `/api/coach/equipment/${i.equipment}`,
+    body: (i) => ({ location_id: i.location, name: 'Piraté', kind: 'machine', step_kg: 5, min_kg: 0, max_kg: 50 }),
+  },
+  'DELETE /api/coach/equipment/:id': { url: (i) => `/api/coach/equipment/${i.equipment}` },
+  'DELETE /api/coach/links/:id': { url: (i) => `/api/coach/links/${i.link}` },
+  // Paramètre = exercice personnel de A : inconnu pour B.
+  'GET /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}` },
+  'PUT /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}`, body: () => ({ rep_min: 1, rep_max: 2, work_sets: 1 }) },
+  'DELETE /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}` },
 };
 
 /**
@@ -619,6 +659,52 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(get(ctx.db, 'SELECT user_id FROM push_subscriptions WHERE endpoint = ?', APPLE)).toEqual({
       user_id: userIdByName(ctx.db, 'bob'),
     });
+  });
+
+  it('coach : lieu, équipement et fourchettes de A inutilisables et invisibles pour B', async () => {
+    const before = await snapshotOfA();
+    const status = async (method: Method, url: string, body?: object) => (await B(method, url, body)).statusCode;
+    // Paramètres de requête et corps portant le lieu / l'équipement de A → 404.
+    expect(await status('GET', `/api/coach/equipment?location_id=${ids.location}`)).toBe(404);
+    expect(await status('GET', `/api/coach/links?location_id=${ids.location}`)).toBe(404);
+    expect(await status('POST', '/api/coach/equipment', { location_id: ids.location, name: 'B', kind: 'kettlebells', weights_kg: [8] })).toBe(404);
+    expect(await status('POST', '/api/coach/links', { exercise_id: BENCH, equipment_id: ids.equipment })).toBe(404);
+    expect(await status('GET', `/api/coach/suggestions?exercise_ids=${BENCH}&location_id=${ids.location}`)).toBe(404);
+    expect(await status('GET', `/api/coach/suggestions?exercise_ids=${BENCH}&equipment_ids=${ids.equipment}`)).toBe(404);
+    expect(await status('GET', `/api/coach/suggestions?exercise_ids=${ids.exercise}`)).toBe(400);
+    expect(await status('GET', `/api/coach/suggestions?exercise_ids=${BENCH}&template_id=${ids.template}`)).toBe(404);
+    expect(await status('GET', `/api/coach/suggestions?exercise_ids=${BENCH}&program_id=${ids.program}`)).toBe(404);
+    expect(await status('POST', '/api/coach/session', { minutes: 45, location_id: ids.location, avoid_muscles: [] })).toBe(404);
+    expect(await status('GET', `/api/exercises/${BENCH}/last?equipment_id=${ids.equipment}`)).toBe(404);
+    expect(await status('GET', `/api/exercises/${BENCH}/progress?equipment_id=${ids.equipment}`)).toBe(404);
+    const w = randomUUID();
+    const withLocation = { ...workoutBody(w, [{ exercise_id: BENCH, reps: 5, weight_kg: 50 }]), location_id: ids.location };
+    expect(await status('PUT', `/api/workouts/${w}`, withLocation)).toBe(404);
+    const withEquipment = workoutBody(w, [{ exercise_id: BENCH, reps: 5, weight_kg: 50 }]);
+    (withEquipment.sets[0] as { equipment_id?: number }).equipment_id = ids.equipment;
+    expect(await status('PUT', `/api/workouts/${w}`, withEquipment)).toBe(404);
+    expect(get(ctx.db, 'SELECT id FROM workouts WHERE id = ?', w)).toBeUndefined();
+    // Vues de B : son propre lieu « Salle » vide, aucun lien ni réglage, rien de A.
+    const bodies: string[] = [];
+    const getB = async <T>(url: string): Promise<T> => {
+      const res = await B('GET', url);
+      expect(res.statusCode, url).toBe(200);
+      bodies.push(res.body);
+      return res.json<T>();
+    };
+    const locations = await getB<GymLocation[]>('/api/coach/locations');
+    expect(locations.map((l) => [l.name, l.is_default, l.equipment.length])).toEqual([['Salle', true, 0]]);
+    expect(await getB('/api/coach/equipment')).toEqual([]);
+    expect(await getB('/api/coach/links')).toEqual([]);
+    expect(await getB('/api/coach/targets')).toEqual([]);
+    const sugg = await getB<CoachSuggestion[]>(`/api/coach/suggestions?exercise_ids=${BENCH}`);
+    // Historique de B seulement (5 × 50 kg d'un test précédent), jamais les 80 kg de A ni son équipement.
+    expect(sugg[0]).toMatchObject({ equipment_id: null, previous_weight_kg: 50, default_steps: true });
+    const session = await B('POST', '/api/coach/session', { minutes: 45, avoid_muscles: [] });
+    expect(session.statusCode).toBe(200);
+    bodies.push(session.body);
+    for (const b of bodies) expect(b).not.toContain(MARK);
+    expect(await snapshotOfA()).toEqual(before);
   });
 
   it('traduction IA retirée : aucune route /translate ; le journal IA reste par utilisateur', async () => {

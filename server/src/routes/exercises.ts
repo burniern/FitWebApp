@@ -5,6 +5,7 @@ import type { Exercise, ExerciseMeta, ExerciseProgress, ExerciseSummary, LastPer
 import { run } from '../db/index';
 import { notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
+import { requireEquipment } from '../services/coach';
 import { exerciseLabels, exerciseMeta } from '../services/exerciseLabels';
 import {
   displayName,
@@ -41,6 +42,13 @@ const listQuerySchema = z.object({
 });
 
 const idParam = z.object({ id: exerciseIdSchema });
+/** ?equipment_id= (phase 11) : équipement de l'utilisateur (sinon 404). */
+const equipmentQuery = z.object({
+  equipment_id: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number({ error: 'Équipement invalide.' }).int('Équipement invalide.').positive('Équipement invalide.').optional(),
+  ),
+});
 
 const exerciseInputSchema = z.object({
   name: z.string({ error: 'Nom obligatoire.' }).trim().min(1, 'Nom obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
@@ -113,7 +121,9 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     const { id } = idParam.parse(request.params);
     const userId = userIdOf(request);
     requireExercise(userId, id);
-    const last: LastPerformance | null = lastPerformance(app.deps.db, userId, id);
+    const { equipment_id } = equipmentQuery.parse(request.query ?? {});
+    if (equipment_id !== undefined) requireEquipment(app.deps.db, userId, equipment_id);
+    const last: LastPerformance | null = lastPerformance(app.deps.db, userId, id, equipment_id);
     return reply.type('application/json; charset=utf-8').send(JSON.stringify(last));
   });
 
@@ -121,6 +131,8 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     const { id } = idParam.parse(request.params);
     const userId = userIdOf(request);
     const row = requireExercise(userId, id);
-    return exerciseProgress(app.deps.db, userId, id, displayName(row));
+    const { equipment_id } = equipmentQuery.parse(request.query ?? {});
+    if (equipment_id !== undefined) requireEquipment(app.deps.db, userId, equipment_id);
+    return exerciseProgress(app.deps.db, userId, id, displayName(row), equipment_id);
   });
 }

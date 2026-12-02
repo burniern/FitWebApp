@@ -4,6 +4,7 @@ import type { FinishWorkoutResponse, PersonalRecord, Workout, WorkoutSummary } f
 import { all, get, run, transaction, type Db } from '../db/index';
 import { AppError, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
+import { assertEquipmentOwned, recordLastTargets, requireLocation } from '../services/coach';
 import { assertExercisesExist } from '../services/exercises';
 import { advanceProgram, getProgramRow, parseDays } from '../services/programs';
 import { uuidParamSchema, workoutUpsertSchema, type WorkoutUpsertParsed } from '../services/trainingSchemas';
@@ -33,6 +34,9 @@ const workoutNotFound = () => notFound('Séance introuvable.');
  */
 function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertParsed, nowIso: string): void {
   assertExercisesExist(db, userId, input.sets.map((s) => s.exercise_id));
+  // Lieu et équipements : uniquement ceux de l'utilisateur (sinon 404, comme une ressource inexistante).
+  if (input.location_id !== null) requireLocation(db, userId, input.location_id);
+  assertEquipmentOwned(db, userId, input.sets.flatMap((s) => (s.equipment_id !== null ? [s.equipment_id] : [])));
   transaction(db, () => {
     const owner = workoutOwner(db, id);
     if (owner !== undefined && owner !== userId) throw workoutNotFound();
@@ -51,11 +55,12 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
     run(
       db,
       `INSERT INTO workouts (id, user_id, name, status, started_at, ended_at, template_id, program_id, program_day_index,
-         notes, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         notes, updated_at, location_id)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, status = excluded.status, started_at = excluded.started_at,
          ended_at = excluded.ended_at, template_id = excluded.template_id, program_id = excluded.program_id,
-         program_day_index = excluded.program_day_index, notes = excluded.notes, updated_at = excluded.updated_at
+         program_day_index = excluded.program_day_index, notes = excluded.notes, updated_at = excluded.updated_at,
+         location_id = excluded.location_id
        WHERE workouts.user_id = excluded.user_id`,
       id,
       userId,
@@ -68,6 +73,7 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
       input.program_day_index,
       input.notes,
       nowIso,
+      input.location_id,
     );
     const keep = input.sets.map((s) => s.id);
     run(
@@ -79,11 +85,12 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
     );
     const stmt = db.prepare(
       `INSERT INTO workout_sets (id, workout_id, user_id, exercise_id, exercise_order, set_index, reps, weight_kg, rest_s,
-         done, is_warmup, completed_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         done, is_warmup, completed_at, equipment_id, target_reps, target_weight_kg)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET exercise_id = excluded.exercise_id, exercise_order = excluded.exercise_order,
          set_index = excluded.set_index, reps = excluded.reps, weight_kg = excluded.weight_kg, rest_s = excluded.rest_s,
-         done = excluded.done, is_warmup = excluded.is_warmup, completed_at = excluded.completed_at
+         done = excluded.done, is_warmup = excluded.is_warmup, completed_at = excluded.completed_at,
+         equipment_id = excluded.equipment_id, target_reps = excluded.target_reps, target_weight_kg = excluded.target_weight_kg
        WHERE workout_sets.user_id = excluded.user_id AND workout_sets.workout_id = excluded.workout_id`,
     );
     for (const s of input.sets) {
@@ -100,8 +107,12 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
         s.done ? 1 : 0,
         s.is_warmup ? 1 : 0,
         s.completed_at ?? null,
+        s.equipment_id,
+        s.target_reps,
+        s.target_weight_kg,
       );
     }
+    recordLastTargets(db, userId, id, input.sets, nowIso);
     // Séance terminée modifiée : le nombre de records est recalculé.
     const row = getWorkoutRow(db, userId, id)!;
     if (row.status === 'done') {
