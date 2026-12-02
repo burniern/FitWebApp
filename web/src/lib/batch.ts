@@ -1,6 +1,6 @@
 /**
  * Batch cooking (phase 9, docs/BATCH_COOKING.md) : logique d'affichage pure et testée.
- * Aucune IA : le serveur cherche, lit et calcule ; l'interface met en forme (fr-CH, métrique).
+ * Aucune IA : le serveur lit les recettes importées par lien et calcule ; l'interface met en forme (fr-CH, métrique).
  * Les textes venant des sites sont des données non fiables : toujours rendus comme texte (jamais de HTML).
  */
 import type {
@@ -50,7 +50,7 @@ export const SITES_LIST_TEXT = RECIPE_SITES.map((s) => s.label).join(', ');
 
 export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = {
   queued: 'En attente',
-  searching: 'Recherche de recettes',
+  searching: 'Préparation',
   fetching: 'Lecture des recettes',
   computing: 'Calcul de la nutrition et du plan',
   done: 'Prêt',
@@ -60,8 +60,7 @@ export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = {
 /** Étapes affichées pendant la génération (dans l'ordre). */
 export const PROGRESS_STEPS: ReadonlyArray<{ status: BatchPlanStatus; label: string }> = [
   { status: 'queued', label: 'Mise en file' },
-  { status: 'searching', label: 'Recherche sur les sites de recettes' },
-  { status: 'fetching', label: 'Lecture des recettes publiées' },
+  { status: 'fetching', label: 'Lecture de votre bibliothèque' },
   { status: 'computing', label: 'Calcul de la nutrition et des portions' },
   { status: 'done', label: 'Plan prêt' },
 ];
@@ -78,7 +77,8 @@ export function stepState(step: BatchPlanStatus, current: BatchPlanStatus): 'don
   if (current === 'done') return 'done';
   const order = PROGRESS_STEPS.map((s) => s.status);
   const i = order.indexOf(step);
-  const c = order.indexOf(current);
+  // Phase 10 : plus de recherche automatique ; un ancien statut « searching » équivaut à la lecture.
+  const c = order.indexOf(current === 'searching' ? 'fetching' : current);
   if (c < 0) return 'todo';
   if (i < c) return 'done';
   return i === c ? 'current' : 'todo';
@@ -303,10 +303,35 @@ export function safeExternalUrl(raw: string | null | undefined): string | null {
   }
 }
 
-/** Image : uniquement le proxy de l'app (CSP `img-src 'self'`). */
-export function safeImageSrc(raw: string | null | undefined): string | null {
+/**
+ * Hôtes d'images connus des sites autorisés quand ils ne sont pas un sous-domaine du site lui-même
+ * (ex. Marmiton sert ses photos depuis assets.afcdn.com). À garder aligné avec la CSP `img-src` du serveur.
+ */
+export const KNOWN_IMAGE_HOSTS: ReadonlyArray<string> = ['assets.afcdn.com'];
+
+/** Hôtes d'images autorisés : sites de recettes (et leurs sous-domaines) + hôtes connus + liste fournie par le serveur. */
+export function imageHostAllowed(host: string, extraHosts: ReadonlyArray<string> = []): boolean {
+  const h = host.toLowerCase().replace(/\.$/, '');
+  if (!h) return false;
+  const domains = [...DEFAULT_RECIPE_SITES, ...KNOWN_IMAGE_HOSTS, ...extraHosts].map((d) => d.toLowerCase());
+  return domains.some((d) => h === d || h.endsWith(`.${d}`));
+}
+
+/**
+ * Photo d'une recette : URL **d'origine** du site (phase 10), `https:` uniquement, sans identifiants, hôte autorisé.
+ * Sinon null (illustration de repli). Les anciennes URL du proxy de l'app restent acceptées.
+ */
+export function safeImageSrc(raw: string | null | undefined, extraHosts: ReadonlyArray<string> = []): string | null {
   if (!raw) return null;
-  return /^\/api\/batch\/image\/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_-]*)?$/.test(raw) ? raw : null;
+  if (/^\/api\/batch\/image\/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_-]*)?$/.test(raw)) return raw;
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password || u.port) return null;
+  return imageHostAllowed(u.hostname, extraHosts) ? u.href : null;
 }
 
 /** Vérifie une adresse à importer : https et site autorisé. Message d'erreur ou null. */

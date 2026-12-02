@@ -184,7 +184,10 @@ function Badge({ tone, children }: { tone: 'warn' | 'danger'; children: ReactNod
   );
 }
 
-/** Photo du plat (proxy de l'app, chargement différé) ; repli sur une illustration si absente ou en erreur. */
+/**
+ * Photo du plat chargée directement depuis le site d'origine (pas de copie) : sans Referer, chargement différé,
+ * sans `crossOrigin` ; repli sur une illustration si l'adresse n'est pas autorisée ou si le chargement échoue.
+ */
 export function RecipeImage({ src, title, className }: { src: string | null; title: string; className?: string }) {
   const safe = safeImageSrc(src);
   const [failed, setFailed] = useState(false);
@@ -205,6 +208,7 @@ export function RecipeImage({ src, title, className }: { src: string | null; tit
       alt={`Photo : ${title}`}
       loading="lazy"
       decoding="async"
+      referrerPolicy="no-referrer"
       onError={() => setFailed(true)}
       className={cn('aspect-[16/9] w-full bg-surface2 object-cover', className)}
     />
