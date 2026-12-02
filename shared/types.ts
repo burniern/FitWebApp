@@ -42,7 +42,7 @@ export interface HealthResponse {
 
 /* Voir docs/SECURITE.md. Toutes les routes non sûres exigent l'en-tête `X-FW-Requested-With: fitwebapp`. */
 
-export type UserRole = 'admin' | 'user';
+export type UserRole = 'superadmin' | 'admin' | 'user';
 export type UserStatus = 'pending' | 'active' | 'disabled';
 export type AuthMethod = 'passkey' | 'password_totp' | 'password_recovery' | 'invitation' | 'reset';
 
@@ -56,6 +56,9 @@ export interface AuthUser {
   passkey_count: number;
   recovery_codes_left: number;
   created_at: ISODateTime;
+  email: string | null; // phase 10 : e-mail (obligatoire pour les comptes créés par inscription libre)
+  email_verified: boolean;
+  supporter_until: ISODateTime | null; // statut « Soutien » (remerciement discrétionnaire)
 }
 
 /** GET /api/auth/me (et réponse des connexions réussies). */
@@ -67,7 +70,14 @@ export interface MeResponse {
   needs_2fa_setup: boolean;
   /** Réauthentification valable jusqu'à (mode sensible), null si aucune. */
   reauth_until: ISODateTime | null;
+  /** @deprecated remplacé par `ai_features` (phase 10) ; conservé pour compatibilité. */
   ai: { daily_limit: number; used_today: number; enabled: boolean };
+  /** Capacité IA de CET utilisateur, par fonction (phase 10). Aucun parcours ne dépend de l'IA. */
+  ai_features: Record<AiFeature, AiFeatureStatus>;
+  /** L'utilisateur doit vérifier son e-mail (accès limité tant que non vérifié : voir LANCEMENT_PUBLIC.md). */
+  needs_email_verification: boolean;
+  /** Consentements requis manquants (version des documents acceptés). */
+  needs_consent: boolean;
 }
 
 /** POST /api/auth/login */
@@ -971,4 +981,99 @@ export interface BatchImportRequest {
  * GET  /api/batch/library → BatchRecipe[]   POST /api/batch/library   DELETE /api/batch/library/:id → 204
  * GET  /api/batch/image/:recipeId → image (proxy sécurisé, mis en cache)
  * GET/PUT /api/batch/kitchen → KitchenSettings
+ */
+
+
+// ───────────────────────── Lancement public (phase 10, voir docs/LANCEMENT_PUBLIC.md) ─────────────────────────
+
+export type AiFeature = 'photo' | 'program';
+export type AiTier = 'free' | 'supporter';
+export interface AiFeatureStatus {
+  available: boolean;
+  tier: AiTier;
+  used: number; // dans la période
+  limit: number;
+  period: 'day' | 'week' | 'month';
+  resets_at: ISODateTime;
+  /** Raison si indisponible : désactivée par l'admin, quota atteint, budget global atteint, e-mail non vérifié, pas de clé. */
+  reason: 'disabled' | 'quota' | 'budget' | 'email_unverified' | 'not_configured' | null;
+}
+
+/** GET /api/public/config (public) — ce que l'écran d'accueil doit savoir. */
+export interface PublicConfig {
+  signup_mode: 'open' | 'invite_only';
+  turnstile_site_key: string | null; // null = anti-robots désactivé (développement)
+  min_age: number; // 18
+  legal_version: string; // version des CGU/confidentialité à accepter
+  donation_links: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
+  ai_enabled: boolean;
+}
+
+/** POST /api/auth/signup → 201 MeResponse (session ouverte, e-mail à vérifier). */
+export interface SignupRequest {
+  email: string;
+  username: string;
+  display_name: string;
+  password?: string; // absent si l'utilisateur choisit une passkey (créée juste après, session restreinte jusque-là)
+  invite_code?: string; // obligatoire si signup_mode = invite_only
+  birth_year: number; // contrôle de l'âge minimum (18)
+  accept_terms: boolean; // CGU + confidentialité (legal_version)
+  consent_health_data: boolean; // consentement exprès au traitement de données de santé
+  turnstile_token?: string;
+  locale?: string; // ex. 'fr-CH'
+}
+/** POST /api/auth/email/verify { token } → MeResponse ; POST /api/auth/email/resend → 204 (limité). */
+export interface EmailVerifyRequest {
+  token: string;
+}
+/** POST /api/auth/password/forgot { email, turnstile_token? } → 204 toujours (anti-énumération). */
+export interface ForgotPasswordRequest {
+  email: string;
+  turnstile_token?: string;
+}
+/** POST /api/auth/password/reset { token, password } → { status: 'password_reset' } (aucune session ouverte). */
+export interface EmailResetRequest {
+  token: string;
+  password: string;
+}
+/** POST /api/account/consent { legal_version, consent_health_data: true } → MeResponse */
+export interface ConsentRequest {
+  legal_version: string;
+  consent_health_data: boolean;
+}
+/** PUT /api/account/email { email } (réauth) → 204 ; un e-mail de vérification est envoyé à la nouvelle adresse. */
+export interface EmailChangeRequest {
+  email: string;
+}
+
+/* ── Super admin (rôle `superadmin` + réauthentification ; aucun accès aux données de santé) ── */
+export interface PlatformSettings {
+  signup_mode: 'open' | 'invite_only';
+  ai_enabled: boolean; // coupure globale
+  ai_free_enabled: boolean; // coupure de l'IA gratuite seule
+  ai_monthly_budget_chf: number; // coupe-circuit (défaut 30)
+  quotas: Record<AiTier, Record<AiFeature, { limit: number; period: 'day' | 'week' | 'month' }>>;
+  donation_links: PublicConfig['donation_links'];
+}
+/** GET /api/superadmin/stats */
+export interface PlatformStats {
+  users_total: number;
+  users_active_7d: number;
+  users_active_30d: number;
+  signups_by_day: Array<{ date: ISODate; count: number }>; // 30 derniers jours
+  supporters_active: number;
+  ai_cost_month_chf: number;
+  ai_calls_month: Record<AiFeature, number>;
+  ai_budget_chf: number;
+  db_size_mb: number;
+  emails_sent_month: number;
+}
+/** Routes super admin :
+ * GET/PUT /api/superadmin/settings → PlatformSettings
+ * GET /api/superadmin/stats → PlatformStats
+ * GET /api/superadmin/users?q=&status=&role=&before= → AdminUser[] (+ email, supporter_until)
+ * POST /api/superadmin/users/:id/supporter { months: 0..24 } → AdminUser (0 = retirer)
+ * POST /api/superadmin/users/:id/reset-email → 204 (envoie un lien de réinitialisation par e-mail)
+ * POST /api/superadmin/invite-codes { uses, expires_in_days } → { code } ; GET /api/superadmin/invite-codes ; DELETE …/:id
+ * Les routes /api/admin/* existantes restent accessibles au superadmin.
  */
