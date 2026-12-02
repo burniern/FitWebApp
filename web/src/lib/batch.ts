@@ -38,7 +38,6 @@ const SITE_LABELS: Record<string, string> = {
   'cuisineaz.com': 'CuisineAZ',
   'ricardocuisine.com': 'Ricardo',
   '750g.com': '750g',
-  'cuisine-libre.fr': 'Cuisine libre',
 };
 
 /** Sites autorisés (source unique : DEFAULT_RECIPE_SITES du contrat). */

@@ -801,7 +801,6 @@ export const DEFAULT_RECIPE_SITES: ReadonlyArray<string> = [
   'cuisineaz.com',
   'ricardocuisine.com',
   '750g.com',
-  'cuisine-libre.fr',
 ];
 
 export type DietTag = 'vegetarian' | 'vegan' | 'gluten_free' | 'lactose_free' | 'pork_free';

@@ -14,6 +14,7 @@ import { registerStatic } from './plugins/static';
 import { accountRoutes } from './routes/account';
 import { adminRoutes } from './routes/admin';
 import { aiRoutes } from './routes/ai';
+import { batchRoutes } from './routes/batch';
 import { authRoutes } from './routes/auth';
 import { bodyRoutes } from './routes/body';
 import { dashboardRoutes } from './routes/dashboard';
@@ -29,7 +30,9 @@ import { pushRoutes } from './routes/push';
 import { reminderRoutes } from './routes/reminders';
 import { templateRoutes } from './routes/templates';
 import { workoutRoutes } from './routes/workouts';
+import { BatchService } from './services/batchService';
 import { PasswordHasher } from './services/passwords';
+import { RecipeFetcher, type LookupFn } from './services/recipeFetcher';
 import type { AppDeps, ClaudeClient, ExerciseImagesStatus, FetchFn, PushSender } from './types';
 
 // Messages d'erreur zod en français.
@@ -47,6 +50,10 @@ export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   /** Hachage des mots de passe (défaut : scrypt N=2^17, 2 calculs simultanés). */
   passwords?: PasswordHasher;
+  /** Résolution DNS des sites de recettes (défaut : système ; simulée dans les tests). */
+  dns?: LookupFn;
+  /** Batch cooking : attente de la limitation de débit et graine des plans (simulables). */
+  batch?: { sleep?: (ms: number) => Promise<void>; monotonic?: () => number; seed?: () => number; timeoutMs?: number };
 }
 
 /** Construit l'instance Fastify (testable via app.inject). Toutes les dépendances sont injectées. */
@@ -71,6 +78,36 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   };
   app.decorate('deps', deps);
 
+  // Batch cooking : récupération sûre des pages (fetch et DNS injectés) et file de génération en mémoire.
+  const fetcher = new RecipeFetcher({
+    db: deps.db,
+    fetch: deps.fetch,
+    lookup: opts.dns,
+    sites: deps.config.recipeSites,
+    now: deps.now,
+    sleep: opts.batch?.sleep,
+    monotonic: opts.batch?.monotonic,
+    timeoutMs: opts.batch?.timeoutMs,
+  });
+  const batch = new BatchService({
+    db: deps.db,
+    fetcher,
+    push: deps.push,
+    now: deps.now,
+    tz: deps.config.tz,
+    dailyLimit: deps.config.batchDailyLimit,
+    seed: opts.batch?.seed,
+    log: (msg, extra) => app.log.warn(extra ?? {}, msg),
+  });
+  // Tâches interrompues par un redémarrage : marquées en échec (« Interrompue, relancez »).
+  batch.recoverInterrupted();
+  app.decorate('batch', batch);
+  app.decorate('recipeFetcher', fetcher);
+  app.addHook('onClose', async () => {
+    batch.close();
+    await batch.whenIdle();
+  });
+
   registerErrorHandler(app);
   registerSecurityHeaders(app);
   await app.register(fastifyCookie);
@@ -92,6 +129,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(diaryRoutes);
   await app.register(mealRoutes);
   await app.register(aiRoutes);
+  await app.register(batchRoutes);
   await app.register(dashboardRoutes);
   await app.register(exerciseRoutes);
   await app.register(templateRoutes);

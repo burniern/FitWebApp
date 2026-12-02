@@ -4,7 +4,7 @@ Demande de l'utilisateur (2026-12-02) : générer un plan de **batch cooking** �
 
 Choix de l'utilisateur (questions interactives du 2026-12-02) :
 - **100 % gratuit, jamais d'IA** pour cette fonction : aucun appel à l'API Claude ni à un service payant.
-- Sites : Fooby, Betty Bossi, Swissmilk, Marmiton, CuisineAZ, Ricardo, 750g, Cuisine libre.
+- Sites : Fooby, Betty Bossi, Swissmilk, Marmiton, CuisineAZ, Ricardo, 750g (« Cuisine libre » retiré : cuisine-libre.org ne répond plus et cuisine-libre.fr est un autre site sans recettes structurées).
 - Plan **entièrement paramétrable** à chaque génération.
 - Portions : celles de l'utilisateur selon ses objectifs + convives en option.
 - Liste des courses : à cocher par rayon, bouton Partager, **ordre des rayons personnalisable** (mémorisé).
@@ -66,3 +66,17 @@ Objectif par repas = objectif quotidien × part du repas (petit-déjeuner 25 %, 
 - Droit d'auteur : usage privé, **source et lien toujours affichés**, aucune republication.
 - Isolation : `user_id` sur toutes les nouvelles tables personnelles, matrice IDOR étendue ; caches de pages/images partagés (contenu public).
 - Tests : réseau **toujours simulé** (pages de recherche et de recettes enregistrées en fixtures), y compris JSON-LD absent/malformé, redirection hors domaine, IP privée, page géante, image piégée.
+
+## 6. Faisabilité vérifiée (2026-12-02)
+
+| Site | Recherche automatique | Lecture des recettes | Utilisation |
+|---|---|---|---|
+| marmiton.org | oui (robots.txt l'autorise, 1re page) | JSON-LD | recherche + import par lien |
+| swissmilk.ch | oui | microdonnées schema.org (pas de JSON-LD) | recherche + import par lien |
+| bettybossi.ch | interdite par robots.txt | JSON-LD | import par lien |
+| cuisineaz.com | interdite par robots.txt | JSON-LD | import par lien |
+| 750g.com | interdite par robots.txt | JSON-LD | import par lien |
+| ricardocuisine.com | résultats chargés en JavaScript | JSON-LD | import par lien |
+| fooby.ch | non vérifiable depuis l'environnement de développement | — | import par lien (à confirmer) |
+
+Les microdonnées schema.org sont lues en repli quand une page n'a pas de JSON-LD (nécessaire pour Swissmilk).

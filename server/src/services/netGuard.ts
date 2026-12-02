@@ -3,7 +3,9 @@
  */
 import { BlockList, isIP } from 'node:net';
 
+// Deux listes distinctes : une BlockList unique ferait correspondre toute IPv4 aux règles IPv6 « IPv4 mappée ».
 const blocked = new BlockList();
+const blocked6 = new BlockList();
 // IPv4 non publiques : « ce réseau », privées, CGNAT (Tailscale), boucle, lien local, IETF, documentation,
 // tests de performance, multicast, réservées, diffusion.
 for (const [net, prefix] of [
@@ -42,7 +44,7 @@ for (const [net, prefix] of [
   ['fec0::', 10],
   ['ff00::', 8],
 ] as const) {
-  blocked.addSubnet(net, prefix, 'ipv6');
+  blocked6.addSubnet(net, prefix, 'ipv6');
 }
 
 /** IPv4 contenue dans une IPv6 mappée (::ffff:a.b.c.d ou ::ffff:xxxx:xxxx), sinon null. */
@@ -65,7 +67,7 @@ export function isPublicIp(ip: string): boolean {
   if (family === 6) {
     const v4 = embeddedIpv4(ip);
     if (v4 !== null) return false; // IPv4 mappée : refusée (aucun site légitime ne la renvoie)
-    return !blocked.check(ip, 'ipv6');
+    return !blocked6.check(ip, 'ipv6');
   }
   return false;
 }
