@@ -42,8 +42,8 @@ export const trainingKeys = {
   /** Même clé que le sélecteur d'exercice (components/training) : une seule requête. */
   exerciseMeta: ['exercise-meta'] as const,
   exercise: (id: string) => ['exercises', 'detail', id] as const,
-  exerciseProgress: (id: string) => ['exercises', 'progress', id] as const,
-  exerciseLast: (id: string) => ['exercises', 'last', id] as const,
+  exerciseProgress: (id: string, equipmentId: number | null = null) => ['exercises', 'progress', id, equipmentId] as const,
+  exerciseLast: (id: string, equipmentId: number | null = null) => ['exercises', 'last', id, equipmentId] as const,
   templates: ['templates'] as const,
   template: (id: number) => ['templates', id] as const,
   programs: ['programs'] as const,
@@ -124,19 +124,24 @@ export function useExerciseMap(ids: ReadonlyArray<string>): Map<string, Exercise
   });
 }
 
-export function useExerciseProgress(id: string | undefined) {
+const equipmentQuery = (equipmentId: number | null) => (equipmentId ? `?equipment_id=${equipmentId}` : '');
+
+/** Progression d'un exercice (phase 11 : filtrée par équipement si `equipmentId`). */
+export function useExerciseProgress(id: string | undefined, equipmentId: number | null = null) {
   return useQuery<ExerciseProgress>({
-    queryKey: trainingKeys.exerciseProgress(id ?? ''),
-    queryFn: () => api<ExerciseProgress>('GET', `/api/exercises/${encodeURIComponent(id ?? '')}/progress`),
+    queryKey: trainingKeys.exerciseProgress(id ?? '', equipmentId),
+    queryFn: () => api<ExerciseProgress>('GET', `/api/exercises/${encodeURIComponent(id ?? '')}/progress${equipmentQuery(equipmentId)}`),
     enabled: !!id,
+    placeholderData: keepPreviousData,
   });
 }
 
-export function useExerciseLast(id: string | undefined) {
+export function useExerciseLast(id: string | undefined, equipmentId: number | null = null) {
   return useQuery<LastPerformance | null>({
-    queryKey: trainingKeys.exerciseLast(id ?? ''),
-    queryFn: () => api<LastPerformance | null>('GET', `/api/exercises/${encodeURIComponent(id ?? '')}/last`),
+    queryKey: trainingKeys.exerciseLast(id ?? '', equipmentId),
+    queryFn: () => api<LastPerformance | null>('GET', `/api/exercises/${encodeURIComponent(id ?? '')}/last${equipmentQuery(equipmentId)}`),
     enabled: !!id,
+    placeholderData: keepPreviousData,
   });
 }
 

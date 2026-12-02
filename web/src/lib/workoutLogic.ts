@@ -135,7 +135,7 @@ export function toggleSetDone(
     return { sets: list, restSeconds: null };
   }
   let reps = cur.reps;
-  if (reps === null) reps = parseTargetReps(plan[cur.exercise_id]?.reps);
+  if (reps === null) reps = cur.target_reps ?? parseTargetReps(plan[cur.exercise_id]?.reps);
   list[i] = { ...cur, reps, done: true, completed_at: nowIso };
   const next = list[i + 1];
   if (next && next.exercise_order === cur.exercise_order && !next.done) {
@@ -169,6 +169,9 @@ export function addSet(sets: ReadonlyArray<WorkoutSet>, order: number, makeId: (
     done: false,
     is_warmup: false,
     completed_at: null,
+    equipment_id: lastSet.equipment_id ?? null,
+    target_reps: lastSet.target_reps ?? null,
+    target_weight_kg: lastSet.target_weight_kg ?? null,
   };
   return normalizeSets([...list, added]);
 }
@@ -291,6 +294,7 @@ export function toUpsert(w: Workout): WorkoutUpsert {
     program_id: w.program_id,
     program_day_index: w.program_day_index,
     notes,
+    location_id: w.location_id ?? null,
     sets: normalizeSets(w.sets),
   };
 }

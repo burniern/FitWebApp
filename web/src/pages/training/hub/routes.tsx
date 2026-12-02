@@ -2,7 +2,9 @@ import { lazy, Suspense } from 'react';
 import { Route } from 'react-router-dom';
 import { PageSpinner } from '../../../components';
 import { TrainingPage } from '../../TrainingPage';
+import { CoachSessionPage } from './CoachSessionPage';
 import { ExerciseCreatePage } from './ExerciseCreatePage';
+import { GearPage } from './GearPage';
 import { ExercisesPage } from './ExercisesPage';
 import { HistoryDetailPage } from './HistoryDetailPage';
 import { HistoryPage } from './HistoryPage';
@@ -21,6 +23,8 @@ export function trainingHubRoutes() {
   return (
     <>
       <Route path="/entrainement" element={<TrainingPage />} />
+      <Route path="/entrainement/coach" element={<CoachSessionPage />} />
+      <Route path="/profil/materiel" element={<GearPage />} />
       <Route path="/entrainement/programmes" element={<ProgramsPage />} />
       <Route path="/entrainement/programmes/generer" element={<ProgramGeneratePage />} />
       <Route path="/entrainement/programmes/nouveau" element={<ProgramEditPage />} />

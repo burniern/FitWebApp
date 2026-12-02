@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useParams } from 'react-router-dom';
-import type { Exercise, ExerciseProgress, LastPerformance } from '@shared/types';
+import type { Exercise, ExerciseProgress, GymLocation, LastPerformance } from '@shared/types';
 import { errorMessage } from '../../../api/client';
+import { useExerciseSuggestion, useExerciseTarget, useGymLocations, useResetExerciseTarget, useSaveExerciseTarget } from '../../../api/coach';
 import {
   metaLabel,
   useExercise,
@@ -9,10 +10,11 @@ import {
   useExerciseMeta,
   useExerciseProgress,
 } from '../../../api/training';
-import { Card, ErrorState, PageHeader } from '../../../components';
+import { Button, Card, ErrorState, NumberField, PageHeader } from '../../../components';
 import { TimeChart } from '../../../components/body/TimeChart';
 import { ExerciseThumb } from '../../../components/training';
-import { formatDateWithYear, formatKg, formatNumber } from '../../../lib/format';
+import { formatDateWithYear, formatKg, formatNumber, formatShortDate } from '../../../lib/format';
+import { KIND_LABELS, kgText, nextTargetText, reasonText, seriesText } from '../../../lib/coach';
 import { LEVEL_LABELS, formatVolume } from './labels';
 import { Badge, LoadingBlock } from './ui';
 
@@ -127,23 +129,150 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
 }
 
 function LastSection({ last }: { last: LastPerformance | null }) {
+  let n = 0;
+  const working = last?.sets.filter((s) => !s.is_warmup) ?? [];
   return (
     <Card title="Dernière performance" data-testid="exercise-last">
       {!last ? (
         <p className="text-sm text-muted">Jamais réalisé pour l’instant.</p>
       ) : (
         <>
-          <p className="mb-2 text-sm text-muted">{formatDateWithYear(last.date)}</p>
+          <p className="text-sm text-muted">{formatDateWithYear(last.date)}</p>
+          {last.equipment_match === false && <p className="text-sm text-carbs">Pas encore fait avec cet équipement : dernière séance tout équipement.</p>}
+          {working.length > 0 && (
+            <p className="mb-2 text-lg font-bold tabular-nums" data-testid="exercise-last-series">
+              {seriesText(working)}
+            </p>
+          )}
           <ol className="flex flex-col gap-1">
             {last.sets.map((s, i) => (
               <li key={i} className="flex justify-between tabular-nums">
-                <span className="text-muted">{s.is_warmup ? 'Échauffement' : `Série ${i + 1}`}</span>
+                <span className="text-muted">{s.is_warmup ? 'Échauffement' : `Série ${++n}`}</span>
                 <span className="font-medium">
-                  {s.reps ?? '–'} × {s.weight_kg !== null ? formatKg(s.weight_kg) : 'poids du corps'}
+                  {s.weight_kg !== null ? formatKg(s.weight_kg, 3) : 'Poids du corps'} × {s.reps ?? '–'}
                 </span>
               </li>
             ))}
           </ol>
+        </>
+      )}
+    </Card>
+  );
+}
+
+/** Historique séance par séance (charge de travail, séries, volume), du plus récent au plus ancien. */
+function HistoryList({ progress }: { progress: ExerciseProgress }) {
+  const list = [...progress.sessions].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 20);
+  if (list.length === 0) return null;
+  return (
+    <Card title="Historique" data-testid="exercise-history">
+      <ol className="flex flex-col divide-y divide-border/60">
+        {list.map((s) => (
+          <li key={s.workout_id} className="flex items-center justify-between gap-2 py-2 tabular-nums">
+            <span className="text-muted">{formatShortDate(s.date)}</span>
+            <span className="font-semibold">
+              {kgText(s.best_weight_kg)} · {s.sets} série{s.sets > 1 ? 's' : ''}
+            </span>
+            <span className="text-sm text-muted">{formatVolume(s.volume_kg)}</span>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
+function allEquipment(locations: ReadonlyArray<GymLocation> | undefined) {
+  return (locations ?? []).flatMap((l) => l.equipment.map((e) => ({ e, label: `${l.name} — ${e.name} (${KIND_LABELS[e.kind].toLowerCase()})` })));
+}
+
+/** Coach : fourchette de répétitions modifiable et prochaine cible. */
+function CoachCard({ exercise, equipmentId }: { exercise: Exercise; equipmentId: number | null }) {
+  const target = useExerciseTarget(exercise.id);
+  const save = useSaveExerciseTarget(exercise.id);
+  const reset = useResetExerciseTarget(exercise.id);
+  const suggestion = useExerciseSuggestion(exercise.id, equipmentId, exercise.equipment);
+  const [min, setMin] = useState<number | null>(null);
+  const [max, setMax] = useState<number | null>(null);
+  const [sets, setSets] = useState<number | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  useEffect(() => {
+    if (target.data) {
+      setMin(target.data.rep_min);
+      setMax(target.data.rep_max);
+      setSets(target.data.work_sets);
+    }
+  }, [target.data]);
+
+  const submit = () => {
+    if (min === null || max === null || sets === null || min < 1 || max > 100 || sets < 1 || sets > 10) {
+      setError('Répétitions de 1 à 100, séries de 1 à 10.');
+      return;
+    }
+    if (min > max) {
+      setError('Le minimum doit être inférieur ou égal au maximum.');
+      return;
+    }
+    setError(null);
+    save.mutate({ rep_min: min, rep_max: max, work_sets: sets }, { onError: (e) => setError(errorMessage(e)) });
+  };
+
+  const sourceLabel: Record<string, string> = {
+    custom: 'réglée par vous',
+    template: 'du modèle',
+    program: 'de votre programme',
+    goal: 'selon votre objectif',
+  };
+
+  return (
+    <Card title="Coach" data-testid="exercise-coach">
+      {suggestion.data && (
+        <div className="mb-4 rounded-xl bg-accent/10 p-3">
+          <p className="text-lg font-bold tabular-nums text-accent" data-testid="exercise-next-target">
+            {nextTargetText(suggestion.data)}
+          </p>
+          <p className="text-sm">{reasonText(suggestion.data)}</p>
+          {suggestion.data.stagnation && (
+            <p className="mt-1 text-sm font-semibold text-danger" data-testid="stagnation-badge">
+              Stagnation sur les 3 dernières séances
+            </p>
+          )}
+        </div>
+      )}
+      {target.isPending ? (
+        <LoadingBlock />
+      ) : target.isError ? (
+        <p className="text-sm text-muted">{errorMessage(target.error)}</p>
+      ) : (
+        <>
+          <p className="mb-2 text-sm text-muted">
+            Fourchette de répétitions {sourceLabel[target.data.source] ?? ''} (double progression : quand toutes les séries atteignent le maximum, la
+            charge augmente).
+          </p>
+          <div className="grid grid-cols-3 gap-2">
+            <NumberField label="Min." value={min} onChange={setMin} integer decimals={0} data-testid="exercise-target-min" />
+            <NumberField label="Max." value={max} onChange={setMax} integer decimals={0} data-testid="exercise-target-max" />
+            <NumberField label="Séries" value={sets} onChange={setSets} integer decimals={0} data-testid="exercise-target-sets" />
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 text-sm text-danger">
+              {error}
+            </p>
+          )}
+          <div className="mt-3 flex gap-2">
+            {target.data.source === 'custom' && (
+              <Button variant="ghost" loading={reset.isPending} onClick={() => reset.mutate()} data-testid="exercise-target-reset">
+                Par défaut
+              </Button>
+            )}
+            <Button block loading={save.isPending} onClick={submit} data-testid="exercise-target-save">
+              Enregistrer
+            </Button>
+          </div>
+          {save.isSuccess && !save.isPending && (
+            <p role="status" className="mt-2 text-sm text-accent">
+              Fourchette enregistrée.
+            </p>
+          )}
         </>
       )}
     </Card>
@@ -155,8 +284,11 @@ export function ExerciseDetailPage() {
   const { id } = useParams();
   const exercise = useExercise(id);
   const meta = useExerciseMeta();
-  const progress = useExerciseProgress(id);
-  const last = useExerciseLast(id);
+  const [equipmentId, setEquipmentId] = useState<number | null>(null);
+  const progress = useExerciseProgress(id, equipmentId);
+  const last = useExerciseLast(id, equipmentId);
+  const locations = useGymLocations();
+  const gear = allEquipment(locations.data);
 
   if (exercise.isPending) {
     return (
@@ -206,6 +338,25 @@ export function ExerciseDetailPage() {
           </dl>
         </Card>
 
+        {gear.length > 0 && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-muted">Équipement</span>
+            <select
+              data-testid="exercise-equipment-filter"
+              value={equipmentId ?? ''}
+              onChange={(e) => setEquipmentId(e.target.value ? Number(e.target.value) : null)}
+              className="min-h-[48px] rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+            >
+              <option value="">Tous les équipements</option>
+              {gear.map(({ e, label }) => (
+                <option key={e.id} value={e.id}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <CoachCard exercise={ex} equipmentId={equipmentId} />
         {progress.isPending ? (
           <LoadingBlock />
         ) : progress.isError ? (
@@ -216,6 +367,7 @@ export function ExerciseDetailPage() {
           <ProgressSection progress={progress.data} />
         )}
         {last.isSuccess && <LastSection last={last.data} />}
+        {progress.isSuccess && <HistoryList progress={progress.data} />}
 
         <Card title="Consignes">
           {ex.instructions.length === 0 ? (

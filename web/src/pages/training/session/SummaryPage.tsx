@@ -7,6 +7,7 @@ import { trainingKeys, useSaveTemplate } from '../../../api/training';
 import { BottomSheet, Button, ErrorState, Input, PageSpinner, useToast } from '../../../components';
 import { ExerciseThumb, useExercise } from '../../../components/training';
 import { formatDuration, formatNumber } from '../../../lib/format';
+import { exerciseOutcome, nextTargetText } from '../../../lib/coach';
 import { formatSetValue, groupByExercise, templateFromWorkout, workoutStats } from '../../../lib/workoutLogic';
 import { useWorkoutStore, workoutStore, type CompletedSummary, type ExerciseInfo } from '../../../lib/workoutStore';
 
@@ -143,8 +144,19 @@ function SummaryView({ data }: { data: CompletedSummary }) {
           {blocks.map((b) => {
             const info = data.exercises[b.exercise_id];
             const done = b.sets.filter((s) => s.done);
+            const outcome = exerciseOutcome({
+              exercise_id: b.exercise_id,
+              sets: b.sets,
+              suggestion: data.coach?.[b.exercise_id] ?? null,
+              last: data.last?.[b.exercise_id] ?? null,
+              catalog_equipment: info?.equipment ?? null,
+              equipment: data.gear ?? [],
+              reps_text: data.plan[b.exercise_id]?.reps ?? null,
+              workout_id: workout.id,
+              date: workout.started_at,
+            });
             return (
-              <div key={`${b.order}-${b.exercise_id}`} className="flex items-center gap-3 rounded-2xl bg-surface p-3">
+              <div key={`${b.order}-${b.exercise_id}`} className="flex items-start gap-3 rounded-2xl bg-surface p-3" data-testid="summary-exercise">
                 <ExerciseThumb src={info?.images[0]} name={info?.name ?? 'Exercice'} size={44} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">
@@ -153,6 +165,16 @@ function SummaryView({ data }: { data: CompletedSummary }) {
                   <p className="text-sm tabular-nums text-muted">
                     {done.length ? done.map((s) => (s.is_warmup ? `W ${formatSetValue(s)}` : formatSetValue(s))).join(' · ') : 'Aucune série validée'}
                   </p>
+                  {outcome.progress && (
+                    <p className="text-sm font-medium" data-testid="summary-progress">
+                      {outcome.progress}
+                    </p>
+                  )}
+                  {outcome.next && (
+                    <p className="mt-1 text-base font-semibold tabular-nums text-accent" data-testid="summary-next-target">
+                      {nextTargetText(outcome.next)}
+                    </p>
+                  )}
                 </div>
               </div>
             );

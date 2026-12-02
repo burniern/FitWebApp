@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ExerciseSummary, WorkoutSet } from '@shared/types';
+import type { CoachSuggestion, ExerciseSummary, GymEquipment, WorkoutSet } from '@shared/types';
+import { fetchSuggestions, useGymLocations } from '../../../api/coach';
 import { fetchLast, summaryPath, toExerciseInfo, useStartWorkout } from '../../../api/workouts';
+import { applySuggestion, defaultLocation, loadSourceFor, localSuggestion } from '../../../lib/coach';
 import { BottomSheet, Button, ConfirmSheet, EmptyState, PageSpinner, useToast } from '../../../components';
 import { ExercisePicker } from '../../../components/training';
 import { IconBack, IconPlus, IconTraining } from '../../../components/icons';
@@ -15,6 +17,7 @@ import {
   DEFAULT_REST_S,
   groupByExercise,
   moveExercise,
+  newId,
   removeExercise,
   removeSet,
   toggleSetDone,
@@ -94,6 +97,78 @@ function ActiveSessionView({
 
   const blocks = useMemo(() => groupByExercise(workout.sets), [workout.sets]);
   const stats = useMemo(() => workoutStats(workout.sets), [workout.sets]);
+  const locations = useGymLocations();
+  const [locationOpen, setLocationOpen] = useState(false);
+  const location =
+    workout.location_id != null ? locations.data?.find((l) => l.id === workout.location_id) : defaultLocation(locations.data);
+  // Matériel du lieu : réseau / cache React Query, sinon copie enregistrée avec la séance (hors ligne).
+  const gear: GymEquipment[] = location?.equipment ?? session.gear ?? [];
+
+  /** Suggestion pour un exercice : serveur, sinon calcul local (dernier historique connu + matériel en cache). */
+  const suggestFor = async (
+    exerciseId: string,
+    opts: { equipmentId?: number | null; noEquipment?: boolean; workSets?: number; locationId?: number | null; equipment?: GymEquipment[] },
+  ): Promise<CoachSuggestion | null> => {
+    const s = workoutStore.getSnapshot().active ?? session;
+    const info = s.exercises[exerciseId];
+    const base = {
+      id: exerciseId,
+      catalog_equipment: info?.equipment ?? null,
+      last: s.last[exerciseId] ?? null,
+      reps_text: s.plan[exerciseId]?.reps ?? null,
+      work_sets: opts.workSets ?? null,
+    };
+    if (opts.noEquipment) {
+      return localSuggestion({ exercise_id: exerciseId, catalog_equipment: base.catalog_equipment, equipment: [], last: base.last, reps_text: base.reps_text, work_sets: base.work_sets });
+    }
+    const r = await fetchSuggestions({
+      exercises: [{ ...base, equipment_id: opts.equipmentId ?? null }],
+      location_id: opts.locationId ?? s.workout.location_id ?? null,
+      equipment: opts.equipment ?? gear,
+    });
+    return r.suggestions[0] ?? null;
+  };
+
+  const onChangeEquipment = async (order: number, exerciseId: string, equipmentId: number | null) => {
+    setSets((sets) => sets.map((x) => (x.exercise_order === order && !x.done ? { ...x, equipment_id: equipmentId } : x)));
+    const working = workout.sets.filter((x) => x.exercise_order === order && !x.is_warmup).length;
+    const sg = await suggestFor(exerciseId, { equipmentId, noEquipment: equipmentId === null, workSets: working || undefined });
+    if (!sg) return;
+    workoutStore.update((s) => ({
+      ...s,
+      coach: { ...(s.coach ?? {}), [exerciseId]: sg },
+      workout: { ...s.workout, sets: applySuggestion(s.workout.sets, order, { ...sg, equipment_id: equipmentId }) },
+    }));
+  };
+
+  const onChangeLocation = async (locationId: number) => {
+    setLocationOpen(false);
+    const loc = locations.data?.find((l) => l.id === locationId);
+    workoutStore.update((s) => ({
+      ...s,
+      gear: loc?.equipment ?? s.gear,
+      workout: {
+        ...s.workout,
+        location_id: locationId,
+        sets: s.workout.sets.map((x) => (x.done ? x : { ...x, equipment_id: null })),
+      },
+    }));
+    const current = groupByExercise(workoutStore.getSnapshot().active?.workout.sets ?? []);
+    for (const b of current) {
+      if (b.sets.every((x) => x.done)) continue;
+      const sg = await suggestFor(b.exercise_id, {
+        locationId,
+        equipment: loc?.equipment ?? [],
+        workSets: b.sets.filter((x) => !x.is_warmup).length || undefined,
+      });
+      if (!sg) continue;
+      workoutStore.update((s) => ({
+        ...s,
+        coach: { ...(s.coach ?? {}), [b.exercise_id]: sg },
+        workout: { ...s.workout, sets: applySuggestion(s.workout.sets, b.order, sg) },
+      }));
+    }
+  };
 
   const onToggleDone = (setId: string) => {
     let rest: number | null = null;
@@ -110,12 +185,24 @@ function ActiveSessionView({
   const onPick = async (ex: ExerciseSummary) => {
     const known = ex.id in session.last;
     const last = known ? session.last[ex.id] : await fetchLast(ex.id);
-    workoutStore.update((s) => ({
-      ...s,
-      exercises: { ...s.exercises, [ex.id]: toExerciseInfo(ex) },
-      last: { ...s.last, [ex.id]: last ?? null },
-      workout: { ...s.workout, sets: addExercise(s.workout.sets, ex.id, last, s.plan[ex.id]?.rest_s ?? DEFAULT_REST_S) },
-    }));
+    const r = await fetchSuggestions({
+      exercises: [{ id: ex.id, catalog_equipment: ex.equipment, last: last ?? null, reps_text: session.plan[ex.id]?.reps ?? null }],
+      location_id: workout.location_id ?? location?.id ?? null,
+      equipment: gear,
+    });
+    const sg = r.suggestions[0];
+    workoutStore.update((s) => {
+      let sets = addExercise(s.workout.sets, ex.id, last, s.plan[ex.id]?.rest_s ?? DEFAULT_REST_S);
+      const order = sets.reduce((m, x) => Math.max(m, x.exercise_order), 0);
+      if (sg) sets = applySuggestion(sets, order, sg, { resize: true, makeId: newId });
+      return {
+        ...s,
+        exercises: { ...s.exercises, [ex.id]: toExerciseInfo(ex) },
+        last: { ...s.last, [ex.id]: last ?? null },
+        ...(sg ? { coach: { ...(s.coach ?? {}), [ex.id]: sg } } : {}),
+        workout: { ...s.workout, sets },
+      };
+    });
   };
 
   const onFinish = async (dropUndone: boolean) => {
@@ -180,13 +267,36 @@ function ActiveSessionView({
         {blocks.length === 0 && (
           <EmptyState title="Séance vide" description="Ajoutez un premier exercice pour commencer." className="py-8" />
         )}
-        {blocks.map((b, i) => (
+        {(locations.data?.length ?? 0) > 1 || location ? (
+          <button
+            type="button"
+            onClick={() => setLocationOpen(true)}
+            disabled={(locations.data?.length ?? 0) < 2}
+            data-testid="session-location"
+            className="flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-surface px-4 text-left disabled:opacity-100"
+            aria-label={`Lieu de la séance : ${location?.name ?? '—'}${(locations.data?.length ?? 0) > 1 ? ' (toucher pour changer)' : ''}`}
+          >
+            <span className="text-sm text-muted">Lieu</span>
+            <span className="font-semibold">{location?.name ?? '—'}</span>
+          </button>
+        ) : null}
+        {blocks.map((b, i) => {
+          // Équipement courant : celui des séries restantes (sinon de la dernière série faite).
+          const ref = b.sets.find((x) => !x.done && !x.is_warmup) ?? b.sets.find((x) => !x.done) ?? b.sets[b.sets.length - 1];
+          const equipmentId = ref?.equipment_id ?? null;
+          const eq = equipmentId !== null ? (gear.find((g) => g.id === equipmentId) ?? null) : null;
+          return (
           <ExerciseCard
             key={`${b.order}-${b.exercise_id}`}
             block={b}
             info={session.exercises[b.exercise_id]}
             last={session.last[b.exercise_id]}
             plan={session.plan[b.exercise_id]}
+            suggestion={session.coach?.[b.exercise_id]}
+            equipment={gear}
+            equipmentId={eq ? eq.id : null}
+            src={loadSourceFor(eq, session.exercises[b.exercise_id]?.equipment)}
+            onChangeEquipment={(id) => void onChangeEquipment(b.order, b.exercise_id, id)}
             isFirst={i === 0}
             isLast={i === blocks.length - 1}
             onShowInfo={() => setInfoId(b.exercise_id)}
@@ -198,7 +308,8 @@ function ActiveSessionView({
             onMove={(dir) => setSets((sets) => moveExercise(sets, b.order, dir))}
             onRemove={() => setRemoveOrder(b.order)}
           />
-        ))}
+          );
+        })}
 
         <Button variant="secondary" size="lg" block icon={<IconPlus />} onClick={() => setPicker(true)} data-testid="session-add-exercise">
           Ajouter un exercice
@@ -227,6 +338,30 @@ function ActiveSessionView({
 
       <RestTimerBar />
 
+      <BottomSheet open={locationOpen} onClose={() => setLocationOpen(false)} title="Lieu de la séance">
+        <ul className="flex flex-col gap-2 pb-2" role="radiogroup" aria-label="Lieu de la séance">
+          {(locations.data ?? []).map((l) => (
+            <li key={l.id}>
+              <button
+                type="button"
+                role="radio"
+                aria-checked={l.id === location?.id}
+                data-testid="session-location-option"
+                onClick={() => void onChangeLocation(l.id)}
+                className={cn(
+                  'flex min-h-[56px] w-full items-center justify-between rounded-xl border px-4 text-left',
+                  l.id === location?.id ? 'border-accent bg-accent/10' : 'border-border bg-surface2',
+                )}
+              >
+                <span className="font-semibold">{l.name}</span>
+                <span className="text-sm text-muted">
+                  {l.equipment.length} équipement{l.equipment.length > 1 ? 's' : ''}
+                </span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      </BottomSheet>
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onSelect={(ex) => void onPick(ex)} />
       <ExerciseInfoSheet exerciseId={infoId} local={infoId ? session.exercises[infoId] : undefined} onClose={() => setInfoId(null)} />
       <FinishSheet

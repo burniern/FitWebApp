@@ -72,7 +72,7 @@ afterEach(() => {
 });
 
 describe('pré-remplissage au démarrage', () => {
-  it('crée la séance depuis un modèle + la dernière fois (charge reprise, reps = borne basse, non validées)', async () => {
+  it('crée la séance depuis un modèle + la dernière fois + le coach (charge reprise, +1 rép. sur la 1re série, non validées)', async () => {
     mockApi(baseRoutes());
     const s = await prepareSession({
       name: 'Push',
@@ -82,11 +82,13 @@ describe('pré-remplissage au démarrage', () => {
     });
     expect(s.workout).toMatchObject({ name: 'Push', status: 'active', program_id: 4, program_day_index: 1, template_id: null });
     expect(s.workout.id).toMatch(/^[0-9a-f-]{36}$/);
-    expect(s.workout.sets.map((x) => [x.weight_kg, x.reps, x.rest_s, x.done])).toEqual([
-      [60, 8, 120, false],
-      [60, 8, 120, false],
-      [60, 8, 120, false],
+    // Dernière fois 2 × 8 à 60 kg, fourchette 8-12 (suggestion calculée localement : route du coach absente).
+    expect(s.workout.sets.map((x) => [x.weight_kg, x.reps, x.rest_s, x.done, x.target_reps, x.target_weight_kg])).toEqual([
+      [60, 9, 120, false, 9, 60],
+      [60, 8, 120, false, 8, 60],
+      [60, 8, 120, false, 8, 60],
     ]);
+    expect(s.coach?.[bench.id]).toMatchObject({ change: 'reps', reason: 'add_rep' });
     expect(s.exercises[bench.id]?.name).toBe('Développé couché');
     expect(s.plan[bench.id]).toEqual({ reps: '8-12', rest_s: 120 });
   });
@@ -194,7 +196,7 @@ describe('écran séance', () => {
     let rows = screen.getAllByTestId('set-row');
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).getByTestId('set-weight')).toHaveValue('60');
-    expect(within(rows[0]!).getByTestId('set-reps')).toHaveValue('8');
+    expect(within(rows[0]!).getByTestId('set-reps')).toHaveValue('9');
 
     // +2,5 kg puis validation.
     await userEvent.click(within(rows[0]!).getByRole('button', { name: 'Augmenter la charge de 2,5 kg' }));
@@ -212,7 +214,7 @@ describe('écran séance', () => {
     rows = screen.getAllByTestId('set-row');
     expect(rows[0]).toHaveAttribute('data-done', 'true');
     expect(within(rows[1]!).getByTestId('set-weight')).toHaveValue('62,5');
-    expect(within(rows[1]!).getByTestId('set-reps')).toHaveValue('8');
+    expect(within(rows[1]!).getByTestId('set-reps')).toHaveValue('9');
 
     // Passer le repos → annulation de la notification.
     await userEvent.click(screen.getByTestId('rest-timer-skip'));
@@ -237,7 +239,7 @@ describe('écran séance', () => {
     const finalPut = puts[puts.length - 1]!;
     expect(finalPut.status).toBe('done');
     expect(finalPut.sets).toHaveLength(1);
-    expect(finalPut.sets[0]).toMatchObject({ weight_kg: 62.5, reps: 8, done: true });
+    expect(finalPut.sets[0]).toMatchObject({ weight_kg: 62.5, reps: 9, done: true, target_reps: 9, target_weight_kg: 60 });
 
     // Enregistrer comme modèle.
     await userEvent.click(screen.getByTestId('summary-save-template'));

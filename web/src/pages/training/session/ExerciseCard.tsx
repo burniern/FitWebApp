@@ -1,11 +1,13 @@
 import { useState } from 'react';
-import type { LastPerformance, WorkoutSet } from '@shared/types';
+import type { CoachSuggestion, GymEquipment, LastPerformance, WorkoutSet } from '@shared/types';
+import type { LoadSource } from '@shared/coach';
 import { BottomSheet, Button } from '../../../components';
 import { ExerciseThumb } from '../../../components/training';
 import { IconInfo, IconPlus, IconTrash } from '../../../components/icons';
 import { formatDuration } from '../../../lib/format';
 import { formatLastPerformance, parseTargetReps, pickLastSet, type ExerciseBlock, type PlanEntry } from '../../../lib/workoutLogic';
 import type { ExerciseInfo } from '../../../lib/workoutStore';
+import { CoachPanel } from './CoachPanel';
 import { SetRow } from './SetRow';
 
 export interface ExerciseCardProps {
@@ -13,6 +15,12 @@ export interface ExerciseCardProps {
   info?: ExerciseInfo;
   last: LastPerformance | null | undefined;
   plan?: PlanEntry;
+  /** Phase 11 : suggestion du coach, équipements du lieu, équipement retenu et charges disponibles. */
+  suggestion?: CoachSuggestion;
+  equipment: GymEquipment[];
+  equipmentId: number | null;
+  src: LoadSource;
+  onChangeEquipment: (equipmentId: number | null) => void;
   isFirst: boolean;
   isLast: boolean;
   onShowInfo: () => void;
@@ -42,6 +50,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
   const name = info?.name ?? 'Exercice';
   const lastLabel = formatLastPerformance(last);
   const target = parseTargetReps(plan?.reps);
+  const range = plan?.reps ?? (p.suggestion ? `${p.suggestion.target.rep_min}-${p.suggestion.target.rep_max}` : null);
   let working = 0;
   const done = block.sets.filter((s) => s.done && !s.is_warmup).length;
   const total = block.sets.filter((s) => !s.is_warmup).length;
@@ -55,7 +64,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
             <span className="block truncate text-lg font-semibold leading-tight">{name}</span>
             <span className="block text-sm tabular-nums text-muted">
               {done}/{total} série{total > 1 ? 's' : ''}
-              {plan?.reps ? ` · objectif ${plan.reps}` : ''}
+              {range ? ` · objectif ${range}` : ''}
               {plan?.rest_s ? ` · repos ${formatDuration(plan.rest_s)}` : ''}
             </span>
           </span>
@@ -80,6 +89,15 @@ export function ExerciseCard(p: ExerciseCardProps) {
         )}
       </p>
       {plan?.notes && <p className="px-1.5 pb-2 text-sm italic text-muted">{plan.notes}</p>}
+      <CoachPanel
+        exerciseName={name}
+        suggestion={p.suggestion}
+        block={block.sets}
+        equipment={p.equipment}
+        equipmentId={p.equipmentId}
+        src={p.src}
+        onChangeEquipment={p.onChangeEquipment}
+      />
       <ol className="flex flex-col gap-1.5">
         {block.sets.map((s) => {
           const idx = s.is_warmup ? -1 : working++;
@@ -89,7 +107,8 @@ export function ExerciseCard(p: ExerciseCardProps) {
               set={s}
               label={s.is_warmup ? 'W' : String(idx + 1)}
               previous={s.is_warmup ? null : pickLastSet(last, idx)}
-              targetReps={target}
+              targetReps={s.target_reps ?? target}
+              src={p.src}
               onChange={(patch) => p.onChangeSet(s.id, patch)}
               onToggleDone={() => p.onToggleDone(s.id)}
               onToggleWarmup={() => p.onToggleWarmup(s.id)}

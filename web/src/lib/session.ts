@@ -1,7 +1,7 @@
 /**
  * Isolation des données locales entre utilisateurs d'un même appareil (docs/SECURITE.md §4 « Service worker ») :
  * à la déconnexion et au changement d'utilisateur, on vide le cache React Query, la séance en cours et le plan
- * de batch cooking hors ligne (IndexedDB),
+ * de batch cooking hors ligne, le cache du coach (IndexedDB),
  * le minuteur de repos et les caches de données du service worker (`api-*`).
  */
 import type { QueryClient } from '@tanstack/react-query';
@@ -9,6 +9,7 @@ import type { MeResponse } from '@shared/types';
 import { REST_TIMER_KEY, restTimer } from './restTimer';
 import { workoutStore } from './workoutStore';
 import { batchStore } from './batchStore';
+import { wipeCoachCache } from './coachCache';
 import { BATCH_WATCH_KEY } from './batchWatch';
 import { CLEAR_USER_CACHES } from './swRoutes';
 
@@ -59,6 +60,7 @@ export async function clearLocalUserData(qc: QueryClient | null): Promise<void> 
   await Promise.all([
     workoutStore.wipe().catch(() => undefined),
     batchStore().wipe().catch(() => undefined),
+    wipeCoachCache().catch(() => undefined),
     clearApiCaches(),
   ]);
 }
