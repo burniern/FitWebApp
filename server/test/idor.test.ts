@@ -27,6 +27,7 @@ import type {
 } from '../../shared/types';
 import { all, get } from '../src/db/index';
 import { createInvitation } from '../src/services/invitations';
+import { createInviteCode } from '../src/services/inviteCodes';
 import { seedPrograms } from '../src/services/programs';
 import { tick } from '../src/services/scheduler';
 import { seedExercises } from '../src/services/seedExercises';
@@ -83,6 +84,7 @@ interface Ids {
   session: string;
   user: number;
   invitation: number;
+  inviteCode: number;
   plan: number;
   planRecipe: number;
   shoppingKey: string;
@@ -154,8 +156,6 @@ async function createResourcesOfA(): Promise<Ids> {
     }),
     201,
   );
-  // Consignes anglaises à traduire (pour la route /translate).
-  ctx.db.prepare(`UPDATE exercises SET instructions_en = '["Curl it."]', instructions_fr = NULL WHERE id = ?`).run(exercise.id);
   const tplBody = { name: `${MARK} modèle`, notes: null, exercises: [{ exercise_id: exercise.id, sets: 3, reps: '10', rest_s: 60 }] };
   const template = await ok<WorkoutTemplate>(A('POST', '/api/templates', tplBody), 201);
   const program = await ok<Program>(
@@ -199,6 +199,7 @@ async function createResourcesOfA(): Promise<Ids> {
     .run(uidA, `${MARK} iPhone`, DATE);
   const session = get<{ public_id: string }>(ctx.db, 'SELECT public_id FROM auth_sessions WHERE user_id = ?', uidA)!.public_id;
   const invitation = createInvitation(ctx.db, ctx.clock.now, { role: 'user', suggestedName: MARK }).row.id;
+  const inviteCode = createInviteCode(ctx.db, ctx.config.encryptionKey, ctx.clock.now, { uses: 5, days: 7, createdBy: null }).row.id;
   // Batch cooking : cuisine, recette importée, plan généré (créneaux, courses).
   await ok(A('PUT', '/api/batch/kitchen', { appliances: ['oven', 'hob', 'blender'], aisle_order: [...AISLES_KEYS].reverse() }));
   const libraryRecipe = await ok<BatchRecipe>(A('POST', '/api/batch/library', { url: MARMITON_REAL }), 201);
@@ -232,6 +233,7 @@ async function createResourcesOfA(): Promise<Ids> {
     session,
     user: uidA,
     invitation,
+    inviteCode,
     plan: plan.id,
     planRecipe: plan.recipes[0]!.id,
     shoppingKey: plan.shopping[0]!.key,
@@ -288,6 +290,8 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
   const uid = userIdByName(ctx.db, 'alice');
   out.user = get(ctx.db, 'SELECT * FROM users WHERE id = ?', uid);
   out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
+  out.invite_codes = all(ctx.db, 'SELECT * FROM invite_codes ORDER BY id');
+  out.email_tokens = all(ctx.db, 'SELECT * FROM email_tokens ORDER BY id');
   for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
@@ -326,7 +330,6 @@ const MATRIX: Record<string, Attempt> = {
   'GET /api/exercises/:id': { url: (i) => `/api/exercises/${i.exercise}` },
   'GET /api/exercises/:id/last': { url: (i) => `/api/exercises/${i.exercise}/last` },
   'GET /api/exercises/:id/progress': { url: (i) => `/api/exercises/${i.exercise}/progress` },
-  'POST /api/exercises/:id/translate': { url: (i) => `/api/exercises/${i.exercise}/translate` },
   'GET /api/templates/:id': { url: (i) => `/api/templates/${i.template}` },
   'PUT /api/templates/:id': {
     url: (i) => `/api/templates/${i.template}`,
@@ -374,7 +377,10 @@ const MATRIX: Record<string, Attempt> = {
   'POST /api/batch/slots/:slotId/log': { url: (i) => `/api/batch/slots/${i.slot}/log` },
   'POST /api/batch/slots/:slotId/skip': { url: (i) => `/api/batch/slots/${i.slot}/skip` },
   'DELETE /api/batch/library/:id': { url: (i) => `/api/batch/library/${i.libraryRecipe}` },
-  'GET /api/batch/image/:recipeId': { url: (i) => `/api/batch/image/${i.libraryRecipe}` },
+  // Super admin (phase 10) : B (simple utilisateur) reçoit 404 sur toute route /api/superadmin/*.
+  'POST /api/superadmin/users/:id/supporter': { url: (i) => `/api/superadmin/users/${i.user}/supporter`, body: () => ({ months: 12 }) },
+  'POST /api/superadmin/users/:id/reset-email': { url: (i) => `/api/superadmin/users/${i.user}/reset-email`, body: () => ({}) },
+  'DELETE /api/superadmin/invite-codes/:id': { url: (i) => `/api/superadmin/invite-codes/${i.inviteCode}` },
 };
 
 /**
@@ -615,16 +621,8 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     });
   });
 
-  it('traduction : consignes d’un exercice du catalogue (cache partagé) ou du sien uniquement ; journal IA par utilisateur', async () => {
-    const before = claudeCalls;
-    ctx.db.prepare('UPDATE exercises SET instructions_fr = NULL WHERE id = ?').run(BENCH);
-    const tr = await ok<{ instructions_lang: string }>(B('POST', `/api/exercises/${BENCH}/translate`));
-    expect(tr.instructions_lang).toBe('fr');
-    expect(claudeCalls).toBe(before + 1);
-    // Cache partagé : A en profite sans nouvel appel.
-    expect((await ok<{ instructions_lang: string }>(A('GET', `/api/exercises/${BENCH}`))).instructions_lang).toBe('fr');
-    expect(get(ctx.db, "SELECT user_id FROM ai_usage WHERE kind = 'translate' ORDER BY id DESC LIMIT 1")).toEqual({
-      user_id: userIdByName(ctx.db, 'bob'),
-    });
+  it('traduction IA retirée : aucune route /translate ; le journal IA reste par utilisateur', async () => {
+    expect((await B('POST', `/api/exercises/${BENCH}/translate`)).statusCode).toBe(404);
+    expect(claudeCalls).toBe(0);
   });
 });

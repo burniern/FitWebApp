@@ -23,15 +23,20 @@ export const KNOWN_IMAGE_HOSTS: Readonly<Record<string, readonly string[]>> = {
   'ricardocuisine.com': ['ucarecdn.com'],
 };
 
-/** Sources CSP (`https://hôte`, `https://*.site`) des images des sites autorisés, triées. */
-export function recipeImageCspSources(sites: readonly string[]): string[] {
+/** Hôtes d'images autorisés (« site », « *.site », hôtes connus), triés — exposés dans PublicConfig. */
+export function recipeImageHosts(sites: readonly string[]): string[] {
   const out = new Set<string>();
   for (const site of sites) {
-    out.add(`https://${site}`);
-    out.add(`https://*.${site}`);
-    for (const h of KNOWN_IMAGE_HOSTS[site] ?? []) out.add(`https://${h}`);
+    out.add(site);
+    out.add(`*.${site}`);
+    for (const h of KNOWN_IMAGE_HOSTS[site] ?? []) out.add(h);
   }
   return [...out].sort();
+}
+
+/** Sources CSP (`https://hôte`, `https://*.site`) des images des sites autorisés, triées. */
+export function recipeImageCspSources(sites: readonly string[]): string[] {
+  return recipeImageHosts(sites).map((h) => `https://${h}`);
 }
 
 /**

@@ -10,7 +10,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { AdminUser, InviteCodeInfo, PlatformHealth, PlatformSettings, PlatformStats } from '../../../shared/types';
+import type { AdminUser, InviteCodeInfo, PlatformHealth, PlatformHealthKey, PlatformSettings, PlatformStats } from '../../../shared/types';
 import { all, get, run } from '../db/index';
 import { AppError, notFound } from '../errors';
 import { currentUser, requireRecentReauth } from '../plugins/auth';
@@ -138,7 +138,7 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
     const backupDir = join(config.dataDir, 'backups');
     const backups = existsSync(backupDir) ? readdirSync(backupDir).filter((f) => /^fitwebapp-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort() : [];
     const lastBackup = backups.at(-1)?.slice(10, 20) ?? null;
-    const items: PlatformHealth['items'] = [
+    const items: Array<{ key: PlatformHealthKey; active: boolean; message: string }> = [
       {
         key: 'emails',
         active: emailsEnabled(config),
@@ -185,7 +185,7 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
           : 'Cloudflare Access désactivé (inscription libre possible) ; Tunnel et protections Cloudflare conservés.',
       },
     ];
-    return { items };
+    return Object.fromEntries(items.map((i) => [i.key, { ok: i.active, message: i.message }])) as PlatformHealth;
   });
 
   // ───────────── Comptes ─────────────

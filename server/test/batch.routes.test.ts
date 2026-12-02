@@ -56,7 +56,8 @@ async function setup(config: Parameters<typeof makeApp>[0] = {}): Promise<Setup>
       pushes.push({ endpoint: target.endpoint, payload: JSON.parse(payload) as Record<string, unknown> });
     },
   };
-  const ctx = await makeApp(config, {
+  // Recherche automatique activée ici (adaptateurs conservés et testés) ; désactivée par défaut (test dédié).
+  const ctx = await makeApp({ batchAutoSearch: true, ...config }, {
     fetch: web.fetch,
     dns: fakeDns(),
     push,
@@ -103,7 +104,7 @@ describe('génération d’un plan (parcours complet simulé)', () => {
     for (const r of plan.recipes) {
       expect(r.title).not.toMatch(/Soufflé|Thermomix/);
       expect(r.source_url).toMatch(/^https:\/\/www\.(marmiton\.org|swissmilk\.ch)\//);
-      expect(r.image_url).toBe(`/api/batch/image/${r.id}`);
+      expect(r.image_url).toMatch(/^https:\/\/(assets\.afcdn\.com|res\.cloudinary\.com|[\w.-]*swissmilk\.ch|[\w.-]*marmiton\.org)\//);
       expect(r.nutrition_coverage).toBeGreaterThanOrEqual(0.6);
       expect(r.per100.kcal).toBeGreaterThan(0);
       expect(r.recipe_id).not.toBeNull();
@@ -354,8 +355,9 @@ describe('bibliothèque (import par lien)', () => {
     expect(r.appliances).toEqual(['hob']);
     expect(r.diet_flags).toEqual(expect.arrayContaining(['vegetarian', 'gluten_free', 'pork_free']));
     expect(r.diet_flags).not.toContain('lactose_free'); // crème fraîche
-    expect(r.image_url).toBe(`/api/batch/image/${r.id}`);
-    expect(JSON.stringify(r)).not.toContain('afcdn'); // jamais l'URL externe
+    // Phase 10 : URL d'origine (https, hôte d'images connu du site), jamais récupérée par le serveur.
+    expect(r.image_url).toMatch(/^https:\/\/assets\.afcdn\.com\//);
+    expect(s.web.calls.some((c) => c.url.includes('afcdn'))).toBe(false);
 
     const err = async (url: string, status: number) => {
       const res = await s.api('POST', '/api/batch/library', { url });
@@ -383,44 +385,46 @@ describe('bibliothèque (import par lien)', () => {
   });
 });
 
-describe('proxy d’images', () => {
-  it('image servie (signature vérifiée), en-têtes sûrs, cache disque ; type piégé, hôte non autorisé et sans image → 404', async () => {
+describe('phase 10 : photos d’origine et recherche automatique désactivée', () => {
+  it('image_url = URL externe validée (https, hôte autorisé pour le site) ; proxy supprimé ; jamais téléchargée', async () => {
     const s = await setup();
     const r = (await s.api('POST', '/api/batch/library', { url: MARMITON_REAL })).json<BatchRecipe>();
-    const res = await s.api('GET', r.image_url!);
-    expect(res.statusCode).toBe(200);
-    expect(res.headers['content-type']).toBe('image/jpeg');
-    expect(res.headers['cache-control']).toBe('private, max-age=604800');
-    expect(res.headers['x-content-type-options']).toBe('nosniff');
-    expect(res.rawPayload.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
-    const dir = join(s.ctx.config.dataDir, 'recipe-images');
-    expect(existsSync(dir) && readdirSync(dir).length).toBe(1);
-    const fetches = s.web.calls.length;
-    expect((await s.api('GET', r.image_url!)).statusCode).toBe(200);
-    expect(s.web.calls.length).toBe(fetches); // servie depuis le cache disque
+    expect(r.image_url).toMatch(/^https:\/\/assets\.afcdn\.com\//);
+    const lib = () => (s.api('GET', '/api/batch/library') as Promise<{ json: <T>() => T }>).then((x) => x.json<BatchRecipe[]>()[0]!.image_url);
+    for (const [stored, expected] of [
+      ['https://www.marmiton.org/img/a.jpg', 'https://www.marmiton.org/img/a.jpg'], // sous-domaine du site
+      ['https://evil.example/a.jpg', null], // hôte non autorisé
+      ['http://assets.afcdn.com/a.jpg', null], // pas https
+      ['https://assets.afcdn.com:8443/a.jpg', null], // port explicite
+      ['https://res.cloudinary.com/a.jpg', null], // hôte d'un autre site
+      [null, null],
+    ] as const) {
+      run(s.ctx.db, 'UPDATE batch_library SET image_source_url = ? WHERE id = ?', stored, r.id);
+      expect(await lib(), String(stored)).toBe(expected);
+    }
+    expect((await s.api('GET', `/api/batch/image/${r.id}`)).statusCode).toBe(404);
+    expect(s.web.calls.some((c) => /afcdn|evil|cloudinary/.test(c.url))).toBe(false);
+    expect(existsSync(join(s.ctx.config.dataDir, 'recipe-images'))).toBe(false);
+  });
 
-    // Image piégée : HTML annoncé comme image/jpeg.
-    const url2 = 'https://assets.afcdn.com/piege.jpg';
-    run(s.ctx.db, 'UPDATE batch_library SET image_source_url = ? WHERE id = ?', url2, r.id);
-    s.web.override.set(url2, () => image(Buffer.from('<html><script>alert(1)</script></html>'), 'image/jpeg'));
-    const trap = await s.api('GET', r.image_url!);
-    expect(trap.statusCode).toBe(404);
-    expect(trap.headers['content-type']).toMatch(/^application\/json/);
-    expect(trap.headers['cache-control']).toBe('no-store');
-    // Image trop lourde (> 2 Mo).
-    const url3 = 'https://assets.afcdn.com/geante.jpg';
-    run(s.ctx.db, 'UPDATE batch_library SET image_source_url = ? WHERE id = ?', url3, r.id);
-    s.web.override.set(url3, () => image(Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.alloc(3 * 1024 * 1024)])));
-    expect((await s.api('GET', r.image_url!)).statusCode).toBe(404);
-    // Hôte privé (métadonnées cloud) : jamais contacté.
-    run(s.ctx.db, "UPDATE batch_library SET image_source_url = 'http://169.254.169.254/latest/meta-data' WHERE id = ?", r.id);
-    const n = s.web.calls.length;
-    expect((await s.api('GET', r.image_url!)).statusCode).toBe(404);
-    expect(s.web.calls.length).toBe(n);
-    // Sans image enregistrée.
-    run(s.ctx.db, 'UPDATE batch_library SET image_source_url = NULL WHERE id = ?', r.id);
-    expect((await s.api('GET', r.image_url!)).statusCode).toBe(404);
-    expect((await s.api('GET', '/api/batch/image/abc')).statusCode).toBe(400);
+  it('par défaut (BATCH_AUTO_SEARCH=false) : aucune recherche sur les sites, plan généré depuis la bibliothèque personnelle', async () => {
+    const s = await setup({ batchAutoSearch: false });
+    await withProfile(s);
+    // Bibliothèque vide : échec explicite, aucune page de recherche consultée.
+    const empty = await generate(s);
+    expect(empty.status).toBe('failed');
+    expect(empty.message).toMatch(/importez des recettes par lien/);
+    expect(s.web.calls.filter((c) => /recherche/.test(c.url))).toEqual([]);
+    expect(empty.sources_used).toEqual([]);
+    const r = (await s.api('POST', '/api/batch/library', { url: MARMITON_REAL })).json<BatchRecipe>();
+    const plan = await generate(s, { ...PLAN, recipe_count: 1, use_library: false });
+    expect(plan.status, plan.message ?? '').toBe('done');
+    expect(plan.recipes.map((x) => x.id)).toEqual([r.id]);
+    expect(plan.slots[0]!.image_url).toBe(r.image_url);
+    expect(s.web.calls.filter((c) => /recherche/.test(c.url))).toEqual([]);
+    // Bibliothèque strictement personnelle : un autre compte ne voit rien.
+    const other = request(s.ctx.app, await createUserWithSession(s.ctx.app, { username: 'autre' }));
+    expect((await other('GET', '/api/batch/library')).json()).toEqual([]);
   });
 });
 
@@ -518,7 +522,8 @@ describe('limites et robustesse', () => {
 describe('migration 008 : noms de repas suisses', () => {
   it('rappels par défaut non modifiés renommés (Dîner = midi, Souper = soir), rappels personnalisés intacts', () => {
     const db = openDb(':memory:');
-    migrate(db, loadMigrations().filter((m) => m.version <= 7));
+    const all8 = loadMigrations();
+    migrate(db, all8.filter((m) => m.version <= 7));
     run(db, "INSERT OR IGNORE INTO users (id, username, display_name, role, status, created_at, updated_at) VALUES (1, 'alice', 'Alice', 'admin', 'active', 'x', 'x')");
     const ins = (label: string, time: string, kind = 'meal') =>
       run(db, 'INSERT INTO reminders (user_id, kind, label, time) VALUES (1, ?, ?, ?)', kind, label, time);
@@ -528,7 +533,7 @@ describe('migration 008 : noms de repas suisses', () => {
     ins('Dîner', '20:00'); // heure modifiée : intact
     ins('Déjeuner pro', '12:30'); // libellé modifié : intact
     ins('Dîner', '19:30', 'custom'); // autre type : intact
-    expect(migrate(db)).toEqual(['008_batch_cooking.sql']);
+    expect(migrate(db, all8.filter((m) => m.version <= 8))).toEqual(['008_batch_cooking.sql']);
     expect(all(db, 'SELECT kind, label, time FROM reminders ORDER BY id')).toEqual([
       { kind: 'meal', label: 'Petit-déjeuner', time: '08:00' },
       { kind: 'meal', label: 'Dîner', time: '12:30' },

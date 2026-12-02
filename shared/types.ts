@@ -1034,6 +1034,11 @@ export interface PublicConfig {
   donation_links: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
   ai_enabled: boolean;
   emails_enabled: boolean; // false tant que RESEND_API_KEY n'est pas configurée (aucune vérification exigée)
+  /**
+   * Hôtes autorisés pour les photos des recettes (`image_url`), mêmes que la CSP `img-src` : domaine nu, joker de
+   * sous-domaines (« *.marmiton.org ») ou hôte d'images (« assets.afcdn.com »).
+   */
+  recipe_image_hosts: string[];
 }
 
 /** POST /api/auth/signup → 201 MeResponse (session ouverte, e-mail à vérifier). */
@@ -1112,13 +1117,8 @@ export interface InviteCodeInfo {
 export type EmailVerifyResponse = MeResponse | { status: 'email_verified' };
 
 /** GET /api/superadmin/health — bloc « Configuration » : services actifs ou manquants (aucune donnée personnelle). */
-export interface PlatformHealth {
-  items: Array<{
-    key: 'emails' | 'turnstile' | 'donations' | 'ai' | 'backups' | 'cloudflare_access';
-    active: boolean;
-    message: string; // en français, ex. « RESEND_API_KEY absente : e-mails désactivés »
-  }>;
-}
+export type PlatformHealthKey = 'emails' | 'turnstile' | 'donations' | 'ai' | 'backups' | 'cloudflare_access';
+export type PlatformHealth = Record<PlatformHealthKey, { ok: boolean; message: string }>; // message en français
 
 /** Routes super admin :
  * GET/PUT /api/superadmin/settings → PlatformSettings

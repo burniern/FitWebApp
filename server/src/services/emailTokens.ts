@@ -3,7 +3,7 @@
  * d'adresse. Jeton aléatoire 256 bits, seul son SHA-256 est stocké ; usage unique ; expiration. Liens (fragment :
  * jamais transmis dans les journaux ni dans le Referer) :
  *   `${PUBLIC_URL}/verifier-email#<jeton>` (vérification et changement d'adresse)
- *   `${PUBLIC_URL}/mot-de-passe-oublie#<jeton>` (réinitialisation par e-mail)
+ *   `${PUBLIC_URL}/reinitialiser#<jeton>` (réinitialisation par e-mail ; le lien admin reste `/reinitialisation#…`)
  */
 import { get, run, type Db } from '../db/index';
 import { randomToken, sha256Hex } from './crypto';
@@ -28,7 +28,7 @@ export interface EmailTokenRow {
 }
 
 export const verifyEmailUrl = (publicUrl: string, token: string) => `${publicUrl}/verifier-email#${token}`;
-export const resetPasswordUrl = (publicUrl: string, token: string) => `${publicUrl}/mot-de-passe-oublie#${token}`;
+export const resetPasswordUrl = (publicUrl: string, token: string) => `${publicUrl}/reinitialiser#${token}`;
 
 /**
  * Crée un jeton ; les jetons précédents non utilisés du même usage pour ce compte sont invalidés (seul le dernier

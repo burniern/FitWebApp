@@ -151,7 +151,12 @@ export async function signupRoutes(app: FastifyInstance): Promise<void> {
       }
       inviteId = code.id;
     }
-    const created24h = get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM users WHERE created_at >= ?', new Date(now.getTime() - DAY_MS).toISOString())!.n;
+    // Plafond global : comptes créés par inscription (avec adresse) dans les dernières 24 h.
+    const created24h = get<{ n: number }>(
+      db,
+      "SELECT COUNT(*) AS n FROM audit_log WHERE event = 'signup' AND at >= ?",
+      new Date(now.getTime() - DAY_MS).toISOString(),
+    )!.n;
     if (created24h >= app.deps.config.signupDailyLimit) {
       throw tooMany('Les inscriptions sont momentanément limitées. Réessayez demain.');
     }

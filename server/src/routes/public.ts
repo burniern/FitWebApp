@@ -6,6 +6,7 @@ import type { FastifyInstance } from 'fastify';
 import type { PublicConfig } from '../../../shared/types';
 import { emailsEnabled } from '../services/mailer';
 import { getSettings } from '../services/platformSettings';
+import { recipeImageHosts } from '../services/recipeImageHosts';
 import { MIN_AGE } from './signup';
 
 export async function publicRoutes(app: FastifyInstance): Promise<void> {
@@ -20,6 +21,7 @@ export async function publicRoutes(app: FastifyInstance): Promise<void> {
       donation_links: settings.donation_links,
       ai_enabled: app.deps.claude !== null && settings.ai_enabled,
       emails_enabled: emailsEnabled(config),
+      recipe_image_hosts: recipeImageHosts(config.recipeSites),
     };
   });
 }

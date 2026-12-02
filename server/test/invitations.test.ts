@@ -71,6 +71,7 @@ describe('invitations', () => {
     const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'admin' });
     const res = await accept({ token, username: 'marc', display_name: 'Marc', password: STRONG_PASSWORD });
     const restricted = sessionCookie(res);
+    run(ctx.db, "UPDATE users SET consent_version = ? WHERE username = 'marc'", ctx.config.legalVersion);
     const setup = await post(ctx, '/api/account/totp/setup', {}, { cookie: restricted });
     expect(setup.statusCode, setup.body).toBe(200);
     const { secret, otpauth_uri } = setup.json<TotpSetupResponse>();
@@ -181,6 +182,9 @@ describe('amorçage', () => {
     expect(res.json<MeResponse>().user).toMatchObject({ id: 1, username: 'nicolas', role: 'superadmin' });
     // Données existantes conservées par le compte réclamé.
     const cookie = sessionCookie(res);
+    // Simule une 2FA et le consentement (le compte reste « pending » tant que la 2FA n'est pas configurée par l'API).
+    run(ctx.db, "INSERT INTO passkeys (id, user_id, public_key, name, created_at) VALUES ('k1', 1, x'00', 'iPhone', 'x')");
+    run(ctx.db, 'UPDATE users SET consent_version = ? WHERE id = 1', ctx.config.legalVersion);
     run(ctx.db, 'UPDATE auth_sessions SET restricted = 0');
     expect((await ctx.app.inject({ url: '/api/weights', cookies: { fw_session: cookie } })).json()).toHaveLength(1);
     // Tant que l'admin n'a pas configuré sa 2FA, il reste « pending » : nouvelle invitation au démarrage suivant.

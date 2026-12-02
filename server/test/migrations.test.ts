@@ -287,3 +287,39 @@ describe('migrations', () => {
     db.close();
   });
 });
+
+describe('migration 009 (lancement public)', () => {
+  it('rôle superadmin pour le premier admin actif, nouvelles colonnes et tables, journal IA conservé, cache d’images supprimé', () => {
+    const db = openDb(':memory:');
+    const all8 = loadMigrations();
+    migrate(db, all8.filter((m) => m.version <= 8));
+    run(db, "UPDATE users SET username = 'ancien', status = 'disabled' WHERE id = 1");
+    run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at) VALUES (2, 'chef', 'Chef', 'admin', 'active', 'h', 'x', 'x'), (3, 'bob', 'Bob', 'user', 'pending', 'h', 'x', 'x'), (4, 'adj', 'Adj', 'admin', 'active', NULL, 'x', 'x')");
+    run(db, "INSERT INTO ai_usage (user_id, kind, model, input_tokens, output_tokens, created_at) VALUES (3, 'photo', 'm', 1, 2, 'x')");
+    run(db, "INSERT INTO auth_sessions (id, public_id, user_id, created_at, last_seen_at, expires_at, idle_expires_at, auth_method, restricted) VALUES ('s', 'p', 3, 'x', 'x', 'z', 'z', 'password_totp', 1)");
+    expect(migrate(db)).toEqual(['009_public_launch.sql']);
+    expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
+    expect(all(db, 'SELECT id, role, status FROM users ORDER BY id')).toEqual([
+      { id: 1, role: 'admin', status: 'disabled' },
+      { id: 2, role: 'superadmin', status: 'active' },
+      { id: 3, role: 'user', status: 'active' }, // 2FA facultative : compte avec mot de passe activé
+      { id: 4, role: 'admin', status: 'active' },
+    ]);
+    expect(get(db, 'SELECT restricted FROM auth_sessions')).toEqual({ restricted: 0 });
+    const cols = all<{ name: string }>(db, 'PRAGMA table_info(users)').map((c) => c.name);
+    for (const c of ['email', 'email_canonical', 'email_verified_at', 'birth_year', 'locale', 'consent_version', 'consent_at', 'health_consent_at', 'supporter_until']) {
+      expect(cols).toContain(c);
+    }
+    for (const t of ['email_tokens', 'invite_codes', 'platform_settings', 'signup_attempts', 'email_log']) {
+      expect(get(db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = ?", t), t).toBeDefined();
+    }
+    expect(get(db, "SELECT name FROM sqlite_master WHERE name = 'recipe_image_cache'")).toBeUndefined();
+    // Unicité de l'adresse (forme canonique) ; journal IA conservé après suppression du compte.
+    run(db, "UPDATE users SET email_canonical = 'a@b.ch' WHERE id = 3");
+    expect(() => run(db, "UPDATE users SET email_canonical = 'a@b.ch' WHERE id = 4")).toThrow(/UNIQUE/);
+    expect(() => run(db, "UPDATE users SET role = 'root' WHERE id = 4")).toThrow(/CHECK/);
+    run(db, 'DELETE FROM users WHERE id = 3');
+    expect(all(db, 'SELECT user_id, kind FROM ai_usage')).toEqual([{ user_id: null, kind: 'photo' }]);
+  });
+});
