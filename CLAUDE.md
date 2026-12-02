@@ -1,16 +1,17 @@
 # FitWebApp — consignes pour les agents
 
-PWA mono-utilisateur de suivi **fitness + nutrition** (inspirée de MyFitnessCoach et Foodvisor), auto-hébergée sur un NAS Synology (Docker), utilisée sur iPhone (écran d'accueil) via Tailscale en HTTPS.
+PWA de suivi **fitness + nutrition**, gratuite et ouverte au public (voir `docs/LANCEMENT_PUBLIC.md`), (inspirée de MyFitnessCoach et Foodvisor), auto-hébergée sur un NAS Synology (Docker), utilisée sur iPhone (écran d'accueil) via Tailscale en HTTPS.
 
-**Lire d'abord** : `docs/SECURITE.md` (normatif depuis la phase 7 : multi-utilisateurs, isolation par `user_id`, Cloudflare Access), `docs/ARCHITECTURE.md` (pile, modèle de données, API, écrans, phases), `docs/DECISIONS.md`, `docs/PROGRESS.md`. Le contrat d'API est `shared/types.ts`.
+**Lire d'abord** : `docs/LANCEMENT_PUBLIC.md` (normatif, phases 10+), `docs/SECURITE.md` (normatif depuis la phase 7 : multi-utilisateurs, isolation par `user_id`, Cloudflare Access), `docs/ARCHITECTURE.md` (pile, modèle de données, API, écrans, phases), `docs/DECISIONS.md`, `docs/PROGRESS.md`. Le contrat d'API est `shared/types.ts`.
 
 ## Règles non négociables
 
-1. **Interface 100 % en français** (textes, messages d'erreur, dates `fr-CH`, séparateur décimal selon `Intl.NumberFormat('fr-CH')`).
-2. **Système métrique uniquement** : g, kg, ml, cm, kcal, °C. Jamais d'onces, livres, pieds, °F, ni « cal » ambigu.
+1. **Interface multilingue** (FR, DE, IT, EN) : aucun texte visible en dur — tout passe par l'i18n ; formats via `Intl` dans la locale de l'utilisateur. Le français reste la langue de référence.
+2. **Stockage et calculs en métrique** (g, kg, ml, cm, kcal, °C) ; l'affichage suit la préférence de l'utilisateur (métrique par défaut, impérial au choix). Jamais de « cal » ambigu.
 3. **Aucun secret dans le dépôt.** Les secrets viennent de `.env` sur le NAS (`.env.example` documente les variables). Ne jamais committer `.env`.
 4. **Les appels à l'API Claude sont toujours simulés dans les tests** (client injecté dans `buildApp`). Aucun test ne doit appeler un service externe réel (Anthropic, Open Food Facts, GitHub) : utiliser des mocks / `fetch` injecté.
-5. Mobile d'abord (iPhone, Safari iOS) : cibles tactiles ≥ 48 px, utilisable d'une main, `safe-area-inset`, thème sombre, accent `#C6FF3D`, gros chiffres `tabular-nums`.
+5. **Responsive à 100 %** (iPhone, tablette, PC), accessible de 20 à 80 ans (WCAG 2.2 AA, mode « grand confort », taille de texte du système), thèmes clair/sombre/auto, cibles ≥ 48 px, gros chiffres `tabular-nums`.
+10. **Aucun parcours ne dépend de l'IA** : l'IA est un bonus soumis à quota ; toujours proposer l'alternative sans IA.
 6. Safari iOS : pas de `BarcodeDetector` (utiliser `@zxing/browser`), pas de vibration (utiliser son + Web Push), Web Push seulement en PWA installée (iOS ≥ 16.4).
 7. TypeScript strict partout, pas de `any` non justifié. Validation des entrées serveur avec zod.
 8. **Isolation des données** : toute requête SQL sur des données personnelles est filtrée par `user_id` de la session ; ressource d'autrui → 404. Toute nouvelle route est couverte par la matrice de tests IDOR. Rôle et `user_id` ne sont jamais lus depuis le corps de la requête.
