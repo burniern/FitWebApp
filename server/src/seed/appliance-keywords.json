@@ -1,0 +1,86 @@
+{
+ "_source": "Mots-clés FitWebApp (2026-12-02), recherchés dans les étapes et le titre (minuscules, sans accents). Expressions régulières.",
+ "oven": [
+  "\\bfour\\b(?! a micro)",
+  "prechauff",
+  "enfourn",
+  "\\bth\\.? ?\\d",
+  "thermostat",
+  "gratiner",
+  "au four",
+  "plaque de cuisson du four",
+  "plat allant au four"
+ ],
+ "microwave": [
+  "micro-?ondes"
+ ],
+ "food_processor": [
+  "thermomix",
+  "cookeo",
+  "monsieur cuisine",
+  "companion",
+  "robot cuiseur",
+  "robot culinaire",
+  "\\bvit(esse|\\.) ?\\d",
+  "sens inverse"
+ ],
+ "blender": [
+  "\\bmix(er|ez|eur|ee?s?)\\b",
+  "blender",
+  "melangeur",
+  "plongeant",
+  "robot (mixeur|hachoir)",
+  "hachoir"
+ ],
+ "pressure_cooker": [
+  "autocuiseur",
+  "cocotte-minute",
+  "cocotte minute",
+  "sous pression",
+  "instant pot"
+ ],
+ "slow_cooker": [
+  "mijoteuse",
+  "slow cooker",
+  "crock-?pot"
+ ],
+ "rice_cooker": [
+  "cuiseur a riz",
+  "rice cooker"
+ ],
+ "steamer": [
+  "cuit-vapeur",
+  "cuiseur vapeur",
+  "cuiseur a vapeur"
+ ],
+ "air_fryer": [
+  "air ?fryer",
+  "friteuse sans huile"
+ ],
+ "grill": [
+  "plancha",
+  "barbecue",
+  "\\bgril\\b",
+  "\\bgrill\\b"
+ ],
+ "hob": [
+  "poele",
+  "casserole",
+  "faitout",
+  "sauteuse",
+  "\\bwok\\b",
+  "cocotte",
+  "marmite",
+  "feu (doux|moyen|vif)",
+  "a feu",
+  "ebullition",
+  "porter a ebull",
+  "faire revenir",
+  "faites revenir",
+  "mijoter",
+  "faire fondre",
+  "faites fondre",
+  "faire cuire.*eau",
+  "plaque"
+ ]
+}

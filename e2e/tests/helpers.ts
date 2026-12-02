@@ -86,7 +86,8 @@ export const pathOf = (url: string): string => {
 
 /**
  * Accès direct à la base SQLite du serveur, réservé à la simulation du temps qui passe (ex. expiration du mode
- * sensible de 10 minutes). Jamais pour fabriquer des données.
+ * sensible de 10 minutes). Jamais pour fabriquer des données (la bibliothèque de batch cooking est alimentée par les
+ * vraies fonctions de service, voir scripts/seed-batch-library.ts).
  */
 export function withServerDb<T>(fn: (db: DatabaseSync) => T): T {
   const db = new DatabaseSync(join(serverState().dataDir, 'fitwebapp.db'));

@@ -57,7 +57,13 @@ export function registerSecurityHeaders(app: FastifyInstance): void {
       if (!reply.hasHeader(name)) reply.header(name, value);
     }
     if (request.isHttps) reply.header('Strict-Transport-Security', HSTS);
-    if (isApiPath(request.url)) reply.header('Cache-Control', 'no-store');
+    // Exception explicite par route (`config: { cacheable: true }`) : proxy d'images des recettes (Cache-Control privé).
+    if (
+      isApiPath(request.url) &&
+      (reply.statusCode >= 400 || !(request.routeOptions.config as { cacheable?: boolean } | undefined)?.cacheable)
+    ) {
+      reply.header('Cache-Control', 'no-store');
+    }
     return payload;
   });
 }

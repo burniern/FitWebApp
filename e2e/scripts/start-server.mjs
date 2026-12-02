@@ -9,7 +9,7 @@ import { randomBytes } from 'node:crypto';
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const e2eDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const serverEntry = resolve(e2eDir, '../server/dist/index.js');
@@ -48,7 +48,9 @@ const writeState = () => writeFileSync(stateFile, `${JSON.stringify(state, null,
 writeState();
 console.log(`[e2e] DATA_DIR temporaire : ${dataDir}`);
 
-const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', serverEntry], {
+// Aucun accès réseau réel : fetch et DNS bloqués hors boucle locale (voir no-network.mjs).
+const noNetwork = pathToFileURL(resolve(e2eDir, 'scripts/no-network.mjs')).href;
+const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', noNetwork, serverEntry], {
   cwd: e2eDir,
   stdio: ['ignore', 'inherit', 'pipe'],
   env: {

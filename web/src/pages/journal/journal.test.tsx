@@ -201,7 +201,7 @@ describe('Ajout d’aliments', () => {
     const user = userEvent.setup();
     renderAt(`/journal/ajouter?date=${DATE}&repas=lunch`);
 
-    expect(await screen.findByRole('heading', { name: 'Ajouter au déjeuner' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Ajouter au dîner' })).toBeInTheDocument();
     // Sans requête : récents
     expect(await screen.findByText('Récents')).toBeInTheDocument();
     await user.type(screen.getByTestId('food-search-input'), 'pom');
@@ -221,13 +221,13 @@ describe('Ajout d’aliments', () => {
     await user.clear(qty);
     await user.type(qty, '250');
     expect(screen.getByTestId('qty-preview-kcal')).toHaveTextContent('130');
-    expect(screen.getByTestId('qty-submit')).toHaveTextContent('Ajouter au déjeuner');
+    expect(screen.getByTestId('qty-submit')).toHaveTextContent('Ajouter au dîner');
     await user.click(screen.getByTestId('qty-submit'));
 
     await waitFor(() => expect(window.location.pathname).toBe('/journal'));
     expect(window.location.search).toBe(`?date=${DATE}`);
     expect(posted).toEqual({ date: DATE, meal: 'lunch', quantity_g: 250, food_id: 10, origin: 'search' });
-    expect(await screen.findByText('« Pomme, crue » ajouté au déjeuner.')).toBeInTheDocument();
+    expect(await screen.findByText('« Pomme, crue » ajouté au dîner.')).toBeInTheDocument();
   });
 
   it('saisie manuelle : valeurs pour la quantité converties pour 100 g', async () => {

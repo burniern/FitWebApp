@@ -442,10 +442,11 @@ export type BarcodeResponse = Food;
 // ───────────────────────── Journal ─────────────────────────
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+/** Noms de repas suisses (choix de l'utilisateur, 2026-12-02) : dîner = midi, souper = soir. Les clés restent inchangées. */
 export const MEALS: ReadonlyArray<{ key: Meal; label: string }> = [
   { key: 'breakfast', label: 'Petit-déjeuner' },
-  { key: 'lunch', label: 'Déjeuner' },
-  { key: 'dinner', label: 'Dîner' },
+  { key: 'lunch', label: 'Dîner' },
+  { key: 'dinner', label: 'Souper' },
   { key: 'snack', label: 'Collations' },
 ];
 
@@ -788,3 +789,186 @@ export interface Dashboard {
   next_program_day: { program_id: number; program_name: string; day_index: number; day_name: string } | null;
   workouts_this_week: number;
 }
+
+// ───────────────────────── Batch cooking (phase 9, voir docs/BATCH_COOKING.md — 100 % gratuit, sans IA) ─────────────────────────
+
+/** Sites de recettes par défaut (le serveur peut être configuré autrement via RECIPE_SITES ; l'interface s'en sert pour guider l'import). */
+export const DEFAULT_RECIPE_SITES: ReadonlyArray<string> = [
+  'fooby.ch',
+  'bettybossi.ch',
+  'swissmilk.ch',
+  'marmiton.org',
+  'cuisineaz.com',
+  'ricardocuisine.com',
+  '750g.com',
+];
+
+export type DietTag = 'vegetarian' | 'vegan' | 'gluten_free' | 'lactose_free' | 'pork_free';
+
+export type Appliance =
+  | 'oven'
+  | 'hob'
+  | 'microwave'
+  | 'food_processor' // Thermomix, Cookeo, robot cuiseur
+  | 'blender'
+  | 'pressure_cooker'
+  | 'slow_cooker'
+  | 'rice_cooker'
+  | 'steamer'
+  | 'air_fryer'
+  | 'grill';
+export const APPLIANCES: ReadonlyArray<{ key: Appliance; label: string }> = [
+  { key: 'oven', label: 'Four' },
+  { key: 'hob', label: 'Plaques de cuisson' },
+  { key: 'microwave', label: 'Micro-ondes' },
+  { key: 'food_processor', label: 'Robot cuiseur (Thermomix, Cookeo…)' },
+  { key: 'blender', label: 'Mixeur / blender' },
+  { key: 'pressure_cooker', label: 'Autocuiseur' },
+  { key: 'slow_cooker', label: 'Mijoteuse' },
+  { key: 'rice_cooker', label: 'Cuiseur à riz' },
+  { key: 'steamer', label: 'Cuit-vapeur' },
+  { key: 'air_fryer', label: 'Air fryer' },
+  { key: 'grill', label: 'Gril / plancha' },
+];
+
+export type Aisle =
+  | 'fruits_legumes'
+  | 'viandes_poissons'
+  | 'cremerie_oeufs'
+  | 'boulangerie'
+  | 'epicerie'
+  | 'conserves'
+  | 'surgeles'
+  | 'epices_condiments'
+  | 'boissons'
+  | 'autres';
+export const AISLES: ReadonlyArray<{ key: Aisle; label: string }> = [
+  { key: 'fruits_legumes', label: 'Fruits et légumes' },
+  { key: 'viandes_poissons', label: 'Viandes et poissons' },
+  { key: 'cremerie_oeufs', label: 'Crèmerie et œufs' },
+  { key: 'boulangerie', label: 'Boulangerie' },
+  { key: 'epicerie', label: 'Épicerie' },
+  { key: 'conserves', label: 'Conserves' },
+  { key: 'surgeles', label: 'Surgelés' },
+  { key: 'epices_condiments', label: 'Épices et condiments' },
+  { key: 'boissons', label: 'Boissons' },
+  { key: 'autres', label: 'Autres' },
+];
+
+/** GET/PUT /api/batch/kitchen — préférences « Ma cuisine » de l'utilisateur. */
+export interface KitchenSettings {
+  appliances: Appliance[];
+  aisle_order: Aisle[]; // permutation complète de AISLES
+}
+
+/** POST /api/batch/plans → 202 BatchPlanSummary (objet nu ; génération asynchrone, limite BATCH_DAILY_LIMIT). */
+export interface BatchPlanRequest {
+  start_date: ISODate;
+  days: number; // 1..7
+  meals: Meal[]; // repas couverts chaque jour (au moins 1)
+  recipe_count: number; // 1..6 recettes différentes
+  same_dish_lunch_dinner: boolean; // autoriser le même plat au dîner et au souper le même jour
+  max_session_minutes: number; // 30..360 (temps actif total visé)
+  max_recipe_minutes: number; // 15..240 (temps total max par recette)
+  diet: DietTag[];
+  exclusions: string[]; // ≤ 20, ≤ 40 caractères chacun
+  wishes: string[]; // mots-clés d'envies (≤ 10, ≤ 40 caractères)
+  extra_people: number; // 0..6
+  appliances: Appliance[]; // appareils disponibles pour ce plan (défaut : ceux du profil)
+  use_library: boolean; // inclure ma bibliothèque (recettes importées par lien)
+}
+
+export type BatchPlanStatus = 'queued' | 'searching' | 'fetching' | 'computing' | 'done' | 'failed';
+
+export interface BatchPlanSummary {
+  id: number;
+  status: BatchPlanStatus;
+  progress: number; // 0..100
+  message: string | null; // étape en cours ou erreur, en français
+  request: BatchPlanRequest;
+  created_at: ISODateTime;
+  recipe_titles: string[];
+}
+
+/** Ingrédient tel que publié par le site + correspondance calculée (sans IA). */
+export interface BatchIngredient {
+  original: string; // ligne exacte du site (« 2 oignons émincés »)
+  quantity: number | null; // quantité publiée
+  unit: string | null; // unité métrique normalisée (g, ml) ou « pièce »
+  grams: number | null; // poids pour la recette d'origine
+  grams_estimated: boolean; // converti depuis une pièce/cuillère (table embarquée)
+  food_id: number | null; // aliment de la base utilisé pour la nutrition
+  food_name: string | null;
+  aisle: Aisle;
+}
+
+/** Recette de la bibliothèque batch (importée par lien ou trouvée par la recherche). */
+export interface BatchRecipe {
+  id: number;
+  title: string; // titre publié
+  source_url: string; // URL finale vérifiée
+  source_site: string; // ex. « marmiton.org »
+  image_url: string | null; // URL du proxy de l'app (/api/batch/image/:id), jamais l'URL externe
+  servings_original: number | null;
+  prep_minutes: number | null;
+  cook_minutes: number | null;
+  total_minutes: number | null;
+  ingredients: BatchIngredient[];
+  steps: string[]; // étapes exactes publiées
+  appliances: Appliance[]; // appareils détectés dans les étapes
+  diet_flags: DietTag[]; // régimes compatibles d'après les ingrédients
+  per100: Macros; // nutrition calculée pour 100 g (poids cru des ingrédients)
+  site_nutrition_kcal_per_serving: number | null; // contrôle croisé si publié
+  nutrition_coverage: number; // 0..1
+  recipe_id: number | null; // copie dans « Mes recettes »
+}
+
+export interface BatchMealSlot {
+  id: number;
+  date: ISODate;
+  meal: Meal;
+  batch_recipe_id: number;
+  recipe_title: string; // titre de la recette (affichage dans le journal)
+  image_url: string | null; // proxy de l'app, comme BatchRecipe.image_url
+  portion_g: number; // portion de l'utilisateur ajustée à son objectif
+  nutrition: Macros; // pour la portion
+  status: 'planned' | 'logged' | 'skipped';
+  logged_entry_id: number | null;
+}
+
+export interface ShoppingItem {
+  key: string;
+  label: string;
+  quantity: number | null;
+  unit: string | null; // g, kg, ml, l, pièce(s)
+  aisle: Aisle;
+  checked: boolean;
+  from_recipes: number[];
+}
+
+export interface BatchPlan extends BatchPlanSummary {
+  recipes: BatchRecipe[];
+  slots: BatchMealSlot[];
+  shopping: ShoppingItem[]; // triée selon l'ordre des rayons de l'utilisateur
+  session_steps: Array<{ recipe_id: number; text: string }>; // ordre de préparation (règles)
+  targets_per_meal: Partial<Record<Meal, { kcal: number; protein_g: number }>>;
+  warnings: string[];
+  sources_used: Array<{ site: string; ok: boolean; message: string | null }>;
+}
+
+/** POST /api/batch/library { url } → BatchRecipe (import par lien, 201) ; 422 si pas de recette structurée. */
+export interface BatchImportRequest {
+  url: string;
+}
+
+/* Routes :
+ * GET  /api/batch/plans → BatchPlanSummary[]            GET /api/batch/plans/:id → BatchPlan
+ * POST /api/batch/plans → 202 BatchPlanSummary           DELETE /api/batch/plans/:id → 204
+ * POST /api/batch/plans/:id/recipes/:recipeId/replace → 202 BatchPlanSummary
+ * PATCH /api/batch/plans/:id/shopping/:key { checked } → ShoppingItem
+ * POST /api/batch/slots/:slotId/log → DiaryEntry          POST /api/batch/slots/:slotId/skip → BatchMealSlot
+ * GET  /api/batch/slots?date=YYYY-MM-DD → BatchMealSlot[] (repas « prévus » affichés dans le journal)
+ * GET  /api/batch/library → BatchRecipe[]   POST /api/batch/library   DELETE /api/batch/library/:id → 204
+ * GET  /api/batch/image/:recipeId → image (proxy sécurisé, mis en cache)
+ * GET/PUT /api/batch/kitchen → KitchenSettings
+ */

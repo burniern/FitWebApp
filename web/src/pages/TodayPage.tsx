@@ -8,6 +8,7 @@ import { CaloriesCard } from '../components/dashboard/CaloriesCard';
 import { mealForTime } from '../components/dashboard/logic';
 import { WaterCard } from '../components/dashboard/WaterCard';
 import { WorkoutCard } from '../components/dashboard/WorkoutCard';
+import { PlannedTodayCard } from '../components/batch/PlannedSlots';
 import { IconPlus } from '../components/icons';
 import { formatDelta } from '../lib/body';
 import { formatDate, formatNumber, formatRelativeDay, todayISO } from '../lib/format';
@@ -34,6 +35,7 @@ export function TodayPage() {
           ) : (
             <NoTargetsCard kcal={dashboard.data.totals.kcal} />
           )}
+          <PlannedTodayCard date={date} />
           <WaterCard date={date} totalMl={dashboard.data.totals.water_ml} targetMl={dashboard.data.targets?.water_ml ?? null} />
           <WorkoutCard dashboard={dashboard.data} />
           <WeightCard dashboard={dashboard.data} onAdd={() => setAddingWeight(true)} />

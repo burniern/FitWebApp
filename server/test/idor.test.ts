@@ -8,6 +8,9 @@ import { randomUUID } from 'node:crypto';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type {
+  BatchPlan,
+  BatchPlanSummary,
+  BatchRecipe,
   Dashboard,
   DiaryEntry,
   ExerciseProgress,
@@ -27,7 +30,9 @@ import { createInvitation } from '../src/services/invitations';
 import { seedPrograms } from '../src/services/programs';
 import { tick } from '../src/services/scheduler';
 import { seedExercises } from '../src/services/seedExercises';
+import { seedSwissFoods } from '../src/services/seedFoods';
 import type { ClaudeClient, PushSender, PushTarget } from '../src/types';
+import { fakeDns, fakeTime, MARMITON_REAL, recipeWeb } from './batch.helpers';
 import { per100, request } from './fixtures';
 import { createUserWithSession, makeApp, userIdByName, type TestContext } from './helpers';
 import { registeredRoutes } from './routes.helpers';
@@ -78,6 +83,11 @@ interface Ids {
   session: string;
   user: number;
   invitation: number;
+  plan: number;
+  planRecipe: number;
+  shoppingKey: string;
+  slot: number;
+  libraryRecipe: number;
 }
 
 let ctx: TestContext;
@@ -189,6 +199,20 @@ async function createResourcesOfA(): Promise<Ids> {
     .run(uidA, `${MARK} iPhone`, DATE);
   const session = get<{ public_id: string }>(ctx.db, 'SELECT public_id FROM auth_sessions WHERE user_id = ?', uidA)!.public_id;
   const invitation = createInvitation(ctx.db, ctx.clock.now, { role: 'user', suggestedName: MARK }).row.id;
+  // Batch cooking : cuisine, recette importée, plan généré (créneaux, courses).
+  await ok(A('PUT', '/api/batch/kitchen', { appliances: ['oven', 'hob', 'blender'], aisle_order: [...AISLES_KEYS].reverse() }));
+  const libraryRecipe = await ok<BatchRecipe>(A('POST', '/api/batch/library', { url: MARMITON_REAL }), 201);
+  const summary = await ok<BatchPlanSummary>(
+    A('POST', '/api/batch/plans', {
+      start_date: DATE, days: 2, meals: ['lunch', 'dinner'], recipe_count: 2, same_dish_lunch_dinner: false,
+      max_session_minutes: 180, max_recipe_minutes: 90, diet: [], exclusions: [], wishes: [], extra_people: 0,
+      use_library: true,
+    }),
+    202,
+  );
+  await ctx.app.batch.whenIdle();
+  const plan = await ok<BatchPlan>(A('GET', `/api/batch/plans/${summary.id}`));
+  expect(plan.status).toBe('done');
   return {
     weight: weight.id,
     measurement: measurement.id,
@@ -208,8 +232,15 @@ async function createResourcesOfA(): Promise<Ids> {
     session,
     user: uidA,
     invitation,
+    plan: plan.id,
+    planRecipe: plan.recipes[0]!.id,
+    shoppingKey: plan.shopping[0]!.key,
+    slot: plan.slots[0]!.id,
+    libraryRecipe: libraryRecipe.id,
   };
 }
+
+const AISLES_KEYS = ['fruits_legumes', 'viandes_poissons', 'cremerie_oeufs', 'boulangerie', 'epicerie', 'conserves', 'surgeles', 'epices_condiments', 'boissons', 'autres'];
 
 let SWISS_ID = 0;
 
@@ -242,6 +273,11 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     '/api/records',
     '/api/reminders',
     `/api/dashboard?date=${DATE}`,
+    '/api/batch/plans',
+    `/api/batch/plans/${ids.plan}`,
+    '/api/batch/library',
+    `/api/batch/slots?date=${DATE}`,
+    '/api/batch/kitchen',
   ];
   const out: Record<string, unknown> = {};
   for (const url of urls) {
@@ -252,7 +288,7 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
   const uid = userIdByName(ctx.db, 'alice');
   out.user = get(ctx.db, 'SELECT * FROM users WHERE id = ?', uid);
   out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
-  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage']) {
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
   return out;
@@ -330,6 +366,15 @@ const MATRIX: Record<string, Attempt> = {
   'POST /api/admin/users/:id/reset': { url: (i) => `/api/admin/users/${i.user}/reset`, body: () => ({ remove_2fa: true }) },
   'DELETE /api/admin/users/:id': { url: (i) => `/api/admin/users/${i.user}` },
   'DELETE /api/admin/invitations/:id': { url: (i) => `/api/admin/invitations/${i.invitation}` },
+  // Batch cooking.
+  'GET /api/batch/plans/:id': { url: (i) => `/api/batch/plans/${i.plan}` },
+  'DELETE /api/batch/plans/:id': { url: (i) => `/api/batch/plans/${i.plan}` },
+  'POST /api/batch/plans/:id/recipes/:recipeId/replace': { url: (i) => `/api/batch/plans/${i.plan}/recipes/${i.planRecipe}/replace` },
+  'PATCH /api/batch/plans/:id/shopping/:key': { url: (i) => `/api/batch/plans/${i.plan}/shopping/${i.shoppingKey}`, body: () => ({ checked: true }) },
+  'POST /api/batch/slots/:slotId/log': { url: (i) => `/api/batch/slots/${i.slot}/log` },
+  'POST /api/batch/slots/:slotId/skip': { url: (i) => `/api/batch/slots/${i.slot}/skip` },
+  'DELETE /api/batch/library/:id': { url: (i) => `/api/batch/library/${i.libraryRecipe}` },
+  'GET /api/batch/image/:recipeId': { url: (i) => `/api/batch/image/${i.libraryRecipe}` },
 };
 
 /**
@@ -347,8 +392,20 @@ const EXCLUDED: Record<string, string> = {
 };
 
 beforeAll(async () => {
-  ctx = await makeApp({ anthropicApiKey: 'sk-test' }, { claude, push: pushMock });
+  // Web de recettes simulé (batch cooking) ; tout autre hôte (Open Food Facts…) est « injoignable ».
+  const web = recipeWeb();
+  const time = fakeTime();
+  const fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    if (!/^https:\/\/(www\.marmiton\.org|www\.swissmilk\.ch|assets\.afcdn\.com)\//.test(url)) throw new Error('réseau simulé');
+    return web.fetch(input, init);
+  }) as typeof globalThis.fetch;
+  ctx = await makeApp(
+    { anthropicApiKey: 'sk-test' },
+    { claude, push: pushMock, fetch, dns: fakeDns(), batch: { sleep: time.sleep, monotonic: time.monotonic, seed: () => 7 } },
+  );
   seedExercises(ctx.db);
+  seedSwissFoods(ctx.db, '2026-11-01T00:00:00.000Z');
   seedPrograms(ctx.db, '2026-11-01T00:00:00.000Z');
   // Un aliment du catalogue partagé (base suisse).
   SWISS_ID = Number(
@@ -421,7 +478,9 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     const search = await getB<FoodSearchResponse>(`/api/foods/search?q=${MARK}`);
     expect(search.items).toEqual([]);
     const pomme = await getB<FoodSearchResponse>('/api/foods/search?q=pomme');
-    expect(pomme.items.map((f) => [f.id, f.favorite])).toEqual([[SWISS_ID, false]]); // favori de A non visible
+    // Base suisse chargée (batch cooking) : le favori de A n'est jamais visible pour B.
+    expect(pomme.items.find((f) => f.id === SWISS_ID)?.favorite).toBe(false);
+    expect(pomme.items.every((f) => !f.favorite && f.source === 'swiss')).toBe(true);
     expect((await getB<Food>(`/api/foods/${SWISS_ID}`)).favorite).toBe(false);
     const day = await getB<{ entries: unknown[]; water: unknown[]; totals: { kcal: number; water_ml: number }; targets: unknown }>(
       `/api/diary/${DATE}`,
@@ -435,6 +494,10 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await getB('/api/workouts/active')).toBeNull();
     expect(await getB('/api/records')).toEqual([]);
     expect(await getB('/api/reminders')).toEqual([]);
+    expect(await getB('/api/batch/plans')).toEqual([]);
+    expect(await getB('/api/batch/library')).toEqual([]);
+    expect(await getB(`/api/batch/slots?date=${DATE}`)).toEqual([]);
+    expect((await getB<{ aisle_order: string[] }>('/api/batch/kitchen')).aisle_order).toEqual(AISLES_KEYS);
     expect(await getB('/api/account/passkeys')).toEqual([]);
     const sessions = await getB<Array<{ id: string; current: boolean }>>('/api/account/sessions');
     expect(sessions.map((x) => x.current)).toEqual([true]);

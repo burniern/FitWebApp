@@ -6,7 +6,8 @@ import { notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
 import { idParamSchema, isoDateSchema } from '../services/dates';
 import { insertEntry, itemsTotals, macrosOnly } from '../services/diary';
-import { getFoodRow, nameSchema, parseMicros, per100Schema, quantitySchema, upsertFoodBySource } from '../services/foods';
+import { getFoodRow, nameSchema, per100Schema, quantitySchema } from '../services/foods';
+import { insertRecipe, recipeNutrition, syncRecipeFood } from '../services/recipes';
 import { mealSchema } from './diary';
 
 const mealItemSchema = z.object({
@@ -53,8 +54,6 @@ const recipeInputSchema = z.object({
 const logSchema = z.object({ date: isoDateSchema, meal: mealSchema });
 
 type ParsedItem = z.infer<typeof mealItemSchema>;
-
-const r2 = (n: number): number => Math.round(n * 100) / 100;
 
 /**
  * Les références à des aliments supprimés ou non visibles par l'utilisateur deviennent null (l'instantané
@@ -106,67 +105,6 @@ interface RecipeRow {
   food_id: number | null;
   created_at: string;
   updated_at: string;
-}
-
-interface RecipeNutrition {
-  total_g: number;
-  per100: Macros & { micros: Record<string, number> };
-  per_serving: Macros & { quantity_g: number };
-  serving_g: number;
-}
-
-function scaleTotals(t: ReturnType<typeof itemsTotals>, factor: number) {
-  const nn = (v: number | null) => (v === null ? null : r2(v * factor));
-  const micros: Record<string, number> = {};
-  for (const [k, v] of Object.entries(t.micros)) if (typeof v === 'number') micros[k] = r2(v * factor);
-  return {
-    kcal: r2(t.kcal * factor),
-    protein_g: r2(t.protein_g * factor),
-    carbs_g: r2(t.carbs_g * factor),
-    fat_g: r2(t.fat_g * factor),
-    fiber_g: nn(t.fiber_g),
-    sugars_g: nn(t.sugars_g),
-    sat_fat_g: nn(t.sat_fat_g),
-    salt_g: nn(t.salt_g),
-    micros,
-  };
-}
-
-function recipeNutrition(items: MealItem[], servings: number): RecipeNutrition {
-  const totals = itemsTotals(items);
-  const totalG = r2(items.reduce((acc, it) => acc + it.quantity_g, 0));
-  const per100 = scaleTotals(totals, totalG > 0 ? 100 / totalG : 0);
-  const serving = scaleTotals(totals, 1 / servings);
-  const servingG = r2(totalG / servings);
-  return { total_g: totalG, per100, per_serving: { ...macrosOnly(serving), quantity_g: servingG }, serving_g: servingG };
-}
-
-/** Crée ou met à jour l'aliment 'recipe' associé (recherchable ; 1 portion = serving_g). */
-function syncRecipeFood(
-  db: Db,
-  userId: number,
-  recipeId: number,
-  name: string,
-  n: RecipeNutrition,
-  nowIso: string,
-): number {
-  return upsertFoodBySource(
-    db,
-    'recipe',
-    String(recipeId),
-    {
-      barcode: null,
-      name,
-      brand: null,
-      category: 'Recette',
-      serving_g: n.serving_g > 0 ? n.serving_g : null,
-      serving_label: n.serving_g > 0 ? `1 portion (${Math.round(n.serving_g)} g)` : null,
-      ...macrosOnly(n.per100),
-      micros: parseMicros(JSON.stringify(n.per100.micros)),
-    },
-    nowIso,
-    userId,
-  );
 }
 
 function rowToRecipe(r: RecipeRow): Recipe {
@@ -300,23 +238,9 @@ export async function mealRoutes(app: FastifyInstance): Promise<void> {
     const { db } = app.deps;
     const userId = userIdOf(request);
     const now = nowIso();
-    const id = transaction(db, () => {
-      const items = normalizeItems(db, userId, input.items);
-      const { lastInsertRowid } = run(
-        db,
-        'INSERT INTO recipes (user_id, name, servings, notes, items, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
-        userId,
-        input.name,
-        input.servings,
-        input.notes,
-        JSON.stringify(items),
-        now,
-        now,
-      );
-      const foodId = syncRecipeFood(db, userId, lastInsertRowid, input.name, recipeNutrition(items, input.servings), now);
-      run(db, 'UPDATE recipes SET food_id = ? WHERE id = ? AND user_id = ?', foodId, lastInsertRowid, userId);
-      return lastInsertRowid;
-    });
+    const id = transaction(db, () =>
+      insertRecipe(db, userId, { ...input, items: normalizeItems(db, userId, input.items) }, now),
+    );
     return reply.status(201).send(rowToRecipe(requireRecipe(userId, id)));
   });
 

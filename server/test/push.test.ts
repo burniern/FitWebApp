@@ -328,7 +328,7 @@ describe('Planificateur : rappels (Europe/Zurich, UTC+1 en décembre)', () => {
   });
 
   it('repas : kcal restantes du jour', async () => {
-    await setupReminder({ kind: 'meal', label: 'Déjeuner', time: '12:30' });
+    await setupReminder({ kind: 'meal', label: 'Dîner', time: '12:30' });
     const targets = { kcal: 2000, protein_g: 150, carbs_g: 200, fat_g: 70, fiber_g: 30, water_ml: 2750 };
     await setProfile(targets);
     const entry = await api('POST', '/api/diary/entries', {
@@ -338,7 +338,7 @@ describe('Planificateur : rappels (Europe/Zurich, UTC+1 en décembre)', () => {
     await tick(deps(), new Date('2026-12-01T11:30:00Z'));
     expect(mock.calls).toHaveLength(1);
     expect(mock.calls[0]!.payload).toMatchObject({
-      title: 'Déjeuner',
+      title: 'Dîner',
       body: 'Il vous reste 850 kcal aujourd’hui. Pensez à noter votre repas.',
       url: '/journal',
     });

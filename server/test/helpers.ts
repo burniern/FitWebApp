@@ -40,6 +40,8 @@ export function makeConfig(overrides: Partial<Config> = {}): Config {
     offBaseUrl: 'https://world.openfoodfacts.org',
     offSearchUrl: 'https://search.openfoodfacts.org/search',
     aiDailyLimit: 40,
+    recipeSites: ['marmiton.org', 'swissmilk.ch', 'bettybossi.ch', 'ricardocuisine.com', '750g.com', 'cuisineaz.com', 'fooby.ch'],
+    batchDailyLimit: 10,
     webDistDir: null,
     version: '9.9.9-test',
     ...overrides,

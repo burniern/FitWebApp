@@ -1,0 +1,601 @@
+{
+ "_source": "Poids unitaires moyens (g, partie comestible crue) : moyennes courantes des tables de portions (OSAV « Assiette optimale »/naehrwertdaten.ch, Ciqual ANSES « portions », emballages standards du commerce suisse). Valeurs indicatives : tout poids issu de cette table est signalé « estimé ».",
+ "items": [
+  {
+   "keys": [
+    "oeuf",
+    "oeufs"
+   ],
+   "grams": 55
+  },
+  {
+   "keys": [
+    "jaune d'oeuf",
+    "jaunes d'oeufs",
+    "jaune"
+   ],
+   "grams": 18
+  },
+  {
+   "keys": [
+    "blanc d'oeuf",
+    "blancs d'oeufs"
+   ],
+   "grams": 33
+  },
+  {
+   "keys": [
+    "oignon",
+    "oignons",
+    "oignon jaune",
+    "oignon rouge"
+   ],
+   "grams": 110
+  },
+  {
+   "keys": [
+    "oignon nouveau",
+    "oignons nouveaux",
+    "petit oignon",
+    "petits oignons",
+    "cebette"
+   ],
+   "grams": 25
+  },
+  {
+   "keys": [
+    "echalote",
+    "echalotes"
+   ],
+   "grams": 30
+  },
+  {
+   "keys": [
+    "gousse d'ail",
+    "gousses d'ail",
+    "ail"
+   ],
+   "grams": 5
+  },
+  {
+   "keys": [
+    "carotte",
+    "carottes"
+   ],
+   "grams": 100
+  },
+  {
+   "keys": [
+    "courgette",
+    "courgettes"
+   ],
+   "grams": 250
+  },
+  {
+   "keys": [
+    "aubergine",
+    "aubergines"
+   ],
+   "grams": 300
+  },
+  {
+   "keys": [
+    "poivron",
+    "poivrons"
+   ],
+   "grams": 180
+  },
+  {
+   "keys": [
+    "tomate",
+    "tomates"
+   ],
+   "grams": 120
+  },
+  {
+   "keys": [
+    "tomate cerise",
+    "tomates cerises"
+   ],
+   "grams": 15
+  },
+  {
+   "keys": [
+    "pomme de terre",
+    "pommes de terre",
+    "patate"
+   ],
+   "grams": 150
+  },
+  {
+   "keys": [
+    "patate douce",
+    "patates douces"
+   ],
+   "grams": 300
+  },
+  {
+   "keys": [
+    "poireau",
+    "poireaux"
+   ],
+   "grams": 200
+  },
+  {
+   "keys": [
+    "branche de celeri",
+    "celeri branche",
+    "celeri"
+   ],
+   "grams": 50
+  },
+  {
+   "keys": [
+    "fenouil"
+   ],
+   "grams": 250
+  },
+  {
+   "keys": [
+    "concombre"
+   ],
+   "grams": 350
+  },
+  {
+   "keys": [
+    "avocat",
+    "avocats"
+   ],
+   "grams": 150
+  },
+  {
+   "keys": [
+    "brocoli"
+   ],
+   "grams": 400
+  },
+  {
+   "keys": [
+    "chou-fleur",
+    "chou fleur"
+   ],
+   "grams": 800
+  },
+  {
+   "keys": [
+    "chou",
+    "chou vert",
+    "chou blanc",
+    "chou rouge"
+   ],
+   "grams": 1000
+  },
+  {
+   "keys": [
+    "courge",
+    "butternut",
+    "courge butternut",
+    "potimarron"
+   ],
+   "grams": 1200
+  },
+  {
+   "keys": [
+    "champignon",
+    "champignons"
+   ],
+   "grams": 20
+  },
+  {
+   "keys": [
+    "navet"
+   ],
+   "grams": 120
+  },
+  {
+   "keys": [
+    "panais"
+   ],
+   "grams": 150
+  },
+  {
+   "keys": [
+    "betterave"
+   ],
+   "grams": 150
+  },
+  {
+   "keys": [
+    "salade",
+    "laitue"
+   ],
+   "grams": 300
+  },
+  {
+   "keys": [
+    "pomme",
+    "pommes"
+   ],
+   "grams": 150
+  },
+  {
+   "keys": [
+    "banane",
+    "bananes"
+   ],
+   "grams": 120
+  },
+  {
+   "keys": [
+    "poire",
+    "poires"
+   ],
+   "grams": 160
+  },
+  {
+   "keys": [
+    "orange",
+    "oranges"
+   ],
+   "grams": 180
+  },
+  {
+   "keys": [
+    "citron",
+    "citrons"
+   ],
+   "grams": 100
+  },
+  {
+   "keys": [
+    "citron vert",
+    "citrons verts"
+   ],
+   "grams": 60
+  },
+  {
+   "keys": [
+    "mangue"
+   ],
+   "grams": 300
+  },
+  {
+   "keys": [
+    "kiwi"
+   ],
+   "grams": 80
+  },
+  {
+   "keys": [
+    "datte",
+    "dattes"
+   ],
+   "grams": 8
+  },
+  {
+   "keys": [
+    "abricot sec",
+    "abricots secs"
+   ],
+   "grams": 8
+  },
+  {
+   "keys": [
+    "blanc de poulet",
+    "blancs de poulet",
+    "filet de poulet",
+    "filets de poulet",
+    "escalope de poulet"
+   ],
+   "grams": 150
+  },
+  {
+   "keys": [
+    "cuisse de poulet",
+    "cuisses de poulet"
+   ],
+   "grams": 250
+  },
+  {
+   "keys": [
+    "pilon",
+    "pilons"
+   ],
+   "grams": 110
+  },
+  {
+   "keys": [
+    "escalope",
+    "escalopes",
+    "escalope de veau",
+    "escalope de dinde"
+   ],
+   "grams": 130
+  },
+  {
+   "keys": [
+    "steak",
+    "steak hache",
+    "steaks haches"
+   ],
+   "grams": 125
+  },
+  {
+   "keys": [
+    "saucisse",
+    "saucisses",
+    "merguez",
+    "chipolata"
+   ],
+   "grams": 100
+  },
+  {
+   "keys": [
+    "cervelas"
+   ],
+   "grams": 100
+  },
+  {
+   "keys": [
+    "pave de saumon",
+    "paves de saumon",
+    "filet de saumon",
+    "filets de saumon"
+   ],
+   "grams": 125
+  },
+  {
+   "keys": [
+    "filet de cabillaud",
+    "dos de cabillaud",
+    "filet de poisson"
+   ],
+   "grams": 130
+  },
+  {
+   "keys": [
+    "boite de thon"
+   ],
+   "grams": 140
+  },
+  {
+   "keys": [
+    "tranche de jambon",
+    "tranches de jambon"
+   ],
+   "grams": 40
+  },
+  {
+   "keys": [
+    "tranche de lard",
+    "tranches de lard"
+   ],
+   "grams": 20
+  },
+  {
+   "keys": [
+    "tranche de pain",
+    "tranches de pain"
+   ],
+   "grams": 35
+  },
+  {
+   "keys": [
+    "tranche de pain de mie",
+    "tranches de pain de mie"
+   ],
+   "grams": 25
+  },
+  {
+   "keys": [
+    "tranche de fromage",
+    "tranches de fromage"
+   ],
+   "grams": 25
+  },
+  {
+   "keys": [
+    "mozzarella",
+    "boule de mozzarella"
+   ],
+   "grams": 125
+  },
+  {
+   "keys": [
+    "pot de yaourt",
+    "yaourt",
+    "yaourts",
+    "yogourt",
+    "yogourts"
+   ],
+   "grams": 125
+  },
+  {
+   "keys": [
+    "pot de creme",
+    "brique de creme",
+    "brique de creme fraiche"
+   ],
+   "grams": 200
+  },
+  {
+   "keys": [
+    "boite de tomates",
+    "boite de tomates concassees",
+    "boite de pois chiches",
+    "boite de haricots",
+    "boite de mais",
+    "boite de lentilles",
+    "boite"
+   ],
+   "grams": 400
+  },
+  {
+   "keys": [
+    "sachet de levure",
+    "sachet de levure chimique",
+    "levure chimique"
+   ],
+   "grams": 11
+  },
+  {
+   "keys": [
+    "sachet de sucre vanille",
+    "sucre vanille"
+   ],
+   "grams": 8
+  },
+  {
+   "keys": [
+    "sachet"
+   ],
+   "grams": 10
+  },
+  {
+   "keys": [
+    "cube de bouillon",
+    "bouillon cube",
+    "cubes de bouillon"
+   ],
+   "grams": 10
+  },
+  {
+   "keys": [
+    "feuille de laurier",
+    "feuilles de laurier",
+    "laurier"
+   ],
+   "grams": 0.2
+  },
+  {
+   "keys": [
+    "feuille de gelatine",
+    "feuilles de gelatine"
+   ],
+   "grams": 2
+  },
+  {
+   "keys": [
+    "feuille de brick",
+    "feuilles de brick"
+   ],
+   "grams": 10
+  },
+  {
+   "keys": [
+    "botte de persil",
+    "bouquet de persil",
+    "bouquet",
+    "botte de coriandre",
+    "botte de basilic"
+   ],
+   "grams": 40
+  },
+  {
+   "keys": [
+    "botte de radis"
+   ],
+   "grams": 250
+  },
+  {
+   "keys": [
+    "botte"
+   ],
+   "grams": 200
+  },
+  {
+   "keys": [
+    "brin",
+    "brins"
+   ],
+   "grams": 2
+  },
+  {
+   "keys": [
+    "poignee",
+    "poignees"
+   ],
+   "grams": 30
+  },
+  {
+   "keys": [
+    "noix de beurre"
+   ],
+   "grams": 15
+  },
+  {
+   "keys": [
+    "noisette de beurre"
+   ],
+   "grams": 5
+  },
+  {
+   "keys": [
+    "morceau",
+    "morceaux"
+   ],
+   "grams": 30
+  },
+  {
+   "keys": [
+    "clou de girofle",
+    "clous de girofle"
+   ],
+   "grams": 0.1
+  },
+  {
+   "keys": [
+    "baguette"
+   ],
+   "grams": 250
+  },
+  {
+   "keys": [
+    "pate feuilletee",
+    "pate brisee",
+    "rouleau de pate",
+    "pate a pizza"
+   ],
+   "grams": 230
+  },
+  {
+   "keys": [
+    "tortilla",
+    "tortillas",
+    "wrap",
+    "wraps"
+   ],
+   "grams": 60
+  },
+  {
+   "keys": [
+    "piment"
+   ],
+   "grams": 10
+  },
+  {
+   "keys": [
+    "gingembre"
+   ],
+   "grams": 20
+  },
+  {
+   "keys": [
+    "pincee"
+   ],
+   "grams": 0.5
+  },
+  {
+   "keys": [
+    "chorizo"
+   ],
+   "grams": 200
+  },
+  {
+   "keys": [
+    "saucisson"
+   ],
+   "grams": 250
+  }
+ ]
+}

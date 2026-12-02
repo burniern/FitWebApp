@@ -18,7 +18,7 @@ function renderAt(path: string) {
 }
 
 const REMINDERS: Reminder[] = [
-  { id: 1, kind: 'meal', label: 'Déjeuner', time: '12:00', days: [1, 2, 3, 4, 5, 6, 7], enabled: true },
+  { id: 1, kind: 'meal', label: 'Dîner', time: '12:00', days: [1, 2, 3, 4, 5, 6, 7], enabled: true },
   { id: 2, kind: 'water', label: 'Boire', time: '10:00', days: [1, 2, 3, 4, 5], enabled: false },
   { id: 3, kind: 'workout', label: 'Séance', time: '18:30', days: [1, 3, 5], enabled: true },
 ];
@@ -165,7 +165,7 @@ describe('Profil › Notifications : rappels', () => {
     renderAt('/profil/notifications');
     const items = await screen.findAllByTestId('reminder-item');
     expect(items).toHaveLength(3);
-    expect(within(items[0]!).getByText('Déjeuner')).toBeInTheDocument();
+    expect(within(items[0]!).getByText('Dîner')).toBeInTheDocument();
     expect(within(items[0]!).getByText('Tous les jours')).toBeInTheDocument();
     expect(within(items[1]!).getByText('En semaine')).toBeInTheDocument();
     expect(within(items[2]!).getByText('Lun, Mer, Ven')).toBeInTheDocument();

@@ -31,7 +31,7 @@ it('groupReminders : ordre Repas, Eau, Séances, Personnalisés et tri par heure
 });
 
 it('validateReminder', () => {
-  const ok = { kind: 'meal' as const, label: 'Déjeuner', time: '12:00', days: [1], enabled: true };
+  const ok = { kind: 'meal' as const, label: 'Dîner', time: '12:00', days: [1], enabled: true };
   expect(validateReminder(ok)).toBeNull();
   expect(validateReminder({ ...ok, label: '  ' })).toBe('Libellé obligatoire.');
   expect(validateReminder({ ...ok, time: '' })).toBe('Heure invalide.');

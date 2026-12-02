@@ -23,6 +23,11 @@ import { RequireAuth, SECURITY_SETUP_PATH } from './pages/RequireAuth';
 import { TodayPage } from './pages/TodayPage';
 import { trainingHubRoutes } from './pages/training/hub/routes';
 import { WelcomePage } from './pages/WelcomePage';
+import { KitchenPage } from './pages/batch/KitchenPage';
+import { BatchHomePage } from './pages/batch/BatchHomePage';
+import { BatchNewPage } from './pages/batch/BatchNewPage';
+import { BatchPlanPage } from './pages/batch/BatchPlanPage';
+import { LibraryPage, LibraryRecipePage } from './pages/batch/LibraryPage';
 import { WorkoutRuntime } from './components/training';
 import { SessionPage } from './pages/training/session/SessionPage';
 import { SummaryPage } from './pages/training/session/SummaryPage';
@@ -130,6 +135,12 @@ export function AppRoutes() {
           <Route path="/profil/recettes/nouvelle" element={<RecipeEditorPage />} />
           <Route path="/profil/recettes/:id" element={<RecipeEditorPage />} />
           <Route path="/profil/favoris" element={<MealFavoritesPage />} />
+          <Route path="/profil/cuisine" element={<KitchenPage />} />
+          <Route path="/nutrition/batch" element={<BatchHomePage />} />
+          <Route path="/nutrition/batch/nouveau" element={<BatchNewPage />} />
+          <Route path="/nutrition/batch/bibliotheque" element={<LibraryPage />} />
+          <Route path="/nutrition/batch/bibliotheque/:id" element={<LibraryRecipePage />} />
+          <Route path="/nutrition/batch/:id" element={<BatchPlanPage />} />
           <Route path="/profil/compte" element={<AccountPage />} />
           <Route path="/profil/securite" element={lazyPage(<SecurityPage />)} />
           <Route path="/admin" element={lazyPage(<AdminPage />)} />

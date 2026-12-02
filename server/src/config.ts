@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isIP } from 'node:net';
+import { DEFAULT_RECIPE_SITES } from '../../shared/types';
 import { readVersion, resolveWebDist } from './paths';
 
 const optionalString = z
@@ -99,6 +100,16 @@ const envSchema = z
       }
       return n;
     }),
+    RECIPE_SITES: optionalString,
+    BATCH_DAILY_LIMIT: optionalString.transform((v, ctx) => {
+      if (v === undefined) return 10;
+      const n = Number(v);
+      if (!Number.isInteger(n) || n < 0 || n > 1000) {
+        ctx.addIssue({ code: 'custom', message: 'BATCH_DAILY_LIMIT doit être un nombre entier entre 0 et 1000.' });
+        return z.NEVER;
+      }
+      return n;
+    }),
     WEB_DIST_DIR: optionalString,
     APP_VERSION: optionalString,
   })
@@ -145,6 +156,11 @@ const envSchema = z
         if (!isCidr(c)) ctx.addIssue({ code: 'custom', message: `${name} : adresse ou plage invalide « ${c} » (ex. 100.64.0.0/10).` });
       }
     }
+    for (const site of list(e.RECIPE_SITES)) {
+      if (!isRecipeSiteDomain(normalizeRecipeSite(site))) {
+        ctx.addIssue({ code: 'custom', message: `RECIPE_SITES : domaine invalide « ${site} » (ex. marmiton.org).` });
+      }
+    }
     const keyMessage =
       'La variable APP_ENCRYPTION_KEY est obligatoire : 32 octets encodés en base64 (générez-la avec « openssl rand -base64 32 »).';
     if (e.APP_ENCRYPTION_KEY === undefined) {
@@ -156,6 +172,27 @@ const envSchema = z
       ctx.addIssue({ code: 'custom', message: `APP_ENCRYPTION_KEY invalide. ${keyMessage}` });
     }
   });
+
+/**
+ * Sites de recettes autorisés par défaut : source unique `DEFAULT_RECIPE_SITES` (shared/types.ts). Vérification du
+ * 2026-12-02 : « cuisine-libre.fr » répond mais n'est pas un site de recettes structurées (import → 422).
+ */
+export { DEFAULT_RECIPE_SITES };
+
+/** « https://www.Marmiton.org/ » → « marmiton.org » (domaine enregistrable, sans www.). */
+export function normalizeRecipeSite(site: string): string {
+  return site
+    .trim()
+    .toLowerCase()
+    .replace(/^https?:\/\//, '')
+    .replace(/\/.*$/, '')
+    .replace(/^www\./, '');
+}
+
+/** Nom de domaine DNS (pas d'adresse IP, pas de port). */
+export function isRecipeSiteDomain(d: string): boolean {
+  return /^(?=.{4,253}$)([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(d);
+}
 
 export interface CloudflareAccessConfig {
   /** Domaine d'équipe, ex. `monequipe.cloudflareaccess.com` (émetteur `https://<domaine>`). */
@@ -195,6 +232,10 @@ export interface Config {
   offSearchUrl: string;
   /** Nombre d'appels IA par jour et par utilisateur (surchargeable par `users.ai_daily_limit`). */
   aiDailyLimit: number;
+  /** Domaines des sites de recettes autorisés (batch cooking), sans « www. ». */
+  recipeSites: string[];
+  /** Générations de plans de batch cooking par jour et par utilisateur. */
+  batchDailyLimit: number;
   /** Dossier du frontend compilé, null si absent (API seule). */
   webDistDir: string | null;
   version: string;
@@ -242,6 +283,11 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     offBaseUrl: e.OFF_BASE_URL,
     offSearchUrl: e.OFF_SEARCH_URL,
     aiDailyLimit: e.AI_DAILY_LIMIT,
+    recipeSites:
+      e.RECIPE_SITES === undefined
+        ? [...DEFAULT_RECIPE_SITES]
+        : [...new Set(list(e.RECIPE_SITES).map(normalizeRecipeSite))],
+    batchDailyLimit: e.BATCH_DAILY_LIMIT,
     webDistDir: resolveWebDist(e.WEB_DIST_DIR),
     version: readVersion(e.APP_VERSION),
   };

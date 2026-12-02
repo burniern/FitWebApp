@@ -1,0 +1,114 @@
+{
+ "_source": "Vocabulaire de requêtes FitWebApp (2026-12-02) : plats qui se conservent 3 à 4 jours au réfrigérateur (batch cooking).",
+ "main": {
+  "any": [
+   "curry de lentilles",
+   "chili con carne",
+   "poulet au four",
+   "gratin",
+   "bolognaise",
+   "tajine",
+   "buddha bowl",
+   "salade de quinoa",
+   "hachis parmentier",
+   "blanquette",
+   "boeuf bourguignon",
+   "lasagnes",
+   "poulet curry",
+   "dahl",
+   "soupe de légumes",
+   "ratatouille",
+   "risotto",
+   "colombo de poulet",
+   "boulettes sauce tomate",
+   "émincé de poulet"
+  ],
+  "vegetarian": [
+   "curry de lentilles",
+   "chili sin carne",
+   "gratin de légumes",
+   "dahl",
+   "buddha bowl",
+   "salade de quinoa",
+   "ratatouille",
+   "curry de pois chiches",
+   "lasagnes aux légumes",
+   "soupe de légumes",
+   "tajine de légumes",
+   "risotto aux champignons"
+  ]
+ },
+ "breakfast": {
+  "any": [
+   "overnight oats",
+   "granola maison",
+   "muffins salés",
+   "pancakes protéinés",
+   "porridge",
+   "bircher muesli",
+   "cake aux bananes",
+   "frittata",
+   "barres de petit-déjeuner"
+  ],
+  "vegetarian": [
+   "overnight oats",
+   "granola maison",
+   "bircher muesli",
+   "porridge",
+   "pancakes protéinés",
+   "cake aux bananes",
+   "muffins salés"
+  ]
+ },
+ "snack": {
+  "any": [
+   "energy balls",
+   "barres de céréales",
+   "houmous",
+   "muffins",
+   "cookies avoine",
+   "cake salé",
+   "rochers coco"
+  ],
+  "vegetarian": [
+   "energy balls",
+   "barres de céréales",
+   "houmous",
+   "muffins",
+   "cookies avoine",
+   "rochers coco"
+  ]
+ },
+ "batch_keywords": [
+  "mijot",
+  "gratin",
+  "curry",
+  "chili",
+  "soupe",
+  "veloute",
+  "tajine",
+  "dahl",
+  "lasagne",
+  "bolognaise",
+  "ragout",
+  "blanquette",
+  "bourguignon",
+  "hachis",
+  "boulette",
+  "salade",
+  "bowl",
+  "cake",
+  "muffin",
+  "granola",
+  "overnight",
+  "porridge",
+  "energy",
+  "barre",
+  "risotto",
+  "colombo",
+  "daube",
+  "potee",
+  "parmentier",
+  "ratatouille"
+ ]
+}

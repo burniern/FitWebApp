@@ -1,0 +1,361 @@
+/**
+ * Batch cooking (phase 9, docs/BATCH_COOKING.md) : logique d'affichage pure et testée.
+ * Aucune IA : le serveur cherche, lit et calcule ; l'interface met en forme (fr-CH, métrique).
+ * Les textes venant des sites sont des données non fiables : toujours rendus comme texte (jamais de HTML).
+ */
+import type {
+  Aisle,
+  Appliance,
+  BatchMealSlot,
+  BatchPlanRequest,
+  BatchPlanStatus,
+  BatchRecipe,
+  DietTag,
+  ISODate,
+  Meal,
+  NutritionTargets,
+  ShoppingItem,
+} from '@shared/types';
+import { AISLES, APPLIANCES, DEFAULT_RECIPE_SITES, MEALS } from '@shared/types';
+import { formatNumber, formatShortDate, addDaysISO } from './format';
+
+// ───────────── Libellés ─────────────
+
+export const DIETS: ReadonlyArray<{ key: DietTag; label: string }> = [
+  { key: 'vegetarian', label: 'Végétarien' },
+  { key: 'vegan', label: 'Végétalien' },
+  { key: 'gluten_free', label: 'Sans gluten' },
+  { key: 'lactose_free', label: 'Sans lactose' },
+  { key: 'pork_free', label: 'Sans porc' },
+];
+
+/** Sites de recettes autorisés (docs/BATCH_COOKING.md), domaine nu ou `www.`. */
+const SITE_LABELS: Record<string, string> = {
+  'fooby.ch': 'Fooby',
+  'bettybossi.ch': 'Betty Bossi',
+  'swissmilk.ch': 'Swissmilk',
+  'marmiton.org': 'Marmiton',
+  'cuisineaz.com': 'CuisineAZ',
+  'ricardocuisine.com': 'Ricardo',
+  '750g.com': '750g',
+};
+
+/** Sites autorisés (source unique : DEFAULT_RECIPE_SITES du contrat). */
+export const RECIPE_SITES: ReadonlyArray<{ domain: string; label: string }> = DEFAULT_RECIPE_SITES.map((domain) => ({
+  domain,
+  label: SITE_LABELS[domain] ?? domain,
+}));
+
+export const SITES_LIST_TEXT = RECIPE_SITES.map((s) => s.label).join(', ');
+
+export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = {
+  queued: 'En attente',
+  searching: 'Recherche de recettes',
+  fetching: 'Lecture des recettes',
+  computing: 'Calcul de la nutrition et du plan',
+  done: 'Prêt',
+  failed: 'Échec',
+};
+
+/** Étapes affichées pendant la génération (dans l'ordre). */
+export const PROGRESS_STEPS: ReadonlyArray<{ status: BatchPlanStatus; label: string }> = [
+  { status: 'queued', label: 'Mise en file' },
+  { status: 'searching', label: 'Recherche sur les sites de recettes' },
+  { status: 'fetching', label: 'Lecture des recettes publiées' },
+  { status: 'computing', label: 'Calcul de la nutrition et des portions' },
+  { status: 'done', label: 'Plan prêt' },
+];
+
+export const SLOT_STATUS_LABELS: Record<BatchMealSlot['status'], string> = {
+  planned: 'Prévu',
+  logged: 'Ajouté',
+  skipped: 'Ignoré',
+};
+
+export const isTerminalStatus = (s: BatchPlanStatus): boolean => s === 'done' || s === 'failed';
+
+export function stepState(step: BatchPlanStatus, current: BatchPlanStatus): 'done' | 'current' | 'todo' {
+  if (current === 'done') return 'done';
+  const order = PROGRESS_STEPS.map((s) => s.status);
+  const i = order.indexOf(step);
+  const c = order.indexOf(current);
+  if (c < 0) return 'todo';
+  if (i < c) return 'done';
+  return i === c ? 'current' : 'todo';
+}
+
+export const mealLabelOf = (meal: Meal): string => MEALS.find((m) => m.key === meal)?.label ?? meal;
+export const applianceLabel = (a: Appliance): string => APPLIANCES.find((x) => x.key === a)?.label ?? a;
+export const aisleLabel = (a: Aisle): string => AISLES.find((x) => x.key === a)?.label ?? 'Autres';
+export const dietLabel = (d: DietTag): string => DIETS.find((x) => x.key === d)?.label ?? d;
+
+// ───────────── Durées, quantités, périodes ─────────────
+
+/** 45 → « 45 min », 150 → « 2 h 30 », 120 → « 2 h », 65 → « 1 h 05 ». */
+export function formatMinutes(total: number | null | undefined): string {
+  if (total === null || total === undefined || !Number.isFinite(total) || total < 0) return '–';
+  const m = Math.round(total);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  const rest = m % 60;
+  return rest === 0 ? `${h} h` : `${h} h ${String(rest).padStart(2, '0')}`;
+}
+
+const PIECE_RE = /^pi[eè]ce(s|\(s\))?$/i;
+
+/** Quantité métrique fr-CH : 1250 g → « 1,25 kg », 1500 ml → « 1,5 l », 2 pièce → « 2 pièces ». */
+export function formatQuantity(quantity: number | null | undefined, unit: string | null | undefined): string {
+  if (quantity === null || quantity === undefined || !Number.isFinite(quantity) || quantity <= 0) {
+    return unit && !PIECE_RE.test(unit) ? unit : '';
+  }
+  const u = (unit ?? '').trim();
+  const small = (v: number) => formatNumber(v, v < 10 ? 1 : 0);
+  if (u === 'g') return quantity >= 1000 ? `${formatNumber(quantity / 1000, 2)} kg` : `${small(quantity)} g`;
+  if (u === 'kg') return quantity < 1 ? `${small(quantity * 1000)} g` : `${formatNumber(quantity, 2)} kg`;
+  if (u === 'ml') return quantity >= 1000 ? `${formatNumber(quantity / 1000, 2)} l` : `${small(quantity)} ml`;
+  if (u === 'l') return quantity < 1 ? `${small(quantity * 1000)} ml` : `${formatNumber(quantity, 2)} l`;
+  if (u === '' || PIECE_RE.test(u)) {
+    const n = formatNumber(quantity, 1);
+    return `${n} ${quantity > 1 ? 'pièces' : 'pièce'}`;
+  }
+  return `${formatNumber(quantity, 1)} ${u}`;
+}
+
+/** « du 7 déc. au 10 déc. » ou « le 7 déc. ». */
+export function formatPeriod(start: ISODate, days: number): string {
+  if (days <= 1) return `le ${formatShortDate(start)}`;
+  return `du ${formatShortDate(start)} au ${formatShortDate(addDaysISO(start, days - 1))}`;
+}
+
+export const formatPercent = (ratio: number): string => `${formatNumber(Math.max(0, Math.min(1, ratio)) * 100, 0)} %`;
+
+// ───────────── Objectifs par repas ─────────────
+
+/** Part de l'objectif quotidien par repas (docs/BATCH_COOKING.md §2). */
+export const MEAL_SHARES: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
+
+export function mealTarget(targets: Pick<NutritionTargets, 'kcal' | 'protein_g'>, meal: Meal): { kcal: number; protein_g: number } {
+  const share = MEAL_SHARES[meal];
+  return { kcal: Math.round(targets.kcal * share), protein_g: Math.round(targets.protein_g * share) };
+}
+
+// ───────────── Formulaire ─────────────
+
+export const LIMITS = {
+  days: { min: 1, max: 7 },
+  recipes: { min: 1, max: 6 },
+  session: { min: 30, max: 360, step: 15 },
+  recipe: { min: 15, max: 240, step: 15 },
+  people: { min: 0, max: 6 },
+  exclusions: { max: 20, len: 40 },
+  wishes: { max: 10, len: 40 },
+} as const;
+
+export function defaultBatchRequest(today: ISODate, appliances: Appliance[]): BatchPlanRequest {
+  return {
+    start_date: today,
+    days: 4,
+    meals: ['lunch', 'dinner'],
+    recipe_count: 3,
+    same_dish_lunch_dinner: true,
+    max_session_minutes: 150,
+    max_recipe_minutes: 90,
+    diet: [],
+    exclusions: [],
+    wishes: [],
+    extra_people: 0,
+    appliances: [...appliances],
+    use_library: true,
+  };
+}
+
+/** Message d'erreur français ou null si la demande est valide. */
+export function validateBatchRequest(r: BatchPlanRequest): string | null {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.start_date)) return 'Choisissez une date de début.';
+  if (r.meals.length === 0) return 'Choisissez au moins un repas.';
+  if (r.days < LIMITS.days.min || r.days > LIMITS.days.max) return 'Le plan couvre de 1 à 7 jours.';
+  if (r.recipe_count < LIMITS.recipes.min || r.recipe_count > LIMITS.recipes.max) return 'Choisissez de 1 à 6 recettes.';
+  if (r.appliances.length === 0) return 'Sélectionnez au moins un appareil de cuisine.';
+  return null;
+}
+
+/** Ajoute un ou plusieurs mots-clés (séparés par des virgules), sans doublon (casse ignorée). */
+export function addTags(
+  list: readonly string[],
+  raw: string,
+  limits: { max: number; len: number },
+): { list: string[]; error: string | null } {
+  const out = [...list];
+  let error: string | null = null;
+  for (const part of raw.split(/[,;\n]/)) {
+    const tag = part.replace(/\s+/g, ' ').trim();
+    if (!tag) continue;
+    if (tag.length > limits.len) {
+      error = `Mot-clé trop long (${limits.len} caractères au maximum).`;
+      continue;
+    }
+    if (out.some((t) => t.toLocaleLowerCase('fr-CH') === tag.toLocaleLowerCase('fr-CH'))) continue;
+    if (out.length >= limits.max) {
+      error = `${limits.max} mots-clés au maximum.`;
+      break;
+    }
+    out.push(tag);
+  }
+  return { list: out, error };
+}
+
+export function toggleIn<T>(list: readonly T[], value: T): T[] {
+  return list.includes(value) ? list.filter((v) => v !== value) : [...list, value];
+}
+
+// ───────────── Ma cuisine : ordre des rayons ─────────────
+
+const AISLE_KEYS = AISLES.map((a) => a.key);
+
+/** Permutation complète de AISLES : garde l'ordre fourni (valeurs connues, sans doublon), complète avec les manquants. */
+export function normalizeAisleOrder(order: readonly string[] | null | undefined): Aisle[] {
+  const out: Aisle[] = [];
+  for (const k of order ?? []) {
+    if ((AISLE_KEYS as string[]).includes(k) && !out.includes(k as Aisle)) out.push(k as Aisle);
+  }
+  for (const k of AISLE_KEYS) if (!out.includes(k)) out.push(k);
+  return out;
+}
+
+/** Déplace l'élément `index` de `delta` positions (bornes respectées). */
+export function moveItem<T>(list: readonly T[], index: number, delta: number): T[] {
+  const target = index + delta;
+  if (index < 0 || index >= list.length || target < 0 || target >= list.length) return [...list];
+  const out = [...list];
+  const [item] = out.splice(index, 1);
+  out.splice(target, 0, item as T);
+  return out;
+}
+
+// ───────────── Liste des courses ─────────────
+
+export interface AisleGroup {
+  aisle: Aisle;
+  label: string;
+  items: ShoppingItem[];
+}
+
+/** Regroupe par rayon dans l'ordre de l'utilisateur (rayons vides omis). */
+export function groupShopping(items: readonly ShoppingItem[], order: readonly Aisle[]): AisleGroup[] {
+  const full = normalizeAisleOrder(order);
+  return full
+    .map((aisle) => ({
+      aisle,
+      label: aisleLabel(aisle),
+      items: items.filter((i) => (full.includes(i.aisle) ? i.aisle : 'autres') === aisle),
+    }))
+    .filter((g) => g.items.length > 0);
+}
+
+export const shoppingItemText = (i: ShoppingItem): string => {
+  const q = formatQuantity(i.quantity, i.unit);
+  return q ? `${i.label} : ${q}` : i.label;
+};
+
+/** Texte partagé (Messages, Notes…) : articles restants par rayon. */
+export function shoppingShareText(items: readonly ShoppingItem[], order: readonly Aisle[], title = 'Liste des courses'): string {
+  const remaining = items.filter((i) => !i.checked);
+  const lines = [title];
+  for (const g of groupShopping(remaining, order)) {
+    lines.push('', g.label);
+    for (const i of g.items) lines.push(`- ${shoppingItemText(i)}`);
+  }
+  if (remaining.length === 0) lines.push('', 'Tout est coché.');
+  return lines.join('\n');
+}
+
+export function setChecked(items: readonly ShoppingItem[], key: string, checked: boolean): ShoppingItem[] {
+  return items.map((i) => (i.key === key ? { ...i, checked } : i));
+}
+
+// ───────────── Plan ─────────────
+
+const MEAL_ORDER = MEALS.map((m) => m.key);
+
+/** Créneaux groupés par jour (ordre chronologique), repas dans l'ordre Petit-déjeuner → Collations. */
+export function slotsByDay(slots: readonly BatchMealSlot[]): Array<{ date: ISODate; slots: BatchMealSlot[] }> {
+  const map = new Map<ISODate, BatchMealSlot[]>();
+  for (const s of slots) map.set(s.date, [...(map.get(s.date) ?? []), s]);
+  return [...map.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([date, list]) => ({
+      date,
+      slots: [...list].sort((a, b) => MEAL_ORDER.indexOf(a.meal) - MEAL_ORDER.indexOf(b.meal)),
+    }));
+}
+
+// ───────────── Recettes ─────────────
+
+/** Lien externe : `https:` uniquement (sinon null → pas de lien). */
+export function safeExternalUrl(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  try {
+    const u = new URL(raw);
+    if (u.protocol !== 'https:' || u.username || u.password) return null;
+    return u.href;
+  } catch {
+    return null;
+  }
+}
+
+/** Image : uniquement le proxy de l'app (CSP `img-src 'self'`). */
+export function safeImageSrc(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  return /^\/api\/batch\/image\/[A-Za-z0-9_-]+(\?[A-Za-z0-9=&_-]*)?$/.test(raw) ? raw : null;
+}
+
+/** Vérifie une adresse à importer : https et site autorisé. Message d'erreur ou null. */
+export function checkImportUrl(raw: string): string | null {
+  const t = raw.trim();
+  if (!t) return 'Collez l’adresse d’une recette.';
+  let u: URL;
+  try {
+    u = new URL(t);
+  } catch {
+    return 'Adresse invalide. Collez le lien complet de la recette (https://…).';
+  }
+  if (u.protocol !== 'https:') return 'Seules les adresses sécurisées (https://) sont acceptées.';
+  const host = u.hostname.toLowerCase();
+  if (!RECIPE_SITES.some((s) => host === s.domain || host === `www.${s.domain}`)) {
+    return `Ce site n’est pas pris en charge. Sites autorisés : ${SITES_LIST_TEXT}.`;
+  }
+  return null;
+}
+
+export function recipeTotalGrams(r: Pick<BatchRecipe, 'ingredients'>): number {
+  return r.ingredients.reduce((s, i) => s + (i.grams ?? 0), 0);
+}
+
+/** Contrôle croisé avec la nutrition publiée par le site (écart > 25 % signalé). */
+export function crossCheck(r: BatchRecipe): { computed: number; site: number; diffRatio: number; flagged: boolean } | null {
+  if (r.site_nutrition_kcal_per_serving === null || !r.servings_original || r.servings_original <= 0) return null;
+  const total = recipeTotalGrams(r);
+  if (total <= 0) return null;
+  const computed = (r.per100.kcal * total) / 100 / r.servings_original;
+  const site = r.site_nutrition_kcal_per_serving;
+  if (site <= 0) return null;
+  const diffRatio = Math.abs(computed - site) / site;
+  return { computed, site, diffRatio, flagged: diffRatio > 0.25 };
+}
+
+/**
+ * Portion de l'utilisateur exprimée en portions publiées par le site (« ≈ 1,5 portion »), null si inconnu.
+ * Les grammes du plan sont des poids crus d'ingrédients : ce repère aide à servir la bonne quantité une fois cuit.
+ */
+export function servingsEquivalent(r: Pick<BatchRecipe, 'ingredients' | 'servings_original'>, portionG: number): number | null {
+  const total = recipeTotalGrams(r);
+  if (!r.servings_original || r.servings_original <= 0 || total <= 0 || !(portionG > 0)) return null;
+  return portionG / (total / r.servings_original);
+}
+
+/** « ≈ 1,5 portion du site » / « ≈ 2 portions du site ». */
+export function formatServingsEquivalent(n: number | null): string | null {
+  if (n === null || !Number.isFinite(n)) return null;
+  const rounded = Math.round(n * 10) / 10;
+  return `≈ ${formatNumber(rounded, 1)} portion${rounded >= 2 ? 's' : ''} du site`;
+}

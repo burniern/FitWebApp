@@ -77,6 +77,10 @@ export interface RequestUser {
 declare module 'fastify' {
   interface FastifyInstance {
     deps: AppDeps;
+    /** Batch cooking : file de génération (services/batchService.ts). */
+    batch: import('./services/batchService').BatchService;
+    /** Récupération sûre des pages et images de recettes. */
+    recipeFetcher: import('./services/recipeFetcher').RecipeFetcher;
   }
   interface FastifyRequest {
     /** Identifiant (sha256) de la session authentifiée, null sinon. */
