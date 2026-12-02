@@ -49,6 +49,7 @@ import {
   TIER_LABELS,
   validateSettings,
 } from '../../lib/superadmin';
+import { usePublicConfig } from '../../api/public';
 import { AdminError, AuditTab, Badge, STATUS_LABELS, twoFactorSummary, UserActions } from './AdminPage';
 
 type Tab = 'dashboard' | 'settings' | 'users' | 'invites' | 'audit';
@@ -161,7 +162,9 @@ function ConfigurationCard() {
                 <span className="block font-medium">{e.label}</span>
                 {e.message && <span className="block text-sm text-muted">{e.message}</span>}
               </span>
-              <Badge tone={e.ok ? 'ok' : 'warn'}>{healthBadge(e.key, e.ok)}</Badge>
+              <span className="shrink-0 whitespace-nowrap">
+                <Badge tone={e.ok ? 'ok' : 'warn'}>{healthBadge(e.key, e.ok)}</Badge>
+              </span>
             </li>
           ))}
         </ul>
@@ -544,7 +547,8 @@ function UsersTab() {
                 </span>
                 {u.email && (
                   <span className="break-all text-sm text-muted">
-                    {u.email} {u.email_verified ? '' : '(non vérifiée)'}
+                    {u.email}{' '}
+                    {!u.email_verified && <span className="whitespace-nowrap break-normal">(non vérifiée)</span>}
                   </span>
                 )}
                 <span className="flex flex-wrap gap-2">
@@ -577,6 +581,7 @@ function SuperUserActions({ user }: { user: AdminUser }) {
   const toast = useToast();
   const supporter = useSetSupporter();
   const resetEmail = useSendResetEmail();
+  const emailsEnabled = usePublicConfig().data?.emails_enabled;
   const [months, setMonths] = useState<number>(3);
   const [error, setError] = useState<string | null>(null);
   const active = isSupporter(user);
@@ -639,22 +644,32 @@ function SuperUserActions({ user }: { user: AdminUser }) {
       </section>
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Mot de passe oublié</h3>
-        <p className="text-sm text-muted">Envoie un lien de réinitialisation à l’adresse e-mail du compte. Aucun mot de passe n’est visible ni fixé par vous.</p>
-        <Button
-          variant="secondary"
-          block
-          disabled={!user.email}
-          loading={resetEmail.isPending}
-          onClick={() =>
-            resetEmail.mutate(user.id, {
-              onSuccess: () => toast.show('Lien de réinitialisation envoyé par e-mail.', { variant: 'success' }),
-              onError: (e) => setError(errorMessage(e)),
-            })
-          }
-          data-testid="sa-user-reset-email"
-        >
-          Envoyer un lien par e-mail
-        </Button>
+        {emailsEnabled === false ? (
+          // Mode « e-mails désactivés » : le lien est généré et affiché à l'écran (« Réinitialiser » ci-dessous).
+          <p className="text-sm text-muted" data-testid="sa-user-reset-email-disabled">
+            Les e-mails ne sont pas configurés : utilisez « Réinitialiser » ci-dessous, le lien s’affiche à l’écran pour
+            que vous le transmettiez vous-même. Aucun mot de passe n’est visible ni fixé par vous.
+          </p>
+        ) : (
+          <>
+            <p className="text-sm text-muted">Envoie un lien de réinitialisation à l’adresse e-mail du compte. Aucun mot de passe n’est visible ni fixé par vous.</p>
+            <Button
+              variant="secondary"
+              block
+              disabled={!user.email}
+              loading={resetEmail.isPending}
+              onClick={() =>
+                resetEmail.mutate(user.id, {
+                  onSuccess: () => toast.show('Lien de réinitialisation envoyé par e-mail.', { variant: 'success' }),
+                  onError: (e) => setError(errorMessage(e)),
+                })
+              }
+              data-testid="sa-user-reset-email"
+            >
+              Envoyer un lien par e-mail
+            </Button>
+          </>
+        )}
       </section>
     </div>
   );

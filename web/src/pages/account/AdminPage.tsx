@@ -103,7 +103,7 @@ export function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'muted' | 'dan
     muted: 'bg-surface2 text-muted',
     danger: 'bg-danger/15 text-danger',
   }[tone];
-  return <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cls)}>{children}</span>;
+  return <span className={cn('whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-semibold', cls)}>{children}</span>;
 }
 
 export const STATUS_LABELS: Record<AdminUser['status'], string> = { active: 'Actif', disabled: 'Désactivé', pending: 'En attente' };

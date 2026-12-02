@@ -172,7 +172,7 @@ export function LoginPage() {
 
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-6 pb-safe pt-safe">
-      <div className="flex flex-1 flex-col items-center justify-center gap-4 pt-10 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-6 pt-10 text-center">
         <img src="/favicon.svg" alt="" width={88} height={88} className="rounded-2xl" />
         <h1 className="text-3xl font-bold tracking-tight">FitWebApp</h1>
         <p className="text-muted">

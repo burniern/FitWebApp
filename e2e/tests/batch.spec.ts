@@ -115,7 +115,7 @@ test.describe('Batch cooking', () => {
     await expect(page.getByTestId('kitchen-appliance-pressure_cooker')).toBeChecked();
   });
 
-  test('nouveau plan (3 jours, dîner + souper, 2 recettes, bibliothèque) → Prêt → Plan, Recettes, Courses, Session', async ({ page }) => {
+  test('nouveau plan (3 jours, dîner + souper, 2 recettes, bibliothèque) → Prêt → Plan, Recettes, Courses, Session', async ({ page, browserName }) => {
     const account = await mainAccount();
     seeded = seedLibrary(account.username);
     expect(seeded.length).toBe(5);
@@ -190,9 +190,16 @@ test.describe('Batch cooking', () => {
       await expect(card.getByTestId('batch-recipe-portion')).toBeVisible();
     }
     // Photo chargée depuis le site d'origine, sans Referer ; bloquée ici (aucun réseau) → illustration de repli.
-    if (plan.recipes[0]!.image_url) {
-      await expect.poll(() => external.includes(plan.recipes[0]!.image_url!)).toBe(true);
-      await expect(cards.first().getByTestId('batch-recipe-noimage')).toBeVisible();
+    const imageUrl = plan.recipes[0]!.image_url;
+    if (imageUrl) {
+      // Requêtes émises par le service worker : interceptées par Playwright sous Chromium seulement.
+      if (browserName === 'chromium') await expect.poll(() => external.includes(imageUrl)).toBe(true);
+      await expect(
+        cards
+          .first()
+          .getByTestId('batch-recipe-noimage')
+          .or(cards.first().locator(`img[src="${imageUrl}"][referrerpolicy="no-referrer"]`)),
+      ).toBeVisible();
     }
     expect(external.filter((u) => u.startsWith('referer:'))).toEqual([]);
     const first = plan.recipes[0]!;

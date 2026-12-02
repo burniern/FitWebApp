@@ -365,7 +365,10 @@ export async function login(page: Page, opts: { onboard?: boolean } = {}): Promi
 
 // ───────────── Contexte navigateur supplémentaire (« autre iPhone ») ─────────────
 
-export async function newIphoneContext(browser: Browser, opts: { deviceScaleFactor?: number } = {}): Promise<BrowserContext> {
+export async function newIphoneContext(
+  browser: Browser,
+  opts: { deviceScaleFactor?: number; extraHTTPHeaders?: Record<string, string>; serviceWorkers?: 'allow' | 'block' } = {},
+): Promise<BrowserContext> {
   const project = test.info().project.use;
   return browser.newContext({
     ...devices['iPhone 14'],
