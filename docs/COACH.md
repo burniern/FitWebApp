@@ -12,7 +12,7 @@ Principe transverse : **100 % gratuit, sans IA**, explicable (chaque suggestion 
 
 ## 1. Sauvegarde des charges
 
-- Chaque série terminée est déjà enregistrée (charge, répétitions, échauffement). En plus : **lieu** de la séance et **équipement** utilisé par exercice (ex. « Presse à cuisses — machine Technogym du lieu Salle »), pour que l'historique et les suggestions soient **par exercice ET par équipement** (une presse ≠ une autre).
+- Chaque série terminée est enregistrée avec la **charge ET le nombre de répétitions réellement faites** (plus la cible proposée par le coach et la mention échauffement). La saisie des répétitions est rapide : la cible est pré-remplie, boutons −/+ d'une répétition, validation d'un tap. L'historique affiche « charge × répétitions » série par série (ex. 60 kg × 12, 12, 10). En plus : **lieu** de la séance et **équipement** utilisé par exercice (ex. « Presse à cuisses — machine Technogym du lieu Salle »), pour que l'historique et les suggestions soient **par exercice ET par équipement** (une presse ≠ une autre).
 - Fiche exercice : historique par lieu/équipement, meilleure série, charge de travail actuelle, prochaine cible.
 
 ## 2. Double progression
