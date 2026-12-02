@@ -3,8 +3,10 @@
  * - Production : API REST de Resend (`POST https://api.resend.com/emails`, en-tête `Authorization: Bearer
  *   <RESEND_API_KEY>`, corps JSON `{ from, to: [..], subject, html, text }`, en-tête `Idempotency-Key`), via le
  *   `fetch` injecté ; réponse `{ id }`.
- * - Sans clé en développement : le message (et donc le lien) est écrit dans le journal du serveur.
- * - Sans clé en production : `MailerError` claire (« envoi d'e-mails non configuré »), journalisée par l'appelant.
+ * - Sans clé : mode « e-mails désactivés » (phase amis, docs/LANCEMENT_PUBLIC.md) — voir `emailsEnabled` : aucune
+ *   vérification d'adresse exigée, « mot de passe oublié » non proposé. En développement, le message (et donc le
+ *   lien) est écrit dans le journal du serveur ; en production, `MailerError` claire (« envoi d'e-mails non
+ *   configuré »), journalisée par l'appelant (aucune erreur au démarrage, avertissement seulement).
  */
 import { randomUUID } from 'node:crypto';
 import type { Config } from '../config';
@@ -28,6 +30,9 @@ export interface Mailer {
 export class MailerError extends Error {
   override name = 'MailerError';
 }
+
+/** Les e-mails partent réellement (RESEND_API_KEY) ; sinon mode « e-mails désactivés ». */
+export const emailsEnabled = (config: Pick<Config, 'resendApiKey'>): boolean => config.resendApiKey !== undefined;
 
 export const RESEND_ENDPOINT = 'https://api.resend.com/emails';
 const TIMEOUT_MS = 10_000;

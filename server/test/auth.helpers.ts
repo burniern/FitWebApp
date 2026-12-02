@@ -19,13 +19,31 @@ export interface Account {
 
 export async function createAccount(
   ctx: TestContext,
-  opts: { username: string; password?: string | null; totp?: boolean; role?: 'admin' | 'user'; status?: 'active' | 'pending' | 'disabled' },
+  opts: {
+    username: string;
+    password?: string | null;
+    totp?: boolean;
+    role?: 'superadmin' | 'admin' | 'user';
+    status?: 'active' | 'pending' | 'disabled';
+    email?: string;
+    emailVerified?: boolean;
+    consent?: boolean;
+  },
 ): Promise<Account> {
   const password = opts.password === undefined ? STRONG_PASSWORD : opts.password;
   const hash = password === null ? null : await ctx.app.deps.passwords.hash(password);
   const id = createUser(
     ctx.db,
-    { username: opts.username, role: opts.role ?? 'user', status: opts.status ?? 'active', password_hash: hash },
+    {
+      username: opts.username,
+      role: opts.role ?? 'user',
+      status: opts.status ?? 'active',
+      password_hash: hash,
+      email: opts.email ?? null,
+      email_verified_at: opts.email && opts.emailVerified !== false ? ctx.clock.now.toISOString() : null,
+      consent_version: opts.consent === false ? null : ctx.config.legalVersion,
+      health_consent: opts.consent !== false,
+    },
     ctx.clock.now.toISOString(),
     { withDefaultReminders: false },
   );

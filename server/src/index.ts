@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import * as webpush from 'web-push';
@@ -10,7 +10,8 @@ import { ensureSecrets } from './secrets';
 import { purgeAudit } from './services/audit';
 import { scheduleBackups } from './services/backup';
 import { bootstrapBanner, ensureBootstrapInvitation } from './services/invitations';
-import { purgeExpiredAuthData } from './services/maintenance';
+import { purgeExpiredAuthData, purgeUnverifiedAccounts } from './services/maintenance';
+import { emailsEnabled } from './services/mailer';
 import { ExerciseImageDownloader } from './services/exerciseImages';
 import { seedPrograms } from './services/programs';
 import { seedDefaultRemindersForAll } from './services/reminders';
@@ -90,11 +91,18 @@ async function main(): Promise<void> {
   if (programs.inserted || programs.updated) app.log.info(programs, 'Programmes tout faits importés');
   if (defaultReminders) app.log.info({ count: defaultReminders }, 'Rappels par défaut créés (désactivés)');
   if (!config.webDistDir) app.log.warn('Frontend compilé introuvable : seule l’API est servie.');
-  if (config.production && !config.cfAccess) {
-    app.log.warn(
-      'Cloudflare Access n’est pas vérifié par le serveur (CF_ACCESS_TEAM_DOMAIN et CF_ACCESS_AUD absents) : configuration fortement recommandée en production (docs/CLOUDFLARE.md).',
-    );
+  // Phase 10 : Cloudflare Access désactivé par défaut (incompatible avec l'inscription libre).
+  if (config.cfAccess) {
+    app.log.warn('Cloudflare Access est vérifié par le serveur : l’inscription libre et les liens reçus par e-mail ne fonctionnent que pour les identités Access autorisées.');
   }
+  // Services facultatifs (configurés en fin de chantier) : avertissements uniquement, jamais d'erreur au démarrage.
+  if (!emailsEnabled(config)) {
+    app.log.warn('RESEND_API_KEY absente : e-mails désactivés (aucune vérification d’adresse exigée, « mot de passe oublié » non proposé).');
+  }
+  if (!config.turnstile) app.log.warn('Cloudflare Turnstile non configuré : anti-robots désactivé (les limites par IP restent actives).');
+  if (!config.donationLinks.length) app.log.info('Aucun lien de don configuré : la page « Soutenir » affiche « bientôt disponible ».');
+  // Ancien cache disque des photos de recettes (supprimé en phase 10 : photos chargées depuis les sites).
+  rmSync(join(config.dataDir, 'recipe-images'), { recursive: true, force: true });
   const bootstrapUrl = ensureBootstrapInvitation(db, config.publicUrl, new Date());
   if (bootstrapUrl) {
     // Journal structuré + cadre en texte brut (lisible tel quel dans `docker logs`).
@@ -108,6 +116,10 @@ async function main(): Promise<void> {
       const now = new Date();
       purgeAudit(db, now);
       purgeExpiredAuthData(db, now);
+      if (emailsEnabled(config)) {
+        const purged = purgeUnverifiedAccounts(db, now);
+        if (purged) app.log.info({ count: purged }, 'Comptes jamais vérifiés supprimés (7 jours)');
+      }
     } catch (err) {
       app.log.error({ err }, 'Purge des données d’authentification impossible');
     }

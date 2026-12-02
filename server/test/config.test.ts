@@ -33,7 +33,16 @@ describe('loadConfig', () => {
       port: 3000,
       dataDir: '/data',
       tz: 'Europe/Zurich',
-      claudeModel: 'claude-opus-5-5',
+      claudeModelPhoto: 'claude-haiku-5-5',
+      claudeModelProgram: 'claude-sonnet-5-5',
+      aiMonthlyBudgetChf: 30,
+      usdToChf: 0.9,
+      resendApiKey: undefined,
+      turnstile: null,
+      legalVersion: '2026-12-02',
+      signupModeDefault: 'invite_only',
+      donationLinks: [],
+      batchAutoSearch: false,
       vapidSubject: 'mailto:admin@example.invalid',
       offUserAgent: 'FitWebApp/1.0 (self-hosted)',
       offBaseUrl: 'https://world.openfoodfacts.org',
@@ -46,6 +55,39 @@ describe('loadConfig', () => {
     expect(DEFAULT_TRUSTED_PROXIES).toEqual(['127.0.0.1/32', '::1/128']);
     expect(loadConfig({ ...base, TRUSTED_PROXIES: '' }).trustedProxies).toEqual(['127.0.0.1/32', '::1/128']);
     expect(c.version).toMatch(/^\d+\.\d+\.\d+/);
+  });
+
+  it('phase 10 : services facultatifs absents acceptés en production ; validation des variables fournies', () => {
+    const prod = { ...base, NODE_ENV: 'production', PUBLIC_URL: 'https://fit.example.ch' };
+    const c = loadConfig(prod);
+    expect(c).toMatchObject({ resendApiKey: undefined, turnstile: null, donationLinks: [], cfAccess: null });
+    const full = loadConfig({
+      ...prod,
+      RESEND_API_KEY: 're_test',
+      MAIL_FROM: 'FitWebApp <no-reply@example.ch>',
+      TURNSTILE_SITE_KEY: '0x4AAA',
+      TURNSTILE_SECRET_KEY: '0x4BBB',
+      DONATION_TWINT_URL: 'https://twint.example.ch/don',
+      AI_MONTHLY_BUDGET_CHF: '12,5',
+      AI_PRICES: '{"claude-haiku-5-5": {"input": 0.2, "output": 1}}',
+      BATCH_AUTO_SEARCH: 'true',
+      SIGNUP_MODE: 'open',
+      CLAUDE_MODEL_PHOTO: 'claude-opus-5-5',
+    });
+    expect(full.turnstile).toEqual({ siteKey: '0x4AAA', secretKey: '0x4BBB' });
+    expect(full.donationLinks).toEqual([{ kind: 'twint', url: 'https://twint.example.ch/don', label: 'TWINT' }]);
+    expect(full.aiMonthlyBudgetChf).toBe(12.5);
+    expect(full.aiPrices['claude-haiku-5-5']).toEqual({ input: 0.2, output: 1 });
+    expect(full.aiPrices['claude-sonnet-5-5']).toEqual({ input: 2, output: 10 });
+    expect(full.batchAutoSearch).toBe(true);
+    expect(full.signupModeDefault).toBe('open');
+    expect(full.claudeModelPhoto).toBe('claude-opus-5-5');
+    expect(() => loadConfig({ ...prod, TURNSTILE_SITE_KEY: 'x' })).toThrow(/TURNSTILE_SITE_KEY et TURNSTILE_SECRET_KEY/);
+    expect(() => loadConfig({ ...prod, RESEND_API_KEY: 're_x' })).toThrow(/MAIL_FROM est obligatoire/);
+    expect(() => loadConfig({ ...prod, DONATION_PAYPAL_URL: 'http://paypal.me/x' })).toThrow(/DONATION_PAYPAL_URL/);
+    expect(() => loadConfig({ ...prod, AI_PRICES: '{"x": 1}' })).toThrow(/AI_PRICES/);
+    expect(() => loadConfig({ ...prod, BATCH_AUTO_SEARCH: 'peut-être' })).toThrow(/BATCH_AUTO_SEARCH/);
+    expect(() => loadConfig({ ...prod, SIGNUP_MODE: 'libre' })).toThrow(/SIGNUP_MODE/);
   });
 
   it('PUBLIC_URL obligatoire en production, origine http(s) sans chemin', () => {

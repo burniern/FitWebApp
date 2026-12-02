@@ -50,6 +50,12 @@ UPDATE users SET role = 'superadmin'
    (SELECT id FROM users WHERE role = 'admin' AND status = 'active' ORDER BY id LIMIT 1),
    (SELECT id FROM users WHERE role = 'admin' ORDER BY id LIMIT 1));
 
+-- 2FA facultative pour les « user » : leurs sessions restreintes ouvertes par mot de passe deviennent pleines
+-- (les admins sans 2FA restent restreints : recalcul à chaque requête).
+UPDATE auth_sessions SET restricted = 0
+ WHERE restricted = 1 AND user_id IN (SELECT id FROM users WHERE role = 'user' AND password_hash IS NOT NULL);
+UPDATE users SET status = 'active' WHERE status = 'pending' AND role = 'user' AND password_hash IS NOT NULL;
+
 -- ───────────── Jetons envoyés par e-mail ─────────────
 -- Vérification d'adresse, réinitialisation du mot de passe, changement d'adresse : seul le SHA-256 du jeton est
 -- conservé ; usage unique ; expiration.

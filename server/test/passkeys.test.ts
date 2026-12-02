@@ -169,9 +169,9 @@ describe('passkeys : parcours complet', () => {
     expect((await passkeyLogin(auth)).statusCode).toBe(401);
   });
 
-  it('gestion : liste, renommage, suppression (réauth), refus de supprimer la dernière méthode 2FA', async () => {
+  it('gestion : liste, renommage, suppression (réauth), refus de supprimer la dernière méthode 2FA (admin)', async () => {
     ctx = await makeApp();
-    const alice = await createAccount(ctx, { username: 'alice', totp: false });
+    const alice = await createAccount(ctx, { username: 'alice', totp: false, role: 'admin' });
     const cookie = createSession(ctx.db, ctx.clock.now, { userId: alice.id, authMethod: 'passkey', reauth: true });
     const k1 = new FakeAuthenticator();
     const k2 = new FakeAuthenticator({ backedUp: false });

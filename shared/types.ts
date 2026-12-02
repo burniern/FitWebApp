@@ -1111,9 +1111,19 @@ export interface InviteCodeInfo {
  */
 export type EmailVerifyResponse = MeResponse | { status: 'email_verified' };
 
+/** GET /api/superadmin/health — bloc « Configuration » : services actifs ou manquants (aucune donnée personnelle). */
+export interface PlatformHealth {
+  items: Array<{
+    key: 'emails' | 'turnstile' | 'donations' | 'ai' | 'backups' | 'cloudflare_access';
+    active: boolean;
+    message: string; // en français, ex. « RESEND_API_KEY absente : e-mails désactivés »
+  }>;
+}
+
 /** Routes super admin :
  * GET/PUT /api/superadmin/settings → PlatformSettings
  * GET /api/superadmin/stats → PlatformStats
+ * GET /api/superadmin/health → PlatformHealth
  * GET /api/superadmin/health → Record<'emails' | 'antibot' | 'donations' | 'ai' | 'backups', { ok: boolean; message: string }>
  * GET /api/superadmin/users?q=&status=&role=&before= → AdminUser[] (+ email, supporter_until)
  * POST /api/superadmin/users/:id/supporter { months: 0..24 } → AdminUser (0 = retirer)

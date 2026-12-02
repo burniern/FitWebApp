@@ -11,6 +11,7 @@ import { startSession } from '../plugins/auth';
 import { audit } from './audit';
 import { loginAlertMail } from './emailTemplates';
 import { dispatch, recipientFor } from './mailDelivery';
+import { emailsEnabled } from './mailer';
 import { base32Decode, decryptSecret, encryptSecret } from './crypto';
 import { clearAccountFailures, rateLimitedError, recordFailure, retryAfterS, type LimitKey } from './rateLimit';
 import { consumeRecoveryCode } from './recoveryCodes';
@@ -124,7 +125,7 @@ export function completeLogin(
     audit(db, now(), { event: 'login_success', userId: user.id, ip: request.clientIp, details: { method } });
   }
   // Alerte « nouvelle connexion » (e-mail vérifié uniquement : aucun e-mail non essentiel avant vérification).
-  if (!knownIp && user.last_login_at !== null && user.email !== null && user.email_verified_at !== null) {
+  if (emailsEnabled(app.deps.config) && !knownIp && user.last_login_at !== null && user.email !== null && user.email_verified_at !== null) {
     const r = recipientFor(app, user.id);
     if (r) {
       const when = new Intl.DateTimeFormat('fr-CH', { timeZone: app.deps.config.tz, dateStyle: 'long', timeStyle: 'short' }).format(now());

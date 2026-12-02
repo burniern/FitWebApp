@@ -5,6 +5,7 @@ import { all, get, run, transaction, type Db } from '../db/index';
 import type { AppDeps } from '../types';
 import { aiDailyLimitFor, aiFeatures, aiUsedToday } from './aiQuota';
 import { canonicalEmail } from './emailAddress';
+import { emailsEnabled } from './mailer';
 import { getSettings } from './platformSettings';
 import { recoveryCodesLeft } from './recoveryCodes';
 import { seedDefaultReminders } from './reminders';
@@ -231,7 +232,12 @@ export function buildMe(deps: AppDeps, userId: number, sessionId: string | null)
   const user = getUserRow(db, userId);
   if (!user) throw new Error(`Utilisateur ${userId} introuvable`);
   const session = sessionId
-    ? get<{ reauth_at: string | null }>(db, 'SELECT reauth_at FROM auth_sessions WHERE id = ? AND user_id = ?', sessionId, userId)
+    ? get<{ restricted: number; reauth_at: string | null }>(
+        db,
+        'SELECT restricted, reauth_at FROM auth_sessions WHERE id = ? AND user_id = ?',
+        sessionId,
+        userId,
+      )
     : undefined;
   const now = deps.now();
   const reauthUntil = session?.reauth_at ? Date.parse(session.reauth_at) + REAUTH_WINDOW_MS : NaN;
@@ -240,7 +246,7 @@ export function buildMe(deps: AppDeps, userId: number, sessionId: string | null)
     authenticated: true,
     user: toAuthUser(db, user),
     onboarded,
-    needs_2fa_setup: needsSecondFactorSetup(db, user),
+    needs_2fa_setup: session?.restricted === 1 || (isAdminRole(user.role) && needsSecondFactorSetup(db, user)),
     reauth_until: Number.isFinite(reauthUntil) && reauthUntil > now.getTime() ? new Date(reauthUntil).toISOString() : null,
     ai: {
       daily_limit: aiDailyLimitFor(db, userId, deps.config.aiDailyLimit),
@@ -248,7 +254,8 @@ export function buildMe(deps: AppDeps, userId: number, sessionId: string | null)
       enabled: deps.claude !== null && getSettings(db, deps.config).ai_enabled,
     },
     ai_features: aiFeatures(deps, userId),
-    needs_email_verification: user.email !== null && user.email_verified_at === null,
+    // Mode « e-mails désactivés » (sans RESEND_API_KEY) : aucune vérification exigée.
+    needs_email_verification: emailsEnabled(deps.config) && user.email !== null && user.email_verified_at === null,
     needs_consent: needsConsent(user, deps.config.legalVersion),
   };
 }

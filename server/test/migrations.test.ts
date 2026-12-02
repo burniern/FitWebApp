@@ -80,13 +80,13 @@ function legacyDb() {
 describe('migration 006 (multi-utilisateur) sur une base existante', () => {
   it('rattache toutes les données à l’utilisateur n° 1, catalogue partagé, intégrité des clés étrangères', () => {
     const { db, ids } = legacyDb();
-    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql']);
+    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql']);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
 
     expect(all(db, 'SELECT id, username, role, status FROM users')).toEqual([
-      { id: 1, username: 'admin', role: 'admin', status: 'pending' },
+      { id: 1, username: 'admin', role: 'superadmin', status: 'pending' }, // phase 10 : premier admin → super admin
     ]);
     // Anciennes sessions purgées (non rattachables).
     expect(all(db, 'SELECT * FROM auth_sessions')).toEqual([]);
@@ -187,9 +187,11 @@ describe('migration 006 (multi-utilisateur) sur une base existante', () => {
     ).toThrow(/UNIQUE/);
 
     run(db, 'DELETE FROM users WHERE id = 1');
-    for (const t of ['profile', 'weights', 'diary_entries', 'workouts', 'workout_sets', 'reminders', 'ai_usage', 'user_food_stats', 'user_program_state']) {
+    for (const t of ['profile', 'weights', 'diary_entries', 'workouts', 'workout_sets', 'reminders', 'user_food_stats', 'user_program_state']) {
       expect(get<{ n: number }>(db, `SELECT COUNT(*) AS n FROM ${t}`)!.n, t).toBe(0);
     }
+    // Phase 10 : le journal IA est conservé (budget mensuel global), détaché du compte supprimé.
+    expect(all(db, 'SELECT user_id FROM ai_usage')).toEqual([{ user_id: null }]);
     // Le catalogue partagé reste.
     expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM foods WHERE user_id IS NULL')!.n).toBe(2);
     expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM programs')!.n).toBe(1);

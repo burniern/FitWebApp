@@ -8,8 +8,9 @@
  * - budget mensuel global en CHF calculé depuis `ai_usage` (jetons × prix du modèle × taux USD→CHF) : au-delà du
  *   budget, l'IA gratuite est coupée ; à 120 % du budget, toute l'IA est coupée ;
  * - coupures manuelles `ai_enabled` (tout) et `ai_free_enabled` (palier gratuit) ;
- * - e-mail renseigné mais non vérifié → indisponible (`email_unverified`). Les comptes historiques sans e-mail
- *   (créés sur invitation) gardent l'accès.
+ * - e-mail renseigné mais non vérifié → indisponible (`email_unverified`), seulement si les e-mails sont activés
+ *   (RESEND_API_KEY) ; en mode « e-mails désactivés », les comptes sont considérés comme vérifiés. Les comptes
+ *   historiques sans e-mail (créés sur invitation) gardent l'accès.
  * Périodes en heure locale (config TZ) : jour, semaine (lundi), mois civil. Les appels réussis sont comptés dans
  * `ai_usage` (kind = fonction) ; les appels en cours sont comptés en mémoire (requêtes simultanées).
  */
@@ -20,6 +21,7 @@ import { AppError } from '../errors';
 import type { AppDeps } from '../types';
 import { audit } from './audit';
 import { localDate } from './dates';
+import { emailsEnabled } from './mailer';
 import { AI_FEATURES, getSettings } from './platformSettings';
 
 type Period = 'day' | 'week' | 'month';
@@ -182,6 +184,12 @@ function userRow(db: Db, userId: number): AiUserRow {
 
 /** Capacité de l'utilisateur pour une fonction (`pending` : appels en cours non encore enregistrés). */
 export function featureStatus(ctx: AiStatusContext, userId: number, feature: AiFeature, pending = 0): AiFeatureStatus {
+  return evaluate(ctx, userId, feature, pending).status;
+}
+
+/** Évaluation détaillée : `dailyCap` vrai si c'est le plafond quotidien toutes fonctions qui bloque. */
+function evaluate(ctx: AiStatusContext, userId: number, feature: AiFeature, pending: number): { status: AiFeatureStatus; dailyCap: boolean } {
+  const st = (status: AiFeatureStatus, dailyCap = false) => ({ status, dailyCap });
   const { db, config, now, settings } = ctx;
   const u = userRow(db, userId);
   const tier: AiTier = isSupporter(u.supporter_until, now) ? 'supporter' : 'free';
@@ -197,18 +205,20 @@ export function featureStatus(ctx: AiStatusContext, userId: number, feature: AiF
     resets_at: end.toISOString(),
     reason,
   });
-  if (!ctx.configured) return status('not_configured');
-  if (!settings.ai_enabled || (tier === 'free' && !settings.ai_free_enabled)) return status('disabled');
-  if (u.email !== null && u.email_verified_at === null) return status('email_unverified');
+  if (!ctx.configured) return st(status('not_configured'));
+  if (!settings.ai_enabled || (tier === 'free' && !settings.ai_free_enabled)) return st(status('disabled'));
+  if (emailsEnabled(config) && u.email !== null && u.email_verified_at === null) return st(status('email_unverified'));
   const budget = settings.ai_monthly_budget_chf;
-  if (ctx.monthCostChf >= budget * 1.2 || (tier === 'free' && ctx.monthCostChf >= budget)) return status('budget');
-  if (used + pending >= quota.limit) return status('quota');
+  if (ctx.monthCostChf >= budget * 1.2 || (tier === 'free' && ctx.monthCostChf >= budget)) return st(status('budget'));
+  if (used + pending >= quota.limit) return st(status('quota'));
+  // Plafond quotidien de sécurité (surcharge admin `ai_daily_limit`, sinon AI_DAILY_LIMIT) : il devient la limite affichée.
   const dailyCap = u.ai_daily_limit ?? config.aiDailyLimit;
-  if (aiUsedToday(db, u.id, now, config.tz) + pending >= dailyCap) {
+  const usedToday = aiUsedToday(db, u.id, now, config.tz);
+  if (usedToday + pending >= dailyCap) {
     const day = periodBounds(now, config.tz, 'day');
-    return { ...status('quota'), resets_at: day.end.toISOString() };
+    return st({ ...status('quota'), used: usedToday, limit: dailyCap, period: 'day', resets_at: day.end.toISOString() }, true);
   }
-  return status(null);
+  return st(status(null));
 }
 
 export function aiFeatures(deps: AppDeps, userId: number): Record<AiFeature, AiFeatureStatus> {
@@ -226,7 +236,7 @@ function formatDate(iso: string, tz: string): string {
 }
 
 /** Erreur correspondant à une capacité indisponible. */
-export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: string): AppError {
+export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: string, dailyCap = false): AppError {
   const details = { reason: s.reason, resets_at: s.resets_at, tier: s.tier };
   switch (s.reason) {
     case 'not_configured':
@@ -243,6 +253,7 @@ export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: s
         details,
       );
     default:
+      if (dailyCap) return new AppError(429, 'AI_QUOTA', `Quota quotidien d’analyses IA atteint (${s.limit}/jour).`, details);
       return new AppError(
         429,
         'AI_QUOTA',
@@ -268,10 +279,10 @@ const inFlight = new WeakMap<Db, Map<number, number>>();
 /** Lève l'erreur adaptée si la fonction est indisponible pour l'utilisateur (avant tout traitement coûteux). */
 export function assertAiAvailable(deps: AppDeps, userId: number, feature: AiFeature): void {
   const pending = inFlight.get(deps.db)?.get(userId) ?? 0;
-  const s = featureStatus(aiStatusContext(deps), userId, feature, pending);
+  const { status: s, dailyCap } = evaluate(aiStatusContext(deps), userId, feature, pending);
   if (s.available) return;
   if (s.reason === 'quota') auditQuotaExceeded(deps.db, deps.now(), deps.config.tz, userId, feature, s.limit);
-  throw aiUnavailableError(s, feature, deps.config.tz);
+  throw aiUnavailableError(s, feature, deps.config.tz, dailyCap);
 }
 
 /**

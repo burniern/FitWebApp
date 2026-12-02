@@ -5,9 +5,9 @@
  *   HTTPS ; `fw_session` uniquement en développement HTTP.
  * - Toute route /api/* (sauf routes publiques) et /media/* exige une session d'un compte non désactivé (401).
  * - Session restreinte (2FA à configurer) : seules les routes de configuration de la 2FA, /me et /logout sont
- *   permises (403 FORBIDDEN sinon). La restriction est recalculée à chaque requête depuis la base (phase 10) :
- *   `admin`/`superadmin` sans 2FA, ou compte sans aucune méthode de connexion (inscription « passkey seule » en
- *   cours) ; la 2FA est facultative pour les `user`.
+ *   permises (403 FORBIDDEN sinon). Phase 10 : 2FA facultative pour les `user` (session restreinte seulement sans
+ *   aucune méthode de connexion — inscription « passkey seule » en cours) ; pour `admin`/`superadmin`, l'absence
+ *   de 2FA est recalculée à chaque requête depuis la base.
  * - Consentement (phase 10) : tant que la version des CGU acceptée diffère de LEGAL_VERSION, seules les routes de
  *   consentement, de compte, de réauthentification et de déconnexion sont permises (403 CONSENT_REQUIRED).
  * - Si Cloudflare Access est actif et que le compte a un `access_email`, il doit correspondre au JWT (403).
@@ -275,6 +275,7 @@ interface SessionLookup {
   user_id: number;
   last_seen_at: string;
   expires_at: string;
+  restricted: number;
   role: RequestUser['role'];
   access_email: string | null;
   has_password: number;
@@ -283,11 +284,14 @@ interface SessionLookup {
   consent_version: string | null;
 }
 
-/** Restriction recalculée (voir services/users.ts needsSecondFactorSetup). */
-const restrictedOf = (s: Pick<SessionLookup, 'role' | 'has_password' | 'has_totp' | 'passkeys'>): boolean =>
-  isAdminRole(s.role) ? s.has_totp === 0 && s.passkeys === 0 : s.has_password === 0 && s.passkeys === 0;
+/**
+ * Restriction : drapeau de la session (posé à l'ouverture selon needsSecondFactorSetup, levé à l'ajout d'une 2FA)
+ * **ou** compte `admin`/`superadmin` sans 2FA, recalculé à chaque requête (rôle attribué après l'ouverture).
+ */
+const restrictedOf = (s: Pick<SessionLookup, 'role' | 'has_totp' | 'passkeys' | 'restricted'>): boolean =>
+  s.restricted === 1 || (isAdminRole(s.role) && s.has_totp === 0 && s.passkeys === 0);
 
-const SESSION_LOOKUP_SQL = `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, u.role, u.access_email, u.consent_version,
+const SESSION_LOOKUP_SQL = `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, s.restricted, u.role, u.access_email, u.consent_version,
     (u.password_hash IS NOT NULL) AS has_password, (u.totp_secret_enc IS NOT NULL) AS has_totp,
     (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkeys
    FROM auth_sessions s JOIN users u ON u.id = s.user_id

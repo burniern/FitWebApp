@@ -18,8 +18,8 @@ afterEach(async () => {
 });
 
 /** Compte complet (mot de passe + TOTP) connecté, en mode sensible. */
-async function fullAccount(username = 'alice') {
-  const account = await createAccount(ctx, { username });
+async function fullAccount(username = 'alice', role: 'user' | 'admin' = 'user') {
+  const account = await createAccount(ctx, { username, role });
   const cookie = await loginFull(ctx, account);
   return { account, cookie, call: request(ctx.app, cookie) };
 }
@@ -69,9 +69,18 @@ describe('mot de passe', () => {
 });
 
 describe('TOTP et codes de secours', () => {
-  it('désactivation : dernière méthode refusée ; autorisée s’il reste une passkey', async () => {
+  it('2FA facultative pour un user : le TOTP peut être retiré (le mot de passe reste)', async () => {
     ctx = await makeApp();
-    const { account, call } = await fullAccount();
+    const { call } = await fullAccount();
+    expect((await call('DELETE', '/api/account/totp')).statusCode).toBe(204);
+    const me = (await call('GET', '/api/auth/me')).json<{ user: AuthUser; needs_2fa_setup: boolean }>();
+    expect(me.user.totp_enabled).toBe(false);
+    expect(me.needs_2fa_setup).toBe(false);
+  });
+
+  it('admin : dernière méthode refusée ; autorisée s’il reste une passkey', async () => {
+    ctx = await makeApp();
+    const { account, call } = await fullAccount('alice', 'admin');
     const last = await call('DELETE', '/api/account/totp');
     expect(last.statusCode).toBe(409);
     expect(errorOf(last).message).toMatch(/dernière méthode/);

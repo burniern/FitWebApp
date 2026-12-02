@@ -45,6 +45,7 @@ export const EXPORT_EXCLUDED: Readonly<Record<string, string>> = {
   reset_tokens: 'jetons à usage unique',
   webauthn_challenges: 'défis temporaires',
   login_tickets: 'tickets temporaires',
+  email_tokens: 'jetons à usage unique (liens envoyés par e-mail)',
   audit_log: 'exporté séparément (journal de sécurité)',
 };
 
@@ -84,6 +85,12 @@ export function exportAccount(db: Db, userId: number, now: Date, version: string
       ai_daily_limit: user.ai_daily_limit,
       last_login_at: user.last_login_at,
       updated_at: user.updated_at,
+      email_verified_at: user.email_verified_at,
+      birth_year: user.birth_year,
+      locale: user.locale,
+      consent_version: user.consent_version,
+      consent_at: user.consent_at,
+      health_consent_at: user.health_consent_at,
     },
     data,
     audit: listAudit(db, { userId, limit: 10_000 }),

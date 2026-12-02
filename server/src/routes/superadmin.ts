@@ -1,0 +1,315 @@
+/**
+ * Super administration (phase 10, docs/LANCEMENT_PUBLIC.md) : réglages de la plateforme, statistiques **agrégées
+ * uniquement** (aucune donnée de santé individuelle : ni profil, ni poids, ni journal, ni séance), état de la
+ * configuration, comptes (recherche, statut donateur, lien de réinitialisation par e-mail), codes d'invitation.
+ * Garde : rôle `superadmin` lu en base (un autre rôle reçoit 404 sur toute route /api/superadmin/*), 2FA obligatoire
+ * (session restreinte sinon), réauthentification de moins de 10 minutes (403 REAUTH_REQUIRED).
+ * Les actions sur les comptes existantes (désactivation, suppression, retrait de la 2FA) restent sous /api/admin/*.
+ */
+import { existsSync, readdirSync } from 'node:fs';
+import { join } from 'node:path';
+import type { FastifyInstance } from 'fastify';
+import { z } from 'zod';
+import type { AdminUser, InviteCodeInfo, PlatformHealth, PlatformSettings, PlatformStats } from '../../../shared/types';
+import { all, get, run } from '../db/index';
+import { AppError, notFound } from '../errors';
+import { currentUser, requireRecentReauth } from '../plugins/auth';
+import { aiCallsThisMonth, aiMonthCostChf, periodBounds } from '../services/aiQuota';
+import { audit } from '../services/audit';
+import { localDate } from '../services/dates';
+import { resetPasswordMail } from '../services/emailTemplates';
+import { ADMIN_RESET_HOURS, createEmailToken, resetPasswordUrl } from '../services/emailTokens';
+import { createInviteCode, listInviteCodes, toInviteCodeInfo } from '../services/inviteCodes';
+import { deliver, emailsSentSince, recipientFor } from '../services/mailDelivery';
+import { emailsEnabled } from '../services/mailer';
+import { getSettings, saveSettings, settingsSchema } from '../services/platformSettings';
+import { getUserRow, toAdminUser, type UserRow } from '../services/users';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MONTH_MS = 30 * DAY_MS;
+
+const userIdParams = z.object({ id: z.coerce.number().int().positive() }).strict();
+const usersQuerySchema = z
+  .object({
+    q: z.string().trim().max(100, 'Recherche : 100 caractères au maximum.').optional(),
+    status: z.enum(['pending', 'active', 'disabled']).optional(),
+    role: z.enum(['superadmin', 'admin', 'user']).optional(),
+    supporter: z.enum(['true', 'false']).optional(),
+    before: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(50),
+  })
+  .strict();
+const supporterSchema = z
+  .object({ months: z.number({ error: 'Durée : nombre de mois attendu.' }).int('Durée : nombre entier de mois.').min(0, 'Durée : 0 à 24 mois.').max(24, 'Durée : 0 à 24 mois.') })
+  .strict();
+const inviteCodeSchema = z
+  .object({
+    uses: z.number({ error: 'Usages : nombre entier attendu.' }).int().min(1, 'Usages : 1 à 1000.').max(1000, 'Usages : 1 à 1000.'),
+    expires_in_days: z.number({ error: 'Validité : nombre de jours attendu.' }).int().min(1, 'Validité : 1 à 365 jours.').max(365, 'Validité : 1 à 365 jours.'),
+  })
+  .strict();
+const emptySchema = z.object({}).strict();
+
+/** Ajoute `months` mois civils à une date (UTC). */
+function addMonths(d: Date, months: number): Date {
+  const r = new Date(d.getTime());
+  r.setUTCMonth(r.getUTCMonth() + months);
+  return r;
+}
+
+export async function superadminRoutes(app: FastifyInstance): Promise<void> {
+  const { db } = app.deps;
+
+  app.addHook('onRequest', async (request) => {
+    const user = request.user;
+    if (!user || user.role !== 'superadmin') throw notFound();
+    requireRecentReauth(app, request);
+  });
+
+  const findUser = (id: number): UserRow => {
+    const u = getUserRow(db, id);
+    if (!u) throw notFound('Utilisateur introuvable.');
+    return u;
+  };
+
+  // ───────────── Réglages ─────────────
+
+  app.get('/api/superadmin/settings', async (): Promise<PlatformSettings> => getSettings(db, app.deps.config));
+
+  app.put('/api/superadmin/settings', async (request): Promise<PlatformSettings> => {
+    const body = settingsSchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const before = getSettings(db, app.deps.config);
+    const now = app.deps.now();
+    saveSettings(db, body, now.toISOString(), actor.id);
+    const changed = (Object.keys(body) as Array<keyof PlatformSettings>).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(body[k]));
+    audit(db, now, {
+      event: 'platform_settings_changed',
+      actorId: actor.id,
+      ip: request.clientIp,
+      details: { changed: changed.join(',') || 'aucun', signup_mode: body.signup_mode, ai_enabled: body.ai_enabled, ai_free_enabled: body.ai_free_enabled, budget_chf: body.ai_monthly_budget_chf },
+    });
+    return getSettings(db, app.deps.config);
+  });
+
+  // ───────────── Statistiques agrégées ─────────────
+
+  app.get('/api/superadmin/stats', async (): Promise<PlatformStats> => {
+    const { config } = app.deps;
+    const now = app.deps.now();
+    const iso = now.toISOString();
+    const count = (sql: string, ...p: string[]) => get<{ n: number }>(db, sql, ...p)!.n;
+    const activeSince = (ms: number) =>
+      count(
+        `SELECT COUNT(*) AS n FROM users u WHERE u.status <> 'disabled' AND (u.last_login_at >= ?1
+           OR EXISTS (SELECT 1 FROM auth_sessions s WHERE s.user_id = u.id AND s.last_seen_at >= ?1))`,
+        new Date(now.getTime() - ms).toISOString(),
+      );
+    // Inscriptions des 30 derniers jours (date locale), jours sans inscription compris.
+    const days: string[] = [];
+    for (let i = 29; i >= 0; i--) days.push(localDate(new Date(now.getTime() - i * DAY_MS), config.tz));
+    const byDay = new Map(days.map((d) => [d, 0]));
+    for (const r of all<{ created_at: string }>(db, 'SELECT created_at FROM users WHERE created_at >= ?', new Date(now.getTime() - 31 * DAY_MS).toISOString())) {
+      const d = localDate(new Date(r.created_at), config.tz);
+      if (byDay.has(d)) byDay.set(d, byDay.get(d)! + 1);
+    }
+    const pageCount = get<{ page_count: number }>(db, 'PRAGMA page_count')!.page_count;
+    const pageSize = get<{ page_size: number }>(db, 'PRAGMA page_size')!.page_size;
+    const month = periodBounds(now, config.tz, 'month');
+    return {
+      users_total: count('SELECT COUNT(*) AS n FROM users'),
+      users_active_7d: activeSince(7 * DAY_MS),
+      users_active_30d: activeSince(30 * DAY_MS),
+      signups_by_day: days.map((date) => ({ date, count: byDay.get(date)! })),
+      supporters_active: count('SELECT COUNT(*) AS n FROM users WHERE supporter_until > ?', iso),
+      ai_cost_month_chf: Math.round(aiMonthCostChf(db, config, now) * 100) / 100,
+      ai_calls_month: aiCallsThisMonth(db, config, now),
+      ai_budget_chf: getSettings(db, config).ai_monthly_budget_chf,
+      db_size_mb: Math.round(((pageCount * pageSize) / (1024 * 1024)) * 10) / 10,
+      emails_sent_month: emailsSentSince(db, month.start),
+    };
+  });
+
+  // ───────────── Configuration (services actifs ou manquants) ─────────────
+
+  app.get('/api/superadmin/health', async (): Promise<PlatformHealth> => {
+    const { config } = app.deps;
+    const settings = getSettings(db, config);
+    const backupDir = join(config.dataDir, 'backups');
+    const backups = existsSync(backupDir) ? readdirSync(backupDir).filter((f) => /^fitwebapp-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort() : [];
+    const lastBackup = backups.at(-1)?.slice(10, 20) ?? null;
+    const items: PlatformHealth['items'] = [
+      {
+        key: 'emails',
+        active: emailsEnabled(config),
+        message: emailsEnabled(config)
+          ? `E-mails actifs (Resend, expéditeur ${config.mailFrom}).`
+          : 'RESEND_API_KEY absente : e-mails désactivés (aucune vérification d’adresse exigée, pas de « mot de passe oublié » ; liens de réinitialisation générés par un admin).',
+      },
+      {
+        key: 'turnstile',
+        active: config.turnstile !== null,
+        message: config.turnstile
+          ? 'Anti-robots Cloudflare Turnstile actif (inscription, mot de passe oublié).'
+          : 'TURNSTILE_SITE_KEY / TURNSTILE_SECRET_KEY absentes : anti-robots désactivé (les limites par IP et le plafond global restent actifs).',
+      },
+      {
+        key: 'donations',
+        active: settings.donation_links.length > 0,
+        message: settings.donation_links.length
+          ? `${settings.donation_links.length} lien(s) de don configuré(s).`
+          : 'Aucun lien de don : la page « Soutenir » affiche « bientôt disponible ».',
+      },
+      {
+        key: 'ai',
+        active: app.deps.claude !== null && settings.ai_enabled,
+        message:
+          app.deps.claude === null
+            ? 'ANTHROPIC_API_KEY absente : fonctions IA désactivées.'
+            : settings.ai_enabled
+              ? `IA active (photo : ${config.claudeModelPhoto}, programmes : ${config.claudeModelProgram}).`
+              : 'IA coupée par le super admin.',
+      },
+      {
+        key: 'backups',
+        active: lastBackup !== null,
+        message: lastBackup
+          ? `Dernière sauvegarde locale : ${lastBackup} (${backups.length} conservée(s)) ; sauvegarde hors site prévue en phase 15.`
+          : 'Aucune sauvegarde locale trouvée (copie quotidienne à 03:00 dans DATA_DIR/backups).',
+      },
+      {
+        key: 'cloudflare_access',
+        active: config.cfAccess === null,
+        message: config.cfAccess
+          ? 'Cloudflare Access est vérifié par le serveur : incompatible avec l’inscription libre (retirez CF_ACCESS_TEAM_DOMAIN et CF_ACCESS_AUD).'
+          : 'Cloudflare Access désactivé (inscription libre possible) ; Tunnel et protections Cloudflare conservés.',
+      },
+    ];
+    return { items };
+  });
+
+  // ───────────── Comptes ─────────────
+
+  app.get('/api/superadmin/users', async (request): Promise<AdminUser[]> => {
+    const q = usersQuerySchema.parse(request.query ?? {});
+    const where: string[] = [];
+    const params: Array<string | number> = [];
+    if (q.q) {
+      const like = `%${q.q.toLowerCase().replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+      where.push("(lower(username) LIKE ? ESCAPE '\\' OR lower(display_name) LIKE ? ESCAPE '\\' OR lower(COALESCE(email, '')) LIKE ? ESCAPE '\\')");
+      params.push(like, like, like);
+    }
+    if (q.status) {
+      where.push('status = ?');
+      params.push(q.status);
+    }
+    if (q.role) {
+      where.push('role = ?');
+      params.push(q.role);
+    }
+    if (q.supporter !== undefined) {
+      where.push(q.supporter === 'true' ? 'supporter_until > ?' : '(supporter_until IS NULL OR supporter_until <= ?)');
+      params.push(app.deps.now().toISOString());
+    }
+    if (q.before !== undefined) {
+      where.push('id < ?');
+      params.push(q.before);
+    }
+    const rows = all<UserRow>(
+      db,
+      `SELECT * FROM users ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT ?`,
+      ...params,
+      q.limit,
+    );
+    return rows.map((u) => toAdminUser(app.deps, u));
+  });
+
+  app.post('/api/superadmin/users/:id/supporter', async (request): Promise<AdminUser> => {
+    const { id } = userIdParams.parse(request.params);
+    const { months } = supporterSchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const target = findUser(id);
+    const now = app.deps.now();
+    let until: string | null = null;
+    if (months > 0) {
+      // Prolonge un statut en cours, sinon part de maintenant.
+      const current = target.supporter_until ? Date.parse(target.supporter_until) : NaN;
+      const from = Number.isFinite(current) && current > now.getTime() ? new Date(current) : now;
+      until = addMonths(from, months).toISOString();
+      // Garde-fou : jamais plus de 24 mois devant soi.
+      if (Date.parse(until) - now.getTime() > 24 * MONTH_MS + 31 * DAY_MS) until = addMonths(now, 24).toISOString();
+    }
+    run(db, 'UPDATE users SET supporter_until = ?, updated_at = ? WHERE id = ?', until, now.toISOString(), target.id);
+    audit(db, now, {
+      event: 'supporter_changed',
+      userId: target.id,
+      actorId: actor.id,
+      ip: request.clientIp,
+      details: { months, until },
+    });
+    return toAdminUser(app.deps, getUserRow(db, target.id)!);
+  });
+
+  app.post('/api/superadmin/users/:id/reset-email', async (request, reply) => {
+    const { id } = userIdParams.parse(request.params);
+    emptySchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const target = findUser(id);
+    if (!emailsEnabled(app.deps.config)) {
+      throw new AppError(
+        409,
+        'CONFLICT',
+        'Les e-mails sont désactivés (RESEND_API_KEY absente) : générez plutôt un lien de réinitialisation dans l’administration des comptes.',
+      );
+    }
+    if (!target.email) throw new AppError(409, 'CONFLICT', 'Ce compte n’a pas d’adresse e-mail : générez un lien de réinitialisation dans l’administration des comptes.');
+    if (target.status === 'disabled') throw new AppError(409, 'CONFLICT', 'Ce compte est désactivé : réactivez-le d’abord.');
+    const now = app.deps.now();
+    const { token } = createEmailToken(db, now, {
+      userId: target.id,
+      purpose: 'reset',
+      email: target.email,
+      hours: ADMIN_RESET_HOURS,
+      createdBy: actor.id,
+    });
+    const r = recipientFor(app, target.id)!;
+    try {
+      await deliver(app, r.to, 'reset', resetPasswordMail(r.ctx, resetPasswordUrl(app.deps.config.publicUrl, token), ADMIN_RESET_HOURS, true));
+    } catch {
+      throw new AppError(503, 'UPSTREAM_UNAVAILABLE', 'L’e-mail n’a pas pu être envoyé. Réessayez plus tard ou générez un lien dans l’administration des comptes.');
+    }
+    audit(db, now, { event: 'user_reset', userId: target.id, actorId: actor.id, ip: request.clientIp, details: { step: 'created', via: 'email' } });
+    return reply.status(204).send();
+  });
+
+  // ───────────── Codes d'invitation ─────────────
+
+  app.get('/api/superadmin/invite-codes', async (): Promise<InviteCodeInfo[]> => listInviteCodes(db).map((r) => toInviteCodeInfo(r)));
+
+  app.post('/api/superadmin/invite-codes', async (request, reply): Promise<InviteCodeInfo> => {
+    const body = inviteCodeSchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const now = app.deps.now();
+    const { code, row } = createInviteCode(db, app.deps.config.encryptionKey, now, { uses: body.uses, days: body.expires_in_days, createdBy: actor.id });
+    audit(db, now, {
+      event: 'invite_code_created',
+      actorId: actor.id,
+      ip: request.clientIp,
+      details: { invite: row.id, uses: body.uses, days: body.expires_in_days },
+    });
+    reply.status(201);
+    return toInviteCodeInfo(row, code);
+  });
+
+  app.delete('/api/superadmin/invite-codes/:id', async (request, reply) => {
+    const { id } = userIdParams.parse(request.params);
+    const actor = currentUser(request);
+    const row = get<{ revoked_at: string | null }>(db, 'SELECT revoked_at FROM invite_codes WHERE id = ?', id);
+    if (!row) throw notFound('Code d’invitation introuvable.');
+    if (!row.revoked_at) {
+      run(db, 'UPDATE invite_codes SET revoked_at = ? WHERE id = ?', app.deps.now().toISOString(), id);
+      audit(db, app.deps.now(), { event: 'invite_code_revoked', actorId: actor.id, ip: request.clientIp, details: { invite: id } });
+    }
+    return reply.status(204).send();
+  });
+}

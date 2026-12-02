@@ -7,6 +7,7 @@ import type { Config } from '../src/config';
 import { openDb, type Db } from '../src/db/index';
 import { migrate } from '../src/db/migrate';
 import { createSession } from '../src/plugins/auth';
+import type { MailMessage, Mailer } from '../src/services/mailer';
 import { PasswordHasher } from '../src/services/passwords';
 import { createUser } from '../src/services/users';
 
@@ -15,6 +16,25 @@ export const TEST_ENCRYPTION_KEY = Buffer.alloc(32, 7);
 /** Coût scrypt réduit pour les tests (le format et le code sont ceux de la production). */
 export const TEST_SCRYPT_COST = 2 ** 10;
 export const PUBLIC_URL = 'http://localhost:3000';
+export const TEST_LEGAL_VERSION = '2026-12-02';
+
+/** Mailer simulé : enregistre les messages (envoi synchrone à l'appel). */
+export class FakeMailer implements Mailer {
+  readonly configured = true;
+  readonly sent: MailMessage[] = [];
+  fail = false;
+  async send(m: MailMessage): Promise<void> {
+    this.sent.push(m);
+    if (this.fail) throw new Error('échec simulé');
+  }
+  /** Jeton du dernier lien (fragment « #… ») envoyé à `to` pour la catégorie `kind`. */
+  lastToken(kind: string, to?: string): string {
+    const m = [...this.sent].reverse().find((x) => x.kind === kind && (to === undefined || x.to === to));
+    const token = m ? /#([A-Za-z0-9_-]{43})/.exec(m.text)?.[1] : undefined;
+    if (!token) throw new Error(`aucun lien ${kind}`);
+    return token;
+  }
+}
 
 export function makeConfig(overrides: Partial<Config> = {}): Config {
   const dataDir = mkdtempSync(join(tmpdir(), 'fw-test-'));
@@ -28,7 +48,19 @@ export function makeConfig(overrides: Partial<Config> = {}): Config {
     trustedProxies: ['127.0.0.1/32', '::1/128'],
     encryptionKey: TEST_ENCRYPTION_KEY,
     anthropicApiKey: undefined,
-    claudeModel: 'claude-opus-5-5',
+    claudeModelPhoto: 'claude-haiku-5-5',
+    claudeModelProgram: 'claude-sonnet-5-5',
+    aiMonthlyBudgetChf: 30,
+    usdToChf: 0.9,
+    aiPrices: { 'claude-haiku-5-5': { input: 0.1, output: 0.5 }, 'claude-sonnet-5-5': { input: 2, output: 10 }, 'claude-opus-5-5': { input: 4, output: 20 } },
+    resendApiKey: undefined,
+    mailFrom: 'FitWebApp <no-reply@example.invalid>',
+    turnstile: null,
+    legalVersion: TEST_LEGAL_VERSION,
+    signupModeDefault: 'open',
+    signupDailyLimit: 50,
+    donationLinks: [],
+    batchAutoSearch: false,
     port: 0,
     dataDir,
     tz: 'Europe/Zurich',
@@ -53,6 +85,7 @@ export interface TestContext {
   db: Db;
   config: Config;
   clock: { now: Date };
+  mailer: FakeMailer;
 }
 
 export interface TestOptions {
@@ -93,16 +126,18 @@ export async function makeApp(
   const fetchMock = (async () => {
     throw new Error('fetch réel interdit dans les tests');
   }) as typeof fetch;
+  const mailer = new FakeMailer();
   const app = await buildApp({
     config,
     db,
     now: () => clock.now,
     fetch: fetchMock,
     passwords: new PasswordHasher(TEST_SCRYPT_COST),
+    mailer,
     ...opts,
   });
   if (testOpts.csrfHeader ?? true) withCsrfHeader(app);
-  return { app, db, config, clock };
+  return { app, db, config, clock, mailer };
 }
 
 /** Jeton du cookie de session (développement HTTP : `fw_session` ; HTTPS : `__Host-fw_session`). */
@@ -114,7 +149,9 @@ export function sessionCookie(res: LightMyRequestResponse, name = 'fw_session'):
 
 export interface TestUserOptions {
   username?: string;
-  role?: 'admin' | 'user';
+  role?: 'superadmin' | 'admin' | 'user';
+  /** Consentement aux CGU courantes (défaut : donné). */
+  consent?: boolean;
   /** Session restreinte (2FA à configurer). */
   restricted?: boolean;
   /** Session en mode sensible (réauthentification récente). */
@@ -130,9 +167,18 @@ let userSeq = 0;
 export async function createUserWithSession(app: FastifyInstance, opts: TestUserOptions = {}): Promise<string> {
   const { db, now } = app.deps;
   const username = opts.username ?? `testeur${++userSeq}`;
-  const userId = createUser(db, { username, role: opts.role ?? 'user', status: 'active' }, now().toISOString(), {
-    withDefaultReminders: false,
-  });
+  const userId = createUser(
+    db,
+    {
+      username,
+      role: opts.role ?? 'user',
+      status: 'active',
+      consent_version: opts.consent === false ? null : app.deps.config.legalVersion,
+      health_consent: opts.consent !== false,
+    },
+    now().toISOString(),
+    { withDefaultReminders: false },
+  );
   return createSession(db, now(), {
     userId,
     authMethod: 'passkey',

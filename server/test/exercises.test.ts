@@ -196,49 +196,11 @@ describe('détail, méta et exercices perso', () => {
   });
 });
 
-describe('POST /api/exercises/:id/translate', () => {
-  it('traduit via Claude, met en cache (idempotent, un seul appel)', async () => {
-    const { client, calls } = fakeClaude(async (p) => {
-      const text = (p.messages[0]!.content as string);
-      const instr = JSON.parse(text.slice(text.indexOf('['))) as string[];
-      return message(JSON.stringify({ instructions: instr.map((_, i) => `Consigne ${i + 1} en français.`) }));
-    });
-    ctx = await makeTrainingApp({ anthropicApiKey: 'sk-test' }, { claude: client });
+describe('traduction IA retirée (phase 10)', () => {
+  it('POST /api/exercises/:id/translate n’existe plus (consignes pré-traduites en phase 13)', async () => {
+    ctx = await makeTrainingApp({ anthropicApiKey: 'sk-test' });
     const res = await ctx.api('POST', `/api/exercises/${BENCH}/translate`);
-    expect(res.statusCode).toBe(200);
-    const ex = res.json<Exercise>();
-    expect(ex.instructions_lang).toBe('fr');
-    expect(ex.instructions[0]).toBe('Consigne 1 en français.');
-    expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({
-      model: 'claude-opus-5-5',
-      betas: ['server-side-fallback-2026-07-01'],
-      fallbacks: 'default',
-      output_config: { format: { type: 'json_schema' } },
-    });
-
-    const again = await ctx.api('POST', `/api/exercises/${BENCH}/translate`);
-    expect(again.json<Exercise>()).toEqual(ex);
-    expect(calls).toHaveLength(1);
-    const get = await ctx.api('GET', `/api/exercises/${BENCH}`);
-    expect(get.json<Exercise>().instructions_lang).toBe('fr');
-    expect(all(ctx.db, "SELECT * FROM ai_usage WHERE kind = 'translate'")).toHaveLength(1);
-  });
-
-  it('sans clé → AI_DISABLED ; réponse invalide → AI_ERROR ; 404', async () => {
-    ctx = await makeTrainingApp();
-    const off = await ctx.api('POST', `/api/exercises/${BENCH}/translate`);
-    expect(off.statusCode).toBe(503);
-    expect(off.json<ApiError>().error.code).toBe('AI_DISABLED');
-    await ctx.app.close();
-
-    const { client } = fakeClaude(async () => message('{"instructions": "pas un tableau"}'));
-    ctx = await makeTrainingApp({ anthropicApiKey: 'sk-test' }, { claude: client });
-    const bad = await ctx.api('POST', `/api/exercises/${BENCH}/translate`);
-    expect(bad.statusCode).toBe(502);
-    expect(bad.json<ApiError>().error.code).toBe('AI_ERROR');
-    expect((await ctx.api('GET', `/api/exercises/${BENCH}`)).json<Exercise>().instructions_lang).toBe('en');
-    expect((await ctx.api('POST', '/api/exercises/Nope/translate')).statusCode).toBe(404);
+    expect(res.statusCode).toBe(404);
   });
 });
 

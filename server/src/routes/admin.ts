@@ -1,7 +1,11 @@
 /**
  * Administration (docs/SECURITE.md §2) : comptes (sans accès à leurs données), invitations, réinitialisations,
- * journal d'audit. Garde : rôle lu en base (session) — un non-admin reçoit 404 sur toute route /api/admin/* —
- * puis réauthentification de moins de 10 minutes (403 REAUTH_REQUIRED). Il reste toujours au moins un admin actif.
+ * journal d'audit. Garde : rôle lu en base (session) — un non-admin reçoit 404 sur toute route /api/admin/* —,
+ * 2FA obligatoire (session restreinte sinon, plugin d'authentification), puis réauthentification de moins de
+ * 10 minutes (403 REAUTH_REQUIRED). Il reste toujours au moins un admin actif.
+ * Phase 10 : routes accessibles au `superadmin` ; un `admin` ne voit pas de différence de rôle mais ne peut ni
+ * modifier, ni réinitialiser, ni supprimer un `superadmin` (404), et aucun schéma n'accepte le rôle `superadmin`
+ * (promotion par la CLI uniquement). Il reste toujours au moins un super admin actif.
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -24,10 +28,12 @@ import {
 import {
   accessEmailSchema,
   activeAdminCount,
+  activeSuperadminCount,
   displayNameSchema,
   getUserRow,
-  hasSecondFactor,
+  isAdminRole,
   listUsers,
+  needsSecondFactorSetup,
   toAdminUser,
   type UserRow,
 } from '../services/users';
@@ -37,7 +43,10 @@ const AUDIT_EVENTS: readonly AuditEvent[] = [
   'login_success', 'login_failure', 'logout', 'password_changed', 'totp_enabled', 'totp_disabled', 'passkey_added',
   'passkey_removed', 'recovery_codes_regenerated', 'recovery_code_used', 'session_revoked', 'invitation_created',
   'invitation_revoked', 'invitation_accepted', 'user_disabled', 'user_enabled', 'user_role_changed', 'user_reset',
-  'user_deleted', 'ai_limit_changed', 'ai_quota_exceeded', 'access_denied', 'account_exported',
+  'user_deleted', 'ai_limit_changed', 'ai_quota_exceeded', 'access_denied', 'account_exported', 'signup',
+  'signup_rejected', 'email_verified', 'email_change_requested', 'email_changed', 'password_reset_requested',
+  'consent_accepted', 'supporter_changed', 'platform_settings_changed', 'invite_code_created', 'invite_code_revoked',
+  'account_purged',
 ];
 
 const userIdParams = z.object({ id: z.coerce.number().int().positive() }).strict();
@@ -64,6 +73,9 @@ const adminAuditQuerySchema = auditQuerySchema.extend({
   user_id: z.coerce.number().int().positive().optional(),
 });
 
+const lastSuperadmin = () =>
+  new AppError(409, 'CONFLICT', 'Il doit rester au moins un super administrateur actif : promouvez d’abord un autre compte (CLI).');
+
 const lastAdmin = () =>
   new AppError(409, 'CONFLICT', 'Il doit rester au moins un administrateur actif : nommez d’abord un autre administrateur.');
 
@@ -73,13 +85,14 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   // Garde (hooks encapsulés : seulement les routes de ce plugin, après l'authentification).
   app.addHook('onRequest', async (request) => {
     const user = request.user;
-    if (!user || user.role !== 'admin') throw notFound();
+    if (!user || !isAdminRole(user.role)) throw notFound();
     requireRecentReauth(app, request);
   });
 
-  const findUser = (id: number): UserRow => {
+  /** Compte cible ; un `admin` ne peut agir sur un `superadmin` (404, comme une ressource inexistante). */
+  const findUser = (id: number, actorRole?: string): UserRow => {
     const u = getUserRow(db, id);
-    if (!u) throw notFound('Utilisateur introuvable.');
+    if (!u || (actorRole !== 'superadmin' && u.role === 'superadmin')) throw notFound('Utilisateur introuvable.');
     return u;
   };
 
@@ -89,16 +102,25 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const { id } = userIdParams.parse(request.params);
     const body = userUpdateSchema.parse(request.body ?? {});
     const actor = currentUser(request);
-    const target = findUser(id);
+    const target = findUser(id, actor.role);
     const now = app.deps.now();
     const iso = now.toISOString();
-    // Statut effectif : réactiver un compte sans 2FA le remet « en attente ».
-    const status =
-      body.status === undefined ? target.status : body.status === 'disabled' ? 'disabled' : hasSecondFactor(db, target) ? 'active' : 'pending';
     const role = body.role ?? target.role;
-    const wasActiveAdmin = target.role === 'admin' && target.status === 'active';
-    const staysActiveAdmin = role === 'admin' && status === 'active';
+    // Statut effectif : réactiver un compte qui doit encore configurer sa 2FA le remet « en attente ».
+    const status =
+      body.status === undefined
+        ? target.status
+        : body.status === 'disabled'
+          ? 'disabled'
+          : needsSecondFactorSetup(db, { ...target, role })
+            ? 'pending'
+            : 'active';
+    const wasActiveAdmin = isAdminRole(target.role) && target.status === 'active';
+    const staysActiveAdmin = isAdminRole(role) && status === 'active';
     if (wasActiveAdmin && !staysActiveAdmin && activeAdminCount(db, target.id) === 0) throw lastAdmin();
+    if (target.role === 'superadmin' && target.status === 'active' && !(role === 'superadmin' && status === 'active') && activeSuperadminCount(db, target.id) === 0) {
+      throw lastSuperadmin();
+    }
 
     transaction(db, () => {
       run(
@@ -128,7 +150,7 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
     const { id } = userIdParams.parse(request.params);
     const body = resetSchema.parse(request.body ?? {});
     const actor = currentUser(request);
-    const target = findUser(id);
+    const target = findUser(id, actor.role);
     const now = app.deps.now();
     const { token, row } = createReset(db, now, { userId: target.id, remove2fa: body.remove_2fa, createdBy: actor.id });
     // Toutes les sessions du compte sont révoquées (appareil perdu ou volé).
@@ -146,11 +168,12 @@ export async function adminRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/api/admin/users/:id', async (request, reply) => {
     const { id } = userIdParams.parse(request.params);
     const actor = currentUser(request);
-    const target = findUser(id);
+    const target = findUser(id, actor.role);
     if (target.id === actor.id) {
       throw new AppError(409, 'CONFLICT', 'Pour supprimer votre propre compte, utilisez « Mon compte ».');
     }
-    if (target.role === 'admin' && target.status === 'active' && activeAdminCount(db, target.id) === 0) throw lastAdmin();
+    if (isAdminRole(target.role) && target.status === 'active' && activeAdminCount(db, target.id) === 0) throw lastAdmin();
+    if (target.role === 'superadmin' && target.status === 'active' && activeSuperadminCount(db, target.id) === 0) throw lastSuperadmin();
     deleteUser(app, target, actor.id, request.clientIp);
     return reply.status(204).send();
   });

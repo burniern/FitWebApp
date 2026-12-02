@@ -172,9 +172,26 @@ describe('connexion par mot de passe + TOTP', () => {
     expect(json.statusCode).toBe(400);
   });
 
-  it('mot de passe sans 2FA → session restreinte (configuration de la 2FA uniquement)', async () => {
+  it('user sans 2FA (facultative) → session pleine, méthode « password », mode sensible ouvert', async () => {
     ctx = await makeApp();
-    const bea = await createAccount(ctx, { username: 'bea', totp: false });
+    const lou = await createAccount(ctx, { username: 'lou', totp: false });
+    const res = await post(ctx, '/api/auth/login', { username: 'lou', password: lou.password });
+    expect(res.statusCode).toBe(200);
+    const body = res.json<LoginResponse>();
+    expect(body).toMatchObject({ status: 'ok', me: { needs_2fa_setup: false } });
+    const cookie = sessionCookie(res);
+    expect((await ctx.app.inject({ url: '/api/profile', cookies: { fw_session: cookie } })).statusCode).toBe(200);
+    expect(get(ctx.db, 'SELECT auth_method, restricted FROM auth_sessions')).toEqual({ auth_method: 'password', restricted: 0 });
+    // Réauthentification par mot de passe seul (aucun code à fournir).
+    const re = await post(ctx, '/api/auth/reauth', { password: lou.password }, { cookie });
+    expect(re.statusCode, re.body).toBe(200);
+    const rotated = sessionCookie(re);
+    expect((await post(ctx, '/api/auth/reauth', { password: lou.password, code: '123456' }, { cookie: rotated })).statusCode).toBe(400);
+  });
+
+  it('admin : mot de passe sans 2FA → session restreinte (configuration de la 2FA uniquement)', async () => {
+    ctx = await makeApp();
+    const bea = await createAccount(ctx, { username: 'bea', totp: false, role: 'admin' });
     const res = await post(ctx, '/api/auth/login', { username: 'bea', password: bea.password });
     expect(res.statusCode).toBe(200);
     const body = res.json<LoginResponse>();
@@ -342,6 +359,11 @@ describe('sessions', () => {
         '/api/invitations/accept',
         '/api/reset/:token',
         '/api/reset/accept',
+        '/api/public/config',
+        '/api/auth/signup',
+        '/api/auth/email/verify',
+        '/api/auth/password/forgot',
+        '/api/auth/password/reset',
       ].sort(),
     );
   });
