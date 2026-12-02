@@ -5,6 +5,7 @@ import type {
   CoachSessionResponse,
   CoachSuggestion,
   ExerciseEquipmentLink,
+  ExerciseHistoryPage,
   ExerciseProgress,
   ExerciseTarget,
   GymEquipment,
@@ -299,6 +300,75 @@ describe('historique par équipement : /last et /progress', () => {
   });
 });
 
+describe('historique série par série : /history', () => {
+  it('séances terminées, charge × répétitions, échauffement, cibles, lieu, équipement ; filtre et pagination', async () => {
+    ctx = await makeTrainingApp();
+    const loc = await defaultLocation();
+    const p1 = await addEquipment({ location_id: loc.id, name: 'Presse 1', kind: 'machine', step_kg: 10, min_kg: 20, max_kg: 300 });
+    const p2 = await addEquipment({ location_id: loc.id, name: 'Presse 2', kind: 'machine', step_kg: 5, min_kg: 0, max_kg: 200 });
+    const w1 = await doneWorkout(
+      '2026-11-20T08:00:00.000Z',
+      [
+        { exercise_id: 'Leg_Press', reps: 8, weight_kg: 60, is_warmup: true, equipment_id: p1.id },
+        { exercise_id: 'Leg_Press', reps: 12, weight_kg: 100, equipment_id: p1.id },
+        { exercise_id: 'Leg_Press', reps: 12, weight_kg: 100, equipment_id: p1.id },
+        { exercise_id: 'Leg_Press', reps: 10, weight_kg: 100, equipment_id: p1.id },
+        { exercise_id: BENCH, reps: 5, weight_kg: 50 },
+      ],
+      { location_id: loc.id },
+    );
+    // Cibles du coach enregistrées avec la série.
+    const w = await ok<Workout>(ctx.api('GET', `/api/workouts/${w1}`));
+    w.sets[1]!.target_reps = 12;
+    w.sets[1]!.target_weight_kg = 100;
+    await ok(ctx.api('PUT', `/api/workouts/${w1}`, w));
+    const w2 = await doneWorkout('2026-11-25T08:00:00.000Z', times(2, { exercise_id: 'Leg_Press', reps: 9, weight_kg: 80, equipment_id: p2.id }));
+    const w3 = await doneWorkout('2026-11-27T08:00:00.000Z', times(1, { exercise_id: 'Leg_Press', reps: 15, weight_kg: 50 }));
+    // Séance non terminée et série non faite : exclues.
+    const active = randomUUID();
+    await ok(ctx.api('PUT', `/api/workouts/${active}`, workoutBody(active, [{ exercise_id: 'Leg_Press', reps: 1, weight_kg: 1 }], { started_at: '2026-11-29T08:00:00.000Z' })));
+
+    const all3 = await ok<ExerciseHistoryPage>(ctx.api('GET', '/api/exercises/Leg_Press/history'));
+    expect(all3.sessions.map((s) => s.workout_id)).toEqual([w3, w2, w1]);
+    expect(all3.next_before).toBeNull();
+    const first = all3.sessions[2]!;
+    expect(first.location).toEqual({ id: loc.id, name: loc.name });
+    expect(first.equipment).toEqual([{ id: p1.id, name: 'Presse 1', kind: 'machine' }]);
+    expect(first.sets.map((s) => [s.weight_kg, s.reps, s.is_warmup])).toEqual([
+      [60, 8, true],
+      [100, 12, false],
+      [100, 12, false],
+      [100, 10, false],
+    ]);
+    expect(first.sets[1]).toMatchObject({ target_reps: 12, target_weight_kg: 100, equipment_id: p1.id });
+    expect(all3.sessions[0]!.equipment).toEqual([]);
+
+    const byEq = await ok<ExerciseHistoryPage>(ctx.api('GET', `/api/exercises/Leg_Press/history?equipment_id=${p2.id}`));
+    expect(byEq.equipment_id).toBe(p2.id);
+    expect(byEq.sessions.map((s) => s.workout_id)).toEqual([w2]);
+
+    const page1 = await ok<ExerciseHistoryPage>(ctx.api('GET', '/api/exercises/Leg_Press/history?limit=2'));
+    expect(page1.sessions.map((s) => s.workout_id)).toEqual([w3, w2]);
+    expect(page1.next_before).toBe('2026-11-25T08:00:00.000Z');
+    const page2 = await ok<ExerciseHistoryPage>(ctx.api('GET', `/api/exercises/Leg_Press/history?limit=2&before=${encodeURIComponent(page1.next_before!)}`));
+    expect(page2.sessions.map((s) => s.workout_id)).toEqual([w1]);
+    expect(page2.next_before).toBeNull();
+
+    // Équipement supprimé : historique conservé, sans équipement.
+    expect((await ctx.api('DELETE', `/api/coach/equipment/${p2.id}`)).statusCode).toBe(204);
+    const after = await ok<ExerciseHistoryPage>(ctx.api('GET', '/api/exercises/Leg_Press/history'));
+    expect(after.sessions[1]!.equipment).toEqual([]);
+    expect(after.sessions[1]!.sets.map((s) => s.equipment_id)).toEqual([null, null]);
+
+    expect((await ok<ExerciseHistoryPage>(ctx.api('GET', '/api/exercises/Pushups/history'))).sessions).toEqual([]);
+    await err(ctx.api('GET', '/api/exercises/Leg_Press/history?equipment_id=999'), 404, 'NOT_FOUND');
+    await err(ctx.api('GET', '/api/exercises/Inconnu_Xyz/history'), 404, 'NOT_FOUND');
+    for (const q of ['limit=0', 'limit=51', 'limit=abc', 'before=hier', 'equipment_id=-1', 'autre=1']) {
+      await err(ctx.api('GET', `/api/exercises/Leg_Press/history?${q}`), 400, 'VALIDATION');
+    }
+  });
+});
+
 describe('GET /api/coach/suggestions', () => {
   it('double progression de bout en bout avec la barre configurée (disques par côté)', async () => {
     ctx = await makeTrainingApp();
@@ -340,6 +410,19 @@ describe('GET /api/coach/suggestions', () => {
     await ok(ctx.api('POST', '/api/coach/links', { exercise_id: 'Leg_Press', equipment_id: p1.id }), 201);
     const [linked] = await ok<CoachSuggestion[]>(ctx.api('GET', '/api/coach/suggestions?exercise_ids=Leg_Press'));
     expect(linked).toMatchObject({ equipment_id: p1.id, weight_kg: 150 });
+  });
+
+  it('equipment_ids=-1 : aucun équipement (pas par défaut) même si le lieu en a un', async () => {
+    ctx = await makeTrainingApp();
+    const loc = await defaultLocation();
+    const db = await addEquipment({ location_id: loc.id, name: 'Haltères', kind: 'dumbbells', mode: 'fixed', weights_kg: [10, 12.5, 15] });
+    await doneWorkout('2026-11-28T08:00:00.000Z', times(3, { exercise_id: 'Dumbbell_Bicep_Curl', reps: 9, weight_kg: 12.5, equipment_id: db.id }));
+    const [auto, none] = await ok<CoachSuggestion[]>(
+      ctx.api('GET', '/api/coach/suggestions?exercise_ids=Dumbbell_Bicep_Curl,Dumbbell_Bicep_Curl&equipment_ids=0,-1'),
+    );
+    expect(auto).toMatchObject({ equipment_id: db.id, default_steps: false, weight_kg: 12.5, history_match: 'equipment' });
+    expect(none).toMatchObject({ equipment_id: null, equipment_kind: null, default_steps: true, weight_kg: 12.5, history_match: 'exercise' });
+    await err(ctx.api('GET', '/api/coach/suggestions?exercise_ids=Dumbbell_Bicep_Curl&equipment_ids=-2'), 400, 'VALIDATION');
   });
 
   it('sans matériel : pas par défaut et première fois', async () => {

@@ -401,8 +401,8 @@ function EquipmentRow({ e, onEdit }: { e: GymEquipment; onEdit: () => void }) {
   return (
     <li>
       <button type="button" onClick={onEdit} data-testid="gear-equipment-item" className="flex min-h-[64px] w-full flex-col items-start rounded-xl bg-surface2 px-4 py-3 text-left active:bg-border">
-        <span className="flex w-full items-center justify-between gap-2">
-          <span className="truncate font-semibold">{e.name}</span>
+        <span className="flex w-full items-start justify-between gap-2">
+          <span className="min-w-0 break-words font-semibold">{e.name}</span>
           <Badge>{KIND_LABELS[e.kind]}</Badge>
         </span>
         <span className="text-sm text-muted">{equipmentSummary(cfg)}</span>

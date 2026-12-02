@@ -150,7 +150,7 @@ export interface SuggestionRequest {
     id: string;
     /** undefined : exercice inconnu (hors ligne). */
     catalog_equipment: string | null | undefined;
-    /** Équipement imposé (sélecteur) ; null/absent = choix automatique. */
+    /** Équipement imposé (sélecteur) ; null/absent = choix automatique ; COACH_EQUIPMENT_NONE (-1) = aucun (pas standard). */
     equipment_id?: number | null;
     /** Dernière performance connue (calcul local). */
     last?: LastPerformance | null;

@@ -307,6 +307,8 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     `/api/coach/targets/${ids.exercise}`,
     `/api/exercises/${BENCH}/last?equipment_id=${ids.equipment}`,
     `/api/exercises/${BENCH}/progress?equipment_id=${ids.equipment}`,
+    `/api/exercises/${BENCH}/history`,
+    `/api/exercises/${BENCH}/history?equipment_id=${ids.equipment}`,
   ];
   const out: Record<string, unknown> = {};
   for (const url of urls) {
@@ -357,6 +359,7 @@ const MATRIX: Record<string, Attempt> = {
   'GET /api/exercises/:id': { url: (i) => `/api/exercises/${i.exercise}` },
   'GET /api/exercises/:id/last': { url: (i) => `/api/exercises/${i.exercise}/last` },
   'GET /api/exercises/:id/progress': { url: (i) => `/api/exercises/${i.exercise}/progress` },
+  'GET /api/exercises/:id/history': { url: (i) => `/api/exercises/${i.exercise}/history` },
   'GET /api/templates/:id': { url: (i) => `/api/templates/${i.template}` },
   'PUT /api/templates/:id': {
     url: (i) => `/api/templates/${i.template}`,
@@ -555,6 +558,7 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(allEx.some((e) => e.custom)).toBe(false);
     expect(await getB(`/api/exercises/${BENCH}/last`)).toBeNull();
     expect(await getB<ExerciseProgress>(`/api/exercises/${BENCH}/progress`)).toEqual({ exercise_id: BENCH, sessions: [], records: null });
+    expect(await getB(`/api/exercises/${BENCH}/history`)).toEqual({ exercise_id: BENCH, equipment_id: null, sessions: [], next_before: null });
     const programs = await getB<Program[]>('/api/programs');
     expect(programs.every((p) => p.source === 'builtin' && !p.active && p.next_day_index === 0)).toBe(true);
     const dash = await getB<Dashboard>(`/api/dashboard?date=${DATE}`);
@@ -677,6 +681,7 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await status('POST', '/api/coach/session', { minutes: 45, location_id: ids.location, avoid_muscles: [] })).toBe(404);
     expect(await status('GET', `/api/exercises/${BENCH}/last?equipment_id=${ids.equipment}`)).toBe(404);
     expect(await status('GET', `/api/exercises/${BENCH}/progress?equipment_id=${ids.equipment}`)).toBe(404);
+    expect(await status('GET', `/api/exercises/${BENCH}/history?equipment_id=${ids.equipment}`)).toBe(404);
     const w = randomUUID();
     const withLocation = { ...workoutBody(w, [{ exercise_id: BENCH, reps: 5, weight_kg: 50 }]), location_id: ids.location };
     expect(await status('PUT', `/api/workouts/${w}`, withLocation)).toBe(404);

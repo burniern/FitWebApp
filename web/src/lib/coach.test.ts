@@ -91,7 +91,7 @@ describe('suggestions locales (hors ligne)', () => {
     expect(s).toMatchObject({ change: 'increase', weight_kg: 22, reps: [8, 8, 8], equipment_id: 1, delta_kg: 2 });
     expect(badgeFor(s)).toEqual({ label: '+2 kg', tone: 'up' });
     expect(reasonText(s)).toBe('Vous avez fait 3×12 à 20 kg la dernière fois → on monte à 22 kg (+2 kg).');
-    expect(targetText(s)).toBe('22 kg × 3 × 8');
+    expect(targetText(s)).toBe('22 kg × 8, 8, 8');
   });
 
   it('saut de charge trop grand (12 → 14 kg) : d’abord des répétitions en plus', () => {
@@ -173,7 +173,7 @@ describe('récapitulatif', () => {
     const o = exerciseOutcome({ exercise_id: 'bench', sets, suggestion, equipment: [BAR], catalog_equipment: 'barbell', workout_id: 'w1', date: T });
     expect(o.progress).toBe('+5 rép. à la même charge');
     expect(o.next).toMatchObject({ weight_kg: 62.5, reps: [8, 8, 8] });
-    expect(nextTargetText(o.next!)).toBe('La prochaine fois : 62,5 kg × 8');
+    expect(nextTargetText(o.next!)).toBe('La prochaine fois : 62,5 kg × 8, 8, 8');
   });
 
   it('aucune série faite : pas de cible', () => {

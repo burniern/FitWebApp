@@ -7,13 +7,14 @@ import {
   metaLabel,
   useExercise,
   useExerciseLast,
+  useExerciseHistory,
   useExerciseMeta,
   useExerciseProgress,
 } from '../../../api/training';
 import { Button, Card, ErrorState, NumberField, PageHeader } from '../../../components';
 import { TimeChart } from '../../../components/body/TimeChart';
 import { ExerciseThumb } from '../../../components/training';
-import { formatDateWithYear, formatKg, formatNumber, formatShortDate } from '../../../lib/format';
+import { formatDateWithYear, formatKg, formatNumber } from '../../../lib/format';
 import { KIND_LABELS, kgText, nextTargetText, reasonText, seriesText } from '../../../lib/coach';
 import { LEVEL_LABELS, formatVolume } from './labels';
 import { Badge, LoadingBlock } from './ui';
@@ -160,23 +161,70 @@ function LastSection({ last }: { last: LastPerformance | null }) {
   );
 }
 
-/** Historique séance par séance (charge de travail, séries, volume), du plus récent au plus ancien. */
-function HistoryList({ progress }: { progress: ExerciseProgress }) {
-  const list = [...progress.sessions].sort((a, b) => Date.parse(b.date) - Date.parse(a.date)).slice(0, 20);
-  if (list.length === 0) return null;
+/**
+ * Historique série par série (docs/COACH.md §1) : une ligne « 60 kg × 12, 12, 10 » par séance, avec date, lieu et
+ * équipement, échauffement et cible du coach ; du plus récent au plus ancien, « Voir plus » pour les suivantes.
+ */
+function HistoryList({ exerciseId, equipmentId }: { exerciseId: string; equipmentId: number | null }) {
+  const history = useExerciseHistory(exerciseId, equipmentId);
+  const sessions = history.data?.pages.flatMap((p) => p.sessions) ?? [];
+  if (history.isPending) return null;
+  if (history.isError) {
+    return (
+      <Card title="Historique">
+        <p className="text-sm text-muted">{errorMessage(history.error)}</p>
+      </Card>
+    );
+  }
+  if (sessions.length === 0) return null;
   return (
-    <Card title="Historique" data-testid="exercise-history">
+    <Card title="Historique série par série" data-testid="exercise-history">
       <ol className="flex flex-col divide-y divide-border/60">
-        {list.map((s) => (
-          <li key={s.workout_id} className="flex items-center justify-between gap-2 py-2 tabular-nums">
-            <span className="text-muted">{formatShortDate(s.date)}</span>
-            <span className="font-semibold">
-              {kgText(s.best_weight_kg)} · {s.sets} série{s.sets > 1 ? 's' : ''}
-            </span>
-            <span className="text-sm text-muted">{formatVolume(s.volume_kg)}</span>
-          </li>
-        ))}
+        {sessions.map((s) => {
+          const working = s.sets.filter((x) => !x.is_warmup);
+          const warm = s.sets.filter((x) => x.is_warmup);
+          const target = working.find((x) => x.target_reps != null || x.target_weight_kg != null);
+          const where = [s.location?.name, ...s.equipment.map((e) => e.name)].filter(Boolean).join(' · ');
+          return (
+            <li key={s.workout_id} className="flex flex-col gap-0.5 py-3" data-testid="exercise-history-session">
+              <p className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm text-muted">
+                <span className="font-medium text-text">{formatDateWithYear(s.date)}</span>
+                {where && <span className="truncate">{where}</span>}
+              </p>
+              {working.length > 0 && (
+                <p className="text-lg font-bold tabular-nums" data-testid="exercise-history-series">
+                  {seriesText(working)}
+                </p>
+              )}
+              {warm.length > 0 && (
+                <p className="text-sm tabular-nums text-muted">
+                  Échauffement : {warm.map((x) => (x.weight_kg != null && x.weight_kg > 0 ? `${kgText(x.weight_kg)} × ${x.reps ?? '–'}` : `${x.reps ?? '–'}`)).join(', ')}
+                </p>
+              )}
+              {target && (
+                <p className="text-sm tabular-nums text-muted">
+                  Cible du coach :{' '}
+                  {working.every((x) => x.target_weight_kg == null)
+                    ? `série test, ${working.flatMap((x) => (x.target_reps != null ? [x.target_reps] : [])).join(', ')} rép.`
+                    : seriesText(working.filter((x) => x.target_reps != null).map((x) => ({ reps: x.target_reps ?? null, weight_kg: x.target_weight_kg ?? null })))}
+                </p>
+              )}
+            </li>
+          );
+        })}
       </ol>
+      {history.hasNextPage && (
+        <Button
+          variant="secondary"
+          block
+          className="mt-2"
+          loading={history.isFetchingNextPage}
+          onClick={() => void history.fetchNextPage()}
+          data-testid="exercise-history-more"
+        >
+          Voir plus
+        </Button>
+      )}
     </Card>
   );
 }
@@ -367,7 +415,7 @@ export function ExerciseDetailPage() {
           <ProgressSection progress={progress.data} />
         )}
         {last.isSuccess && <LastSection last={last.data} />}
-        {progress.isSuccess && <HistoryList progress={progress.data} />}
+        <HistoryList exerciseId={ex.id} equipmentId={equipmentId} />
 
         <Card title="Consignes">
           {ex.instructions.length === 0 ? (

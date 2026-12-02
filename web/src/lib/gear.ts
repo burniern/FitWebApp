@@ -135,6 +135,7 @@ function platesOf(plates: PlateDraft[]): PlatePair[] | string {
     if (p.pairs === null || !Number.isInteger(p.pairs) || p.pairs < 1 || p.pairs > 20) return 'Nombre de paires : de 1 à 20.';
     out.push({ kg: r3(p.kg), pairs: p.pairs });
   }
+  if (out.length > 20) return '20 sortes de disques au maximum.';
   return out;
 }
 
@@ -145,6 +146,7 @@ export function draftConfig(d: EquipmentDraft): GymEquipmentConfig | string {
       if (d.dumbbellMode === 'fixed') {
         const w = sortUniq(d.weights);
         if (w.length === 0) return 'Ajoutez au moins un poids d’haltère.';
+        if (w.length > 100) return '100 poids d’haltères au maximum.';
         return { kind: 'dumbbells', mode: 'fixed', weights_kg: w };
       }
       if (d.handle === null || d.handle < 0 || d.handle > 50) return 'Poids de la poignée : de 0 à 50 kg.';

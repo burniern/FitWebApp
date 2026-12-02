@@ -1,5 +1,7 @@
 /** Séances : dépôt, résumés, statistiques par exercice (dernière fois, progression, records). */
 import type {
+  ExerciseHistoryPage,
+  ExerciseHistorySession,
   ExerciseProgress,
   FinishWorkoutResponse,
   LastPerformance,
@@ -374,4 +376,89 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
     }
   }
   return out;
+}
+
+/**
+ * GET /api/exercises/:id/history : séances terminées contenant l'exercice, série par série (charge × répétitions,
+ * échauffement, cibles du coach), avec lieu et équipements ; de la plus récente à la plus ancienne, paginées par
+ * date de début (`before` exclusif). Toutes les jointures sont filtrées par l'utilisateur.
+ */
+export function exerciseHistory(
+  db: Db,
+  userId: number,
+  exerciseId: string,
+  opts: { equipmentId?: number; limit: number; before?: string },
+): ExerciseHistoryPage {
+  const eq = opts.equipmentId !== undefined;
+  const workouts = all<{ id: string; name: string; started_at: string; location_id: number | null; location_name: string | null }>(
+    db,
+    `SELECT w.id, w.name, w.started_at, l.id AS location_id, l.name AS location_name
+       FROM workouts w LEFT JOIN gym_locations l ON l.id = w.location_id AND l.user_id = w.user_id
+      WHERE w.user_id = ? AND w.status = 'done' ${opts.before ? 'AND w.started_at < ?' : ''}
+        AND EXISTS (SELECT 1 FROM workout_sets s WHERE s.workout_id = w.id AND s.user_id = w.user_id AND s.exercise_id = ?
+                    AND s.done = 1 ${eq ? 'AND s.equipment_id = ?' : ''})
+      ORDER BY w.started_at DESC, w.id DESC LIMIT ?`,
+    userId,
+    ...(opts.before ? [opts.before] : []),
+    exerciseId,
+    ...(eq ? [opts.equipmentId!] : []),
+    opts.limit + 1,
+  );
+  const page = workouts.slice(0, opts.limit);
+  const sets = page.length
+    ? all<{
+        workout_id: string;
+        reps: number | null;
+        weight_kg: number | null;
+        is_warmup: number;
+        equipment_id: number | null;
+        target_reps: number | null;
+        target_weight_kg: number | null;
+        eq_name: string | null;
+        eq_kind: ExerciseHistorySession['equipment'][number]['kind'] | null;
+      }>(
+        db,
+        `SELECT s.workout_id, s.reps, s.weight_kg, s.is_warmup, e.id AS equipment_id, s.target_reps, s.target_weight_kg,
+                e.name AS eq_name, e.kind AS eq_kind
+           FROM workout_sets s LEFT JOIN gym_equipment e ON e.id = s.equipment_id AND e.user_id = s.user_id
+          WHERE s.user_id = ? AND s.exercise_id = ? AND s.done = 1 ${eq ? 'AND s.equipment_id = ?' : ''}
+            AND s.workout_id IN (${page.map(() => '?').join(',')})
+          ORDER BY s.workout_id, s.exercise_order, s.set_index`,
+        userId,
+        exerciseId,
+        ...(eq ? [opts.equipmentId!] : []),
+        ...page.map((w) => w.id),
+      )
+    : [];
+  const sessions: ExerciseHistorySession[] = page.map((w) => {
+    const mine = sets.filter((s) => s.workout_id === w.id);
+    const equipment: ExerciseHistorySession['equipment'] = [];
+    for (const s of mine) {
+      if (s.equipment_id !== null && s.eq_name !== null && s.eq_kind !== null && !equipment.some((e) => e.id === s.equipment_id)) {
+        equipment.push({ id: s.equipment_id, name: s.eq_name, kind: s.eq_kind });
+      }
+    }
+    return {
+      workout_id: w.id,
+      workout_name: w.name,
+      date: w.started_at,
+      location: w.location_id !== null && w.location_name !== null ? { id: w.location_id, name: w.location_name } : null,
+      equipment,
+      sets: mine.map((s, i) => ({
+        set_index: i,
+        reps: s.reps,
+        weight_kg: s.weight_kg,
+        is_warmup: s.is_warmup === 1,
+        equipment_id: s.equipment_id,
+        target_reps: s.target_reps,
+        target_weight_kg: s.target_weight_kg,
+      })),
+    };
+  });
+  return {
+    exercise_id: exerciseId,
+    equipment_id: opts.equipmentId ?? null,
+    sessions,
+    next_before: workouts.length > opts.limit ? page[page.length - 1]!.started_at : null,
+  };
 }

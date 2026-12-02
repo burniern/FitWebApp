@@ -80,14 +80,14 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
         </p>
       )}
 
-      <label className="flex items-center gap-2">
-        <span className="shrink-0 text-sm text-muted">Équipement</span>
+      <label className="flex flex-col gap-1">
+        <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">Équipement</span>
         <select
           data-testid="equipment-select"
           aria-label={`Équipement utilisé pour ${exerciseName}`}
           value={equipmentId !== null ? String(equipmentId) : NO_EQUIPMENT}
           onChange={(e) => onChangeEquipment(e.target.value === NO_EQUIPMENT ? null : Number(e.target.value))}
-          className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+          className="min-h-[48px] w-full min-w-0 truncate rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
         >
           <option value={NO_EQUIPMENT}>Non configuré (pas standard)</option>
           {sorted.map((e) => (

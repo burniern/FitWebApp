@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
-import type { CoachSuggestion, ExerciseSummary, GymEquipment, WorkoutSet } from '@shared/types';
+import { COACH_EQUIPMENT_NONE, type CoachSuggestion, type ExerciseSummary, type GymEquipment, type WorkoutSet } from '@shared/types';
 import { fetchSuggestions, useGymLocations } from '../../../api/coach';
 import { fetchLast, summaryPath, toExerciseInfo, useStartWorkout } from '../../../api/workouts';
-import { applySuggestion, defaultLocation, loadSourceFor, localSuggestion } from '../../../lib/coach';
+import { applySuggestion, defaultLocation, loadSourceFor } from '../../../lib/coach';
 import { BottomSheet, Button, ConfirmSheet, EmptyState, PageSpinner, useToast } from '../../../components';
 import { ExercisePicker } from '../../../components/training';
 import { IconBack, IconPlus, IconTraining } from '../../../components/icons';
@@ -118,11 +118,9 @@ function ActiveSessionView({
       reps_text: s.plan[exerciseId]?.reps ?? null,
       work_sets: opts.workSets ?? null,
     };
-    if (opts.noEquipment) {
-      return localSuggestion({ exercise_id: exerciseId, catalog_equipment: base.catalog_equipment, equipment: [], last: base.last, reps_text: base.reps_text, work_sets: base.work_sets });
-    }
+    // « Non configuré » : equipment_ids=-1 (pas par défaut) ; calcul local identique hors ligne.
     const r = await fetchSuggestions({
-      exercises: [{ ...base, equipment_id: opts.equipmentId ?? null }],
+      exercises: [{ ...base, equipment_id: opts.noEquipment ? COACH_EQUIPMENT_NONE : (opts.equipmentId ?? null) }],
       location_id: opts.locationId ?? s.workout.location_id ?? null,
       equipment: opts.equipment ?? gear,
     });

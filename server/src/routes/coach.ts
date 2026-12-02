@@ -171,7 +171,7 @@ const suggestionsQuerySchema = z
     location_id: optionalId('Lieu'),
     equipment_ids: z.preprocess(
       csv,
-      z.array(z.coerce.number({ error: 'Équipement invalide.' }).int('Équipement invalide.').min(0, 'Équipement invalide.')).optional(),
+      z.array(z.coerce.number({ error: 'Équipement invalide.' }).int('Équipement invalide.').min(-1, 'Équipement invalide (-1 = aucun, 0 = automatique).')).optional(),
     ),
     template_id: optionalId('Modèle'),
     program_id: optionalId('Programme'),
@@ -179,7 +179,7 @@ const suggestionsQuerySchema = z
   })
   .superRefine((q, ctx) => {
     if (q.equipment_ids && q.equipment_ids.length !== q.exercise_ids.length) {
-      ctx.addIssue({ code: 'custom', path: ['equipment_ids'], message: '« equipment_ids » doit avoir autant d’éléments que « exercise_ids » (0 = automatique).' });
+      ctx.addIssue({ code: 'custom', path: ['equipment_ids'], message: '« equipment_ids » doit avoir autant d’éléments que « exercise_ids » (0 = automatique, -1 = aucun).' });
     }
     if (q.day_index !== undefined && q.program_id === undefined) {
       ctx.addIssue({ code: 'custom', path: ['day_index'], message: '« day_index » exige « program_id ».' });
@@ -443,6 +443,7 @@ export async function coachRoutes(app: FastifyInstance): Promise<void> {
       q.exercise_ids.map((exercise_id, i) => ({
         exercise_id,
         catalog_equipment: catalog.get(exercise_id) ?? null,
+        // 0 / absent : choix automatique ; -1 : aucun équipement (pas par défaut) ; n > 0 : vérifié ci-dessus.
         equipment_id: equipmentIds[i] ? equipmentIds[i] : null,
       })),
       { template, programDay },

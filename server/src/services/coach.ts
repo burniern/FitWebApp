@@ -21,6 +21,7 @@ import {
   type CoachTarget,
   type ComposeInput,
 } from '../../../shared/coach';
+import { COACH_EQUIPMENT_NONE } from '../../../shared/types';
 import type {
   CoachSessionRequest,
   CoachSessionResponse,
@@ -461,7 +462,7 @@ export function comparableHistory(
 export interface SuggestionItem {
   exercise_id: string;
   catalog_equipment: string | null;
-  /** Équipement imposé (vérifié par l'appelant), sinon choix automatique dans le lieu. */
+  /** Équipement imposé (vérifié par l'appelant), -1 : aucun (pas par défaut), sinon choix automatique dans le lieu. */
   equipment_id?: number | null;
   /** Fourchette imposée (séance composée) ; un réglage personnalisé de l'exercice reste prioritaire. */
   target?: Omit<CoachTarget, 'method'>;
@@ -481,7 +482,9 @@ export function buildSuggestions(
   return items.map((item) => {
     const rows = historyRows(db, userId, item.exercise_id);
     let equipment: GymEquipment | null = null;
-    if (item.equipment_id) {
+    if (item.equipment_id === COACH_EQUIPMENT_NONE) {
+      equipment = null;
+    } else if (item.equipment_id) {
       equipment = loadEquipment(db, userId, item.equipment_id);
     } else {
       const lastUsed = [...rows].reverse().find((r) => r.equipment_id !== null && (r.location_id === locationId || r.location_id === null));

@@ -101,7 +101,7 @@ export const uuidSchema = z.string({ error: 'Identifiant obligatoire.' }).regex(
 export const uuidParamSchema = z.object({ id: uuidSchema.transform((v) => v.toLowerCase()) });
 
 /** Horodatage ISO 8601 (avec Z ou décalage), normalisé en UTC (`…Z`) pour un tri textuel fiable. */
-const dateTimeSchema = z.iso
+export const dateTimeSchema = z.iso
   .datetime({ offset: true, error: 'Horodatage invalide (ISO 8601 attendu).' })
   .transform((v) => new Date(v).toISOString());
 

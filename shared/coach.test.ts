@@ -16,6 +16,7 @@ import {
   isBigJump,
   isRiskyForComfort,
   kindForCatalog,
+  MAX_SIDE_STATES,
   movementPattern,
   nextLoad,
   parseRepRange,
@@ -127,6 +128,38 @@ describe('sideCombinations / barbellLoads / plateLoading', () => {
   it('sous le poids de la barre → barre seule', () => {
     expect(plateLoading(10, 20, OLY_PLATES)).toMatchObject({ total_kg: 20, exact: false });
   });
+  it('paires multiples : nombre minimal de disques et jamais plus de paires que disponibles', () => {
+    const plates = [
+      { kg: 20, pairs: 7 },
+      { kg: 15, pairs: 3 },
+      { kg: 2.5, pairs: 5 },
+    ];
+    const c = sideCombinations(plates);
+    for (const [g, combo] of c) {
+      expect(Math.round(combo.reduce((a, b) => a + b, 0) * 1000)).toBe(g);
+      for (const p of plates) expect(combo.filter((x) => x === p.kg).length).toBeLessThanOrEqual(p.pairs);
+    }
+    expect(c.get(140000)).toEqual([20, 20, 20, 20, 20, 20, 20]);
+    expect(c.get(35000)).toEqual([20, 15]);
+    expect(c.get(12500)).toEqual([2.5, 2.5, 2.5, 2.5, 2.5]);
+    expect(c.has(197500)).toBe(true); // tout
+    expect(c.has(200000)).toBe(false);
+  });
+  it('anti-DoS : 20 sortes × 20 paires de poids exotiques → borné et rapide', () => {
+    const exotic = Array.from({ length: 20 }, (_, i) => ({ kg: Math.round((49.999 - i * 0.997 - 0.001 * i * i) * 1000) / 1000, pairs: 20 }));
+    const tiny = Array.from({ length: 20 }, (_, i) => ({ kg: Math.round((0.25 + i * 0.014) * 1000) / 1000, pairs: 20 }));
+    const t = Date.now();
+    for (const plates of [exotic, tiny]) {
+      const loads = barbellLoads(20, plates);
+      expect(loads.length).toBeLessThanOrEqual(MAX_SIDE_STATES);
+      expect(loads[0]).toBe(20);
+      const p = plateLoading(100, 20, plates);
+      expect(p.total_kg).toBeLessThanOrEqual(100);
+      const next = nextLoad(60, { kind: 'barbell', bar_kg: 20, plates_kg: plates });
+      expect(next === null || next > 60).toBe(true); // charges exotiques au-delà du plafond : simplement indisponibles
+    }
+    expect(Date.now() - t).toBeLessThan(2000);
+  });
   it('au-delà du maximum → charge maximale', () => {
     const p = plateLoading(500, 20, OLY_PLATES);
     expect(p.total_kg).toBe(167.5);
@@ -207,9 +240,9 @@ describe('nextLoad / snapLoad / floorLoad / isBigJump', () => {
     expect(isBigJump(20, 22.5)).toBe(true);
     expect(isBigJump(60, 62.5)).toBe(false);
   });
-  it('saut trop grand : > 5 kg même sous 10 %', () => {
-    expect(isBigJump(100, 107)).toBe(true);
-    expect(isBigJump(100, 105)).toBe(false);
+  it('critère relatif uniquement : +7 kg à 100 kg n’est pas un gros saut, +7 kg à 50 kg oui', () => {
+    expect(isBigJump(100, 107)).toBe(false);
+    expect(isBigJump(50, 57)).toBe(true);
   });
   it('depuis 0 (lest) : jamais un « gros saut »', () => {
     expect(isBigJump(0, 10)).toBe(false);
@@ -351,10 +384,12 @@ describe('suggestNext — double progression', () => {
     const s = suggestNext(base({ equipment: DB_FIXED, catalog_equipment: 'dumbbell', history: [session('1', [[14, 10], [14, 10], [14, 10]])] }));
     expect(s).toMatchObject({ change: 'increase', weight_kg: 12, reps: [8, 8, 8], big_jump: true });
   });
-  it('saut > 5 kg (machine au pas de 7 kg à 100 kg)', () => {
-    const m: GymEquipmentConfig = { kind: 'machine', step_kg: 7, min_kg: 2, max_kg: 200 };
-    const s = suggestNext(base({ equipment: m, catalog_equipment: 'machine', history: [session('1', [[12, 100], [12, 100], [12, 100]])] }));
-    expect(s.reason).toBe('big_jump');
+  it('machine au pas de 7 kg : à 100 kg on monte (7 %), à 49 kg on ajoute d’abord des répétitions (14 %)', () => {
+    const m: GymEquipmentConfig = { kind: 'machine', step_kg: 7, min_kg: 0, max_kg: 200 };
+    const heavy = suggestNext(base({ equipment: m, catalog_equipment: 'machine', history: [session('1', [[12, 98], [12, 98], [12, 98]])] }));
+    expect(heavy.change).toBe('increase');
+    const light = suggestNext(base({ equipment: m, catalog_equipment: 'machine', history: [session('1', [[12, 49], [12, 49], [12, 49]])] }));
+    expect(light.reason).toBe('big_jump');
   });
   it('charge maximale de l’équipement → +1 rép. par série', () => {
     const s = suggestNext(base({ equipment: DB_FIXED, catalog_equipment: 'dumbbell', history: [session('1', [[12, 30], [12, 30], [12, 30]])] }));

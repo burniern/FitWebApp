@@ -6,6 +6,7 @@ import type {
   CoachSessionResponse,
   CoachSuggestion,
   Exercise,
+  ExerciseHistoryPage,
   ExerciseProgress,
   ExerciseSummary,
   ExerciseTarget,
@@ -225,7 +226,7 @@ describe('« Le coach me propose une séance »', () => {
     expect(screen.getByTestId('coach-estimated')).toHaveTextContent('≈ 52 min');
     expect(screen.getByTestId('coach-recovering')).toHaveTextContent('quadriceps');
     const bench = items[0]!;
-    expect(within(bench).getByTestId('coach-target')).toHaveTextContent('62,5 kg × 3 × 8');
+    expect(within(bench).getByTestId('coach-target')).toHaveTextContent('62,5 kg × 8, 8, 8');
     expect(within(bench).getByTestId('coach-warmup')).toHaveTextContent('Échauffement : 30 kg × 8');
     expect(bench).toHaveTextContent('Polyarticulaire (poussée) en début de séance. Déjà pratiqué : charges connues.');
     expect(bench).toHaveTextContent('Barre 20 kg + de chaque côté : 20 + 1,25');
@@ -312,7 +313,7 @@ const cardOf = (name: string) => screen.getAllByTestId('session-exercise').find(
 
 describe('séance en cours avec le coach', () => {
   it('badge et explication, stagnation, chargement de barre, sauts de charge réels (haltères 2 kg, machine 7 kg), saisie rapide des reps', async () => {
-    installApi({ 'GET /api/coach/suggestions': () => ({ status: 500, body: { error: { code: 'INTERNAL', message: 'x' } } }) });
+    const { fetchMock } = installApi({ 'GET /api/coach/suggestions': () => ({ status: 500, body: { error: { code: 'INTERNAL', message: 'x' } } }) });
     const sg = { ...benchSuggestion(), stagnation: true };
     workoutStore.begin(
       sessionWith(
@@ -382,6 +383,8 @@ describe('séance en cours avec le coach', () => {
     await waitFor(() => expect(within(cardOf('Développé couché')).queryByTestId('plate-loading')).not.toBeInTheDocument());
     const undone = workoutStore.getSnapshot().active!.workout.sets.filter((s) => s.exercise_id === BENCH.id && !s.done);
     expect(undone.every((s) => s.equipment_id === null)).toBe(true);
+    // Demandé au serveur avec equipment_ids=-1 (aucun équipement), repli local si erreur.
+    expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith('/api/coach/suggestions') && String(u).includes('equipment_ids=-1'))).toBe(true);
     restTimer.skip();
     await act(() => workoutStore.settled());
   });
@@ -563,12 +566,38 @@ describe('fiche exercice', () => {
       },
       'GET /api/coach/suggestions': () => ({ status: 200, body: [benchSuggestion()] }),
       [`GET /api/exercises/${BENCH.id}/progress`]: () => ({ status: 200, body: progress }),
+      [`GET /api/exercises/${BENCH.id}/history`]: (_init, url) => {
+        const before = new URL(String(url), 'http://x').searchParams.get('before');
+        const session = (id: string, date: string, reps: number[], w: number) => ({
+          workout_id: id,
+          workout_name: 'Séance',
+          date,
+          location: { id: 1, name: 'Salle' },
+          equipment: [{ id: 13, name: 'Barre olympique', kind: 'barbell' as const }],
+          sets: [
+            { set_index: 0, reps: 8, weight_kg: 30, is_warmup: true, equipment_id: 13, target_reps: null, target_weight_kg: null },
+            ...reps.map((r, i) => ({ set_index: i + 1, reps: r, weight_kg: w, is_warmup: false, equipment_id: 13, target_reps: 12, target_weight_kg: w })),
+          ],
+        });
+        const page: ExerciseHistoryPage = before
+          ? { exercise_id: BENCH.id, equipment_id: null, sessions: [session('older', '2026-11-20T10:00:00.000Z', [10, 9, 8], 57.5)], next_before: null }
+          : { exercise_id: BENCH.id, equipment_id: null, sessions: [session('old', '2026-11-28T10:00:00.000Z', [12, 12, 10], 60)], next_before: '2026-11-28T10:00:00.000Z' };
+        return { status: 200, body: page };
+      },
     });
     const user = userEvent.setup();
     renderAt(`/entrainement/exercices/${BENCH.id}`);
     expect(await screen.findByTestId('exercise-next-target')).toHaveTextContent('La prochaine fois : 62,5 kg × 8');
     expect(await screen.findByTestId('exercise-last-series')).toHaveTextContent('60 kg × 12, 12, 12');
-    expect(screen.getByTestId('exercise-history')).toHaveTextContent('60 kg · 3 séries');
+    // Historique série par série : « 60 kg × 12, 12, 10 », lieu, équipement, échauffement, cible ; « Voir plus ».
+    const history = await screen.findByTestId('exercise-history');
+    expect(within(history).getByTestId('exercise-history-series')).toHaveTextContent('60 kg × 12, 12, 10');
+    expect(history).toHaveTextContent('Salle · Barre olympique');
+    expect(history).toHaveTextContent('Échauffement : 30 kg × 8');
+    expect(history).toHaveTextContent('Cible du coach : 60 kg × 12, 12, 12');
+    await user.click(screen.getByTestId('exercise-history-more'));
+    await waitFor(() => expect(screen.getAllByTestId('exercise-history-series').map((e) => e.textContent)).toEqual(['60 kg × 12, 12, 10', '57,5 kg × 10, 9, 8']));
+    expect(screen.queryByTestId('exercise-history-more')).not.toBeInTheDocument();
 
     await waitFor(() => expect(screen.getByTestId('exercise-target-min')).toHaveValue('8'));
     await user.clear(screen.getByTestId('exercise-target-min'));
@@ -582,6 +611,7 @@ describe('fiche exercice', () => {
     await user.selectOptions(screen.getByTestId('exercise-equipment-filter'), '13');
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === `/api/exercises/${BENCH.id}/progress?equipment_id=13`)).toBe(true));
     expect(fetchMock.mock.calls.some(([u]) => u === `/api/exercises/${BENCH.id}/last?equipment_id=13`)).toBe(true);
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => u === `/api/exercises/${BENCH.id}/history?limit=10&equipment_id=13`)).toBe(true));
     expect(fetchMock.mock.calls.some(([u]) => String(u).startsWith('/api/coach/suggestions') && String(u).includes('equipment_ids=13'))).toBe(true);
   });
 });

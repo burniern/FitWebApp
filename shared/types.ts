@@ -1289,10 +1289,51 @@ export interface CoachSuggestion {
 /**
  * GET /api/coach/suggestions?exercise_ids=a,b,c&location_id=&equipment_ids=&template_id=&program_id=&day_index=
  * → CoachSuggestion[] (même ordre). `exercise_ids` : 1 à 40 ; `location_id` : défaut = lieu par défaut ;
- * `equipment_ids` (facultatif) : liste parallèle, `0` = choix automatique ; `template_id` / `program_id`+`day_index` :
- * fourchettes du modèle / programme (sinon réglage de l'exercice, programme actif, objectif du profil).
+ * `equipment_ids` (facultatif) : liste parallèle, `0` = choix automatique, `-1` = aucun équipement (pas par défaut,
+ * historique de l'exercice tout équipement), `n > 0` = équipement de l'utilisateur (sinon 404) ;
+ * `template_id` / `program_id`+`day_index` : fourchettes du modèle / programme (sinon réglage de l'exercice,
+ * programme actif, objectif du profil).
  */
 export type CoachSuggestionsResponse = CoachSuggestion[];
+
+/** Valeurs spéciales de `equipment_ids` (GET /api/coach/suggestions). */
+export const COACH_EQUIPMENT_AUTO = 0;
+export const COACH_EQUIPMENT_NONE = -1;
+
+/* Historique série par série d'un exercice (docs/COACH.md §1 : « 60 kg × 12, 12, 10 » par séance). */
+
+export interface ExerciseHistorySet {
+  set_index: number; // ordre dans l'exercice (échauffements compris)
+  reps: number | null;
+  weight_kg: number | null; // null : poids du corps / non saisie
+  is_warmup: boolean;
+  equipment_id: number | null;
+  target_reps: number | null; // cible du coach, si la séance en avait une
+  target_weight_kg: number | null;
+}
+
+export interface ExerciseHistorySession {
+  workout_id: string;
+  workout_name: string;
+  date: ISODateTime; // début de la séance
+  location: { id: number; name: string } | null; // null : séance sans lieu ou lieu supprimé
+  /** Équipements utilisés pour cet exercice dans la séance (supprimés : absents ; leurs séries gardent equipment_id null). */
+  equipment: Array<{ id: number; name: string; kind: GymEquipmentKind }>;
+  sets: ExerciseHistorySet[]; // séries faites uniquement, dans l'ordre
+}
+
+/**
+ * GET /api/exercises/:id/history?equipment_id=&limit=&before= → ExerciseHistoryPage
+ * Séances terminées de l'utilisateur contenant l'exercice, de la plus récente à la plus ancienne.
+ * `equipment_id` : séries faites avec cet équipement uniquement (équipement d'autrui → 404) ; `limit` : 1..50 (défaut 10) ;
+ * `before` : date ISO exclusive (curseur `next_before` de la page précédente).
+ */
+export interface ExerciseHistoryPage {
+  exercise_id: string;
+  equipment_id: number | null;
+  sessions: ExerciseHistorySession[];
+  next_before: ISODateTime | null; // null : plus rien
+}
 
 /* « Le coach me propose une séance » (docs/COACH.md §4). */
 
@@ -1350,4 +1391,5 @@ export interface CoachSessionResponse {
  * GET/PUT/DELETE /api/coach/targets/:exerciseId → ExerciseTarget effectif / ExerciseTarget / 204
  * GET /api/coach/suggestions → CoachSuggestion[] ; POST /api/coach/session → CoachSessionResponse
  * GET /api/exercises/:id/last?equipment_id= et /progress?equipment_id= : historique par équipement.
+ * GET /api/exercises/:id/history?equipment_id=&limit=&before= → ExerciseHistoryPage (série par série).
  */

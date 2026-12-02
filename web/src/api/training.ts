@@ -11,6 +11,7 @@
 import { keepPreviousData, useInfiniteQuery, useMutation, useQueries, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type {
   Exercise,
+  ExerciseHistoryPage,
   ExerciseInput,
   ExerciseMeta,
   ExerciseProgress,
@@ -44,6 +45,7 @@ export const trainingKeys = {
   exercise: (id: string) => ['exercises', 'detail', id] as const,
   exerciseProgress: (id: string, equipmentId: number | null = null) => ['exercises', 'progress', id, equipmentId] as const,
   exerciseLast: (id: string, equipmentId: number | null = null) => ['exercises', 'last', id, equipmentId] as const,
+  exerciseHistory: (id: string, equipmentId: number | null = null) => ['exercises', 'history', id, equipmentId] as const,
   templates: ['templates'] as const,
   template: (id: number) => ['templates', id] as const,
   programs: ['programs'] as const,
@@ -133,6 +135,26 @@ export function useExerciseProgress(id: string | undefined, equipmentId: number 
     queryFn: () => api<ExerciseProgress>('GET', `/api/exercises/${encodeURIComponent(id ?? '')}/progress${equipmentQuery(equipmentId)}`),
     enabled: !!id,
     placeholderData: keepPreviousData,
+  });
+}
+
+/** Taille d'une page de l'historique série par série d'un exercice. */
+export const EXERCISE_HISTORY_PAGE_SIZE = 10;
+
+/** Historique série par série (phase 11), paginé par date (« Voir plus »), filtrable par équipement. */
+export function useExerciseHistory(id: string | undefined, equipmentId: number | null = null) {
+  return useInfiniteQuery({
+    queryKey: trainingKeys.exerciseHistory(id ?? '', equipmentId),
+    enabled: !!id,
+    placeholderData: keepPreviousData,
+    queryFn: ({ pageParam, signal }) => {
+      const q = new URLSearchParams({ limit: String(EXERCISE_HISTORY_PAGE_SIZE) });
+      if (equipmentId) q.set('equipment_id', String(equipmentId));
+      if (pageParam) q.set('before', pageParam);
+      return api<ExerciseHistoryPage>('GET', `/api/exercises/${encodeURIComponent(id ?? '')}/history?${q.toString()}`, undefined, { signal });
+    },
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.next_before ?? undefined,
   });
 }
 

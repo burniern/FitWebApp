@@ -58,37 +58,89 @@ const uniqSorted = (xs: number[]): number[] => {
  * Clé : grammes ; valeur : disques du plus lourd au plus léger. Inclut 0 (aucun disque).
  */
 export function sideCombinations(plates: ReadonlyArray<PlatePair>): Map<number, number[]> {
+  const table = sideTable(plates);
+  const out = new Map<number, number[]>();
+  for (const sum of [...table.keys()].sort((a, b) => a - b)) out.set(sum, comboOf(table, sum));
+  return out;
+}
+
+/**
+ * Garde-fous contre les configurations exotiques (ex. 20 sortes × 20 paires de poids « premiers » : des millions de
+ * sommes possibles) : au plus MAX_SIDE_STATES charges par côté (les plus légères sont gardées) et MAX_SIDE_KG par
+ * côté. 2048 × 0,25 kg = 512 kg : toute configuration réelle (disques multiples de 0,25 kg) reste exacte.
+ * Complexité : O(sortes × log2(paires) × MAX_SIDE_STATES), mémoïsée.
+ */
+export const MAX_SIDE_STATES = 2048;
+export const MAX_SIDE_KG = 500;
+
+/** Nœud immuable : combinaison = `count` disques de `kg` + combinaison précédente (jamais modifiée ensuite). */
+interface SideNode {
+  n: number; // nombre total de disques
+  prev: SideNode | null;
+  kg: number;
+  count: number;
+}
+
+const sideCache = new Map<string, Map<number, SideNode>>();
+
+/** Table des sommes réalisables d'un côté (grammes) → combinaison au plus petit nombre de disques. Mémoïsée. */
+function sideTable(plates: ReadonlyArray<PlatePair>): Map<number, SideNode> {
   const types = plates
-    .filter((p) => p.kg > 0 && p.pairs > 0)
+    .filter((p) => Number.isFinite(p.kg) && Number.isFinite(p.pairs) && p.kg > 0 && p.pairs > 0)
     .map((p) => ({ kg: r3(p.kg), pairs: Math.min(Math.floor(p.pairs), 100) }))
     .sort((a, b) => b.kg - a.kg);
   // Regroupe les doublons de poids.
   const merged: Array<{ kg: number; pairs: number }> = [];
   for (const t of types) {
     const last = merged[merged.length - 1];
-    if (last && eq(last.kg, t.kg)) last.pairs += t.pairs;
+    if (last && eq(last.kg, t.kg)) last.pairs = Math.min(100, last.pairs + t.pairs);
     else merged.push({ ...t });
   }
-  let states = new Map<number, number[]>([[0, []]]);
+  const key = merged.map((t) => `${t.kg}x${t.pairs}`).join(',');
+  const cached = sideCache.get(key);
+  if (cached) return cached;
+
+  const states = new Map<number, SideNode>([[0, { n: 0, prev: null, kg: 0, count: 0 }]]);
+  let limit = MAX_SIDE_KG * 1000;
+  const prune = (size: number) => {
+    const keep = [...states.keys()].sort((a, b) => a - b).slice(0, size);
+    limit = Math.min(limit, keep[keep.length - 1]!);
+    for (const s of [...states.keys()]) if (s > limit) states.delete(s);
+  };
   for (const t of merged) {
     const g = grams(t.kg);
-    for (let n = 0; n < t.pairs; n++) {
-      const next = new Map(states);
-      for (const [sum, combo] of states) {
-        const s = sum + g;
-        const existing = next.get(s);
-        if (!existing || existing.length > combo.length + 1) next.set(s, [...combo, t.kg]);
+    // Découpage binaire des paires (1, 2, 4… + reste) : toute quantité 0..pairs est une somme de lots, chaque lot
+    // n'est utilisé qu'une fois (instantané des sommes avant chaque lot) → nombre minimal de disques exact.
+    let rest = t.pairs;
+    for (let c = 1; rest > 0; c *= 2) {
+      const count = Math.min(c, rest);
+      rest -= count;
+      for (const [sum, node] of [...states.entries()]) {
+        const s = sum + g * count;
+        if (s > limit) continue;
+        const existing = states.get(s);
+        // À égalité de nombre de disques : la combinaison trouvée d'abord (disques plus lourds) est gardée.
+        if (!existing || existing.n > node.n + count) states.set(s, { n: node.n + count, prev: node, kg: t.kg, count });
       }
-      if (next.size === states.size) break; // plus rien de nouveau
-      states = next;
+      if (states.size > 2 * MAX_SIDE_STATES) prune(MAX_SIDE_STATES);
     }
   }
+  if (states.size > MAX_SIDE_STATES) prune(MAX_SIDE_STATES);
+  if (sideCache.size >= 64) sideCache.delete(sideCache.keys().next().value!);
+  sideCache.set(key, states);
   return states;
+}
+
+/** Disques (du plus lourd au plus léger) d'une somme de la table. */
+function comboOf(table: Map<number, SideNode>, sum: number): number[] {
+  const out: number[] = [];
+  for (let cur = table.get(sum); cur && cur.prev; cur = cur.prev) for (let i = 0; i < cur.count; i++) out.push(cur.kg);
+  return out.sort((a, b) => b - a);
 }
 
 /** Charges totales réalisables avec une barre et des disques (barre seule comprise), triées. */
 export function barbellLoads(barKg: number, plates: ReadonlyArray<PlatePair>): number[] {
-  return uniqSorted([...sideCombinations(plates).keys()].map((g) => barKg + (2 * g) / 1000));
+  return uniqSorted([...sideTable(plates).keys()].map((g) => barKg + (2 * g) / 1000));
 }
 
 /**
@@ -97,11 +149,11 @@ export function barbellLoads(barKg: number, plates: ReadonlyArray<PlatePair>): n
  * en dessous du poids de la barre : barre seule.
  */
 export function plateLoading(totalKg: number, barKg: number, plates: ReadonlyArray<PlatePair>): PlateLoading {
-  const combos = sideCombinations(plates);
+  const table = sideTable(plates);
   const wanted = grams((totalKg - barKg) / 2);
   let best = 0;
-  for (const g of combos.keys()) if (g <= wanted && g > best) best = g;
-  const perSide = combos.get(best) ?? [];
+  for (const g of table.keys()) if (g <= wanted && g > best) best = g;
+  const perSide = comboOf(table, best);
   const total = r3(barKg + (2 * best) / 1000);
   return { bar_kg: r3(barKg), per_side_kg: perSide, total_kg: total, exact: eq(total, totalKg) };
 }
@@ -145,7 +197,7 @@ export function availableLoads(src: LoadSource): number[] | null {
   switch (src.kind) {
     case 'dumbbells':
       if (src.mode === 'fixed') return uniqSorted(src.weights_kg);
-      return uniqSorted([...sideCombinations(src.plates_kg).keys()].map((g) => src.handle_kg + (2 * g) / 1000));
+      return uniqSorted([...sideTable(src.plates_kg).keys()].map((g) => src.handle_kg + (2 * g) / 1000));
     case 'barbell':
       return barbellLoads(src.bar_kg, src.plates_kg);
     case 'machine': {
@@ -205,7 +257,8 @@ export function floorLoad(weight: number, src: LoadSource): number | null {
 export function isBigJump(current: number, next: number): boolean {
   if (!(current > 0)) return false;
   const jump = next - current;
-  return jump > current * 0.1 + EPS || jump > 5 + EPS;
+  // Critère relatif uniquement (décision 2026-12-02) : +7 kg sur une presse à 100 kg n'est pas un « gros saut ».
+  return jump > current * 0.1 + EPS;
 }
 
 /** Échauffement proposé avant le premier exercice lourd : ~50 % × 8 puis ~75 % × 4 (charges réalisables). */

@@ -208,9 +208,10 @@ export function badgeFor(s: CoachSuggestion): { label: string; tone: BadgeTone }
   }
 }
 
-/** Cible lisible : « 62,5 kg × 8, 8, 8 », « Charge à choisir × 8 », « Poids du corps × 10 ». */
+/** Cible lisible : « 62,5 kg × 8, 8, 8 », « Charge à choisir × 12, 12 », « Poids du corps × 10, 10 ». */
 export function targetText(s: Pick<CoachSuggestion, 'weight_kg' | 'reps' | 'equipment_kind' | 'change'>): string {
-  const reps = repsList(s.reps);
+  // « 12, 12, 12 » (et non « 3 × 12 » : « Charge à choisir × 3 × 12 » était ambigu).
+  const reps = s.reps.join(', ');
   if (s.weight_kg === null) {
     if (s.equipment_kind === 'bands') return `Élastique × ${reps}`;
     return `Charge à choisir × ${reps}`;
@@ -477,9 +478,9 @@ export function exerciseOutcome(args: {
   return { done, progress, next };
 }
 
-/** « La prochaine fois : 62,5 kg × 8 » (cible de la première série). */
+/** « La prochaine fois : 62,5 kg × 9, 8, 8 » (cible de chaque série de travail, comme l'historique). */
 export function nextTargetText(s: CoachSuggestion): string {
-  const reps = s.reps[0] ?? s.target.rep_min;
+  const reps = (s.reps.length ? s.reps : [s.target.rep_min]).join(', ');
   if (s.weight_kg === null) return `La prochaine fois : ${s.equipment_kind === 'bands' ? 'élastique suivant' : 'charge à choisir'} × ${reps}`;
   if (s.weight_kg === 0 && (s.equipment_kind === 'bodyweight' || s.equipment_kind === null)) return `La prochaine fois : poids du corps × ${reps}`;
   return `La prochaine fois : ${kgText(s.weight_kg)} × ${reps}`;

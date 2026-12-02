@@ -37,7 +37,7 @@ Pré-remplissage de la séance : chaque série affiche la **charge cible** et la
 - **Barres** : barre(s) avec leur poids (olympique 20 kg, femme 15 kg, EZ 10 kg…) et **disques** disponibles (poids × nombre de paires). Le coach calcule le **chargement par côté** (« 20 kg + de chaque côté : 15 + 2,5 ») et les charges atteignables.
 - **Machines** : machines nommées (ou génériques par type : poulie, presse, pec deck…) avec **pas** (ex. 5 kg, 7 kg, 2,5 kg), **minimum**, **maximum**, et éventuellement un **poids d'appoint** (micro-plaque) ; association machine ↔ exercice(s).
 - **Kettlebells**, **élastiques** (niveaux), **poids du corps** + lest.
-- Le « palier suivant » d'un exercice = la plus petite charge disponible strictement supérieure, selon l'équipement utilisé (haltères : poids suivant de la liste ; barre : plus petite combinaison de disques réalisable ; machine : +pas). Si le saut est grand (> 10 % ou > 5 kg), le coach propose plutôt **+1 à +2 répétitions** au-delà de `max` (« saut de charge trop grand ») avant de monter.
+- Le « palier suivant » d'un exercice = la plus petite charge disponible strictement supérieure, selon l'équipement utilisé (haltères : poids suivant de la liste ; barre : plus petite combinaison de disques réalisable ; machine : +pas). Si le saut est grand (> 10 % de la charge actuelle), le coach propose plutôt **+1 à +2 répétitions** au-delà de `max` (« saut de charge trop grand ») avant de monter.
 - Sans profil configuré : pas par défaut (barre 2,5 kg, haltères 2 kg, machines 5 kg), avec une invitation à configurer son matériel.
 
 ## 4. « Demander une séance » au coach (gratuit, sans IA)
@@ -64,3 +64,5 @@ Règles :
 ## 6. Données et contrat
 
 Nouvelles tables personnelles (avec `user_id`, matrice IDOR) : `gym_locations`, `gym_equipment` (type, nom, réglages JSON : poids disponibles, pas, min, max, barre, disques), `exercise_equipment_link` (exercice ↔ équipement d'un lieu), `exercise_targets` (fourchette, méthode par exercice, dernière cible calculée), colonnes `workouts.location_id`, `workout_sets.equipment_id`. Logique pure (progression, paliers, chargement de barre, composition de séance) dans **`shared/coach.ts`** (sans dépendance, testée exhaustivement), utilisée côté serveur et côté client (fonctionne hors ligne pendant la séance).
+
+Routes complémentaires (contrat dans `shared/types.ts`) : `GET /api/exercises/:id/history?equipment_id=&limit=&before=` (historique série par série, filtré par utilisateur, paginé par date) ; dans `GET /api/coach/suggestions`, `equipment_ids` accepte `0` (automatique) et `-1` (aucun équipement : pas par défaut). Le calcul des combinaisons de disques est borné (2048 charges par côté, 500 kg par côté, mémoïsé) contre les configurations exotiques.
