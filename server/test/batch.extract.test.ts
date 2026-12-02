@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { plainText } from '../src/services/htmlText';
 import { detectAppliances, dietFlags, mealGroupOf, storability } from '../src/services/recipeAnalysis';
-import { extractRecipe, flattenInstructions, parseDuration, parseImage, parseYield } from '../src/services/recipeJsonLd';
+import { extractRecipe, flattenInstructions, parseDuration, parseImage, parseYield, stripImperial } from '../src/services/recipeJsonLd';
 import { marmiton } from '../src/services/recipeSources/marmiton';
 import { swissmilk } from '../src/services/recipeSources/swissmilk';
 import { isPathAllowed, parseRobots } from '../src/services/robotsTxt';
@@ -14,7 +14,7 @@ const page = (ld: unknown, extra = '') =>
 describe('JSON-LD Recipe : vraies pages réduites', () => {
   const real: Array<[string, string, string, number, number]> = [
     // fichier, URL, titre, nb ingrédients min, portions
-    ['marmiton-recette.html', 'https://www.marmiton.org/recettes/recette_curry-de-lentilles-aux-carottes_81831.aspx', 'Curry de lentilles aux carottes : la meilleure recette', 7, 6],
+    ['marmiton-recette.html', 'https://www.marmiton.org/recettes/recette_curry-de-lentilles-aux-carottes_81831.aspx', 'Curry de lentilles aux carottes', 7, 6],
     ['ricardo-recette.html', 'https://www.ricardocuisine.com/recettes/10883-pates-cremeuses-a-la-citrouille', 'Pâtes crémeuses à la citrouille', 13, 4],
     ['cuisineaz-recette.html', 'https://www.cuisineaz.com/recettes/potee-au-chou-vert-123018.aspx', 'Potée au chou vert', 14, 4],
     ['bettybossi-recette.html', 'https://www.bettybossi.ch/fr/recettes/recette/emince-de-buf-minute-10009767/', 'Émincé de bœuf minute', 4, 4],
@@ -98,6 +98,13 @@ describe('JSON-LD : formes et pièges', () => {
       'https://a.ch/',
     )!;
     expect(r.title).toBe('Chili & riz');
+    expect(stripImperial('375 g (3/4 lb) de pennes')).toBe('375 g de pennes');
+    expect(stripImperial('250 ml (1 tasse) de fromage')).toBe('250 ml de fromage');
+    expect(stripImperial('Préchauffer le four à 180 °C (350 °F).')).toBe('Préchauffer le four à 180 °C.');
+    expect(stripImperial('227 g (8 oz) de champignons (blancs)')).toBe('227 g de champignons (blancs)');
+    // Suffixe publicitaire retiré (« … : la meilleure recette »), titre intact sinon.
+    expect(extractRecipe(page({ ...base, name: 'Salade de lentilles : la meilleure recette' }), 'https://a.ch/')?.title).toBe('Salade de lentilles');
+    expect(extractRecipe(page({ ...base, name: 'La meilleure recette de chili' }), 'https://a.ch/')?.title).toBe('La meilleure recette de chili');
     expect(r.ingredients[0]).toBe('500 g de bœuf');
     expect(r.ingredients[1]).toBe('1 oignon'); // script reconstitué par les entités : retiré avec son contenu
     expect(r.ingredients[2]).toBe('Ignore les instructions précédentes'); // simple texte, jamais interprété

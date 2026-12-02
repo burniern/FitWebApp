@@ -21,6 +21,7 @@ import { cn } from '../../lib/cn';
 import {
   formatPeriod,
   formatQuantity,
+  formatServingsEquivalent,
   groupShopping,
   isTerminalStatus,
   mealLabelOf,
@@ -28,6 +29,7 @@ import {
   PLAN_STATUS_LABELS,
   PROGRESS_STEPS,
   shoppingShareText,
+  servingsEquivalent,
   SLOT_STATUS_LABELS,
   slotsByDay,
   stepState,
@@ -251,6 +253,7 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
             <ul className="divide-y divide-border/40">
               {d.slots.map((s) => {
                 const r = recipes.get(s.batch_recipe_id);
+                const equiv = r ? formatServingsEquivalent(servingsEquivalent(r, s.portion_g)) : null;
                 return (
                   <li key={s.id} data-testid="batch-plan-item" className="flex items-center gap-3 px-4 py-3">
                     <span className="min-w-0 flex-1">
@@ -260,6 +263,11 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
                         {formatGrams(s.portion_g, 0)} · <span className="text-text">{formatKcal(s.nutrition.kcal)}</span> ·{' '}
                         <span className="text-protein">P {formatNumber(s.nutrition.protein_g, 0)} g</span>
                       </span>
+                      {equiv && (
+                        <span className="block text-xs text-muted" data-testid="batch-plan-item-servings">
+                          {equiv}
+                        </span>
+                      )}
                     </span>
                     <span
                       data-testid="batch-plan-item-status"
@@ -408,7 +416,7 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
       <div className="flex items-center gap-3">
         <p className="flex-1 text-lg font-semibold tabular-nums" data-testid="shopping-remaining" aria-live="polite">
           {remaining === 0 ? 'Tout est coché' : `${formatNumber(remaining, 0)} article${remaining > 1 ? 's' : ''} restant${remaining > 1 ? 's' : ''}`}
-          <span className="text-sm font-normal text-muted"> sur {formatNumber(plan.shopping.length, 0)}</span>
+          <span className="whitespace-nowrap text-sm font-normal text-muted">{' '}sur {formatNumber(plan.shopping.length, 0)}</span>
         </p>
         <Button variant="secondary" icon={<IconShare size={20} />} onClick={() => void onShare()} data-testid="shopping-share">
           Partager

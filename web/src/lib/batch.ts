@@ -342,3 +342,20 @@ export function crossCheck(r: BatchRecipe): { computed: number; site: number; di
   const diffRatio = Math.abs(computed - site) / site;
   return { computed, site, diffRatio, flagged: diffRatio > 0.25 };
 }
+
+/**
+ * Portion de l'utilisateur exprimée en portions publiées par le site (« ≈ 1,5 portion »), null si inconnu.
+ * Les grammes du plan sont des poids crus d'ingrédients : ce repère aide à servir la bonne quantité une fois cuit.
+ */
+export function servingsEquivalent(r: Pick<BatchRecipe, 'ingredients' | 'servings_original'>, portionG: number): number | null {
+  const total = recipeTotalGrams(r);
+  if (!r.servings_original || r.servings_original <= 0 || total <= 0 || !(portionG > 0)) return null;
+  return portionG / (total / r.servings_original);
+}
+
+/** « ≈ 1,5 portion du site » / « ≈ 2 portions du site ». */
+export function formatServingsEquivalent(n: number | null): string | null {
+  if (n === null || !Number.isFinite(n)) return null;
+  const rounded = Math.round(n * 10) / 10;
+  return `≈ ${formatNumber(rounded, 1)} portion${rounded >= 2 ? 's' : ''} du site`;
+}

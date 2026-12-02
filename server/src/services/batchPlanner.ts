@@ -21,6 +21,8 @@ import type { StoredIngredient } from './recipeAnalysis';
 export const MEAL_SHARES: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
 export const PORTION_MIN_G = 120;
 export const PORTION_MAX_G = 900;
+/** Au-delà, la portion est jugée peu réaliste (pénalité de score) sans être refusée. */
+export const PORTION_SOFT_MAX_G = 650;
 export const MIN_COVERAGE = 0.6;
 export const DEFAULT_TARGETS = { kcal: 2000, protein_g: 100 };
 
@@ -163,10 +165,17 @@ export function scoreCandidate(
   const time = Math.min(1.5, (c.total_minutes ?? req.max_recipe_minutes) / Math.max(1, req.max_recipe_minutes));
   const title = foldText(c.title);
   const wish = req.wishes.some((w) => foldText(w).trim() && title.includes(foldText(w).trim())) ? 0.15 : 0;
+  // Portions irréalistes (essai réel : sauce bolognaise aux lentilles à 900 g, curry à 820 g) : pénalité si la
+  // portion dépasse ~1,6 portion publiée par le site ou 650 g (plat peu dense, accompagnement non chiffré).
+  const servingG = c.servings && c.servings > 0 && c.total_g > 0 ? c.total_g / c.servings : null;
+  const oversize =
+    (servingG ? 0.2 * Math.min(1, Math.max(0, portion / servingG - 1.6) / 1.4) : 0) +
+    0.2 * Math.min(1, Math.max(0, portion - PORTION_SOFT_MAX_G) / (PORTION_MAX_G - PORTION_SOFT_MAX_G));
   return (
     1 -
     0.45 * Math.min(1, kcalDev) -
     0.35 * Math.min(1, protDev) -
+    oversize -
     0.1 * time +
     0.1 * ((c.coverage - MIN_COVERAGE) / (1 - MIN_COVERAGE)) +
     (c.batch_friendly ? 0.05 : 0) +
@@ -400,15 +409,19 @@ export function buildShopping(recipes: ScaledRecipe[], aisleOrder: readonly Aisl
     from: Set<number>;
   }
   const map = new Map<string, Acc>();
+  const byLabel = new Map<string, string>();
   for (const r of recipes) {
     for (const ing of r.ingredients) {
       if (ing.equipment) continue;
-      const base = ing.food_id !== null ? `f${ing.food_id}` : slug(ing.name);
       const label = ing.name ? ing.name.charAt(0).toUpperCase() + ing.name.slice(1) : ing.original;
+      // Même libellé (« Persil » relié dans une recette, non relié dans l'autre) : un seul article.
+      const own = ing.food_id !== null ? `f${ing.food_id}` : slug(ing.name);
+      const base = map.has(own) ? own : (byLabel.get(foldText(label)) ?? own);
       const acc = map.get(base) ?? { key: base, label, aisle: ing.aisle, parts: [], from: new Set<number>() };
       acc.parts.push(amountOf(ing, r.scale));
       acc.from.add(r.id);
       map.set(base, acc);
+      if (!byLabel.has(foldText(label))) byLabel.set(foldText(label), base);
     }
   }
   const items: Array<Omit<ShoppingItem, 'checked'>> = [];

@@ -283,7 +283,7 @@ export function BatchNewPage() {
         </Card>
 
         <p className="px-1 text-sm text-muted">
-          Recettes de vrais sites (Marmiton, Fooby…), valeurs calculées avec la base suisse — gratuit.
+          Recettes de vrais sites (Marmiton, Swissmilk et votre bibliothèque), valeurs calculées avec la base suisse — gratuit.
         </p>
 
         {formError && (

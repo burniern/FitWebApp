@@ -32,7 +32,7 @@ export function BatchHomePage() {
           <EmptyState
             icon={<IconPot />}
             title="Aucun plan pour l’instant"
-            description="Choisissez vos jours, vos repas et vos envies : l’application trouve de vraies recettes (Marmiton, Fooby…), calcule vos portions et la liste des courses."
+            description="Choisissez vos jours, vos repas et vos envies : l’application trouve de vraies recettes (Marmiton, Swissmilk et votre bibliothèque), calcule vos portions et la liste des courses."
           />
         ) : (
           <section aria-labelledby="plans-title">

@@ -72,11 +72,13 @@ const UNITS: UnitDef[] = [
   u(String.raw`cl|centilitres?`, 'volume', 10, true),
   u(String.raw`dl|décilitres?|decilitres?`, 'volume', 100, true),
   u(String.raw`l|litres?|lt`, 'volume', 1000, true),
+  // Le « s » du pluriel de « cuillères » n'est jamais relu comme l'abréviation « s » (essai réel : « 2 cuillères à café »
+  // comptées comme des cuillères à soupe) ; « grosses/petites cuillères » acceptées.
   // Cuillère à soupe = 15 ml (« c. à soupe », « c.à.s. », « càs », « CS », « c. à table » au Québec).
-  u(String.raw`c(?:uill?(?:[eè]res?|er[ée]es?)?)?\.?\s*(?:[àa]\.?\s*)?(?:s(?:oupe)?|table)|càs|cas|cs|c\.s|tbsp|tbs`, 'volume', 15, false),
+  u(String.raw`(?:(?:grosses?|grandes?|petites?|bonnes?|belles?)\s+)?c(?:uill?(?:[eè]res?|er[ée]es?)(?![\p{L}]))?\.?\s*(?:[àa]\.?\s*)?(?:s(?:oupe)?|table)|càs|cas|cs|c\.s|tbsp|tbs`, 'volume', 15, false),
   // Cuillère à café = 5 ml (« c. à café », « c.à.c. », « càc », « cc », « c. à thé »).
-  u(String.raw`c(?:uill?(?:[eè]res?|er[ée]es?)?)?\.?\s*(?:[àa]\.?\s*)?(?:c(?:af[ée])?|th[ée])|càc|cac|cc|c\.c|tsp`, 'volume', 5, false),
-  u(String.raw`cuill?[eè]res?|cuiller[ée]es?`, 'volume', 15, false),
+  u(String.raw`(?:(?:grosses?|grandes?|petites?|bonnes?|belles?)\s+)?c(?:uill?(?:[eè]res?|er[ée]es?)(?![\p{L}]))?\.?\s*(?:[àa]\.?\s*)?(?:c(?:af[ée])?|th[ée])|càc|cac|cc|c\.c|tsp`, 'volume', 5, false),
+  u(String.raw`(?:(?:grosses?|grandes?|petites?|bonnes?|belles?)\s+)?(?:cuill?[eè]res?|cuiller[ée]es?)`, 'volume', 15, false),
   u(String.raw`pinc[ée]es?`, 'mass', 0.5, false),
   u(String.raw`verres?`, 'volume', 200, false),
   u(String.raw`tasses?`, 'volume', 250, false),
@@ -92,7 +94,7 @@ const UNITS: UnitDef[] = [
   u(String.raw`gousses?`, 'count', 1, false, 'gousse'),
   u(String.raw`tranches?`, 'count', 1, false, 'tranche'),
   u(String.raw`bottes?`, 'count', 1, false, 'botte'),
-  u(String.raw`bouquets?`, 'count', 1, false, 'bouquet'),
+  u(String.raw`bouquets?(?!\s+garnis?)`, 'count', 1, false, 'bouquet'), // « 1 bouquet garni » : l'article est le bouquet garni
   u(String.raw`brins?`, 'count', 1, false, 'brin'),
   u(String.raw`branches?|tiges?`, 'count', 1, false, 'brin'),
   u(String.raw`feuilles?`, 'count', 1, false, 'feuille'),

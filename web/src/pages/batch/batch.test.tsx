@@ -60,7 +60,7 @@ describe('Batch cooking — formulaire', () => {
     const targets = await screen.findByTestId('batch-meal-targets');
     await waitFor(() => expect(targets).toHaveTextContent(`${n0(774)} kcal`)); // 35 % de 2210
     expect(targets).toHaveTextContent(`${n0(663)} kcal`); // 30 %
-    expect(screen.getByText(/Recettes de vrais sites \(Marmiton, Fooby…\), valeurs calculées avec la base suisse — gratuit/)).toBeInTheDocument();
+    expect(screen.getByText(/Recettes de vrais sites \(Marmiton, Swissmilk et votre bibliothèque\), valeurs calculées avec la base suisse — gratuit/)).toBeInTheDocument();
 
     await user.selectOptions(screen.getByTestId('batch-days'), '3');
     await user.click(screen.getByTestId('batch-meal-breakfast'));
@@ -170,7 +170,7 @@ describe('Batch cooking — suivi et plan', () => {
     expect(within(curry).getByText('2 oignons émincés')).toBeInTheDocument();
     expect(within(curry).getByText('Oignon, cru')).toBeInTheDocument();
     expect(within(curry).getByText('poids estimé')).toBeInTheDocument();
-    expect(within(curry).getByText('non relié')).toBeInTheDocument();
+    expect(within(curry).getByText('non compté')).toBeInTheDocument(); // pincée sans poids : sans effet sur la nutrition
     expect(within(curry).getByText('45 min')).toBeInTheDocument();
     expect(within(curry).getByRole('img', { name: 'Photo : Curry de lentilles corail' })).toHaveAttribute('loading', 'lazy');
     // Ma portion : 420 g × 120 kcal/100 g = 504 kcal
@@ -393,7 +393,7 @@ describe('Batch cooking — bibliothèque', () => {
     await user.type(screen.getByTestId('library-url'), 'https://www.exemple.com/recette');
     await user.click(screen.getByTestId('library-import'));
     expect(screen.getByTestId('library-error')).toHaveTextContent(
-      'Ce site n’est pas pris en charge. Sites autorisés : Fooby, Betty Bossi, Swissmilk, Marmiton, CuisineAZ, Ricardo, 750g, Cuisine libre.',
+      'Ce site n’est pas pris en charge. Sites autorisés : Fooby, Betty Bossi, Swissmilk, Marmiton, CuisineAZ, Ricardo, 750g.',
     );
     expect(fetchMock.mock.calls.some(([, i]) => i?.method === 'POST')).toBe(false);
 
@@ -605,5 +605,19 @@ describe('Batch cooking — accueil', () => {
     expect(rows[1]).toHaveTextContent('Lecture des recettes');
     expect(screen.getByTestId('batch-new')).toHaveAttribute('href', '/nutrition/batch/nouveau');
     expect(screen.getByTestId('batch-library-link')).toHaveAttribute('href', '/nutrition/batch/bibliotheque');
+  });
+});
+
+describe('importErrorMessage (messages du serveur réel)', () => {
+  it('liste des sites du serveur non dupliquée ; IP non publique sans liste ajoutée ; 422 du serveur conservé', async () => {
+    const { ApiErrorClass } = await import('../../api/client');
+    const { importErrorMessage } = await import('./LibraryPage');
+    const server400 = 'Ce site n’est pas autorisé. Sites acceptés : fooby.ch, bettybossi.ch, swissmilk.ch, marmiton.org, cuisineaz.com, ricardocuisine.com, 750g.com.';
+    expect(importErrorMessage(new ApiErrorClass('VALIDATION', server400, 400))).toBe(server400);
+    const ip = 'Adresse refusée : le site pointe vers une adresse réseau non publique. (www.marmiton.org)';
+    expect(importErrorMessage(new ApiErrorClass('VALIDATION', ip, 400))).toBe(ip);
+    expect(importErrorMessage(new ApiErrorClass('VALIDATION', 'Aucune recette structurée trouvée sur cette page.', 422))).toBe(
+      'Aucune recette structurée trouvée sur cette page.',
+    );
   });
 });

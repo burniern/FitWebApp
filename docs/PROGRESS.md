@@ -1,6 +1,6 @@
 # Avancement
 
-État au 2026-12-01 : **les phases 1 à 8 sont terminées et fusionnées sur `main`** (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
+État au 2026-12-01 : **les phases 1 à 9 sont terminées et fusionnées sur `main`** (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
 
 ## Fait
 
@@ -13,6 +13,8 @@
 
 - **Phase 7 — Comptes et sécurité** : comptes sur invitation (premier admin par lien affiché dans les journaux, rattachement des données existantes), passkeys (Face ID), mot de passe scrypt + TOTP obligatoire en secours, codes de secours, réauthentification pour les actions sensibles, sessions révocables, administration (invitations, désactivation, réinitialisation, quotas IA, journal d'audit), isolation stricte des données par `user_id` (matrice IDOR sur toutes les routes), CSRF, quota IA par utilisateur, export et suppression du compte. Test d'intrusion indépendant sur la liste « 14/14 » : aucune vulnérabilité critique ou haute.
 - **Phase 8 — Cloudflare** : Tunnel + Access, JWT Access vérifié par le backend, aucun port publié, conteneurs en lecture seule sans capacités, jeton du tunnel isolé (`tunnel.env`), proxys de confiance limités à `cloudflared`, CI de sécurité (gitleaks, npm audit, Trivy, Dependabot, actions épinglées), guide `docs/CLOUDFLARE.md`.
+
+- **Phase 9 — Batch cooking (gratuit, sans IA)** : plans paramétrables (jours, repas, nombre de recettes, temps, régime, envies, convives, appareils) à partir de vraies recettes (recherche Marmiton/Swissmilk dans le respect de robots.txt, import par lien depuis 7 sites, lecture JSON-LD/microdonnées), nutrition calculée avec la base suisse, portions ajustées aux objectifs, liste des courses par rayon (ordre personnalisable, partage, hors ligne), ordre de préparation, repas « Prévu » à confirmer d'un tap dans le journal, photos via un proxy sécurisé, noms de repas suisses dans toute l'app.
 
 ### Qualité (à la fusion finale)
 - Tests backend (Vitest, intégration via `app.inject`, Claude/OFF/push simulés) : ~255 tests.
@@ -33,7 +35,7 @@
 - 4 vulnérabilités modérées dans des outils de build (`glob` via `workbox-build`), sans correctif publié.
 - Records uniquement pour les séries avec charge (pas de record de répétitions au poids du corps).
 - Les photos de repas ne sont pas conservées (choix de confidentialité).
-- Un seul utilisateur par conception.
+- Batch cooking : recherche automatique limitée à Marmiton et Swissmilk (autres sites par import de lien) ; adaptateurs dépendants du HTML des sites ; portions en poids cru ; ordre de session perfectible ; doublons possibles dans la liste des courses (« Thym » / « Feuilles de thym ») ; import par lien sans quota quotidien (seulement 1 requête/s par site) ; DNS rebinding théorique (vérification avant connexion, sans épinglage).
 
 ## Idées d'amélioration
 - Export/import des données (CSV/JSON) ; import du poids depuis Apple Santé (l'écriture dans Santé est impossible depuis une web app).

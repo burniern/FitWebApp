@@ -27,17 +27,17 @@ for (const [net, prefix] of [
 ] as const) {
   blocked.addSubnet(net, prefix, 'ipv4');
 }
-// IPv6 non publiques : non spécifiée, boucle, IPv4 mappée/traduite (vérifiée à part), discard, documentation,
+// IPv6 non publiques : non spécifiée, boucle, IPv4 compatible, IPv4 mappée/traduite (vérifiée à part), discard, documentation,
 // ULA, lien local, site local (obsolète), multicast, 6to4/Teredo (encapsulation d'IPv4 arbitraire).
 for (const [net, prefix] of [
-  ['::', 128],
-  ['::1', 128],
+  ['::', 96], // non spécifiée, boucle et IPv4 « compatible » obsolète (::a.b.c.d → ex. ::7f00:1 = 127.0.0.1)
   ['::ffff:0:0', 96],
   ['64:ff9b::', 96],
   ['64:ff9b:1::', 48],
   ['100::', 64],
   ['2001::', 32],
   ['2001:db8::', 32],
+  ['3fff::', 20],
   ['2002::', 16],
   ['fc00::', 7],
   ['fe80::', 10],

@@ -9,7 +9,9 @@ import {
   formatMinutes,
   formatPercent,
   formatQuantity,
+  formatServingsEquivalent,
   safeExternalUrl,
+  servingsEquivalent,
   safeImageSrc,
 } from '../../lib/batch';
 import { MacroLine } from '../food/MacroLine';
@@ -35,6 +37,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
   const check = crossCheck(r);
   const portion = portionG && portionG > 0 ? scaleMacros(r.per100, portionG) : null;
   const lowCoverage = r.nutrition_coverage < 0.8;
+  const equiv = portionG ? formatServingsEquivalent(servingsEquivalent(r, portionG)) : null;
 
   return (
     <article className="overflow-hidden rounded-2xl border border-border/60 bg-surface" data-testid="batch-recipe">
@@ -91,6 +94,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
                 <p className="text-xs text-muted">Ma portion ({formatGrams(portionG, 0)})</p>
                 <p className="text-lg font-bold tabular-nums text-accent">{formatKcal(portion.kcal)}</p>
                 <MacroLine protein={portion.protein_g} carbs={portion.carbs_g} fat={portion.fat_g} className="gap-x-2" />
+                {equiv && <p className="mt-1 text-xs text-muted">{equiv}</p>}
               </div>
             ) : null}
           </div>
@@ -100,7 +104,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
           </p>
           {check && (
             <p className={cn('mt-1 text-sm', check.flagged ? 'text-carbs' : 'text-muted')} data-testid="batch-recipe-crosscheck">
-              Le site indique {formatKcal(check.site)} par portion d’origine ; calcul : {formatKcal(check.computed)}
+              Le site indique {formatKcal(check.site)} par portion d’origine{'\u00a0'}; calcul{'\u00a0'}: {formatKcal(check.computed)}
               {check.flagged ? ` (écart de ${formatPercent(check.diffRatio)}, à vérifier).` : ' (cohérent).'}
             </p>
           )}
@@ -156,6 +160,9 @@ function IngredientRow({ ing }: { ing: BatchIngredient }) {
             {ing.grams !== null && <span className="tabular-nums">· {formatQuantity(ing.grams, 'g')}</span>}
             {ing.grams_estimated && <Badge tone="warn">poids estimé</Badge>}
           </>
+        ) : ing.grams === null ? (
+          // Sans quantité (sel, poivre, ustensile…) : sans effet sur la nutrition calculée.
+          <span className="text-xs">non compté</span>
         ) : (
           <Badge tone="danger">non relié</Badge>
         )}

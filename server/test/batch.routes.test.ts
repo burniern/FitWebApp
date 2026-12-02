@@ -309,6 +309,27 @@ describe('remplacement, courses, journal', () => {
     expect((await s.api('POST', `/api/batch/slots/${slot.id}/log`)).statusCode).toBe(201);
   });
 
+  it('deux plans sur les mêmes jours : le journal ne propose que le créneau du plan le plus récent (notés conservés)', async () => {
+    const s = await setup();
+    await withProfile(s);
+    const first = await generate(s);
+    const noted = first.slots.find((x) => x.meal === 'lunch')!;
+    expect((await s.api('POST', `/api/batch/slots/${noted.id}/log`)).statusCode).toBe(201);
+    const second = await generate(s);
+    const date = noted.date;
+    const slots = (await s.api('GET', `/api/batch/slots?date=${date}`)).json<BatchMealSlot[]>();
+    const planned = slots.filter((x) => x.status === 'planned');
+    // Un seul « Prévu » par repas, venant du second plan ; le dîner noté du premier plan reste visible.
+    expect(planned.map((x) => x.meal).sort()).toEqual(['dinner', 'lunch']);
+    expect(planned.every((x) => second.slots.some((y) => y.id === x.id))).toBe(true);
+    expect(slots.find((x) => x.id === noted.id)).toMatchObject({ status: 'logged' });
+    // Le second plan supprimé : les créneaux du premier redeviennent proposés.
+    expect((await s.api('DELETE', `/api/batch/plans/${second.id}`)).statusCode).toBe(204);
+    const after = (await s.api('GET', `/api/batch/slots?date=${date}`)).json<BatchMealSlot[]>();
+    expect(after.filter((x) => x.status === 'planned').every((x) => first.slots.some((y) => y.id === x.id))).toBe(true);
+    expect(after.filter((x) => x.status === 'planned').map((x) => x.meal)).toEqual(['dinner']);
+  });
+
   it('supprimer un plan : 204, créneaux supprimés, entrées du journal conservées', async () => {
     const s = await setup();
     const plan = await generate(s);
@@ -327,7 +348,7 @@ describe('bibliothèque (import par lien)', () => {
     const ok = await s.api('POST', '/api/batch/library', { url: `${MARMITON_REAL}#avis` });
     expect(ok.statusCode, ok.body).toBe(201);
     const r = ok.json<BatchRecipe>();
-    expect(r).toMatchObject({ title: 'Curry de lentilles aux carottes : la meilleure recette', source_url: MARMITON_REAL, source_site: 'marmiton.org', servings_original: 6 });
+    expect(r).toMatchObject({ title: 'Curry de lentilles aux carottes', source_url: MARMITON_REAL, source_site: 'marmiton.org', servings_original: 6 });
     expect(r.site_nutrition_kcal_per_serving).toBe(246);
     expect(r.ingredients[0]).toMatchObject({ original: '250 g de lentilles vertes', quantity: 250, unit: 'g', grams: 250, food_name: 'Lentille, entière, sèche', aisle: 'epicerie' });
     expect(r.appliances).toEqual(['hob']);

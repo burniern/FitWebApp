@@ -188,3 +188,14 @@ describe('contrôle croisé de la nutrition', () => {
     expect(crossCheck(recipe(null))).toBeNull();
   });
 });
+
+describe('servingsEquivalent (portion exprimée en portions du site)', () => {
+  it('425 g d’une recette de 460 g pour 4 → ≈ 3,7 portions du site ; inconnu → null', async () => {
+    const { servingsEquivalent, formatServingsEquivalent } = await import('./batch');
+    const r = { servings_original: 4, ingredients: [{ grams: 200 }, { grams: 260 }, { grams: null }] } as unknown as Parameters<typeof servingsEquivalent>[0];
+    expect(formatServingsEquivalent(servingsEquivalent(r, 425))).toBe('≈ 3,7 portions du site');
+    expect(formatServingsEquivalent(servingsEquivalent(r, 115))).toBe('≈ 1 portion du site');
+    expect(servingsEquivalent({ ...r, servings_original: null }, 425)).toBeNull();
+    expect(formatServingsEquivalent(null)).toBeNull();
+  });
+});

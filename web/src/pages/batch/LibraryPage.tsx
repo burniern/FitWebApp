@@ -18,7 +18,10 @@ export function importErrorMessage(e: unknown): string {
   if (isApiError(e)) {
     const fromServer = e.code !== 'HTTP';
     if (fromServer && e.status >= 400 && e.status < 500 && /site|domaine|autoris/i.test(e.message)) {
-      return e.message.includes(SITES_LIST_TEXT) ? e.message : `${e.message} Sites autorisés : ${SITES_LIST_TEXT}.`;
+      // Le serveur liste déjà les sites (« Sites acceptés : … ») : pas de seconde liste.
+      return /Sites (accept|autoris)és\s*:/.test(e.message) || !/autoris/i.test(e.message)
+        ? e.message
+        : `${e.message} Sites autorisés : ${SITES_LIST_TEXT}.`;
     }
     if (e.status === 422) return fromServer && e.message ? e.message : NO_RECIPE_MESSAGE;
   }

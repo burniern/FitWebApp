@@ -207,12 +207,20 @@ export function getSlot(db: Db, userId: number, id: number): BatchMealSlot | und
   return r ? toSlot(r) : undefined;
 }
 
-/** Créneaux d'une date (plans terminés uniquement). */
+/**
+ * Créneaux d'une date (plans terminés uniquement). Plusieurs plans peuvent couvrir le même jour (plan regénéré) :
+ * pour un même repas, seul le créneau « prévu » du plan le plus récent est proposé (les repas déjà notés ou
+ * ignorés restent visibles), sinon le journal afficherait plusieurs plats « Prévu » pour un seul repas.
+ */
 export function slotsForDate(db: Db, userId: number, date: string): BatchMealSlot[] {
   return all<SlotRow>(
     db,
     `${SLOT_SELECT} JOIN batch_plans p ON p.id = s.plan_id AND p.user_id = s.user_id
-      WHERE s.user_id = ? AND s.date = ? AND p.status = 'done' ${SLOT_ORDER}`,
+      WHERE s.user_id = ? AND s.date = ? AND p.status = 'done'
+        AND (s.status <> 'planned' OR NOT EXISTS (
+          SELECT 1 FROM batch_slots s2 JOIN batch_plans p2 ON p2.id = s2.plan_id AND p2.user_id = s2.user_id
+           WHERE s2.user_id = s.user_id AND s2.date = s.date AND s2.meal = s.meal AND p2.status = 'done' AND s2.plan_id > s.plan_id))
+      ${SLOT_ORDER}`,
     userId,
     date,
   ).map(toSlot);
@@ -799,7 +807,7 @@ export class BatchService {
     const session = sessionSteps(
       chosen.filter((c) => (scales.get(c.id) ?? 0) > 0).map((c) => ({ id: c.id, steps: c.steps, appliances: c.appliances, cook_minutes: c.cook_minutes })),
     );
-    const warnings = [...baseWarnings, ...chosen.flatMap(recipeWarnings), ...portionWarnings(active, targets)];
+    const warnings = mergeEstimatedWeights([...baseWarnings, ...chosen.flatMap(recipeWarnings), ...portionWarnings(active, targets)]);
     run(
       db,
       `UPDATE batch_plans SET targets_per_meal = ?, warnings = ?, session_steps = ?, candidates = ?, updated_at = ?
@@ -843,6 +851,20 @@ export class BatchService {
       this.deps.log?.('Notification de batch cooking impossible', { err: String(err) });
     }
   }
+}
+
+const ESTIMATED = 'Poids estimés (pièces, cuillères) pour ';
+
+/** « Poids estimés … pour « A » », « … pour « B » » → une seule ligne (avertissements plus lisibles sur iPhone). */
+export function mergeEstimatedWeights(warnings: string[]): string[] {
+  const titles = warnings.filter((w) => w.startsWith(ESTIMATED)).map((w) => w.slice(ESTIMATED.length).replace(/\.$/, ''));
+  if (titles.length < 2) return warnings;
+  const out: string[] = [];
+  for (const w of warnings) {
+    if (!w.startsWith(ESTIMATED)) out.push(w);
+    else if (!out.some((x) => x.startsWith(ESTIMATED))) out.push(`${ESTIMATED}${titles.join(', ')}.`);
+  }
+  return out;
 }
 
 /** Groupes de repas couverts et nombre de recettes visé par groupe. */

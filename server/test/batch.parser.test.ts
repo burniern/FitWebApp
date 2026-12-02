@@ -28,6 +28,11 @@ const CASES: Case[] = [
   ['1 càs de miel', 15, 'ml', 21, true, 'miel'],
   ['2 cs de sauce soja', 30, 'ml', 30, true, 'sauce soja'],
   ['1 cc de sel', 5, 'ml', 6, true, 'sel'],
+  // Essai réel (Marmiton) : pluriel « cuillères » et adjectif de taille.
+  ['2 cuillères à café de curry en poudre', 10, 'ml', 5, true, 'curry'],
+  ['2 cuillères à soupe de farine', 30, 'ml', 16.5, true, 'farine'],
+  ['4 grosses cuillères à soupe de miel', 60, 'ml', 84, true, 'miel'],
+  ['1 petite cuillère à café de sel', 5, 'ml', 6, true, 'sel'],
   ['0.5 c.c. de sel', 2.5, 'ml', 3, true, 'sel'],
   ['1 c.à.s. de farine', 15, 'ml', 8.3, true, 'farine'],
   ['3 cuillères à soupe de sucre', 45, 'ml', 38.3, true, 'sucre'],
@@ -109,6 +114,11 @@ describe('analyse des ingrédients', () => {
       expect(p, line).toMatchObject({ equipment: true, grams: null, quantity: null });
     }
     expect(parseIngredient('2 dl de lait').equipment).toBe(false);
+  });
+
+  it('« 1 bouquet garni » : l’article est le bouquet garni (essai réel : « Garni » dans les courses)', () => {
+    expect(parseIngredient('1 bouquet garni').name).toBe('bouquet garni');
+    expect(parseIngredient('1 bouquet de persil').name).toBe('persil');
   });
 
   it('nettoyage du nom', () => {

@@ -13,6 +13,7 @@ import {
   recipesPerGroup,
   recipeWarnings,
   rejectReason,
+  scoreCandidate,
   selectRecipes,
   sessionSteps,
   type Candidate,
@@ -183,7 +184,31 @@ describe('sélection et répartition', () => {
   });
 });
 
+describe('portions réalistes (essai réel)', () => {
+  it('un plat peu dense (portion > 650 g ou > 1,6 portion publiée) est moins bien classé qu’un plat dense équivalent', () => {
+    const target = { kcal: 774, protein_g: 56 };
+    // Sauce peu dense (74 kcal/100 g, 4 portions de 400 g) : il faudrait 900 g pour l'objectif.
+    const sauce = cand({ title: 'Bolognaise aux lentilles', per100: m(74, 4.4), total_g: 1600, servings: 4 });
+    // Plat complet (170 kcal/100 g, 4 portions de 450 g) : ~455 g.
+    const plat = cand({ title: 'Lasagnes aux lentilles', per100: m(170, 10), total_g: 1800, servings: 4 });
+    expect(scoreCandidate(plat, target, REQ, 0)).toBeGreaterThan(scoreCandidate(sauce, target, REQ, 0) + 0.2);
+    const sel = selectRecipes({ ...REQ, recipe_count: 1, meals: ['lunch'], same_dish_lunch_dinner: true }, [sauce, plat], { lunch: target }, 1);
+    expect(sel.byGroup.main.map((c) => c.title)).toEqual(['Lasagnes aux lentilles']);
+  });
+});
+
 describe('liste des courses', () => {
+  it('même libellé relié dans une recette et non relié dans l’autre : un seul article (essai réel : « Persil » en double)', () => {
+    const list = buildShopping(
+      [
+        { id: 1, scale: 1, ingredients: [ing({ name: 'persil', quantity: 15, unit: 'ml', kind: 'volume', grams: 15, food_id: 40, aisle: 'fruits_legumes' })] },
+        { id: 2, scale: 1, ingredients: [ing({ name: 'Persil', aisle: 'fruits_legumes' })] },
+      ],
+      AISLES.map((a) => a.key),
+    );
+    expect(list.map((i) => [i.key, i.label, i.from_recipes])).toEqual([['f40', 'Persil', [1, 2]]]);
+  });
+
   it('arrondis pratiques en unités métriques', () => {
     expect(practical('g', 3.2)).toEqual({ quantity: 4, unit: 'g' });
     expect(practical('g', 42)).toEqual({ quantity: 45, unit: 'g' });
@@ -242,5 +267,20 @@ describe('session de préparation', () => {
       { recipe_id: 2, text: 'Enfourner 40 min.' },
       { recipe_id: 2, text: 'Laisser tiédir.' },
     ]);
+  });
+});
+
+describe('avertissements', () => {
+  it('poids estimés de plusieurs recettes fusionnés en une ligne', async () => {
+    const { mergeEstimatedWeights } = await import('../src/services/batchService');
+    expect(
+      mergeEstimatedWeights([
+        'A',
+        'Poids estimés (pièces, cuillères) pour « Chili ».',
+        'B',
+        'Poids estimés (pièces, cuillères) pour « Dahl ».',
+      ]),
+    ).toEqual(['A', 'Poids estimés (pièces, cuillères) pour « Chili », « Dahl ».', 'B']);
+    expect(mergeEstimatedWeights(['Poids estimés (pièces, cuillères) pour « Chili ».'])).toEqual(['Poids estimés (pièces, cuillères) pour « Chili ».']);
   });
 });

@@ -158,7 +158,7 @@ export function flattenInstructions(v: Json, out: string[] = [], depth = 0): str
     // Une chaîne unique peut contenir plusieurs étapes séparées par des retours ou des balises de bloc.
     const parts = v
       .split(/\r?\n|<\/?(?:p|li|br|div|ol|ul)\b[^>]*>/i)
-      .map((p) => plainText(p, MAX_STEP))
+      .map((p) => stripImperial(plainText(p, MAX_STEP)))
       .filter((p) => p.length > 0);
     for (const p of parts) if (out.length < MAX_STEPS) out.push(p);
     return out;
@@ -174,13 +174,24 @@ export function flattenInstructions(v: Json, out: string[] = [], depth = 0): str
   return out;
 }
 
+/**
+ * Équivalences impériales publiées entre parenthèses à côté d'une valeur métrique (Ricardo : « 375 g (3/4 lb) »,
+ * « 250 ml (1 tasse) », « 180 °C (350 °F) ») : retirées, l'application n'affiche que le système métrique.
+ */
+export function stripImperial(s: string): string {
+  return s
+    .replace(/\s*\(\s*[\d\s/.,½¼¾⅓⅔⅛-]+\s*(?:lb|lbs|livres?|oz|onces?|tasses?|cups?|pintes?|°\s*F)\s*\)/gi, '')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
 function ingredientList(v: Json): string[] {
   const arr = Array.isArray(v) ? v : typeof v === 'string' ? [v] : [];
   const out: string[] = [];
   for (const x of arr) {
     const s = typeof x === 'string' ? x : isObj(x) && typeof x.name === 'string' ? x.name : null;
     if (s === null) continue;
-    const t = plainText(s, MAX_INGREDIENT);
+    const t = stripImperial(plainText(s, MAX_INGREDIENT));
     if (t) out.push(t);
     if (out.length >= MAX_INGREDIENTS) break;
   }
@@ -189,7 +200,8 @@ function ingredientList(v: Json): string[] {
 
 /** Normalise un nœud Recipe (JSON-LD ou microdonnées converties) ; null s'il est incomplet. */
 export function normalizeRecipeNode(node: Obj, pageUrl: string, format: ExtractedRecipe['format']): ExtractedRecipe | null {
-  const title = plainText(node.name ?? node.headline, MAX_TITLE);
+  // Suffixe publicitaire ajouté par certains sites au nom publié (Marmiton : « … : la meilleure recette »).
+  const title = plainText(node.name ?? node.headline, MAX_TITLE).replace(/\s*[:\-–—|]\s*la meilleure recette\s*$/i, '').trim();
   const ingredients = ingredientList(node.recipeIngredient ?? node.ingredients);
   const steps = flattenInstructions(node.recipeInstructions ?? null);
   if (!title || ingredients.length < 2 || steps.length < 1) return null;
