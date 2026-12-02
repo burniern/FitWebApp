@@ -8,6 +8,7 @@ import { Button, ChoiceCard, PageSpinner, useToast } from '../../components';
 import { RecoveryCodesPanel } from '../../components/account/RecoveryCodesPanel';
 import { fetchFreshRecoveryCodes, PasskeySetupFlow, TotpSetupFlow } from '../../components/account/TwoFactorFlows';
 import { passkeysSupported } from '../../lib/passkey';
+import { isAdminRole } from '../../lib/audit';
 
 export type SetupMethod = 'passkey' | 'totp';
 type Step = 'choose' | SetupMethod | 'codes';
@@ -23,7 +24,10 @@ export function SecuritySetupPage() {
   const toast = useToast();
   const logout = useLogout();
   const location = useLocation();
-  const requested = (location.state as { method?: SetupMethod } | null)?.method;
+  const navState = location.state as { method?: SetupMethod; next?: string } | null;
+  const requested = navState?.method;
+  // Après une inscription par passkey : on enchaîne sur l'écran « Vérifiez votre e-mail ».
+  const next = navState?.next && navState.next.startsWith('/') && !navState.next.startsWith('//') ? navState.next : '/';
   const user = me.data?.user;
   const canTotp = user ? user.has_password : true;
   const canPasskey = passkeysSupported();
@@ -39,7 +43,7 @@ export function SecuritySetupPage() {
 
   const finish = async () => {
     await qc.invalidateQueries({ queryKey: queryKeys.me });
-    navigate('/', { replace: true });
+    navigate(next, { replace: true });
   };
 
   const onEnabled = async (received: string[] | null) => {
@@ -71,7 +75,11 @@ export function SecuritySetupPage() {
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col gap-5 px-5 pb-safe pt-safe">
       <header className="pt-6">
         <p className="text-sm font-semibold uppercase tracking-wide text-accent">
-          {step === 'codes' ? 'Dernière étape' : 'Double authentification obligatoire'}
+          {step === 'codes'
+            ? 'Dernière étape'
+            : isAdminRole(user?.role)
+              ? 'Double authentification obligatoire'
+              : 'Sécurité du compte'}
         </p>
         <h1 className="mt-1 text-2xl font-bold tracking-tight">{title}</h1>
         {step === 'choose' && (

@@ -26,11 +26,14 @@ import { invitationRoutes } from './routes/invitations';
 import { mealRoutes } from './routes/meals';
 import { profileRoutes } from './routes/profile';
 import { programRoutes } from './routes/programs';
+import { publicRoutes } from './routes/public';
+import { superadminRoutes } from './routes/superadmin';
 import { pushRoutes } from './routes/push';
 import { reminderRoutes } from './routes/reminders';
 import { templateRoutes } from './routes/templates';
 import { workoutRoutes } from './routes/workouts';
 import { BatchService } from './services/batchService';
+import { createMailer, type Mailer } from './services/mailer';
 import { PasswordHasher } from './services/passwords';
 import { RecipeFetcher, type LookupFn } from './services/recipeFetcher';
 import type { AppDeps, ClaudeClient, ExerciseImagesStatus, FetchFn, PushSender } from './types';
@@ -50,6 +53,8 @@ export interface BuildAppOptions {
   logger?: FastifyServerOptions['logger'];
   /** Hachage des mots de passe (défaut : scrypt N=2^17, 2 calculs simultanés). */
   passwords?: PasswordHasher;
+  /** Envoi d'e-mails (défaut : Resend si RESEND_API_KEY, sinon journal en développement / désactivé en production). */
+  mailer?: Mailer;
   /** Résolution DNS des sites de recettes (défaut : système ; simulée dans les tests). */
   dns?: LookupFn;
   /** Batch cooking : attente de la limitation de débit et graine des plans (simulables). */
@@ -66,15 +71,17 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     routerOptions: { ignoreTrailingSlash: true },
   });
 
+  const fetchFn = opts.fetch ?? globalThis.fetch.bind(globalThis);
   const deps: AppDeps = {
     config: opts.config,
     db: opts.db,
     claude: opts.claude ?? null,
-    fetch: opts.fetch ?? globalThis.fetch.bind(globalThis),
+    fetch: fetchFn,
     push: opts.push ?? null,
     now: opts.now ?? (() => new Date()),
     exerciseImages: opts.exerciseImages ?? null,
     passwords: opts.passwords ?? new PasswordHasher(),
+    mailer: opts.mailer ?? createMailer(opts.config, fetchFn, (msg, extra) => app.log.info(extra, msg)),
   };
   app.decorate('deps', deps);
 
@@ -96,6 +103,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
     now: deps.now,
     tz: deps.config.tz,
     dailyLimit: deps.config.batchDailyLimit,
+    autoSearch: deps.config.batchAutoSearch,
     seed: opts.batch?.seed,
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
   });
@@ -112,7 +120,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   registerSecurityHeaders(app);
   await app.register(fastifyCookie);
   await app.register(fastifyMultipart, { limits: { fileSize: 4 * 1024 * 1024, files: 1, fields: 10 } });
-  // Ordre des contrôles : IP/protocole → Cloudflare Access → CSRF → session (+ session restreinte).
+  // Ordre des contrôles : IP/protocole → Cloudflare Access (désactivé par défaut depuis la phase 10) → CSRF →
+  // session (+ session restreinte, consentement).
   registerNetwork(app);
   registerAccess(app);
   registerCsrf(app);
@@ -123,6 +132,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(invitationRoutes);
   await app.register(accountRoutes);
   await app.register(adminRoutes);
+  await app.register(superadminRoutes);
+  await app.register(publicRoutes);
   await app.register(profileRoutes);
   await app.register(bodyRoutes);
   await app.register(foodRoutes);

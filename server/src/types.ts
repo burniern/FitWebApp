@@ -1,7 +1,8 @@
 import type { BetaMessage, MessageCreateParamsNonStreaming } from '@anthropic-ai/sdk/resources/beta/messages/messages';
-import type { HealthResponse } from '../../shared/types';
+import type { HealthResponse, UserRole } from '../../shared/types';
 import type { Config } from './config';
 import type { Db } from './db/index';
+import type { Mailer } from './services/mailer';
 import type { PasswordHasher } from './services/passwords';
 
 /**
@@ -64,13 +65,15 @@ export interface AppDeps {
   exerciseImages: ExerciseImagesStatus | null;
   /** Hachage des mots de passe (scrypt, coût réduit dans les tests). */
   passwords: PasswordHasher;
+  /** Envoi d'e-mails (Resend ; simulé dans les tests). */
+  mailer: Mailer;
 }
 
 /** Utilisateur authentifié de la requête (résolu depuis la session ; le rôle vient toujours de la base). */
 export interface RequestUser {
   id: number;
-  role: 'admin' | 'user';
-  /** Session restreinte : configuration de la 2FA uniquement. */
+  role: UserRole;
+  /** Session restreinte (recalculée à chaque requête) : configuration de la 2FA uniquement. */
   restricted: boolean;
 }
 

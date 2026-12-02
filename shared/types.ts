@@ -25,6 +25,7 @@ export type ErrorCode =
   | 'ACCESS_DENIED' // 403 : JWT Cloudflare Access absent/invalide ou e-mail non lié
   | 'REAUTH_REQUIRED' // 403 : action sensible, réauthentification récente requise
   | 'FORBIDDEN' // 403 : session restreinte (2FA à configurer)
+  | 'CONSENT_REQUIRED' // 403 : CGU / consentement santé (legal_version courante) à accepter (phase 10)
   | 'INTERNAL';
 
 export interface ApiError {
@@ -44,7 +45,14 @@ export interface HealthResponse {
 
 export type UserRole = 'superadmin' | 'admin' | 'user';
 export type UserStatus = 'pending' | 'active' | 'disabled';
-export type AuthMethod = 'passkey' | 'password_totp' | 'password_recovery' | 'invitation' | 'reset';
+export type AuthMethod =
+  | 'passkey'
+  | 'password_totp'
+  | 'password_recovery'
+  | 'invitation'
+  | 'reset'
+  | 'password' // phase 10 : mot de passe seul (compte « user » sans 2FA, facultative)
+  | 'signup'; // phase 10 : session ouverte par l'inscription
 
 export interface AuthUser {
   id: number;
@@ -158,7 +166,20 @@ export type AuditEvent =
   | 'ai_limit_changed'
   | 'ai_quota_exceeded'
   | 'access_denied'
-  | 'account_exported';
+  | 'account_exported'
+  // Phase 10
+  | 'signup'
+  | 'signup_rejected' // e-mail ou nom déjà pris (anti-énumération), domaine jetable, limite
+  | 'email_verified'
+  | 'email_change_requested'
+  | 'email_changed'
+  | 'password_reset_requested'
+  | 'consent_accepted'
+  | 'supporter_changed'
+  | 'platform_settings_changed'
+  | 'invite_code_created'
+  | 'invite_code_revoked'
+  | 'account_purged'; // compte jamais vérifié supprimé après 7 jours
 
 export interface AuditEntry {
   id: number;
@@ -918,7 +939,12 @@ export interface BatchRecipe {
   title: string; // titre publié
   source_url: string; // URL finale vérifiée
   source_site: string; // ex. « marmiton.org »
-  image_url: string | null; // URL du proxy de l'app (/api/batch/image/:id), jamais l'URL externe
+  /**
+   * Phase 10 : URL **d'origine** (https) de la photo, chargée directement depuis le site (pas de copie ni de proxy ;
+   * afficher avec `referrerpolicy="no-referrer"`). Hôte limité aux sites autorisés et à leurs hôtes d'images connus
+   * (liste reprise dans la CSP `img-src` du serveur), sinon null.
+   */
+  image_url: string | null;
   servings_original: number | null;
   prep_minutes: number | null;
   cook_minutes: number | null;
@@ -939,7 +965,7 @@ export interface BatchMealSlot {
   meal: Meal;
   batch_recipe_id: number;
   recipe_title: string; // titre de la recette (affichage dans le journal)
-  image_url: string | null; // proxy de l'app, comme BatchRecipe.image_url
+  image_url: string | null; // URL d'origine, comme BatchRecipe.image_url
   portion_g: number; // portion de l'utilisateur ajustée à son objectif
   nutrition: Macros; // pour la portion
   status: 'planned' | 'logged' | 'skipped';
@@ -979,7 +1005,7 @@ export interface BatchImportRequest {
  * POST /api/batch/slots/:slotId/log → DiaryEntry          POST /api/batch/slots/:slotId/skip → BatchMealSlot
  * GET  /api/batch/slots?date=YYYY-MM-DD → BatchMealSlot[] (repas « prévus » affichés dans le journal)
  * GET  /api/batch/library → BatchRecipe[]   POST /api/batch/library   DELETE /api/batch/library/:id → 204
- * GET  /api/batch/image/:recipeId → image (proxy sécurisé, mis en cache)
+ * (phase 10 : GET /api/batch/image/:recipeId supprimée — photos chargées depuis le site d'origine)
  * GET/PUT /api/batch/kitchen → KitchenSettings
  */
 
@@ -1007,6 +1033,7 @@ export interface PublicConfig {
   legal_version: string; // version des CGU/confidentialité à accepter
   donation_links: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
   ai_enabled: boolean;
+  emails_enabled: boolean; // false tant que RESEND_API_KEY n'est pas configurée (aucune vérification exigée)
 }
 
 /** POST /api/auth/signup → 201 MeResponse (session ouverte, e-mail à vérifier). */
@@ -1068,9 +1095,26 @@ export interface PlatformStats {
   db_size_mb: number;
   emails_sent_month: number;
 }
+/** GET /api/superadmin/invite-codes → InviteCodeInfo[] ; la création renvoie aussi `code` (affiché une seule fois). */
+export interface InviteCodeInfo {
+  id: number;
+  uses_total: number;
+  uses_left: number;
+  created_at: ISODateTime;
+  expires_at: ISODateTime;
+  revoked: boolean;
+  code?: string; // uniquement dans la réponse de création (seul le hachage est conservé)
+}
+/**
+ * POST /api/auth/email/verify sans session (lien ouvert sur un autre appareil) : `{ status: 'email_verified' }` ;
+ * avec la session du même compte : MeResponse.
+ */
+export type EmailVerifyResponse = MeResponse | { status: 'email_verified' };
+
 /** Routes super admin :
  * GET/PUT /api/superadmin/settings → PlatformSettings
  * GET /api/superadmin/stats → PlatformStats
+ * GET /api/superadmin/health → Record<'emails' | 'antibot' | 'donations' | 'ai' | 'backups', { ok: boolean; message: string }>
  * GET /api/superadmin/users?q=&status=&role=&before= → AdminUser[] (+ email, supporter_until)
  * POST /api/superadmin/users/:id/supporter { months: 0..24 } → AdminUser (0 = retirer)
  * POST /api/superadmin/users/:id/reset-email → 204 (envoie un lien de réinitialisation par e-mail)

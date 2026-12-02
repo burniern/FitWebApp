@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { AcceptInvitationRequest, InvitationPreview, MeResponse } from '@shared/types';
@@ -6,6 +6,7 @@ import { api, errorMessage, isApiError } from '../../api/client';
 import { useStartSession } from '../../api/account';
 import { Button, Input, PageSpinner } from '../../components';
 import { CredentialChoice, type CredentialMethod } from '../../components/account/CredentialChoice';
+import { PublicShell } from '../../components/account/PublicShell';
 import {
   assessPassword,
   displayNameError,
@@ -22,19 +23,7 @@ import { passkeysSupported } from '../../lib/passkey';
 
 export const INVITE_TOKEN_KEY = 'fw-invite-token';
 
-/** Mise en page commune des pages publiques (invitation, réinitialisation). */
-export function PublicShell({ title, subtitle, children }: { title: string; subtitle?: ReactNode; children: ReactNode }) {
-  return (
-    <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col gap-5 px-5 pb-safe pt-safe">
-      <header className="flex flex-col items-center gap-3 pt-8 text-center">
-        <img src="/favicon.svg" alt="" width={64} height={64} className="rounded-2xl" />
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <div className="text-muted">{subtitle}</div>}
-      </header>
-      {children}
-    </main>
-  );
-}
+export { PublicShell };
 
 export function InvalidLink({ kind }: { kind: 'invitation' | 'reset' }) {
   const navigate = useNavigate();
@@ -121,7 +110,12 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
         forgetToken(INVITE_TOKEN_KEY);
         setPassword('');
         await startSession(me);
-        navigate('/securite/configurer', { replace: true, state: { method: method === 'passkey' ? 'passkey' : 'totp' } });
+        // 2FA facultative pour les utilisateurs : l'assistant ne s'impose que si le serveur l'exige.
+        if (me.needs_2fa_setup) {
+          navigate('/securite/configurer', { replace: true, state: { method: method === 'passkey' ? 'passkey' : 'totp' } });
+        } else {
+          navigate('/', { replace: true });
+        }
       },
       onError: (err) => {
         if (isApiError(err) && err.code === 'CONFLICT') setErrors({ username: 'Ce nom d’utilisateur est déjà pris.' });

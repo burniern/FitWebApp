@@ -34,7 +34,7 @@ import { PasswordField } from '../../components/account/PasswordField';
 import { RecoveryCodesPanel } from '../../components/account/RecoveryCodesPanel';
 import { PasskeySetupFlow, TotpSetupFlow } from '../../components/account/TwoFactorFlows';
 import { assessPassword, downloadFile } from '../../lib/accountRules';
-import { AUDIT_WARNING, auditDetails, auditLabel, AUTH_METHOD_LABELS } from '../../lib/audit';
+import { AUDIT_WARNING, auditDetails, auditLabel, AUTH_METHOD_LABELS, isAdminRole } from '../../lib/audit';
 import { cn } from '../../lib/cn';
 import { formatAgo, formatDateTime, formatDay } from '../../lib/datetime';
 import { todayISO } from '../../lib/format';
@@ -44,6 +44,13 @@ import { describeUserAgent } from '../../lib/userAgent';
 /** Nombre de méthodes de double authentification (passkeys + TOTP). */
 export const twoFactorCount = (u: Pick<AuthUser, 'passkey_count' | 'totp_enabled'>): number =>
   u.passkey_count + (u.totp_enabled ? 1 : 0);
+
+/**
+ * Retirer la dernière méthode 2FA est interdit aux administrateurs (2FA obligatoire) et aux comptes sans mot de
+ * passe (la passkey est alors leur seul moyen de connexion). Pour les autres, la 2FA est facultative.
+ */
+export const mustKeepLastMethod = (u: Pick<AuthUser, 'role' | 'has_password' | 'passkey_count' | 'totp_enabled'>): boolean =>
+  twoFactorCount(u) <= 1 && (isAdminRole(u.role) || !u.has_password);
 
 export const LAST_METHOD_MESSAGE =
   'Impossible : c’est votre dernière méthode de double authentification. Ajoutez d’abord une autre passkey ou l’application d’authentification.';
@@ -70,6 +77,7 @@ export function SecurityPage() {
     <>
       <PageHeader title="Sécurité" back />
       <div className="flex flex-col gap-4">
+        <TwoFactorIntro user={user} />
         <PasskeysCard user={user} onCodes={setCodes} />
         <TotpCard user={user} onCodes={setCodes} />
         <PasswordCard user={user} />
@@ -82,6 +90,35 @@ export function SecurityPage() {
         {codes && <RecoveryCodesPanel codes={codes} username={user.username} onContinue={() => setCodes(null)} continueLabel="Terminé" />}
       </BottomSheet>
     </>
+  );
+}
+
+const TWO_FA_TEXTS = {
+  recommendTitle: 'Renforcer la sécurité (recommandé)',
+  recommendText:
+    'Ajoutez une passkey (Face ID) ou un code à 6 chiffres : même si quelqu’un découvre votre mot de passe, il ne pourra pas entrer.',
+  recommendPasskey: 'Ajouter une passkey ci-dessous',
+  adminTitle: 'Double authentification obligatoire',
+  adminText:
+    'Votre compte a des droits d’administration : la double authentification (passkey ou code à 6 chiffres) est obligatoire et vous ne pouvez pas retirer votre dernière méthode.',
+} as const;
+
+/** 2FA facultative pour les utilisateurs (recommandée), obligatoire pour admin et super admin. */
+function TwoFactorIntro({ user }: { user: AuthUser }) {
+  if (isAdminRole(user.role)) {
+    return (
+      <p className="rounded-2xl border border-border/60 bg-surface p-4 text-sm" data-testid="security-2fa-required">
+        <span className="block font-semibold">{TWO_FA_TEXTS.adminTitle}</span>
+        <span className="text-muted">{TWO_FA_TEXTS.adminText}</span>
+      </p>
+    );
+  }
+  if (twoFactorCount(user) > 0 || !user.has_password) return null;
+  return (
+    <div className="rounded-2xl border border-accent/40 bg-accent/10 p-4" data-testid="security-2fa-recommend">
+      <p className="font-semibold">{TWO_FA_TEXTS.recommendTitle}</p>
+      <p className="mt-1 text-sm">{TWO_FA_TEXTS.recommendText}</p>
+    </div>
   );
 }
 
@@ -119,7 +156,7 @@ function PasskeysCard({ user, onCodes }: { user: AuthUser; onCodes: (c: string[]
   const [newName, setNewName] = useState('');
   const [deleting, setDeleting] = useState<PasskeyInfo | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const isLast = twoFactorCount(user) <= 1;
+  const isLast = mustKeepLastMethod(user);
 
   return (
     <Card title="Passkeys (Face ID)" action={<Status on={user.passkey_count > 0}>{nf.format(user.passkey_count)}</Status>}>
@@ -264,7 +301,7 @@ function TotpCard({ user, onCodes }: { user: AuthUser; onCodes: (c: string[]) =>
           <Button
             variant="danger"
             block
-            onClick={() => (twoFactorCount(user) <= 1 ? setError(LAST_METHOD_MESSAGE) : setConfirm(true))}
+            onClick={() => (mustKeepLastMethod(user) ? setError(LAST_METHOD_MESSAGE) : setConfirm(true))}
             data-testid="totp-disable"
           >
             Désactiver

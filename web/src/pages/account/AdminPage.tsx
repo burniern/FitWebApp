@@ -33,7 +33,7 @@ import {
 } from '../../components';
 import { CopyButton } from '../../components/account/CopyButton';
 import { QrCode } from '../../components/account/QrCode';
-import { AUDIT_EVENTS, auditLabel, ROLE_LABELS } from '../../lib/audit';
+import { AUDIT_EVENTS, auditLabel, isAdminRole, ROLE_LABELS } from '../../lib/audit';
 import { cn } from '../../lib/cn';
 import { formatAgo, formatDateTime } from '../../lib/datetime';
 import { displayNameError } from '../../lib/accountRules';
@@ -65,7 +65,7 @@ export function AdminPage() {
   const me = useMe();
   const [tab, setTab] = useState<Tab>('users');
   // Un non-administrateur ne voit rien de cette page (le serveur répond de toute façon 404 sur /api/admin/*).
-  if (me.data?.user.role !== 'admin') return <Navigate to="/" replace />;
+  if (!isAdminRole(me.data?.user.role)) return <Navigate to="/" replace />;
   return (
     <>
       <PageHeader title="Administration" back />
@@ -78,7 +78,7 @@ export function AdminPage() {
 }
 
 /** Erreur de chargement admin : propose de confirmer l'identité si la réauthentification a été annulée. */
-function AdminError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+export function AdminError({ error, onRetry }: { error: unknown; onRetry: () => void }) {
   const { requestReauth } = useReauth();
   if (isApiError(error) && error.code === 'REAUTH_REQUIRED') {
     return (
@@ -96,7 +96,7 @@ function AdminError({ error, onRetry }: { error: unknown; onRetry: () => void })
   return <ErrorState error={error} onRetry={onRetry} />;
 }
 
-function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'muted' | 'danger'; children: React.ReactNode }) {
+export function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'muted' | 'danger'; children: React.ReactNode }) {
   const cls = {
     ok: 'bg-accent/15 text-accent',
     warn: 'bg-carbs/15 text-carbs',
@@ -106,9 +106,9 @@ function Badge({ tone, children }: { tone: 'ok' | 'warn' | 'muted' | 'danger'; c
   return <span className={cn('rounded-full px-2 py-0.5 text-xs font-semibold', cls)}>{children}</span>;
 }
 
-const STATUS_LABELS: Record<AdminUser['status'], string> = { active: 'Actif', disabled: 'Désactivé', pending: 'En attente' };
+export const STATUS_LABELS: Record<AdminUser['status'], string> = { active: 'Actif', disabled: 'Désactivé', pending: 'En attente' };
 
-function twoFactorSummary(u: AdminUser): string {
+export function twoFactorSummary(u: AdminUser): string {
   const parts: string[] = [];
   if (u.passkey_count) parts.push(`${nf.format(u.passkey_count)} passkey${u.passkey_count > 1 ? 's' : ''}`);
   if (u.totp_enabled) parts.push('code à 6 chiffres');
@@ -116,7 +116,7 @@ function twoFactorSummary(u: AdminUser): string {
 }
 
 /** Lien affiché une seule fois (copier + QR code). */
-function LinkReveal({ url, expiresAt, testId }: { url: string; expiresAt?: string; testId: string }) {
+export function LinkReveal({ url, expiresAt, testId }: { url: string; expiresAt?: string; testId: string }) {
   return (
     <div className="flex flex-col gap-3">
       <p className="rounded-xl border border-carbs/40 bg-carbs/10 p-3 text-sm">
@@ -186,7 +186,19 @@ function UsersTab() {
   );
 }
 
-function UserActions({ user, isSelf, onDeleted }: { user: AdminUser; isSelf: boolean; onDeleted: () => void }) {
+export function UserActions({
+  user,
+  isSelf,
+  onDeleted,
+  variant = 'admin',
+}: {
+  user: AdminUser;
+  isSelf: boolean;
+  onDeleted: () => void;
+  /** `superadmin` : masque les réglages hérités (quota IA quotidien, e-mail Cloudflare Access). */
+  variant?: 'admin' | 'superadmin';
+}) {
+  const legacy = variant === 'admin';
   const toast = useToast();
   const update = useUpdateAdminUser();
   const reset = useResetAdminUser();
@@ -244,6 +256,7 @@ function UserActions({ user, isSelf, onDeleted }: { user: AdminUser; isSelf: boo
         {isSelf && <p className="text-xs text-muted">Vous ne pouvez pas désactiver votre propre compte.</p>}
       </section>
 
+      {user.role !== 'superadmin' && (
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Rôle</h3>
         <SegmentedControl
@@ -255,7 +268,9 @@ function UserActions({ user, isSelf, onDeleted }: { user: AdminUser; isSelf: boo
           testIdPrefix="admin-user-role"
         />
       </section>
+      )}
 
+      {legacy && (
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Quota IA quotidien</h3>
         <p className="text-sm text-muted">
@@ -284,7 +299,9 @@ function UserActions({ user, isSelf, onDeleted }: { user: AdminUser; isSelf: boo
           </Button>
         </div>
       </section>
+      )}
 
+      {legacy && (
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">E-mail Cloudflare Access</h3>
         <div className="flex items-end gap-2">
@@ -309,6 +326,7 @@ function UserActions({ user, isSelf, onDeleted }: { user: AdminUser; isSelf: boo
           </Button>
         </div>
       </section>
+      )}
 
       <section className="flex flex-col gap-2">
         <h3 className="font-semibold">Réinitialisation</h3>
@@ -567,7 +585,7 @@ function CreateInvitationForm() {
 
 // ───────────── Journal global ─────────────
 
-function AuditTab() {
+export function AuditTab() {
   const users = useAdminUsers();
   const [filter, setFilter] = useState<AdminAuditFilter>({ event: '', user_id: null });
   const audit = useAdminAudit(filter);

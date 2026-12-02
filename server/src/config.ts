@@ -41,6 +41,69 @@ export function isCidr(value: string): boolean {
   return Number(prefix) <= (family === 4 ? 32 : 128);
 }
 
+/** Entier borné facultatif (variable d'environnement), avec message d'erreur français. */
+const intVar = (name: string, def: number, min: number, max: number) =>
+  optionalString.transform((v, ctx) => {
+    if (v === undefined) return def;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < min || n > max) {
+      ctx.addIssue({ code: 'custom', message: `${name} doit être un nombre entier entre ${min} et ${max}.` });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+/** Nombre décimal borné facultatif. */
+const numVar = (name: string, def: number, min: number, max: number) =>
+  optionalString.transform((v, ctx) => {
+    if (v === undefined) return def;
+    const n = Number(v.replace(',', '.'));
+    if (!Number.isFinite(n) || n < min || n > max) {
+      ctx.addIssue({ code: 'custom', message: `${name} doit être un nombre entre ${min} et ${max}.` });
+      return z.NEVER;
+    }
+    return n;
+  });
+
+const boolVar = (name: string, def: boolean) =>
+  optionalString.transform((v, ctx) => {
+    if (v === undefined) return def;
+    const s = v.toLowerCase();
+    if (['1', 'true', 'oui', 'yes'].includes(s)) return true;
+    if (['0', 'false', 'non', 'no'].includes(s)) return false;
+    ctx.addIssue({ code: 'custom', message: `${name} doit valoir true ou false.` });
+    return z.NEVER;
+  });
+
+/** URL https valide (liens de dons). */
+export function isHttpsUrl(v: string): boolean {
+  try {
+    const u = new URL(v);
+    return u.protocol === 'https:' && !u.username && !u.password && v.length <= 500;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Prix de l'API Claude en USD par million de jetons (entrée / sortie), pour le budget mensuel global.
+ * Source : catalogue des modèles Anthropic (2026-12-02). Claude Haiku 5.5 : tarif des invites ≤ 100 000 jetons
+ * (celles de l'app sont bien plus courtes). Modèle inconnu : tarif le plus élevé de la table (prudence).
+ * Surchargeable par AI_PRICES (JSON : {"modele": {"input": 1, "output": 5}}).
+ */
+export const DEFAULT_AI_PRICES: Readonly<Record<string, { input: number; output: number }>> = {
+  'claude-haiku-5-5': { input: 0.1, output: 0.5 },
+  'claude-sonnet-5-5': { input: 2, output: 10 },
+  'claude-sonnet-5': { input: 2, output: 10 },
+  'claude-opus-5-5': { input: 4, output: 20 },
+  'claude-opus-5': { input: 5, output: 25 },
+};
+
+const pricesSchema = z.record(
+  z.string().min(1).max(100),
+  z.object({ input: z.number().min(0).max(1000), output: z.number().min(0).max(1000) }).strict(),
+);
+
 const list = (v: string | undefined): string[] =>
   (v ?? '')
     .split(',')
@@ -58,7 +121,22 @@ const envSchema = z
     TRUSTED_PROXIES: optionalString,
     APP_ENCRYPTION_KEY: optionalString,
     ANTHROPIC_API_KEY: optionalString,
-    CLAUDE_MODEL: optionalString.transform((v) => v ?? 'claude-opus-5-5'),
+    CLAUDE_MODEL_PHOTO: optionalString.transform((v) => v ?? 'claude-haiku-5-5'),
+    CLAUDE_MODEL_PROGRAM: optionalString.transform((v) => v ?? 'claude-sonnet-5-5'),
+    AI_MONTHLY_BUDGET_CHF: numVar('AI_MONTHLY_BUDGET_CHF', 30, 0, 100000),
+    USD_CHF_RATE: numVar('USD_CHF_RATE', 0.9, 0.01, 100),
+    AI_PRICES: optionalString,
+    RESEND_API_KEY: optionalString,
+    MAIL_FROM: optionalString,
+    TURNSTILE_SITE_KEY: optionalString,
+    TURNSTILE_SECRET_KEY: optionalString,
+    LEGAL_VERSION: optionalString.transform((v) => v ?? '2026-12-02'),
+    SIGNUP_MODE: optionalString,
+    SIGNUP_DAILY_LIMIT: intVar('SIGNUP_DAILY_LIMIT', 50, 0, 100000),
+    DONATION_TWINT_URL: optionalString,
+    DONATION_PAYPAL_URL: optionalString,
+    DONATION_STRIPE_URL: optionalString,
+    BATCH_AUTO_SEARCH: boolVar('BATCH_AUTO_SEARCH', false),
     PORT: optionalString.transform((v, ctx) => {
       if (v === undefined) return 3000;
       const n = Number(v);
@@ -156,6 +234,37 @@ const envSchema = z
         if (!isCidr(c)) ctx.addIssue({ code: 'custom', message: `${name} : adresse ou plage invalide « ${c} » (ex. 100.64.0.0/10).` });
       }
     }
+    if (e.LEGAL_VERSION !== undefined && !/^[\w.-]{1,32}$/.test(e.LEGAL_VERSION)) {
+      ctx.addIssue({ code: 'custom', message: 'LEGAL_VERSION invalide : 1 à 32 caractères parmi lettres, chiffres, « . », « - » et « _ » (ex. 2026-12-02).' });
+    }
+    if (e.SIGNUP_MODE !== undefined && e.SIGNUP_MODE !== 'open' && e.SIGNUP_MODE !== 'invite_only') {
+      ctx.addIssue({ code: 'custom', message: 'SIGNUP_MODE doit valoir « open » ou « invite_only ».' });
+    }
+    if ((e.TURNSTILE_SITE_KEY === undefined) !== (e.TURNSTILE_SECRET_KEY === undefined)) {
+      ctx.addIssue({ code: 'custom', message: 'TURNSTILE_SITE_KEY et TURNSTILE_SECRET_KEY doivent être définis ensemble (ou aucun des deux).' });
+    }
+    if (e.RESEND_API_KEY !== undefined && e.MAIL_FROM === undefined) {
+      ctx.addIssue({ code: 'custom', message: 'MAIL_FROM est obligatoire avec RESEND_API_KEY (ex. « FitWebApp <no-reply@mondomaine.ch> »).' });
+    }
+    if (e.MAIL_FROM !== undefined && !/^(?:[^<>@\r\n]{1,80} <[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+>|[^\s<>@]+@[^\s<>@]+\.[^\s<>@]+)$/.test(e.MAIL_FROM)) {
+      ctx.addIssue({ code: 'custom', message: 'MAIL_FROM invalide (ex. « FitWebApp <no-reply@mondomaine.ch> »).' });
+    }
+    for (const [name, value] of [
+      ['DONATION_TWINT_URL', e.DONATION_TWINT_URL],
+      ['DONATION_PAYPAL_URL', e.DONATION_PAYPAL_URL],
+      ['DONATION_STRIPE_URL', e.DONATION_STRIPE_URL],
+    ] as const) {
+      if (value !== undefined && !isHttpsUrl(value)) ctx.addIssue({ code: 'custom', message: `${name} doit être une adresse https.` });
+    }
+    if (e.AI_PRICES !== undefined) {
+      let ok = false;
+      try {
+        ok = pricesSchema.safeParse(JSON.parse(e.AI_PRICES)).success;
+      } catch {
+        ok = false;
+      }
+      if (!ok) ctx.addIssue({ code: 'custom', message: 'AI_PRICES invalide : JSON {"modele": {"input": 2, "output": 10}} (USD par million de jetons).' });
+    }
     for (const site of list(e.RECIPE_SITES)) {
       if (!isRecipeSiteDomain(normalizeRecipeSite(site))) {
         ctx.addIssue({ code: 'custom', message: `RECIPE_SITES : domaine invalide « ${site} » (ex. marmiton.org).` });
@@ -217,7 +326,31 @@ export interface Config {
   /** Clé AES-256 (32 octets) : secrets TOTP, poivre des codes de secours. */
   encryptionKey: Buffer;
   anthropicApiKey: string | undefined;
-  claudeModel: string;
+  /** Modèle par fonction IA : analyse de photo (Haiku 5.5, économique) et génération de programme (Sonnet 5.5). */
+  claudeModelPhoto: string;
+  claudeModelProgram: string;
+  /** Budget mensuel global de l'IA (CHF), valeur initiale du réglage plateforme. */
+  aiMonthlyBudgetChf: number;
+  /** Conversion USD → CHF du coût de l'API. */
+  usdToChf: number;
+  /** Prix USD par million de jetons, par modèle. */
+  aiPrices: Record<string, { input: number; output: number }>;
+  /** Clé de l'API Resend (e-mails) ; sans clé : liens journalisés en développement, erreur claire en production. */
+  resendApiKey: string | undefined;
+  /** Expéditeur des e-mails (« Nom <adresse> »). */
+  mailFrom: string;
+  /** Cloudflare Turnstile (anti-robots) ; null : désactivé. */
+  turnstile: { siteKey: string; secretKey: string } | null;
+  /** Version courante des CGU / confidentialité à accepter. */
+  legalVersion: string;
+  /** Mode d'inscription initial (tant que le super admin ne l'a pas réglé). */
+  signupModeDefault: 'open' | 'invite_only';
+  /** Plafond global d'inscriptions par 24 h. */
+  signupDailyLimit: number;
+  /** Liens de dons initiaux (réglage plateforme). */
+  donationLinks: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
+  /** Batch cooking : recherche automatique sur les sites (désactivée par défaut : import par lien seul). */
+  batchAutoSearch: boolean;
   port: number;
   dataDir: string;
   tz: string;
@@ -271,7 +404,24 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     trustedProxies: e.TRUSTED_PROXIES === undefined ? [...DEFAULT_TRUSTED_PROXIES] : list(e.TRUSTED_PROXIES),
     encryptionKey: Buffer.from(e.APP_ENCRYPTION_KEY!, 'base64'),
     anthropicApiKey: e.ANTHROPIC_API_KEY,
-    claudeModel: e.CLAUDE_MODEL,
+    claudeModelPhoto: e.CLAUDE_MODEL_PHOTO,
+    claudeModelProgram: e.CLAUDE_MODEL_PROGRAM,
+    aiMonthlyBudgetChf: e.AI_MONTHLY_BUDGET_CHF,
+    usdToChf: e.USD_CHF_RATE,
+    aiPrices: { ...DEFAULT_AI_PRICES, ...(e.AI_PRICES ? pricesSchema.parse(JSON.parse(e.AI_PRICES)) : {}) },
+    resendApiKey: e.RESEND_API_KEY,
+    mailFrom: e.MAIL_FROM ?? 'FitWebApp <no-reply@example.invalid>',
+    turnstile:
+      e.TURNSTILE_SITE_KEY && e.TURNSTILE_SECRET_KEY ? { siteKey: e.TURNSTILE_SITE_KEY, secretKey: e.TURNSTILE_SECRET_KEY } : null,
+    legalVersion: e.LEGAL_VERSION,
+    signupModeDefault: e.SIGNUP_MODE === 'open' ? 'open' : 'invite_only',
+    signupDailyLimit: e.SIGNUP_DAILY_LIMIT,
+    donationLinks: [
+      ...(e.DONATION_TWINT_URL ? [{ kind: 'twint' as const, url: e.DONATION_TWINT_URL, label: 'TWINT' }] : []),
+      ...(e.DONATION_PAYPAL_URL ? [{ kind: 'paypal' as const, url: e.DONATION_PAYPAL_URL, label: 'PayPal' }] : []),
+      ...(e.DONATION_STRIPE_URL ? [{ kind: 'stripe' as const, url: e.DONATION_STRIPE_URL, label: 'Carte bancaire (Stripe)' }] : []),
+    ],
+    batchAutoSearch: e.BATCH_AUTO_SEARCH,
     port: e.PORT,
     dataDir: e.DATA_DIR,
     tz: e.TZ,

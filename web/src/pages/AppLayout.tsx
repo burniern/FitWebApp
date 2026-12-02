@@ -4,6 +4,7 @@ import { BottomNav } from '../components';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resyncSubscription } from '../lib/push';
 import { BatchWatcher } from '../components/batch/BatchWatcher';
+import { VerifyBanner } from '../components/account/VerifyBanner';
 
 export function AppLayout() {
   const { pathname } = useLocation();
@@ -18,6 +19,7 @@ export function AppLayout() {
       <main className="pb-nav mx-auto min-h-[100dvh] max-w-lg px-4">
         {/* Une erreur d'affichage n'emporte pas la navigation : on peut changer d'onglet. */}
         <ErrorBoundary resetKey={pathname}>
+          <VerifyBanner />
           <Outlet />
         </ErrorBoundary>
       </main>

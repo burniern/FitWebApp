@@ -3,7 +3,9 @@ import { z } from 'zod';
 import type { AdminUser, AuthUser, MeResponse, UserRole, UserStatus } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import type { AppDeps } from '../types';
-import { aiDailyLimitFor, aiUsedToday } from './aiQuota';
+import { aiDailyLimitFor, aiFeatures, aiUsedToday } from './aiQuota';
+import { canonicalEmail } from './emailAddress';
+import { getSettings } from './platformSettings';
 import { recoveryCodesLeft } from './recoveryCodes';
 import { seedDefaultReminders } from './reminders';
 
@@ -56,7 +58,18 @@ export interface UserRow {
   created_at: string;
   updated_at: string;
   last_login_at: string | null;
+  email: string | null;
+  email_canonical: string | null;
+  email_verified_at: string | null;
+  birth_year: number | null;
+  locale: string | null;
+  consent_version: string | null;
+  consent_at: string | null;
+  health_consent_at: string | null;
+  supporter_until: string | null;
 }
+
+export const isAdminRole = (role: UserRole): boolean => role === 'admin' || role === 'superadmin';
 
 export function getUserRow(db: Db, id: number): UserRow | undefined {
   return get<UserRow>(db, 'SELECT * FROM users WHERE id = ?', id);
@@ -66,17 +79,50 @@ export function getUserByUsername(db: Db, username: string): UserRow | undefined
   return get<UserRow>(db, 'SELECT * FROM users WHERE username = ?', username.trim().toLowerCase());
 }
 
+/** Compte dont l'adresse (forme canonique) correspond, quel que soit son statut. */
+export function getUserByEmail(db: Db, email: string): UserRow | undefined {
+  return get<UserRow>(db, 'SELECT * FROM users WHERE email_canonical = ?', canonicalEmail(email));
+}
+
+/** Connexion par e-mail (contient « @ ») ou par nom d'utilisateur. */
+export function getUserByLogin(db: Db, login: string): UserRow | undefined {
+  const v = login.trim().toLowerCase();
+  if (v.includes('@')) return v.length <= 320 ? getUserByEmail(db, v) : undefined;
+  return USERNAME_RE.test(v) ? getUserByUsername(db, v) : undefined;
+}
+
 export const passkeyCount = (db: Db, userId: number): number =>
   get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM passkeys WHERE user_id = ?', userId)!.n;
 
 /** Au moins un second facteur configuré (passkey ou TOTP). */
 export const hasSecondFactor = (db: Db, u: UserRow): boolean => u.totp_secret_enc !== null || passkeyCount(db, u.id) > 0;
 
-/** Nombre d'administrateurs actifs (hors `exceptId`). */
+/**
+ * Configuration d'une 2FA exigée avant tout accès (session restreinte) :
+ * - `admin` et `superadmin` : 2FA obligatoire (passkey ou TOTP) ;
+ * - `user` : 2FA facultative ; seul un compte sans aucune méthode de connexion utilisable (ni mot de passe, ni
+ *   passkey — inscription « passkey seule » pas encore terminée) est restreint.
+ */
+export function needsSecondFactorSetup(db: Db, u: UserRow): boolean {
+  const passkeys = passkeyCount(db, u.id);
+  if (isAdminRole(u.role)) return u.totp_secret_enc === null && passkeys === 0;
+  return u.password_hash === null && passkeys === 0;
+}
+
+/** Nombre d'administrateurs actifs, super admins compris (hors `exceptId`). */
 export function activeAdminCount(db: Db, exceptId?: number): number {
   return get<{ n: number }>(
     db,
-    "SELECT COUNT(*) AS n FROM users WHERE role = 'admin' AND status = 'active' AND id <> ?",
+    "SELECT COUNT(*) AS n FROM users WHERE role IN ('admin', 'superadmin') AND status = 'active' AND id <> ?",
+    exceptId ?? -1,
+  )!.n;
+}
+
+/** Nombre de super admins actifs (hors `exceptId`). */
+export function activeSuperadminCount(db: Db, exceptId?: number): number {
+  return get<{ n: number }>(
+    db,
+    "SELECT COUNT(*) AS n FROM users WHERE role = 'superadmin' AND status = 'active' AND id <> ?",
     exceptId ?? -1,
   )!.n;
 }
@@ -90,6 +136,14 @@ export interface NewUser {
   status?: UserStatus;
   password_hash?: string | null;
   access_email?: string | null;
+  /** Adresse normalisée (la forme canonique est calculée ici). */
+  email?: string | null;
+  email_verified_at?: string | null;
+  birth_year?: number | null;
+  locale?: string | null;
+  /** Consentements donnés à la création (inscription) : version des CGU + horodatages. */
+  consent_version?: string | null;
+  health_consent?: boolean;
 }
 
 /**
@@ -100,8 +154,9 @@ export function createUser(db: Db, u: NewUser, nowIso: string, opts: { withDefau
   return transaction(db, () => {
     const { lastInsertRowid } = run(
       db,
-      `INSERT INTO users (username, display_name, role, password_hash, access_email, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      `INSERT INTO users (username, display_name, role, password_hash, access_email, status, created_at, updated_at,
+         email, email_canonical, email_verified_at, birth_year, locale, consent_version, consent_at, health_consent_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       u.username,
       u.display_name ?? u.username,
       u.role ?? 'user',
@@ -110,16 +165,24 @@ export function createUser(db: Db, u: NewUser, nowIso: string, opts: { withDefau
       u.status ?? 'active',
       nowIso,
       nowIso,
+      u.email ?? null,
+      u.email ? canonicalEmail(u.email) : null,
+      u.email_verified_at ?? null,
+      u.birth_year ?? null,
+      u.locale ?? null,
+      u.consent_version ?? null,
+      u.consent_version ? nowIso : null,
+      u.health_consent ? nowIso : null,
     );
     if (opts.withDefaultReminders ?? true) seedDefaultReminders(db, lastInsertRowid);
     return lastInsertRowid;
   });
 }
 
-/** Un compte `pending` qui a configuré sa 2FA devient `active`. */
+/** Un compte `pending` qui n'a plus de 2FA à configurer (voir needsSecondFactorSetup) devient `active`. */
 export function activateIfReady(db: Db, userId: number, nowIso: string): void {
   const u = getUserRow(db, userId);
-  if (u && u.status === 'pending' && hasSecondFactor(db, u)) {
+  if (u && u.status === 'pending' && !needsSecondFactorSetup(db, u)) {
     run(db, "UPDATE users SET status = 'active', updated_at = ? WHERE id = ?", nowIso, userId);
   }
 }
@@ -138,6 +201,9 @@ export function toAuthUser(db: Db, u: UserRow): AuthUser {
     passkey_count: passkeyCount(db, u.id),
     recovery_codes_left: recoveryCodesLeft(db, u.id),
     created_at: u.created_at,
+    email: u.email,
+    email_verified: u.email !== null && u.email_verified_at !== null,
+    supporter_until: u.supporter_until,
   };
 }
 
@@ -152,6 +218,9 @@ export function toAdminUser(deps: AppDeps, u: UserRow): AdminUser {
   };
 }
 
+/** Consentement à (re)demander : version des CGU acceptée différente de la version courante. */
+export const needsConsent = (u: Pick<UserRow, 'consent_version'>, legalVersion: string): boolean => u.consent_version !== legalVersion;
+
 export function listUsers(db: Db): UserRow[] {
   return all<UserRow>(db, 'SELECT * FROM users ORDER BY id');
 }
@@ -162,12 +231,7 @@ export function buildMe(deps: AppDeps, userId: number, sessionId: string | null)
   const user = getUserRow(db, userId);
   if (!user) throw new Error(`Utilisateur ${userId} introuvable`);
   const session = sessionId
-    ? get<{ restricted: number; reauth_at: string | null }>(
-        db,
-        'SELECT restricted, reauth_at FROM auth_sessions WHERE id = ? AND user_id = ?',
-        sessionId,
-        userId,
-      )
+    ? get<{ reauth_at: string | null }>(db, 'SELECT reauth_at FROM auth_sessions WHERE id = ? AND user_id = ?', sessionId, userId)
     : undefined;
   const now = deps.now();
   const reauthUntil = session?.reauth_at ? Date.parse(session.reauth_at) + REAUTH_WINDOW_MS : NaN;
@@ -176,12 +240,15 @@ export function buildMe(deps: AppDeps, userId: number, sessionId: string | null)
     authenticated: true,
     user: toAuthUser(db, user),
     onboarded,
-    needs_2fa_setup: session?.restricted === 1,
+    needs_2fa_setup: needsSecondFactorSetup(db, user),
     reauth_until: Number.isFinite(reauthUntil) && reauthUntil > now.getTime() ? new Date(reauthUntil).toISOString() : null,
     ai: {
       daily_limit: aiDailyLimitFor(db, userId, deps.config.aiDailyLimit),
       used_today: aiUsedToday(db, userId, now, deps.config.tz),
-      enabled: deps.claude !== null,
+      enabled: deps.claude !== null && getSettings(db, deps.config).ai_enabled,
     },
+    ai_features: aiFeatures(deps, userId),
+    needs_email_verification: user.email !== null && user.email_verified_at === null,
+    needs_consent: needsConsent(user, deps.config.legalVersion),
   };
 }

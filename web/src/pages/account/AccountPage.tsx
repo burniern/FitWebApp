@@ -2,16 +2,34 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { errorMessage } from '../../api/client';
 import { useMe } from '../../api/hooks';
 import { useUpdateAccount } from '../../api/account';
-import { Button, Card, ErrorState, Input, PageHeader, PageSpinner, useToast } from '../../components';
+import { BottomSheet, Button, Card, ErrorState, Input, PageHeader, PageSpinner, useToast } from '../../components';
+import { EmailChangeForm } from '../../components/account/EmailChangeForm';
+import { useResendVerification } from '../../api/public';
+import { cn } from '../../lib/cn';
 import { displayNameError, DISPLAY_NAME_RULES } from '../../lib/accountRules';
 import { ROLE_LABELS } from '../../lib/audit';
 import { formatDay } from '../../lib/datetime';
 
-/** `/profil/compte` : nom affiché (modifiable), nom d'utilisateur, rôle. */
+const EMAIL_TEXTS = {
+  title: 'Adresse e-mail',
+  verified: 'Vérifiée',
+  unverified: 'Non vérifiée',
+  none: 'Aucune adresse e-mail. Ajoutez-en une pour pouvoir réinitialiser votre mot de passe en cas d’oubli.',
+  unverifiedHint: 'Ouvrez le lien reçu par e-mail pour confirmer cette adresse.',
+  change: 'Changer d’adresse',
+  add: 'Ajouter une adresse e-mail',
+  resend: 'Renvoyer l’e-mail de vérification',
+  resent: 'E-mail de vérification renvoyé.',
+  sent: (email: string) => `Lien de vérification envoyé à ${email}.`,
+} as const;
+
+/** `/profil/compte` : e-mail, nom affiché (modifiable), nom d'utilisateur, rôle. */
 export function AccountPage() {
   const me = useMe();
   const toast = useToast();
   const update = useUpdateAccount();
+  const resend = useResendVerification();
+  const [changingEmail, setChangingEmail] = useState(false);
   const user = me.data?.user;
   const [name, setName] = useState(user?.display_name ?? '');
   const [error, setError] = useState<string | null>(null);
@@ -66,6 +84,54 @@ export function AccountPage() {
             ))}
           </dl>
         </Card>
+        <Card
+          title={EMAIL_TEXTS.title}
+          action={
+            user.email ? (
+              <span
+                className={cn(
+                  'rounded-full px-2.5 py-0.5 text-xs font-semibold',
+                  user.email_verified ? 'bg-accent/15 text-accent' : 'bg-carbs/15 text-carbs',
+                )}
+                data-testid="account-email-status"
+              >
+                {user.email_verified ? EMAIL_TEXTS.verified : EMAIL_TEXTS.unverified}
+              </span>
+            ) : undefined
+          }
+        >
+          <div className="flex flex-col gap-3">
+            {user.email ? (
+              <p className="break-all font-medium" data-testid="account-email">
+                {user.email}
+              </p>
+            ) : (
+              <p className="text-sm text-muted">{EMAIL_TEXTS.none}</p>
+            )}
+            {user.email && !user.email_verified && (
+              <>
+                <p className="text-sm text-muted">{EMAIL_TEXTS.unverifiedHint}</p>
+                <Button
+                  variant="secondary"
+                  block
+                  loading={resend.isPending}
+                  data-testid="account-email-resend"
+                  onClick={() =>
+                    resend.mutate(undefined, {
+                      onSuccess: () => toast.show(EMAIL_TEXTS.resent, { variant: 'success' }),
+                      onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
+                    })
+                  }
+                >
+                  {EMAIL_TEXTS.resend}
+                </Button>
+              </>
+            )}
+            <Button variant={user.email ? 'ghost' : 'primary'} block onClick={() => setChangingEmail(true)} data-testid="account-email-change">
+              {user.email ? EMAIL_TEXTS.change : EMAIL_TEXTS.add}
+            </Button>
+          </div>
+        </Card>
         <Card title="Nom affiché">
           <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
             <Input
@@ -84,6 +150,21 @@ export function AccountPage() {
           </form>
         </Card>
       </div>
+      <BottomSheet
+        open={changingEmail}
+        onClose={() => setChangingEmail(false)}
+        title={user.email ? EMAIL_TEXTS.change : EMAIL_TEXTS.add}
+      >
+        {changingEmail && (
+          <EmailChangeForm
+            current={user.email}
+            onDone={(email) => {
+              setChangingEmail(false);
+              toast.show(EMAIL_TEXTS.sent(email), { variant: 'success' });
+            }}
+          />
+        )}
+      </BottomSheet>
     </>
   );
 }

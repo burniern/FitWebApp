@@ -24,7 +24,7 @@ import type { MealGroup } from './batchData';
 import {
   buildQueries,
   copyToMyRecipes,
-  imageProxyUrl,
+  externalImageUrl,
   loadRecipePage,
   parsePer100,
   rowToBatchRecipe,
@@ -135,6 +135,7 @@ interface SlotRow {
   logged_entry_id: number | null;
   title: string;
   image_source_url: string | null;
+  source_site: string;
 }
 
 interface CandidatePool {
@@ -173,7 +174,7 @@ function toSummary(db: Db, r: PlanRow): BatchPlanSummary {
 }
 
 const SLOT_SELECT = `SELECT s.id, s.date, s.meal, s.batch_recipe_id, s.portion_g, s.nutrition, s.status, s.logged_entry_id,
-    l.title, l.image_source_url
+    l.title, l.image_source_url, l.source_site
   FROM batch_slots s JOIN batch_library l ON l.id = s.batch_recipe_id AND l.user_id = s.user_id`;
 const SLOT_ORDER = `ORDER BY s.date, CASE s.meal WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 WHEN 'dinner' THEN 2 ELSE 3 END, s.id`;
 
@@ -184,7 +185,7 @@ function toSlot(r: SlotRow): BatchMealSlot {
     meal: r.meal,
     batch_recipe_id: r.batch_recipe_id,
     recipe_title: r.title,
-    image_url: imageProxyUrl({ id: r.batch_recipe_id, image_source_url: r.image_source_url }),
+    image_url: externalImageUrl(r),
     portion_g: r.portion_g,
     nutrition: parsePer100(r.nutrition),
     status: r.status,
@@ -286,6 +287,11 @@ export interface BatchServiceDeps {
   now: () => Date;
   tz: string;
   dailyLimit: number;
+  /**
+   * Recherche automatique sur les sites (adaptateurs). Phase 10 : désactivée par défaut (BATCH_AUTO_SEARCH=false) ;
+   * la génération n'utilise alors que la bibliothèque personnelle (recettes importées par lien).
+   */
+  autoSearch?: boolean;
   log?: (msg: string, extra?: Record<string, unknown>) => void;
   /** Graine des plans (aléatoire cryptographique par défaut ; fixe dans les tests). */
   seed?: () => number;
@@ -454,7 +460,7 @@ export class BatchService {
     excluded: ReadonlySet<number>,
   ): Promise<Map<MealGroup, number[]>> {
     const { db, fetcher, now } = this.deps;
-    const adapters = enabledAdapters(fetcher.sites);
+    const adapters = this.deps.autoSearch ? enabledAdapters(fetcher.sites) : [];
     const vegetarian = req.diet.includes('vegetarian') || req.diet.includes('vegan');
     // 1. Recherches : chaque site en parallèle, requêtes en série (1 requête/s par site).
     const links: Array<{ url: string; group: MealGroup; site: string }> = [];
@@ -543,7 +549,8 @@ export class BatchService {
         if (row) rows.set(id, { ...rowToCandidate(row), group });
       }
     }
-    if (req.use_library) {
+    // Sans recherche automatique (phase 10), la bibliothèque personnelle est la seule source.
+    if (req.use_library || !this.deps.autoSearch) {
       for (const row of all<LibraryRow>(db, "SELECT * FROM batch_library WHERE user_id = ? AND origin = 'import'", userId)) {
         if (!rows.has(row.id)) rows.set(row.id, rowToCandidate(row));
       }

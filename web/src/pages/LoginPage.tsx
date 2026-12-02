@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { Navigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import type { MeResponse, PasskeyOptionsResponse } from '@shared/types';
 import { errorMessage, isApiError, SESSION_EXPIRED_MESSAGE } from '../api/client';
 import { useMe } from '../api/hooks';
+import { usePublicConfig } from '../api/public';
+import { LegalLinks } from '../components/LegalLinks';
 import { usePasswordLogin, useStartSession, useTotpLogin } from '../api/account';
 import { Button, Input, PageSpinner } from '../components';
 import { OtpInput } from '../components/account/OtpInput';
@@ -122,7 +124,7 @@ export function LoginPage() {
   const onPassword = (e: FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError('Saisissez votre nom d’utilisateur et votre mot de passe.');
+      setError('Saisissez votre e-mail ou nom d’utilisateur et votre mot de passe.');
       return;
     }
     setError(null);
@@ -206,7 +208,7 @@ export function LoginPage() {
               <p className="text-sm text-muted">Les passkeys ne sont pas disponibles sur ce navigateur.</p>
             )}
             <Input
-              label="Nom d’utilisateur"
+              label="E-mail ou nom d’utilisateur"
               name="username"
               autoComplete="username webauthn"
               autoCapitalize="none"
@@ -229,6 +231,13 @@ export function LoginPage() {
             <Button type="submit" size="lg" block loading={passwordLogin.isPending} data-testid="login-submit">
               Se connecter
             </Button>
+            <Link
+              to="/mot-de-passe-oublie"
+              data-testid="forgot-link"
+              className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent"
+            >
+              Mot de passe oublié ?
+            </Link>
             {supported && (
               <Button variant="ghost" block onClick={() => switchMode('passkey')}>
                 Utiliser Face ID / une passkey
@@ -312,7 +321,29 @@ export function LoginPage() {
             Recommencer
           </Button>
         )}
+
+        {(mode === 'passkey' || mode === 'password') && <SignupLink />}
       </div>
+      <LegalLinks className="pb-4" />
     </main>
+  );
+}
+
+/** « Créer un compte » (inscription ouverte) ou « J'ai un code d'invitation » (inscription sur invitation). */
+function SignupLink() {
+  const config = usePublicConfig();
+  if (!config.data) return null;
+  const open = config.data.signup_mode === 'open';
+  return (
+    <div className="flex flex-col items-center border-t border-border/60 pt-4">
+      <p className="text-sm text-muted">{open ? 'Pas encore de compte ?' : 'Inscriptions sur invitation.'}</p>
+      <Link
+        to={open ? '/inscription' : '/inscription?invitation=1'}
+        data-testid="signup-link"
+        className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent"
+      >
+        {open ? 'Créer un compte' : 'J’ai un code d’invitation'}
+      </Link>
+    </div>
   );
 }

@@ -25,6 +25,18 @@ export const AUDIT_LABELS: Record<AuditEvent, string> = {
   ai_quota_exceeded: 'Quota IA quotidien atteint',
   access_denied: 'Accès refusé (Cloudflare Access)',
   account_exported: 'Données exportées',
+  signup: 'Inscription',
+  signup_rejected: 'Inscription refusée',
+  email_verified: 'Adresse e-mail vérifiée',
+  email_change_requested: 'Changement d’adresse e-mail demandé',
+  email_changed: 'Adresse e-mail modifiée',
+  password_reset_requested: 'Réinitialisation du mot de passe demandée',
+  consent_accepted: 'Conditions acceptées',
+  supporter_changed: 'Statut « Soutien » modifié',
+  platform_settings_changed: 'Réglages de la plateforme modifiés',
+  invite_code_created: 'Code d’invitation créé',
+  invite_code_revoked: 'Code d’invitation supprimé',
+  account_purged: 'Compte non vérifié supprimé',
 };
 
 export const AUDIT_EVENTS = Object.keys(AUDIT_LABELS) as AuditEvent[];
@@ -37,6 +49,7 @@ export const AUDIT_WARNING: ReadonlySet<AuditEvent> = new Set<AuditEvent>([
   'user_disabled',
   'user_deleted',
   'recovery_code_used',
+  'signup_rejected',
 ]);
 
 export const AUTH_METHOD_LABELS: Record<AuthMethod, string> = {
@@ -45,9 +58,18 @@ export const AUTH_METHOD_LABELS: Record<AuthMethod, string> = {
   password_recovery: 'Mot de passe + code de secours',
   invitation: 'Invitation',
   reset: 'Réinitialisation',
+  password: 'Mot de passe',
+  signup: 'Inscription',
 };
 
-export const ROLE_LABELS: Record<UserRole, string> = { admin: 'Administrateur', user: 'Utilisateur' };
+export const ROLE_LABELS: Record<UserRole, string> = {
+  superadmin: 'Super administrateur',
+  admin: 'Administrateur',
+  user: 'Utilisateur',
+};
+
+/** Rôles soumis à la double authentification obligatoire (docs/LANCEMENT_PUBLIC.md). */
+export const isAdminRole = (role: UserRole | null | undefined): boolean => role === 'admin' || role === 'superadmin';
 
 const DETAIL_LABELS: Record<string, string> = {
   method: 'Méthode',
@@ -69,6 +91,11 @@ const DETAIL_LABELS: Record<string, string> = {
   step: 'Étape',
   changed: 'Modifié',
   by: 'Par',
+  months: 'Mois',
+  until: 'Jusqu’au',
+  version: 'Version',
+  uses: 'Utilisations',
+  days: 'Durée (jours)',
 };
 
 /** Valeurs textuelles envoyées par le serveur (identifiants techniques) → libellés français. */

@@ -5,7 +5,11 @@
  *   HTTPS ; `fw_session` uniquement en développement HTTP.
  * - Toute route /api/* (sauf routes publiques) et /media/* exige une session d'un compte non désactivé (401).
  * - Session restreinte (2FA à configurer) : seules les routes de configuration de la 2FA, /me et /logout sont
- *   permises (403 FORBIDDEN sinon).
+ *   permises (403 FORBIDDEN sinon). La restriction est recalculée à chaque requête depuis la base (phase 10) :
+ *   `admin`/`superadmin` sans 2FA, ou compte sans aucune méthode de connexion (inscription « passkey seule » en
+ *   cours) ; la 2FA est facultative pour les `user`.
+ * - Consentement (phase 10) : tant que la version des CGU acceptée diffère de LEGAL_VERSION, seules les routes de
+ *   consentement, de compte, de réauthentification et de déconnexion sont permises (403 CONSENT_REQUIRED).
  * - Si Cloudflare Access est actif et que le compte a un `access_email`, il doit correspondre au JWT (403).
  */
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
@@ -13,7 +17,7 @@ import type { AuthMethod } from '../../../shared/types';
 import { all, get, run, type Db } from '../db/index';
 import { AppError, unauthorized } from '../errors';
 import { randomToken, sha256Hex } from '../services/crypto';
-import { REAUTH_WINDOW_MS } from '../services/users';
+import { REAUTH_WINDOW_MS, isAdminRole } from '../services/users';
 import type { RequestUser } from '../types';
 import { accessEmailMatches, accessEmailMismatch } from './access';
 import { sendError } from './errors';
@@ -41,6 +45,12 @@ export const PUBLIC_ROUTES = new Set([
   '/api/invitations/accept',
   '/api/reset/:token',
   '/api/reset/accept',
+  // Phase 10 : inscription, e-mail, mot de passe oublié, configuration publique.
+  '/api/public/config',
+  '/api/auth/signup',
+  '/api/auth/email/verify',
+  '/api/auth/password/forgot',
+  '/api/auth/password/reset',
 ]);
 
 /** Routes permises à une session restreinte (configuration de la 2FA). */
@@ -54,7 +64,15 @@ export const RESTRICTED_ALLOWED = new Set([
   'POST /api/account/totp/enable',
   'POST /api/account/passkeys/options',
   'POST /api/account/passkeys/verify',
+  'POST /api/account/consent',
 ]);
+
+/** Routes permises tant que le consentement (CGU, données de santé) n'est pas donné pour la version courante. */
+export function consentAllows(method: string, route: string): boolean {
+  if (route === '/api/account' || route.startsWith('/api/account/')) return true;
+  if (route.startsWith('/api/auth/reauth')) return true;
+  return new Set(['GET /api/auth/me', 'HEAD /api/auth/me', 'POST /api/auth/logout', 'POST /api/auth/email/resend']).has(`${method} ${route}`);
+}
 
 function pathOf(url: string): string {
   const q = url.indexOf('?');
@@ -257,9 +275,35 @@ interface SessionLookup {
   user_id: number;
   last_seen_at: string;
   expires_at: string;
-  restricted: number;
-  role: 'admin' | 'user';
+  role: RequestUser['role'];
   access_email: string | null;
+  has_password: number;
+  has_totp: number;
+  passkeys: number;
+  consent_version: string | null;
+}
+
+/** Restriction recalculée (voir services/users.ts needsSecondFactorSetup). */
+const restrictedOf = (s: Pick<SessionLookup, 'role' | 'has_password' | 'has_totp' | 'passkeys'>): boolean =>
+  isAdminRole(s.role) ? s.has_totp === 0 && s.passkeys === 0 : s.has_password === 0 && s.passkeys === 0;
+
+const SESSION_LOOKUP_SQL = `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, u.role, u.access_email, u.consent_version,
+    (u.password_hash IS NOT NULL) AS has_password, (u.totp_secret_enc IS NOT NULL) AS has_totp,
+    (SELECT COUNT(*) FROM passkeys p WHERE p.user_id = u.id) AS passkeys
+   FROM auth_sessions s JOIN users u ON u.id = s.user_id
+  WHERE s.id = ? AND s.expires_at > ? AND s.idle_expires_at > ? AND u.status <> 'disabled'`;
+
+/**
+ * Session valide du cookie (sans effet de bord), pour les routes publiques qui adaptent leur réponse à une
+ * éventuelle session (vérification d'e-mail). null si absente, expirée ou compte désactivé.
+ */
+export function optionalSession(app: FastifyInstance, request: FastifyRequest): { id: string; userId: number } | null {
+  const token = sessionToken(app, request);
+  if (!token) return null;
+  const iso = app.deps.now().toISOString();
+  const s = get<SessionLookup>(app.deps.db, SESSION_LOOKUP_SQL, sha256Hex(token), iso, iso);
+  if (!s || !accessEmailMatches(app, request, s.access_email)) return null;
+  return { id: s.id, userId: s.user_id };
 }
 
 export function registerAuth(app: FastifyInstance): void {
@@ -273,22 +317,15 @@ export function registerAuth(app: FastifyInstance): void {
     if (token) {
       const current = now();
       const iso = current.toISOString();
-      const session = get<SessionLookup>(
-        db,
-        `SELECT s.id, s.user_id, s.last_seen_at, s.expires_at, s.restricted, u.role, u.access_email
-           FROM auth_sessions s JOIN users u ON u.id = s.user_id
-          WHERE s.id = ? AND s.expires_at > ? AND s.idle_expires_at > ? AND u.status <> 'disabled'`,
-        sha256Hex(token),
-        iso,
-        iso,
-      );
+      const session = get<SessionLookup>(db, SESSION_LOOKUP_SQL, sha256Hex(token), iso, iso);
       if (session) {
         if (!accessEmailMatches(app, request, session.access_email)) {
           accessEmailMismatch(app, request, session.user_id);
           return sendError(reply, 403, 'ACCESS_DENIED', 'Ce compte n’est pas associé à votre identité Cloudflare Access.');
         }
+        const restricted = restrictedOf(session);
         request.sessionId = session.id;
-        request.user = { id: session.user_id, role: session.role, restricted: session.restricted === 1 };
+        request.user = { id: session.user_id, role: session.role, restricted };
         if (current.getTime() - Date.parse(session.last_seen_at) >= REFRESH_INTERVAL_MS) {
           const idle = Math.min(current.getTime() + SESSION_IDLE_MS, Date.parse(session.expires_at));
           run(
@@ -299,12 +336,23 @@ export function registerAuth(app: FastifyInstance): void {
             session.id,
           );
         }
-        if (session.restricted === 1 && !RESTRICTED_ALLOWED.has(`${request.method} ${request.routeOptions.url ?? ''}`)) {
+        const route = request.routeOptions.url ?? '';
+        if (restricted && !RESTRICTED_ALLOWED.has(`${request.method} ${route}`)) {
           return sendError(
             reply,
             403,
             'FORBIDDEN',
-            'Configurez d’abord la double authentification (passkey ou application d’authentification).',
+            isAdminRole(session.role)
+              ? 'Configurez d’abord la double authentification (obligatoire pour les comptes d’administration).'
+              : 'Ajoutez d’abord une passkey (ou un mot de passe) pour pouvoir vous reconnecter.',
+          );
+        }
+        if (session.consent_version !== app.deps.config.legalVersion && !consentAllows(request.method, route)) {
+          return sendError(
+            reply,
+            403,
+            'CONSENT_REQUIRED',
+            'Acceptez d’abord les conditions d’utilisation et le traitement de vos données de santé.',
           );
         }
         return;

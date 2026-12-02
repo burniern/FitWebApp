@@ -11,8 +11,10 @@ import { formatKcal } from '../../lib/format';
 import { compressImage, ImageCompressionError } from '../../lib/image';
 import { itemsTotals, per100Error, previewFor, quantityError, toMealLabel } from '../../lib/nutrition';
 import type { AddContext } from './AddFoodPage';
-import { AiQuotaNote, aiQuotaMessage } from '../../components/AiQuota';
-import { useMe } from '../../api/hooks';
+import { AiRemainingNote, type AiFeatureState } from '../../components/AiFeature';
+import { aiQuotaErrorMessage } from '../../lib/ai';
+import { queryKeys } from '../../api/hooks';
+import { useQueryClient } from '@tanstack/react-query';
 
 /** Message français pour une erreur d'analyse photo. */
 export function photoErrorMessage(e: unknown): string {
@@ -20,11 +22,11 @@ export function photoErrorMessage(e: unknown): string {
   if (isApiError(e)) {
     switch (e.code) {
       case 'AI_DISABLED':
-        return 'L’analyse photo nécessite une clé API Anthropic configurée sur le serveur.';
+        return 'L’assistant photo n’est pas disponible pour le moment. Utilisez la recherche ou la saisie manuelle.';
       case 'AI_UNRECOGNIZED':
         return 'Aucun aliment reconnu sur la photo. Réessayez avec une photo plus nette, prise plus près du plat.';
       case 'AI_QUOTA':
-        return 'Quota de l’API dépassé ou crédit épuisé. Réessayez plus tard ou utilisez la saisie manuelle.';
+        return 'L’assistant photo fait une pause. Utilisez la recherche ou la saisie manuelle.';
       case 'NETWORK':
         return 'Pas de connexion réseau : l’analyse photo nécessite d’être en ligne.';
       case 'AI_ERROR':
@@ -70,7 +72,7 @@ function itemError(it: EditableItem): string | null {
 
 type Phase = 'idle' | 'compressing' | 'analyzing' | 'result';
 
-export function PhotoTab({ ctx }: { ctx: AddContext }) {
+export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -79,7 +81,7 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
   const [items, setItems] = useState<EditableItem[]>([]);
   const [submitted, setSubmitted] = useState(false);
   const analyze = useAnalyzePhoto();
-  const me = useMe();
+  const qc = useQueryClient();
   const addAll = useAddEntries();
 
   useEffect(
@@ -104,9 +106,12 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
       setAnalysis(result);
       setItems(toEditable(result));
       setPhase('result');
+      void qc.invalidateQueries({ queryKey: queryKeys.me });
     } catch (e) {
-      setError(aiQuotaMessage(e, me.data) ?? photoErrorMessage(e));
+      setError(aiQuotaErrorMessage(e, 'photo', ai.status) ?? photoErrorMessage(e));
       setPhase('idle');
+      // Quota ou budget atteint entre-temps : la capacité IA est rafraîchie (l'onglet propose alors les alternatives).
+      void qc.invalidateQueries({ queryKey: queryKeys.me });
     } finally {
       if (inputRef.current) inputRef.current.value = '';
     }
@@ -193,7 +198,8 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
           </span>
           <p className="font-semibold">Photographiez votre assiette</p>
           <p className="text-sm text-muted">
-            L’IA estime les aliments et les quantités ; vous pourrez tout corriger avant l’ajout. La photo n’est pas conservée.
+            L’assistant (IA) estime les aliments et les quantités ; vous pourrez tout corriger avant l’ajout. La photo n’est
+            pas conservée.
           </p>
         </div>
       )}
@@ -204,7 +210,7 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
         </p>
       )}
 
-      {!busy && phase !== 'result' && <AiQuotaNote />}
+      {!busy && phase !== 'result' && <AiRemainingNote state={ai} />}
 
       {!busy && (
         <Button
@@ -222,6 +228,9 @@ export function PhotoTab({ ctx }: { ctx: AddContext }) {
       {phase === 'result' && analysis && (
         <>
           <div>
+            <p className="mb-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 text-xs font-semibold text-muted">
+              Estimation par IA — à vérifier
+            </p>
             <p className="font-semibold">{analysis.description}</p>
             {analysis.notes && <p className="mt-1 text-sm text-muted">{analysis.notes}</p>}
           </div>

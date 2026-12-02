@@ -19,8 +19,8 @@ import { formatAgo } from './datetime';
 import { defaultPasskeyName, isPasskeyCancel, passkeyErrorMessage, toRegistrationResult } from './passkey';
 import { ApiErrorClass } from '../api/client';
 import { adminAuditPath, invitationStatus } from '../api/admin';
-import { aiQuotaMessage } from '../components/AiQuota';
-import { meFixture } from '../test/accountFixtures';
+import { aiQuotaErrorMessage } from './ai';
+import { aiStatusFixture } from '../test/accountFixtures';
 
 describe('règles de compte', () => {
   it('nom d’utilisateur : 3–32 caractères [a-z0-9._-]', () => {
@@ -154,13 +154,10 @@ describe('divers', () => {
     expect(invitationStatus({ ...base, expires_at: '2026-12-02T00:00:00Z', revoked: true }, now)).toBe('revoked');
   });
 
-  it('quota IA : message dédié seulement si le quota de l’utilisateur est épuisé', () => {
+  it('quota IA : message positif sur un refus 429 AI_QUOTA, rien pour les autres erreurs', () => {
     const err = new ApiErrorClass('AI_QUOTA', 'Quota.', 429);
-    expect(aiQuotaMessage(err, meFixture({ ai: { daily_limit: 40, used_today: 39, enabled: true } }))).toMatch(
-      /limite quotidienne d’utilisation de l’IA \(40 par jour\)/,
-    );
-    expect(aiQuotaMessage(err, meFixture({ ai: { daily_limit: 40, used_today: 3, enabled: true } }))).toBeNull();
-    expect(aiQuotaMessage(new ApiErrorClass('AI_ERROR', 'x', 502), meFixture())).toBeNull();
+    expect(aiQuotaErrorMessage(err, 'photo', aiStatusFixture({ period: 'week' }))).toMatch(/^Plus d’analyses cette semaine/);
+    expect(aiQuotaErrorMessage(new ApiErrorClass('AI_ERROR', 'x', 502), 'photo', aiStatusFixture())).toBeNull();
   });
 });
 

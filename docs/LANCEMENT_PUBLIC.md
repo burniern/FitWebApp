@@ -40,3 +40,7 @@ Décisions du propriétaire (questions interactives du 2026-12-02), après trois
 | 14 | `phase/14-dons-auto` | Webhook Stripe (référence opaque), table des dons, expiration du statut, page « Soutenir » (TWINT/PayPal/Stripe, transparence des coûts) |
 | 15 | `phase/15-production` | Sauvegardes hors site (Litestream → R2/B2), supervision, guide de migration NAS → serveur, tests de charge, matrice E2E (390/820/1180/1440 px × fr/de/en × clair/sombre/confort) + axe-core, test avec des seniors |
 | 16 | — | Ouverture publique (après validation juridique) |
+
+## 3. Fonctionnement avant configuration des services externes
+
+Le propriétaire configurera Resend, Turnstile, les dons, etc. **en une fois à la fin du chantier**. D'ici là (et en phase « amis » sur le NAS) l'application fonctionne entièrement : sans e-mails, la vérification n'est pas exigée et le super admin génère des liens de réinitialisation affichés à l'écran ; sans Turnstile, seules les limites applicatives protègent l'inscription ; sans liens de dons, la page Soutenir indique « bientôt ». Le tableau de bord super admin affiche l'état de chaque service. Une **liste de contrôle finale** (`docs/CHECKLIST_LANCEMENT.md`) regroupera toutes les actions du propriétaire, dans l'ordre.

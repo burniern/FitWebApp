@@ -1,8 +1,16 @@
 /**
  * Intégration Claude (Anthropic) : analyse de photos de repas.
- * SDK officiel, `client.beta.messages.create` avec repli serveur en cas de refus
- * (`betas: ['server-side-fallback-2026-07-01']`, `fallbacks: 'default'`), sorties structurées
- * (`output_config.format` JSON Schema) validées par zod. Le client est injecté (simulé dans les tests).
+ * SDK officiel, `client.beta.messages.create`, sorties structurées (`output_config.format` JSON Schema) validées
+ * par zod. Le client est injecté (simulé dans les tests).
+ *
+ * Modèle par fonction (phase 10) : `CLAUDE_MODEL_PHOTO` (défaut Claude Haiku 5.5, économique) et
+ * `CLAUDE_MODEL_PROGRAM` (défaut Claude Sonnet 5.5). Particularités (documentation de l'API, 2026-12) :
+ * - Claude Haiku 5.5 : réflexion adaptative active par défaut (comptée dans `max_tokens`), `effort` de `low` à `max`
+ *   (défaut `medium`), aucun paramètre d'échantillonnage ni préremplissage, refus possibles
+ *   (`stop_reason: 'refusal'`) et **aucun repli serveur** : ni bêta ni `fallbacks` ne sont envoyés ;
+ * - Claude Sonnet 5.5 (et Opus) : repli serveur en cas de refus (`betas: ['server-side-fallback-2026-07-01']`,
+ *   `fallbacks: 'default'`), `effort` explicite (défaut de l'API : `high`, niveaux recalibrés).
+ * Les blocs de contenu sont lus par type (une réponse peut commencer par des blocs `thinking`).
  */
 import Anthropic from '@anthropic-ai/sdk';
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
@@ -15,6 +23,14 @@ import type { ClaudeClient } from '../types';
 export type ImageMediaType = 'image/jpeg' | 'image/png' | 'image/webp';
 
 export const FALLBACK_BETA = 'server-side-fallback-2026-07-01';
+
+/** Modèles sans repli serveur (Claude Haiku) : la requête ne doit porter ni la bêta ni `fallbacks`. */
+export const hasServerFallback = (model: string): boolean => !/^claude-haiku/.test(model);
+
+/** Paramètres de repli serveur adaptés au modèle. */
+export function fallbackParams(model: string): { betas?: string[]; fallbacks?: 'default' } {
+  return hasServerFallback(model) ? { betas: [FALLBACK_BETA], fallbacks: 'default' } : {};
+}
 const MAX_TOKENS = 16000;
 const REQUEST_TIMEOUT_MS = 120_000;
 
@@ -151,7 +167,7 @@ export function mapClaudeError(err: unknown): AppError {
   return new AppError(502, 'AI_ERROR', 'L’analyse IA a échoué. Réessayez ou saisissez le repas manuellement.');
 }
 
-/** Journalise un appel à Claude pour l'utilisateur (sert aussi au quota quotidien). */
+/** Journalise un appel à Claude pour l'utilisateur (quotas par fonction, budget mensuel global). */
 export function logUsage(db: Db, userId: number, kind: string, msg: BetaMessage, nowIso: string): void {
   run(
     db,
@@ -187,8 +203,7 @@ export async function analyzeMealPhoto(
       {
         model: deps.model,
         max_tokens: MAX_TOKENS,
-        betas: [FALLBACK_BETA],
-        fallbacks: 'default',
+        ...fallbackParams(deps.model),
         system: PHOTO_SYSTEM_PROMPT,
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: PHOTO_SCHEMA } },
         messages: [

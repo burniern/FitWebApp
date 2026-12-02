@@ -1,7 +1,5 @@
 import { errorMessage, isApiError } from '../../../api/client';
-import { useHealth } from '../../../api/hooks';
-import { BottomSheet, Button, Spinner } from '../../../components';
-import { useTranslateExercise } from '../../../api/training';
+import { BottomSheet, Spinner } from '../../../components';
 import { ExerciseThumb, labelOf, useExercise, useExerciseMeta } from '../../../components/training';
 import type { ExerciseInfo } from '../../../lib/workoutStore';
 
@@ -12,18 +10,15 @@ interface ExerciseInfoSheetProps {
   onClose: () => void;
 }
 
-/** Fiche d'exercice : images en grand, muscles, consignes (traduction IA à la demande). */
+/** Fiche d'exercice : images en grand, muscles, consignes . */
 export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSheetProps) {
   const q = useExercise(exerciseId);
   const meta = useExerciseMeta();
-  const health = useHealth();
-  const translate = useTranslateExercise();
 
   const ex = q.data;
   const name = ex?.name ?? local?.name ?? 'Exercice';
   const images = ex?.images ?? local?.images ?? [];
   const muscles = ex?.primary_muscles ?? local?.primary_muscles ?? [];
-  const canTranslate = !!ex && ex.instructions_lang === 'en' && ex.instructions.length > 0 && health.data?.aiEnabled === true;
   const offline = isApiError(q.error) && q.error.code === 'NETWORK';
 
   return (
@@ -61,28 +56,18 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
           ) : q.isError ? (
             <p className="text-sm text-muted">{offline ? 'Consignes indisponibles hors ligne.' : errorMessage(q.error)}</p>
           ) : ex && ex.instructions.length > 0 ? (
+            <>
+            {ex.instructions_lang === 'en' && <p className="mb-2 text-xs text-muted">Consignes d’origine en anglais.</p>}
             <ol className="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed" lang={ex.instructions_lang}>
               {ex.instructions.map((line, i) => (
                 <li key={i}>{line}</li>
               ))}
             </ol>
+            </>
           ) : (
             <p className="text-sm text-muted">Aucune consigne pour cet exercice.</p>
           )}
         </section>
-        {canTranslate && (
-          <div className="flex flex-col gap-2">
-            {ex.instructions_lang === 'en' && <p className="text-xs text-muted">Consignes disponibles en anglais uniquement.</p>}
-            <Button variant="secondary" loading={translate.isPending} onClick={() => translate.mutate(ex.id)} data-testid="translate-exercise">
-              Traduire en français
-            </Button>
-            {translate.isError && (
-              <p role="alert" className="text-sm text-danger">
-                {errorMessage(translate.error)}
-              </p>
-            )}
-          </div>
-        )}
       </div>
     </BottomSheet>
   );

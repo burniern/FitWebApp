@@ -1,7 +1,9 @@
 /**
- * Connexion (docs/SECURITE.md §3) : passkey découvrable, ou nom d'utilisateur + mot de passe puis code TOTP / code
- * de secours (ticket intermédiaire de 5 min lié à l'IP) ; déconnexion ; session courante ; réauthentification
- * (mode sensible, 10 min) par mot de passe + code ou par passkey.
+ * Connexion (docs/SECURITE.md §3) : passkey découvrable, ou nom d'utilisateur **ou e-mail** + mot de passe puis
+ * code TOTP / code de secours si le compte a une 2FA (ticket intermédiaire de 5 min lié à l'IP) ; déconnexion ;
+ * session courante ; réauthentification (mode sensible, 10 min) par mot de passe (+ code si 2FA) ou par passkey.
+ * Phase 10 (docs/LANCEMENT_PUBLIC.md) : inscription libre ou sur code d'invitation, vérification d'adresse,
+ * mot de passe oublié par e-mail — voir routes/signup.ts.
  */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
@@ -20,7 +22,7 @@ import {
 } from '../services/authFlow';
 import { randomToken, sha256Hex } from '../services/crypto';
 import { clearAccountFailures } from '../services/rateLimit';
-import { USERNAME_RE, buildMe, getUserByUsername, getUserRow, hasSecondFactor } from '../services/users';
+import { buildMe, getUserByLogin, getUserRow, hasSecondFactor } from '../services/users';
 import { authenticationOptions, verifyAuthentication } from '../services/webauthn';
 
 export const TICKET_TTL_MS = 5 * 60 * 1000;
@@ -31,7 +33,8 @@ const MAX_PENDING_CHALLENGES = 1000;
 
 const loginSchema = z
   .object({
-    username: z.string().max(64),
+    /** Nom d'utilisateur ou adresse e-mail. */
+    username: z.string().max(320),
     password: z.string().min(1, 'Le mot de passe est obligatoire.').max(1024),
   })
   .strict();
@@ -65,10 +68,10 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
 
   app.post('/api/auth/login', async (request, reply): Promise<LoginResponse> => {
     const body = loginSchema.parse(request.body ?? {});
-    const username = body.username.trim().toLowerCase();
-    const key = { kind: 'login' as const, ip: request.clientIp, account: username };
+    const login = body.username.replace(/\s+/g, '').toLowerCase();
+    const key = { kind: 'login' as const, ip: request.clientIp, account: login };
     throwIfLimited(app, reply, key);
-    const user = USERNAME_RE.test(username) ? getUserByUsername(db, username) : undefined;
+    const user = getUserByLogin(db, login);
     // Compte inconnu ou sans mot de passe : calcul scrypt factice (même durée, même message).
     const ok = await app.deps.passwords.verify(body.password, user?.password_hash ?? null);
     if (!ok || !user || user.status === 'disabled') {
@@ -99,8 +102,8 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
       );
       return { status: 'totp_required', ticket };
     }
-    // Mot de passe sans aucune 2FA : session restreinte (configuration de la 2FA uniquement).
-    return { status: 'ok', me: completeLogin(app, request, reply, user.id, 'password_totp') };
+    // Mot de passe sans aucune 2FA : session pleine pour un `user` (2FA facultative), restreinte pour un admin.
+    return { status: 'ok', me: completeLogin(app, request, reply, user.id, 'password') };
   });
 
   app.post('/api/auth/login/totp', async (request, reply): Promise<MeResponse> => {
@@ -179,12 +182,17 @@ export async function authRoutes(app: FastifyInstance): Promise<void> {
     if (!user.password_hash) {
       throw new AppError(400, 'VALIDATION', 'Ce compte n’a pas de mot de passe : confirmez avec votre passkey.');
     }
-    if (!oneFactor(body)) throw new AppError(400, 'VALIDATION', ONE_FACTOR_MESSAGE);
+    // Compte sans 2FA (facultative pour un `user`) : le mot de passe seul suffit.
+    const passwordOnly = !hasSecondFactor(db, user);
+    if (passwordOnly && (body.code !== undefined || body.recovery_code !== undefined)) {
+      throw new AppError(400, 'VALIDATION', 'Aucune double authentification n’est configurée : saisissez seulement votre mot de passe.');
+    }
+    if (!passwordOnly && !oneFactor(body)) throw new AppError(400, 'VALIDATION', ONE_FACTOR_MESSAGE);
     if (body.code !== undefined && !user.totp_secret_enc) {
       throw new AppError(400, 'VALIDATION', 'Aucune application d’authentification n’est configurée : utilisez un code de secours ou votre passkey.');
     }
     const passwordOk = await app.deps.passwords.verify(body.password, user.password_hash);
-    const method = passwordOk ? checkSecondFactor(app, request, user, body) : null;
+    const method = passwordOk ? (passwordOnly ? 'password' : checkSecondFactor(app, request, user, body)) : null;
     if (!method) {
       recordAuthFailure(app, key);
       audit(db, app.deps.now(), { event: 'login_failure', userId: user.id, ip: request.clientIp, details: { method: 'reauth' } });

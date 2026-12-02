@@ -2,11 +2,13 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { Program, ProgramDraft, ProgramGenerateRequest } from '@shared/types';
 import { errorMessage } from '../../../api/client';
-import { useHealth, useMe } from '../../../api/hooks';
-import { AiQuotaNote, aiQuotaMessage } from '../../../components/AiQuota';
+import { useQueryClient } from '@tanstack/react-query';
+import { queryKeys } from '../../../api/hooks';
+import { AiRemainingNote, AiUnavailablePanel, useAiFeature, type AiAlternative } from '../../../components/AiFeature';
+import { aiQuotaErrorMessage } from '../../../lib/ai';
 import { useActivateProgram, useGenerateProgram, useSaveProgram } from '../../../api/training';
 import { BottomSheet, Button, Card, EmptyState, NumberField, PageHeader, Spinner, useToast } from '../../../components';
-import { IconSparkle } from '../../../components/icons';
+import { IconPlus, IconSparkle, IconTraining } from '../../../components/icons';
 import { useOnlineStatus } from '../../../lib/useOnlineStatus';
 import {
   aiErrorMessage,
@@ -18,7 +20,7 @@ import {
   LEVELS,
 } from './labels';
 import { cleanProgram, ProgramEditor, validateProgram } from './ProgramEditor';
-import { ChipGroup, LoadingBlock, STICKY_BOTTOM, TextArea } from './ui';
+import { ChipGroup, LinkButton, LoadingBlock, STICKY_BOTTOM, TextArea } from './ui';
 
 const DEFAULT_REQUEST: ProgramGenerateRequest = {
   days_per_week: 3,
@@ -39,10 +41,16 @@ export function validateGenerateRequest(r: ProgramGenerateRequest): string | nul
   return null;
 }
 
+/** Alternatives sans IA à la génération de programme. */
+export const PROGRAM_ALTERNATIVES: AiAlternative[] = [
+  { kind: 'builtin', label: 'Voir les programmes tout faits', icon: <IconTraining size={20} />, to: '/entrainement/programmes' },
+  { kind: 'custom', label: 'Créer mon programme', icon: <IconPlus size={20} />, to: '/entrainement/programmes/nouveau' },
+];
+
 /** `/entrainement/programmes/generer` : formulaire → génération IA → brouillon éditable → enregistrement → activation. */
 export function ProgramGeneratePage() {
-  const health = useHealth();
-  const me = useMe();
+  const ai = useAiFeature('program');
+  const qc = useQueryClient();
   const online = useOnlineStatus();
   const generate = useGenerateProgram();
   const save = useSaveProgram();
@@ -57,7 +65,7 @@ export function ProgramGeneratePage() {
 
   const set = (patch: Partial<ProgramGenerateRequest>) => setRequest((r) => ({ ...r, ...patch }));
 
-  if (health.isPending) {
+  if (ai.visibility === 'loading') {
     return (
       <>
         <PageHeader title="Programme IA" back />
@@ -65,15 +73,34 @@ export function ProgramGeneratePage() {
       </>
     );
   }
-  if (health.data?.aiEnabled !== true) {
+  // Résultat déjà obtenu : on laisse relire/enregistrer le brouillon même si le quota vient d'être atteint.
+  if (!draft && !generate.isPending && ai.visibility === 'hidden') {
     return (
       <>
         <PageHeader title="Programme IA" back />
         <EmptyState
           icon={<IconSparkle />}
-          title="IA indisponible"
-          description="La génération de programme nécessite une clé API Anthropic configurée sur le serveur."
+          title="Assistant indisponible"
+          description="Choisissez un programme tout fait ou créez le vôtre : tout fonctionne sans assistant."
+          action={
+            <div className="flex flex-col gap-2">
+              {PROGRAM_ALTERNATIVES.map((a) => (
+                <LinkButton key={a.kind} to={a.to ?? '/'} data-testid={`ai-alternative-${a.kind}`}>
+                  {a.icon}
+                  {a.label}
+                </LinkButton>
+              ))}
+            </div>
+          }
         />
+      </>
+    );
+  }
+  if (!draft && !generate.isPending && ai.visibility === 'unavailable') {
+    return (
+      <>
+        <PageHeader title="Programme IA" back />
+        <AiUnavailablePanel state={ai} alternatives={PROGRAM_ALTERNATIVES} intro="Vous pouvez aussi :" />
       </>
     );
   }
@@ -90,6 +117,7 @@ export function ProgramGeneratePage() {
           setDraft(d);
           window.scrollTo({ top: 0 });
         },
+        onSettled: () => void qc.invalidateQueries({ queryKey: queryKeys.me }),
       },
     );
   };
@@ -253,11 +281,11 @@ export function ProgramGeneratePage() {
         </Card>
         {(formError || generate.isError) && (
           <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm text-danger" data-testid="gen-error">
-            {formError ?? aiQuotaMessage(generate.error, me.data) ?? aiErrorMessage(generate.error)}
+            {formError ?? aiQuotaErrorMessage(generate.error, 'program', ai.status) ?? aiErrorMessage(generate.error)}
           </p>
         )}
         {!online && <p className="text-sm text-muted">Hors ligne : la génération nécessite une connexion.</p>}
-        <AiQuotaNote />
+        <AiRemainingNote state={ai} />
         <Button
           size="lg"
           block

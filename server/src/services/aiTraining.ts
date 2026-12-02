@@ -1,6 +1,8 @@
 /**
- * IA appliquée à l'entraînement : génération de programmes et traduction des consignes d'exercices.
- * Même style d'appel que l'analyse photo (beta.messages.create, repli serveur, sorties structurées + zod).
+ * IA appliquée à l'entraînement : génération de programmes (modèle `CLAUDE_MODEL_PROGRAM`, Claude Sonnet 5.5 par
+ * défaut : repli serveur `fallbacks: 'default'`, effort `medium` explicite). Même style d'appel que l'analyse photo
+ * (beta.messages.create, sorties structurées + zod). La traduction IA des consignes a été retirée (phase 10) : les
+ * consignes seront traduites une fois pour toutes dans le dépôt (phase 13).
  */
 import type { BetaMessage } from '@anthropic-ai/sdk/resources/beta/messages/messages';
 import { z } from 'zod';
@@ -8,7 +10,7 @@ import type { ExerciseLevel, ProgramDraft, ProgramDay, TemplateExercise } from '
 import { all, type Db } from '../db/index';
 import { AppError } from '../errors';
 import type { ClaudeClient } from '../types';
-import { aiDisabled, FALLBACK_BETA, logUsage, mapClaudeError } from './claude';
+import { aiDisabled, fallbackParams, logUsage, mapClaudeError } from './claude';
 import { exerciseLabels } from './exerciseLabels';
 import { displayName, EXERCISE_VISIBLE, existingExerciseIds, parseStringArray, type ExerciseRow } from './exercises';
 import type { ProfileForAi } from './aiProfile';
@@ -40,8 +42,7 @@ async function callClaude(
       {
         model: deps.model,
         max_tokens: MAX_TOKENS,
-        betas: [FALLBACK_BETA],
-        fallbacks: 'default',
+        ...fallbackParams(deps.model),
         system,
         output_config: { effort: 'medium', format: { type: 'json_schema', schema: schema as Record<string, unknown> } },
         messages: [{ role: 'user', content: user }],
@@ -297,39 +298,4 @@ export async function generateProgram(
     source: 'ai',
     rationale: data.rationale.trim(),
   };
-}
-
-// ───────────── Traduction des consignes ─────────────
-
-export const TRANSLATION_SCHEMA = {
-  type: 'object',
-  additionalProperties: false,
-  required: ['instructions'],
-  properties: {
-    instructions: {
-      type: 'array',
-      description: 'Consignes traduites en français, une entrée par consigne d’origine, dans le même ordre',
-      items: { type: 'string' },
-    },
-  },
-} as const;
-
-const translationSchema = z.object({ instructions: z.array(z.string()) });
-
-const TRANSLATION_SYSTEM_PROMPT = `Tu es traducteur spécialisé en musculation et en fitness. Traduis en français (registre clair, tutoiement évité, impératif ou infinitif cohérent) les consignes d'exécution d'un exercice.
-
-Règles :
-- Une consigne traduite par consigne d'origine, dans le même ordre ; ne fusionne pas, n'ajoute rien.
-- Vocabulaire usuel des salles francophones (développé couché, soulevé de terre, poulie, prise pronation/supination, gainage…).
-- Système métrique uniquement : convertis pouces, pieds et livres (1 inch ≈ 2,5 cm, 1 foot ≈ 30 cm, 1 lb ≈ 0,45 kg).`;
-
-/** Traduit des consignes anglaises en français (renvoie autant de consignes, non vides). */
-export async function translateInstructions(deps: AiDeps, exerciseName: string, instructions: string[]): Promise<string[]> {
-  const user = `Exercice : ${exerciseName}\n\nConsignes (JSON) :\n${JSON.stringify(instructions)}`;
-  const json = await callClaude(deps, 'translate', TRANSLATION_SYSTEM_PROMPT, user, TRANSLATION_SCHEMA);
-  const parsed = translationSchema.safeParse(json);
-  if (!parsed.success) throw new AppError(502, 'AI_ERROR', 'Réponse de l’IA invalide. Réessayez.');
-  const out = parsed.data.instructions.map((s) => s.trim()).filter(Boolean);
-  if (out.length === 0) throw new AppError(502, 'AI_ERROR', 'La traduction est vide. Réessayez.');
-  return out;
 }
