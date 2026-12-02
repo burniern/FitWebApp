@@ -19,7 +19,7 @@ import { nameSchema, per100Schema, quantitySchema } from '../services/foods';
 import { effectiveTargets } from '../services/profile';
 
 export const mealSchema = z.enum(['breakfast', 'lunch', 'dinner', 'snack'], {
-  error: 'Repas invalide (petit-déjeuner, déjeuner, dîner ou collation).',
+  error: 'Repas invalide (petit-déjeuner, dîner, souper ou collations).',
 });
 const originSchema = z.enum(['search', 'barcode', 'photo', 'manual', 'favorite', 'recipe', 'quick'], {
   error: 'Origine de l’entrée invalide.',

@@ -150,8 +150,9 @@ const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
 export const DEFAULT_REMINDERS: ReadonlyArray<ReminderInput> = [
   { kind: 'meal', label: 'Petit-déjeuner', time: '08:00', days: ALL_DAYS, enabled: false },
-  { kind: 'meal', label: 'Déjeuner', time: '12:30', days: ALL_DAYS, enabled: false },
-  { kind: 'meal', label: 'Dîner', time: '19:30', days: ALL_DAYS, enabled: false },
+  // Noms de repas suisses (shared/types.ts MEALS) : dîner = midi, souper = soir.
+  { kind: 'meal', label: 'Dîner', time: '12:30', days: ALL_DAYS, enabled: false },
+  { kind: 'meal', label: 'Souper', time: '19:30', days: ALL_DAYS, enabled: false },
   { kind: 'water', label: 'Eau', time: '10:00', days: ALL_DAYS, enabled: false },
   { kind: 'water', label: 'Eau', time: '15:00', days: ALL_DAYS, enabled: false },
   { kind: 'workout', label: 'Séance d’entraînement', time: '18:00', days: [1, 3, 5], enabled: false },
