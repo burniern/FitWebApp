@@ -7,6 +7,9 @@ import { errorMessage } from '../api/client';
 import { Card, ErrorState, MacroBar, PageSpinner, useToast } from '../components';
 import { IconChevronRight, IconPlus, IconTrash } from '../components/icons';
 import { IconDrop, IconMore } from '../components/food';
+import { PlannedMealSlots, plannedForMeal, usePlannedSlots } from '../components/batch/PlannedSlots';
+import type { PlannedSlot } from '../api/batch';
+import { IconPot } from '../components/icons';
 import { cn } from '../lib/cn';
 import { formatGrams, formatKcal, formatMl, formatNumber, formatTime, todayISO } from '../lib/format';
 import { pct } from '../lib/nutrition';
@@ -28,6 +31,7 @@ export function useJournalDate(): [string, (d: string) => void] {
 export function JournalPage() {
   const [date, setDate] = useJournalDate();
   const day = useDiaryDay(date);
+  const { planned, titleOf } = usePlannedSlots(date);
   const navigate = useNavigate();
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
   const [menuMeal, setMenuMeal] = useState<Meal | null>(null);
@@ -55,6 +59,8 @@ export function JournalPage() {
               label={m.label}
               kcal={day.data.byMeal[m.key]?.kcal ?? 0}
               entries={day.data.entries.filter((e) => e.meal === m.key)}
+              planned={plannedForMeal(planned, m.key)}
+              titleOf={titleOf}
               onAdd={() => openAdd(m.key)}
               onEdit={setEditing}
               onMenu={() => setMenuMeal(m.key)}
@@ -67,6 +73,20 @@ export function JournalPage() {
             data-testid="journal-details-link"
           >
             Détails nutritionnels
+            <IconChevronRight className="text-muted" />
+          </Link>
+          <Link
+            to="/nutrition/batch"
+            data-testid="batch-entry"
+            className="flex min-h-[64px] items-center gap-3 rounded-2xl border border-accent/30 bg-surface px-4 py-3 active:bg-surface2"
+          >
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+              <IconPot size={22} />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-semibold">Batch cooking</span>
+              <span className="block text-sm text-muted">Planifiez vos repas avec de vraies recettes</span>
+            </span>
             <IconChevronRight className="text-muted" />
           </Link>
         </>
@@ -142,12 +162,14 @@ interface MealSectionProps {
   label: string;
   kcal: number;
   entries: DiaryEntry[];
+  planned: PlannedSlot[];
+  titleOf: (s: PlannedSlot) => string;
   onAdd: () => void;
   onEdit: (e: DiaryEntry) => void;
   onMenu: () => void;
 }
 
-function MealSection({ meal, label, kcal, entries, onAdd, onEdit, onMenu }: MealSectionProps) {
+function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEdit, onMenu }: MealSectionProps) {
   return (
     <section
       className="rounded-2xl border border-border/60 bg-surface"
@@ -193,6 +215,7 @@ function MealSection({ meal, label, kcal, entries, onAdd, onEdit, onMenu }: Meal
           ))}
         </ul>
       )}
+      <PlannedMealSlots slots={planned} titleOf={titleOf} />
       <button
         type="button"
         onClick={onAdd}

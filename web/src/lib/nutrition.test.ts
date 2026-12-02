@@ -45,8 +45,8 @@ const food = (over: Partial<Food> = {}): Food => ({
 describe('libellés de repas', () => {
   it('accorde « au » / « aux »', () => {
     expect(toMealLabel('breakfast')).toBe('au petit-déjeuner');
-    expect(toMealLabel('lunch')).toBe('au déjeuner');
-    expect(toMealLabel('dinner')).toBe('au dîner');
+    expect(toMealLabel('lunch')).toBe('au dîner');
+    expect(toMealLabel('dinner')).toBe('au souper');
     expect(toMealLabel('snack')).toBe('aux collations');
   });
   it('valide les clés et propose un repas selon l’heure', () => {

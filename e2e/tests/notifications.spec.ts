@@ -13,10 +13,10 @@ test.describe.configure({ mode: 'serial' });
 const DEFAULTS = [
   ['08:00', 'Petit-déjeuner'],
   ['10:00', 'Eau'],
-  ['12:30', 'Déjeuner'],
+  ['12:30', 'Dîner'],
   ['15:00', 'Eau'],
   ['18:00', 'Séance d’entraînement'],
-  ['19:30', 'Dîner'],
+  ['19:30', 'Souper'],
 ] as const;
 
 test.describe('Notifications', () => {
@@ -61,7 +61,7 @@ test.describe('Notifications', () => {
 
   test('activer un rappel : persistant après rechargement', async ({ page }) => {
     await page.goto('/profil/notifications');
-    const sw = page.getByRole('switch', { name: 'Rappel Déjeuner de 12 h 30' });
+    const sw = page.getByRole('switch', { name: 'Rappel Dîner de 12 h 30' });
     await expect(sw).toHaveAttribute('aria-checked', 'false');
     const put = page.waitForResponse((r) => /\/api\/reminders\/\d+$/.test(r.url()) && r.request().method() === 'PUT');
     await sw.click();
@@ -69,13 +69,13 @@ test.describe('Notifications', () => {
     await expect(sw).toHaveAttribute('aria-checked', 'true');
 
     await page.reload();
-    await expect(page.getByRole('switch', { name: 'Rappel Déjeuner de 12 h 30' })).toHaveAttribute('aria-checked', 'true');
+    await expect(page.getByRole('switch', { name: 'Rappel Dîner de 12 h 30' })).toHaveAttribute('aria-checked', 'true');
     const list = (await (await page.request.get('/api/reminders')).json()) as Reminder[];
-    expect(list.find((r) => r.label === 'Déjeuner')?.enabled).toBe(true);
+    expect(list.find((r) => r.label === 'Dîner')?.enabled).toBe(true);
 
     // Remise à l'état initial.
-    await page.getByRole('switch', { name: 'Rappel Déjeuner de 12 h 30' }).click();
-    await expect(page.getByRole('switch', { name: 'Rappel Déjeuner de 12 h 30' })).toHaveAttribute('aria-checked', 'false');
+    await page.getByRole('switch', { name: 'Rappel Dîner de 12 h 30' }).click();
+    await expect(page.getByRole('switch', { name: 'Rappel Dîner de 12 h 30' })).toHaveAttribute('aria-checked', 'false');
   });
 
   test('créer un rappel personnalisé (heure, jours) puis le supprimer', async ({ page }) => {

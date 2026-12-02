@@ -6,7 +6,7 @@ import { useHealth, useMe, useProfile } from '../api/hooks';
 import { useLogout } from '../api/account';
 import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
-import { IconBell, IconChevronRight, IconInfo, IconJournal, IconProfile, IconShield } from '../components/icons';
+import { IconBell, IconChevronRight, IconInfo, IconJournal, IconPot, IconProfile, IconShield } from '../components/icons';
 import { ROLE_LABELS } from '../lib/audit';
 import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
 import { PUSH_STATUS_LABELS } from '../lib/push';
@@ -96,6 +96,12 @@ export function ProfilePage() {
             </li>
             <li>
               <RowLink to="/profil/recettes" icon={<IconJournal size={22} />} label="Mes recettes" testId="profile-recipes" />
+            </li>
+            <li>
+              <RowLink to="/nutrition/batch" icon={<IconPot size={22} />} label="Batch cooking" testId="profile-batch" />
+            </li>
+            <li>
+              <RowLink to="/profil/cuisine" icon={<IconPot size={22} />} label="Ma cuisine" detail="Appareils, rayons" testId="profile-kitchen" />
             </li>
             <li>
               <RowLink to="/profil/favoris" icon={<IconJournal size={22} />} label="Mes repas favoris" testId="profile-favorites" />

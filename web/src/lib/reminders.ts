@@ -17,7 +17,7 @@ export const REMINDER_KIND_OPTIONS: ReadonlyArray<{ value: ReminderKind; label: 
 ];
 
 export const REMINDER_LABEL_PLACEHOLDERS: Record<ReminderKind, string> = {
-  meal: 'Ex. Déjeuner',
+  meal: 'Ex. Dîner',
   water: 'Ex. Boire un verre d’eau',
   workout: 'Ex. Séance du jour',
   custom: 'Ex. Peser',

@@ -792,6 +792,18 @@ export interface Dashboard {
 
 // ───────────────────────── Batch cooking (phase 9, voir docs/BATCH_COOKING.md — 100 % gratuit, sans IA) ─────────────────────────
 
+/** Sites de recettes par défaut (le serveur peut être configuré autrement via RECIPE_SITES ; l'interface s'en sert pour guider l'import). */
+export const DEFAULT_RECIPE_SITES: ReadonlyArray<string> = [
+  'fooby.ch',
+  'bettybossi.ch',
+  'swissmilk.ch',
+  'marmiton.org',
+  'cuisineaz.com',
+  'ricardocuisine.com',
+  '750g.com',
+  'cuisine-libre.fr',
+];
+
 export type DietTag = 'vegetarian' | 'vegan' | 'gluten_free' | 'lactose_free' | 'pork_free';
 
 export type Appliance =
@@ -850,7 +862,7 @@ export interface KitchenSettings {
   aisle_order: Aisle[]; // permutation complète de AISLES
 }
 
-/** POST /api/batch/plans → 202 { plan: BatchPlanSummary } (génération asynchrone, limite BATCH_DAILY_LIMIT). */
+/** POST /api/batch/plans → 202 BatchPlanSummary (objet nu ; génération asynchrone, limite BATCH_DAILY_LIMIT). */
 export interface BatchPlanRequest {
   start_date: ISODate;
   days: number; // 1..7
@@ -917,6 +929,8 @@ export interface BatchMealSlot {
   date: ISODate;
   meal: Meal;
   batch_recipe_id: number;
+  recipe_title: string; // titre de la recette (affichage dans le journal)
+  image_url: string | null; // proxy de l'app, comme BatchRecipe.image_url
   portion_g: number; // portion de l'utilisateur ajustée à son objectif
   nutrition: Macros; // pour la portion
   status: 'planned' | 'logged' | 'skipped';

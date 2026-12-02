@@ -34,14 +34,14 @@ test.describe('Nutrition', () => {
     await login(page);
   });
 
-  test('recherche « pomme crue » (base suisse) → 150 g → déjeuner : kcal du jour mises à jour', async ({ page }) => {
+  test('recherche « pomme crue » (base suisse) → 150 g → dîner (midi) : kcal du jour mises à jour', async ({ page }) => {
     const date = today();
     const before = await dayKcal(page, date);
 
     await page.getByRole('navigation', { name: 'Navigation principale' }).getByRole('link', { name: 'Journal' }).click();
     await expect(page).toHaveURL(/\/journal$/);
     await page.getByTestId('journal-add-lunch').click();
-    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Ajouter au déjeuner/);
+    await expect(page.getByRole('heading', { level: 1 })).toHaveText(/Ajouter au dîner/);
     // Sans clé Anthropic, l'onglet Photo est masqué.
     await expect(page.getByTestId('add-tab-search')).toBeVisible();
     await expect(page.getByTestId('add-tab-photo')).toHaveCount(0);
@@ -60,7 +60,7 @@ test.describe('Nutrition', () => {
 
     // Retour au journal, entrée visible, totaux mis à jour (52 kcal/100 g × 150 g = 78 kcal).
     await expect(page).toHaveURL(/\/journal$/);
-    await expect(page.getByText('« Pomme, crue » ajouté au déjeuner.')).toBeVisible();
+    await expect(page.getByText('« Pomme, crue » ajouté au dîner.')).toBeVisible();
     const lunch = page.getByTestId('journal-meal-lunch');
     await expect(lunch.getByTestId('journal-entry').filter({ hasText: 'Pomme, crue' })).toContainText('150 g');
     await expect(page.getByTestId('journal-day-kcal')).toHaveText(new RegExp(`^${before + 78}`));

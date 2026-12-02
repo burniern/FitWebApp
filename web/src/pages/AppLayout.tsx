@@ -3,6 +3,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { BottomNav } from '../components';
 import { ErrorBoundary } from '../components/ErrorBoundary';
 import { resyncSubscription } from '../lib/push';
+import { BatchWatcher } from '../components/batch/BatchWatcher';
 
 export function AppLayout() {
   const { pathname } = useLocation();
@@ -21,6 +22,7 @@ export function AppLayout() {
         </ErrorBoundary>
       </main>
       <BottomNav />
+      <BatchWatcher />
     </>
   );
 }

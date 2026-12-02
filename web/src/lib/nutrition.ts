@@ -20,12 +20,12 @@ export function mealLabel(meal: Meal): string {
   return MEALS.find((m) => m.key === meal)?.label ?? meal;
 }
 
-/** « au petit-déjeuner », « au déjeuner », « au dîner », « aux collations ». */
+/** Noms suisses : « au petit-déjeuner », « au dîner » (midi), « au souper » (soir), « aux collations ». */
 export function toMealLabel(meal: Meal): string {
   return meal === 'snack' ? 'aux collations' : `au ${mealLabel(meal).toLowerCase()}`;
 }
 
-/** Repas proposé selon l'heure locale : < 10 h 30 petit-déjeuner, < 14 h 30 déjeuner, < 17 h 30 collation, sinon dîner. */
+/** Repas proposé selon l'heure locale : < 10 h 30 petit-déjeuner, < 14 h 30 dîner (midi), < 17 h 30 collation, sinon souper (soir). */
 export function mealForTime(now: Date = new Date()): Meal {
   const minutes = now.getHours() * 60 + now.getMinutes();
   if (minutes < 10 * 60 + 30) return 'breakfast';
