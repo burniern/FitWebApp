@@ -1,4 +1,4 @@
-# Lancement public — plan directeur (phases 10 à 16)
+# Lancement public — plan directeur (phases 10 à 17)
 
 Décisions du propriétaire (questions interactives du 2026-12-02), après trois études (architecture, juridique/dons, UX/i18n). Ce document est **normatif** pour les phases 10+ ; il complète `docs/SECURITE.md` (qui reste valable sauf mention contraire ci-dessous).
 
@@ -34,12 +34,13 @@ Décisions du propriétaire (questions interactives du 2026-12-02), après trois
 | Phase | Branche | Contenu |
 |---|---|---|
 | 10 | `phase/10-ouverture` | Inscription libre (e-mail vérifié, Resend, Turnstile, limites, interrupteur), réinitialisation par e-mail, 2FA facultative/obligatoire admins, rôle super admin + statistiques + réglages, retrait de Cloudflare Access, statut donateur manuel + quotas IA par statut + budget/coupe-circuit + modèles par fonction, capacité IA par utilisateur (aucun bouton mort), 18+, consentement santé, pages légales (modèles), batch cooking : import par lien seul + bibliothèque personnelle + photos d'origine |
-| 11 | `phase/11-fondations-ui` | Design system : jetons clair/sombre/contraste, typographie en rem + taille système, `prefers-reduced-motion`, coquille responsive (barre basse / rail / barre latérale), `ResponsiveDialog`, infrastructure i18n (react-i18next, namespaces, types, détection, pseudo-locale), préférences utilisateur (langue, pays, fuseau, unités, thème, confort, noms de repas) |
-| 12 | `phase/12-ecrans` | Refonte écran par écran en parallèle (Aujourd'hui/Progrès, Journal, Entraînement + mode salle, Profil/Compte/Sécurité/Admin, Batch) : responsive, extraction des chaînes, mode confort, langage simple |
-| 13 | `phase/13-traductions` | Traductions DE/IT/EN de l'interface, des e-mails, notifications et messages serveur ; catalogue traduit (exercices + consignes, programmes, libellés, aliments OSAV en 4 langues, noms OFF par langue, recherche multilingue) ; unités impériales ; noms de repas par pays |
-| 14 | `phase/14-dons-auto` | Webhook Stripe (référence opaque), table des dons, expiration du statut, page « Soutenir » (TWINT/PayPal/Stripe, transparence des coûts) |
-| 15 | `phase/15-production` | Sauvegardes hors site (Litestream → R2/B2), supervision, guide de migration NAS → serveur, tests de charge, matrice E2E (390/820/1180/1440 px × fr/de/en × clair/sombre/confort) + axe-core, test avec des seniors |
-| 16 | — | Ouverture publique (après validation juridique) |
+| 11 | `phase/11-coach` | **Coach de musculation** (voir `docs/COACH.md`) : double progression, matériel réel (lieux, haltères, barre + disques, machines), séance proposée par le coach sans IA, suggestions de charge sur toute séance, stagnation signalée |
+| 12 | `phase/12-fondations-ui` | Design system : jetons clair/sombre/contraste, typographie en rem + taille système, `prefers-reduced-motion`, coquille responsive (barre basse / rail / barre latérale), `ResponsiveDialog`, infrastructure i18n (react-i18next, namespaces, types, détection, pseudo-locale), préférences utilisateur (langue, pays, fuseau, unités, thème, confort, noms de repas) |
+| 13 | `phase/13-ecrans` | Refonte écran par écran en parallèle (Aujourd'hui/Progrès, Journal, Entraînement + mode salle, Profil/Compte/Sécurité/Admin, Batch) : responsive, extraction des chaînes, mode confort, langage simple |
+| 14 | `phase/14-traductions` | Traductions DE/IT/EN de l'interface, des e-mails, notifications et messages serveur ; catalogue traduit (exercices + consignes, programmes, libellés, aliments OSAV en 4 langues, noms OFF par langue, recherche multilingue) ; unités impériales ; noms de repas par pays |
+| 15 | `phase/15-dons-auto` | Webhook Stripe (référence opaque), table des dons, expiration du statut, page « Soutenir » (TWINT/PayPal/Stripe, transparence des coûts) |
+| 16 | `phase/16-production` | Sauvegardes hors site (Litestream → R2/B2), supervision, guide de migration NAS → serveur, tests de charge, matrice E2E (390/820/1180/1440 px × fr/de/en × clair/sombre/confort) + axe-core, test avec des seniors |
+| 17 | — | Ouverture publique (après validation juridique) |
 
 ## 3. Fonctionnement avant configuration des services externes
 
