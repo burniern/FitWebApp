@@ -32,6 +32,7 @@ const TEXTS = {
   inviteSubtitle: 'Les inscriptions sont pour l’instant réservées aux personnes invitées.',
   email: 'Adresse e-mail',
   emailHint: 'Pour vérifier votre compte et vous aider si vous oubliez votre mot de passe.',
+  emailHintNoMail: 'Pour vous contacter au sujet de votre compte. En cas d’oubli du mot de passe, contactez l’administrateur.',
   username: 'Nom d’utilisateur',
   displayName: 'Nom affiché',
   birthYear: 'Année de naissance',
@@ -104,10 +105,11 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
         onSubmitted();
         setForm((f) => ({ ...f, password: '' }));
         await startSession(session);
+        const next = config.emails_enabled ? CHECK_EMAIL_PATH : '/';
         if (session.needs_2fa_setup || form.method === 'passkey') {
-          navigate(SECURITY_SETUP_PATH, { replace: true, state: { method: 'passkey', next: CHECK_EMAIL_PATH } });
+          navigate(SECURITY_SETUP_PATH, { replace: true, state: { method: 'passkey', next } });
         } else {
-          navigate(CHECK_EMAIL_PATH, { replace: true });
+          navigate(next, { replace: true });
         }
       },
       onError: (err) => {
@@ -138,7 +140,7 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
           spellCheck={false}
           value={form.email}
           onChange={(e) => set('email', e.target.value)}
-          hint={TEXTS.emailHint}
+          hint={config.emails_enabled ? TEXTS.emailHint : TEXTS.emailHintNoMail}
           error={errors.email}
           data-testid="signup-email"
         />

@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type {
+  AiFeatureStatus,
   Exercise,
   ExerciseProgress,
   ExerciseSummary,
@@ -15,6 +16,7 @@ import type {
 import { App, createQueryClient } from '../../../App';
 import { bodyOf, mockApi, type Handler } from '../../../test/mockApi';
 import { formatNumber } from '../../../lib/format';
+import { aiFeaturesFixture, meFixture } from '../../../test/accountFixtures';
 
 vi.mock('../../../lib/pwa', () => ({ setupPwa: vi.fn(), consumeUpdateFlag: () => false }));
 vi.mock('recharts', async (importOriginal) => {
@@ -35,7 +37,11 @@ function renderAt(path: string) {
   return render(<App queryClient={createQueryClient()} />);
 }
 
-const ME: Handler = () => ({ status: 200, body: { authenticated: true, onboarded: true } });
+const ME: Handler = () => ({ status: 200, body: meFixture() });
+const ME_AI = (program: Partial<AiFeatureStatus>): Handler => () => ({
+  status: 200,
+  body: meFixture({ ai_features: aiFeaturesFixture({ program }) }),
+});
 const HEALTH = (aiEnabled: boolean): Handler => () => ({
   status: 200,
   body: { ok: true, version: 'test', aiEnabled, exerciseImages: { total: 0, downloaded: 0, status: 'done' } },
@@ -242,12 +248,41 @@ describe('Programmes', () => {
     const user = userEvent.setup();
     renderAt('/entrainement/programmes/generer');
     await user.click(await screen.findByTestId('gen-submit'));
-    expect(await screen.findByTestId('gen-error')).toHaveTextContent('Quota de l’IA atteint');
+    expect(await screen.findByTestId('gen-error')).toHaveTextContent(/^Plus de programmes ce mois-ci/);
+  });
+
+  it('génération indisponible (quota) : bouton désactivé, message et alternatives', async () => {
+    mockApi({
+      'GET /api/auth/me': ME_AI({ available: false, reason: 'quota', used: 1, limit: 1 }),
+      'GET /api/programs': () => ({ status: 200, body: [program()] }),
+    });
+    renderAt('/entrainement/programmes');
+    expect(await screen.findByTestId('program-generate')).toBeDisabled();
+    expect(screen.getByTestId('ai-unavailable')).toHaveTextContent(/Plus de programmes ce mois-ci/);
+  });
+
+  it.each([
+    ['budget', /L’assistant programmes fait une pause ce mois-ci/],
+    ['email_unverified', /Vérifiez votre e-mail/],
+  ] as const)('page de génération indisponible (%s) : alternatives directes', async (reason, message) => {
+    mockApi({ 'GET /api/auth/me': ME_AI({ available: false, reason }) });
+    renderAt('/entrainement/programmes/generer');
+    expect(await screen.findByTestId('ai-unavailable')).toHaveTextContent(message);
+    expect(screen.getByTestId('ai-alternative-custom')).toHaveAttribute('href', '/entrainement/programmes/nouveau');
+    expect(screen.getByTestId('ai-alternative-builtin')).toHaveAttribute('href', '/entrainement/programmes');
+    expect(screen.queryByTestId('gen-submit')).not.toBeInTheDocument();
+  });
+
+  it('génération disponible : quota restant affiché', async () => {
+    mockApi({ 'GET /api/auth/me': ME, 'GET /api/programs': () => ({ status: 200, body: [program()] }) });
+    renderAt('/entrainement/programmes');
+    expect(await screen.findByTestId('program-generate')).toBeEnabled();
+    expect(screen.getByTestId('ai-remaining')).toHaveTextContent('1 programme restant ce mois-ci');
   });
 
   it('masque la génération IA quand l’IA est désactivée', async () => {
     mockApi({
-      'GET /api/auth/me': ME,
+      'GET /api/auth/me': ME_AI({ available: false, reason: 'disabled' }),
       'GET /api/health': HEALTH(false),
       'GET /api/programs': () => ({ status: 200, body: [program()] }),
     });

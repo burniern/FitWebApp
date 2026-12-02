@@ -3,7 +3,7 @@
  * mot de passe oublié (`/mot-de-passe-oublie`) et nouveau mot de passe par lien (`/reinitialiser#jeton`).
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { errorMessage, isApiError } from '../../api/client';
 import { useMe } from '../../api/hooks';
 import { useEmailPasswordReset, useForgotPassword, usePublicConfig, useResendVerification, useVerifyEmail } from '../../api/public';
@@ -52,6 +52,7 @@ const TEXTS = {
     done: 'Si un compte correspond à cette adresse, un e-mail vient d’être envoyé. Le lien est valable peu de temps : pensez à regarder dans les indésirables.',
     back: 'Retour à la connexion',
     noEmail: 'Votre compte n’a pas d’adresse e-mail ? Demandez un lien de réinitialisation à l’administrateur.',
+    disabled: 'En cas d’oubli, contactez l’administrateur : il pourra vous envoyer un lien de réinitialisation.',
   },
   reset: {
     title: 'Nouveau mot de passe',
@@ -70,12 +71,15 @@ const TEXTS = {
 /** `/inscription/e-mail` (connecté) : après l'inscription. L'app reste utilisable sans vérification. */
 export function CheckEmailPage() {
   const me = useMe();
+  const config = usePublicConfig();
   const navigate = useNavigate();
   const toast = useToast();
   const resend = useResendVerification();
   const [changing, setChanging] = useState(false);
   const user = me.data?.user;
-  if (me.isPending) return <PageSpinner />;
+  if (me.isPending || config.isPending) return <PageSpinner />;
+  // E-mails pas encore configurés sur le serveur : aucune vérification possible ni exigée.
+  if (config.data && !config.data.emails_enabled) return <Navigate to="/" replace />;
   const verified = user?.email_verified === true;
 
   return (
@@ -235,6 +239,19 @@ export function ForgotPasswordPage() {
   const [reset, setReset] = useState(0);
   const [done, setDone] = useState(false);
   const siteKey = config.data?.turnstile_site_key ?? null;
+
+  if (config.data && !config.data.emails_enabled) {
+    return (
+      <PublicShell title={TEXTS.forgot.title}>
+        <p role="status" className="rounded-xl bg-surface2 p-4 text-center" data-testid="forgot-disabled">
+          {TEXTS.forgot.disabled}
+        </p>
+        <Link to="/connexion" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+          {TEXTS.forgot.back}
+        </Link>
+      </PublicShell>
+    );
+  }
 
   const onSubmit = (e: FormEvent) => {
     e.preventDefault();

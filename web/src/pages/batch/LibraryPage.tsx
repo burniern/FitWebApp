@@ -28,7 +28,7 @@ export function importErrorMessage(e: unknown): string {
   return errorMessage(e);
 }
 
-/** `/nutrition/batch/bibliotheque` : recettes importées par lien ou trouvées par la recherche. */
+/** `/nutrition/batch/bibliotheque` : recettes importées par lien (bibliothèque personnelle). */
 export function LibraryPage() {
   const library = useBatchLibrary();
   const importer = useImportRecipe();
@@ -96,8 +96,7 @@ export function LibraryPage() {
               </p>
             ) : (
               <p id="library-url-help" className="text-sm text-muted">
-                Sites pris en charge : {SITES_LIST_TEXT}. Les recettes importées sont utilisées en priorité par le
-                générateur.
+                Sites acceptés : {SITES_LIST_TEXT}. Vos plans sont composés uniquement à partir des recettes importées.
               </p>
             )}
             <Button type="submit" block loading={importer.isPending} disabled={!online || !url.trim()} data-testid="library-import">
@@ -115,7 +114,7 @@ export function LibraryPage() {
           <EmptyState
             icon={<IconJournal />}
             title="Bibliothèque vide"
-            description="Collez le lien d’une recette ci-dessus, ou générez un plan : les recettes retenues s’ajoutent ici."
+            description="Collez ci-dessus le lien d’une recette trouvée sur l’un des sites acceptés : elle s’ajoute ici et sert à composer vos plans."
           />
         ) : (
           <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">

@@ -231,13 +231,7 @@ export function LoginPage() {
             <Button type="submit" size="lg" block loading={passwordLogin.isPending} data-testid="login-submit">
               Se connecter
             </Button>
-            <Link
-              to="/mot-de-passe-oublie"
-              data-testid="forgot-link"
-              className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent"
-            >
-              Mot de passe oublié ?
-            </Link>
+            <ForgotLink />
             {supported && (
               <Button variant="ghost" block onClick={() => switchMode('passkey')}>
                 Utiliser Face ID / une passkey
@@ -345,5 +339,19 @@ function SignupLink() {
         {open ? 'Créer un compte' : 'J’ai un code d’invitation'}
       </Link>
     </div>
+  );
+}
+
+/** « Mot de passe oublié ? » si le serveur envoie des e-mails, sinon une indication simple. */
+function ForgotLink() {
+  const config = usePublicConfig();
+  if (!config.data) return null;
+  if (!config.data.emails_enabled) {
+    return <p className="text-center text-sm text-muted" data-testid="forgot-contact-admin">En cas d’oubli, contactez l’administrateur.</p>;
+  }
+  return (
+    <Link to="/mot-de-passe-oublie" data-testid="forgot-link" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+      Mot de passe oublié ?
+    </Link>
   );
 }

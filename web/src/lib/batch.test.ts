@@ -129,6 +129,8 @@ describe('plan et génération', () => {
     expect(stepState('fetching', 'fetching')).toBe('current');
     expect(stepState('computing', 'fetching')).toBe('todo');
     expect(stepState('computing', 'done')).toBe('done');
+    // Ancien statut « searching » (recherche automatique supprimée) : équivaut à la lecture.
+    expect(stepState('fetching', 'searching')).toBe('current');
   });
   it('créneaux par jour, repas dans l’ordre suisse', () => {
     const s = (id: number, date: string, meal: BatchMealSlot['meal']): BatchMealSlot => ({
@@ -162,6 +164,18 @@ describe('sécurité des liens et images', () => {
     expect(safeImageSrc('https://evil.example/x.jpg')).toBeNull();
     expect(safeImageSrc('//evil.example/x.jpg')).toBeNull();
     expect(safeImageSrc('/api/batch/image/12/../../x')).toBeNull();
+    // Phase 10 : URL d'origine des sites autorisés (et sous-domaines, hôtes d'images connus).
+    expect(safeImageSrc('https://www.marmiton.org/img/a.jpg')).toBe('https://www.marmiton.org/img/a.jpg');
+    expect(safeImageSrc('https://assets.afcdn.com/recipe/a.jpg')).toBe('https://assets.afcdn.com/recipe/a.jpg');
+    expect(safeImageSrc('https://images.ricardocuisine.com/a.jpg')).toBe('https://images.ricardocuisine.com/a.jpg');
+    expect(safeImageSrc('http://www.marmiton.org/a.jpg')).toBeNull();
+    expect(safeImageSrc('https://marmiton.org.evil.example/a.jpg')).toBeNull();
+    expect(safeImageSrc('https://evilmarmiton.org/a.jpg')).toBeNull();
+    expect(safeImageSrc('https://user:pw@www.marmiton.org/a.jpg')).toBeNull();
+    expect(safeImageSrc('https://www.marmiton.org:8443/a.jpg')).toBeNull();
+    expect(safeImageSrc('javascript:alert(1)')).toBeNull();
+    expect(safeImageSrc('data:image/png;base64,AAAA')).toBeNull();
+    expect(safeImageSrc('https://cdn.example.net/a.jpg', ['cdn.example.net'])).toBe('https://cdn.example.net/a.jpg');
   });
   it('import par lien : https et sites autorisés', () => {
     expect(checkImportUrl('https://www.fooby.ch/fr/recettes/1')).toBeNull();

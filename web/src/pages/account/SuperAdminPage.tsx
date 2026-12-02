@@ -16,6 +16,7 @@ import {
   useCreateInviteCode,
   useDeleteInviteCode,
   useInviteCodes,
+  usePlatformHealth,
   usePlatformSettings,
   usePlatformStats,
   useSavePlatformSettings,
@@ -35,6 +36,7 @@ import { DONATION_KIND_LABELS, isSupporter } from '../../lib/support';
 import {
   budgetUsage,
   FEATURE_LABELS,
+  healthEntries,
   INVITE_CODE_STATUS_LABELS,
   inviteCodeStatus,
   nfCHF,
@@ -129,6 +131,7 @@ function DashboardTab() {
         <Stat label="Actifs 30 jours" value={nfInt.format(s.users_active_30d)} />
       </div>
       <BudgetGauge stats={s} />
+      <ConfigurationCard />
       <SignupsChart stats={s} />
       <div className="grid grid-cols-2 gap-3">
         <Stat label="Analyses photo (mois)" value={nfInt.format(s.ai_calls_month.photo)} />
@@ -137,6 +140,32 @@ function DashboardTab() {
         <Stat label="E-mails (mois)" value={nfInt.format(s.emails_sent_month)} />
       </div>
     </div>
+  );
+}
+
+/** Bloc « Configuration » : services externes actifs ou à configurer. */
+function ConfigurationCard() {
+  const health = usePlatformHealth();
+  return (
+    <Card title="Configuration" data-testid="sa-health">
+      {health.isPending ? (
+        <Loading />
+      ) : health.isError ? (
+        <AdminError error={health.error} onRetry={() => void health.refetch()} />
+      ) : (
+        <ul className="flex flex-col divide-y divide-border/60">
+          {healthEntries(health.data).map((e) => (
+            <li key={e.key} className="flex items-start justify-between gap-3 py-2" data-testid={`sa-health-${e.key}`}>
+              <span className="min-w-0">
+                <span className="block font-medium">{e.label}</span>
+                {e.message && <span className="block text-sm text-muted">{e.message}</span>}
+              </span>
+              <Badge tone={e.ok ? 'ok' : 'warn'}>{e.ok ? 'Actif' : 'À configurer'}</Badge>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
   );
 }
 

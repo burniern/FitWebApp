@@ -4,7 +4,7 @@ import { useMe } from '../../api/hooks';
 import { useUpdateAccount } from '../../api/account';
 import { BottomSheet, Button, Card, ErrorState, Input, PageHeader, PageSpinner, useToast } from '../../components';
 import { EmailChangeForm } from '../../components/account/EmailChangeForm';
-import { useResendVerification } from '../../api/public';
+import { usePublicConfig, useResendVerification } from '../../api/public';
 import { cn } from '../../lib/cn';
 import { displayNameError, DISPLAY_NAME_RULES } from '../../lib/accountRules';
 import { ROLE_LABELS } from '../../lib/audit';
@@ -29,6 +29,8 @@ export function AccountPage() {
   const toast = useToast();
   const update = useUpdateAccount();
   const resend = useResendVerification();
+  const config = usePublicConfig();
+  const emailsEnabled = config.data?.emails_enabled === true;
   const [changingEmail, setChangingEmail] = useState(false);
   const user = me.data?.user;
   const [name, setName] = useState(user?.display_name ?? '');
@@ -108,7 +110,7 @@ export function AccountPage() {
             ) : (
               <p className="text-sm text-muted">{EMAIL_TEXTS.none}</p>
             )}
-            {user.email && !user.email_verified && (
+            {user.email && !user.email_verified && emailsEnabled && (
               <>
                 <p className="text-sm text-muted">{EMAIL_TEXTS.unverifiedHint}</p>
                 <Button

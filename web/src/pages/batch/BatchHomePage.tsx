@@ -4,7 +4,7 @@ import { useBatchPlans } from '../../api/batch';
 import { EmptyState, ErrorState, PageHeader, PageSpinner } from '../../components';
 import { IconChevronRight, IconJournal, IconPlus, IconPot } from '../../components/icons';
 import { cn } from '../../lib/cn';
-import { formatPeriod, mealLabelOf, PLAN_STATUS_LABELS } from '../../lib/batch';
+import { formatPeriod, mealLabelOf, PLAN_STATUS_LABELS, SITES_LIST_TEXT } from '../../lib/batch';
 import { formatNumber } from '../../lib/format';
 
 /** `/nutrition/batch` : historique des plans, nouveau plan, bibliothèque. */
@@ -23,6 +23,19 @@ export function BatchHomePage() {
           <span className="flex-1 font-semibold">Ma bibliothèque</span>
           <IconChevronRight className="text-muted" />
         </Link>
+        <Link
+          to="/nutrition/batch/bibliotheque"
+          data-testid="batch-import-cta"
+          className="flex flex-col gap-1 rounded-2xl border border-accent/40 bg-accent/10 p-4 active:bg-accent/20"
+        >
+          <span className="flex items-center gap-2 font-semibold">
+            <IconPlus size={20} className="text-accent" />
+            Importer une recette par lien
+          </span>
+          <span className="text-sm text-muted">
+            Collez le lien d’une recette trouvée sur {SITES_LIST_TEXT}. Vos plans sont composés à partir de ces recettes.
+          </span>
+        </Link>
 
         {plans.isPending ? (
           <PageSpinner />
@@ -32,7 +45,7 @@ export function BatchHomePage() {
           <EmptyState
             icon={<IconPot />}
             title="Aucun plan pour l’instant"
-            description="Choisissez vos jours, vos repas et vos envies : l’application trouve de vraies recettes (Marmiton, Swissmilk et votre bibliothèque), calcule vos portions et la liste des courses."
+            description="Importez quelques recettes par lien, puis choisissez vos jours et vos repas : l’application calcule vos portions et la liste des courses."
           />
         ) : (
           <section aria-labelledby="plans-title">

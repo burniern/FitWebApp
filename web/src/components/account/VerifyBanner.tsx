@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import { useMe } from '../../api/hooks';
-import { useResendVerification } from '../../api/public';
+import { usePublicConfig, useResendVerification } from '../../api/public';
 import { useToast } from '../Toast';
 import { IconMail } from '../icons';
 
@@ -17,7 +17,8 @@ export function VerifyBanner() {
   const me = useMe();
   const resend = useResendVerification();
   const toast = useToast();
-  if (!me.data?.needs_email_verification) return null;
+  const config = usePublicConfig();
+  if (!me.data?.needs_email_verification || config.data?.emails_enabled !== true) return null;
   return (
     <div
       className="mt-2 flex items-center gap-2 rounded-xl border border-border/60 bg-surface px-3 py-1 text-sm"

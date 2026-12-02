@@ -35,7 +35,7 @@ export const SUPPORT_TEXTS = {
     'FitWebApp est portée par une association. Vos dons paient l’hébergement, les e-mails et l’assistant IA, pour que l’app reste gratuite pour tout le monde.',
   thanks:
     'Remerciement discrétionnaire : les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie.',
-  noLinks: 'Les moyens de don seront bientôt disponibles. Merci de votre patience !',
+  noLinks: 'Les dons seront bientôt possibles. Merci de votre patience !',
   status: (until: string) => `Soutien jusqu’au ${formatDay(until)}`,
   statusThanks: 'Merci pour votre soutien !',
   external: 'S’ouvre sur le site du prestataire de paiement.',

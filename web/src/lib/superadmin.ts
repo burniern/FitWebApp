@@ -58,5 +58,21 @@ export const INVITE_CODE_STATUS_LABELS: Record<InviteCodeStatus, string> = {
   revoked: 'Supprimé',
 };
 
+/** Libellés des services du bloc « Configuration » (clés inconnues affichées telles quelles). */
+export const HEALTH_LABELS: Record<string, string> = {
+  emails: 'E-mails',
+  antibot: 'Anti-robots',
+  donations: 'Dons',
+  ai: 'IA',
+  backups: 'Sauvegardes',
+};
+export const HEALTH_ORDER = ['emails', 'antibot', 'donations', 'ai', 'backups'] as const;
+
+/** Entrées du bloc « Configuration » : ordre connu d'abord, puis les autres clés. */
+export function healthEntries(h: Record<string, { ok: boolean; message: string }>): Array<{ key: string; label: string; ok: boolean; message: string }> {
+  const keys = [...HEALTH_ORDER.filter((k) => k in h), ...Object.keys(h).filter((k) => !(HEALTH_ORDER as readonly string[]).includes(k))];
+  return keys.map((k) => ({ key: k, label: HEALTH_LABELS[k] ?? k, ok: h[k]!.ok, message: h[k]!.message }));
+}
+
 /** Mois de soutien proposés (0 = retirer). */
 export const SUPPORTER_MONTHS = [1, 3, 6, 12] as const;

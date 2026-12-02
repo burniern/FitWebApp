@@ -49,6 +49,7 @@ describe('Batch cooking — formulaire', () => {
         return { status: 202, body: { plan: summary({ id: 42, status: 'queued', progress: 0 }) } };
       },
       'GET /api/batch/plans/42': () => ({ status: 200, body: plan({ id: 42, status: 'searching', progress: 10 }) }),
+      'GET /api/batch/library': () => ({ status: 200, body: [recipe(), recipe({ id: 12, title: 'Gratin' })] }),
     });
     const user = userEvent.setup();
     renderAt('/nutrition/batch/nouveau');
@@ -60,11 +61,16 @@ describe('Batch cooking — formulaire', () => {
     const targets = await screen.findByTestId('batch-meal-targets');
     await waitFor(() => expect(targets).toHaveTextContent(`${n0(774)} kcal`)); // 35 % de 2210
     expect(targets).toHaveTextContent(`${n0(663)} kcal`); // 30 %
-    expect(screen.getByText(/Recettes de vrais sites \(Marmiton, Swissmilk et votre bibliothèque\), valeurs calculées avec la base suisse — gratuit/)).toBeInTheDocument();
+    expect(screen.getByText(/Le plan utilise les recettes de votre bibliothèque/)).toBeInTheDocument();
+    // Plus de recherche automatique : aucun interrupteur « Inclure ma bibliothèque ».
+    expect(screen.queryByTestId('batch-use-library')).not.toBeInTheDocument();
 
     await user.selectOptions(screen.getByTestId('batch-days'), '3');
     await user.click(screen.getByTestId('batch-meal-breakfast'));
     await user.selectOptions(screen.getByTestId('batch-recipe-count'), '4');
+    const notice = await screen.findByTestId('batch-library-notice');
+    expect(notice).toHaveTextContent('Votre bibliothèque contient 2 recettes pour 4 demandées');
+    expect(within(notice).getByTestId('batch-import-link')).toHaveAttribute('href', '/nutrition/batch/bibliotheque');
     await user.click(screen.getByTestId('batch-same-dish'));
     fireEvent.change(screen.getByTestId('batch-session-minutes'), { target: { value: '150' } });
     expect(screen.getByTestId('batch-session-minutes-value')).toHaveTextContent('2 h 30');
@@ -172,7 +178,12 @@ describe('Batch cooking — suivi et plan', () => {
     expect(within(curry).getByText('poids estimé')).toBeInTheDocument();
     expect(within(curry).getByText('non compté')).toBeInTheDocument(); // pincée sans poids : sans effet sur la nutrition
     expect(within(curry).getByText('45 min')).toBeInTheDocument();
-    expect(within(curry).getByRole('img', { name: 'Photo : Curry de lentilles corail' })).toHaveAttribute('loading', 'lazy');
+    const photo = within(curry).getByRole('img', { name: 'Photo : Curry de lentilles corail' });
+    expect(photo).toHaveAttribute('loading', 'lazy');
+    // Photo d'origine du site, sans Referer ni CORS.
+    expect(photo).toHaveAttribute('src', 'https://assets.afcdn.com/recipe/20200101/curry_w600.jpg');
+    expect(photo).toHaveAttribute('referrerpolicy', 'no-referrer');
+    expect(photo).not.toHaveAttribute('crossorigin');
     // Ma portion : 420 g × 120 kcal/100 g = 504 kcal
     expect(within(curry).getByTestId('batch-recipe-portion')).toHaveTextContent(`${n0(504)} kcal`);
     expect(within(curry).getByText('92 %', { exact: false })).toBeInTheDocument();
@@ -329,6 +340,32 @@ describe('Batch cooking — liste des courses', () => {
   });
 });
 
+describe('Batch cooking — bibliothèque seule', () => {
+  it('bibliothèque vide : pas de plan, lien « Importer des recettes »', async () => {
+    const fetchMock = mockApi({
+      'GET /api/auth/me': ME,
+      'GET /api/batch/kitchen': () => ({ status: 200, body: KITCHEN }),
+      'GET /api/profile': () => ({ status: 200, body: { profile: null } }),
+      'GET /api/batch/library': () => ({ status: 200, body: [] }),
+    });
+    const user = userEvent.setup();
+    renderAt('/nutrition/batch/nouveau');
+    expect(await screen.findByTestId('batch-library-notice')).toHaveTextContent('Votre bibliothèque est vide');
+    await user.click(screen.getByTestId('batch-submit'));
+    expect(await screen.findByTestId('batch-form-error')).toHaveTextContent('importez d’abord quelques recettes');
+    expect(fetchMock.mock.calls.some(([u, i]) => String(u) === '/api/batch/plans' && i?.method === 'POST')).toBe(false);
+  });
+
+  it('accueil : met en avant l’import par lien avec les sites acceptés', async () => {
+    mockApi({ 'GET /api/auth/me': ME, 'GET /api/batch/plans': () => ({ status: 200, body: [] }) });
+    renderAt('/nutrition/batch');
+    const cta = await screen.findByTestId('batch-import-cta');
+    expect(cta).toHaveTextContent('Importer une recette par lien');
+    expect(cta).toHaveTextContent('Marmiton');
+    expect(cta).toHaveAttribute('href', '/nutrition/batch/bibliotheque');
+  });
+});
+
 describe('Batch cooking — contenu des sites', () => {
   it('HTML rendu comme texte, liens non https et images externes ignorés', async () => {
     const evil = recipe({
@@ -348,7 +385,7 @@ describe('Batch cooking — contenu des sites', () => {
     expect(screen.getByText('<script>alert(2)</script>Mélanger')).toBeInTheDocument();
     expect(container.querySelector('img[src="x"]')).toBeNull();
     expect(container.querySelector('script')).toBeNull();
-    expect(container.querySelector('img[src^="https://"]')).toBeNull();
+    expect(container.querySelector('img[src^="https://evil"]')).toBeNull();
     expect(screen.queryByTestId('batch-recipe-source')).toBeNull();
     expect(container.querySelector('a[href^="javascript:"]')).toBeNull();
     expect(container.querySelector('a[href^="http:"]')).toBeNull();

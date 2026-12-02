@@ -17,7 +17,18 @@ export const superKeys = {
   // Sous `admin/users` : les actions admin réutilisées invalident aussi cette liste.
   users: (f: SuperUserFilter) => [...adminKeys.users, 'superadmin', f] as const,
   inviteCodes: ['superadmin', 'invite-codes'] as const,
+  health: ['superadmin', 'health'] as const,
 };
+
+/** `GET /api/superadmin/health` : état de la configuration des services externes. */
+export type PlatformHealth = Record<string, { ok: boolean; message: string }>;
+
+export function usePlatformHealth() {
+  return useQuery<PlatformHealth>({
+    queryKey: superKeys.health,
+    queryFn: () => api<PlatformHealth>('GET', '/api/superadmin/health'),
+  });
+}
 
 export function superUsersPath(f: SuperUserFilter): string {
   const p = new URLSearchParams();
