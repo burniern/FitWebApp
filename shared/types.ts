@@ -477,6 +477,13 @@ export type BarcodeResponse = Food;
 // ───────────────────────── Journal ─────────────────────────
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snack';
+/** Prise supplémentaire définie dans les préférences (`custom_1`, `custom_2`…). */
+export type CustomMealKey = `custom_${number}`;
+/**
+ * Clé de repas du journal (phase 13) : repas standard ou prise supplémentaire. Le serveur n'accepte une clé
+ * `custom_<n>` que si elle figure dans les préférences de l'utilisateur (`UserPreferences.meals`), sinon 400.
+ */
+export type MealKey = Meal | CustomMealKey;
 /** Noms de repas suisses (choix de l'utilisateur, 2026-12-02) : dîner = midi, souper = soir. Les clés restent inchangées. */
 export const MEALS: ReadonlyArray<{ key: Meal; label: string }> = [
   { key: 'breakfast', label: 'Petit-déjeuner' },
@@ -498,7 +505,7 @@ export interface MealItem {
 export interface DiaryEntry extends Macros {
   id: number;
   date: ISODate;
-  meal: Meal;
+  meal: MealKey;
   food_id: number | null;
   name: string;
   quantity_g: number;
@@ -511,7 +518,7 @@ export interface DiaryEntry extends Macros {
 /** Création : soit food_id (+ quantity_g), soit name + per100 (+ quantity_g). Le serveur calcule les valeurs. */
 export interface DiaryEntryInput {
   date: ISODate;
-  meal: Meal;
+  meal: MealKey;
   quantity_g: number;
   food_id?: number | null;
   name?: string;
@@ -519,7 +526,7 @@ export interface DiaryEntryInput {
   origin: EntryOrigin;
 }
 export interface DiaryEntryUpdate {
-  meal?: Meal;
+  meal?: MealKey;
   quantity_g?: number;
   date?: ISODate;
 }
@@ -541,9 +548,13 @@ export interface DiaryDay {
   entries: DiaryEntry[]; // triées par repas puis création
   water: WaterEntry[];
   totals: DayTotals;
-  byMeal: Record<Meal, Macros>;
+  /** Totaux par repas : les 4 repas standard toujours, plus chaque prise supplémentaire des préférences ou ayant des entrées. */
+  byMeal: MealTotals;
   targets: NutritionTargets | null;
 }
+
+/** Totaux par repas (repas standard toujours présents ; prises supplémentaires selon les préférences / entrées). */
+export type MealTotals = Record<Meal, Macros> & Partial<Record<CustomMealKey, Macros>>;
 
 export interface DiarySummaryDay {
   date: ISODate;
@@ -557,14 +568,14 @@ export interface DiarySummaryDay {
 export interface MealFavorite {
   id: number;
   name: string;
-  meal: Meal | null;
+  meal: MealKey | null;
   items: MealItem[];
   totals: Macros;
   created_at: ISODateTime;
 }
 export interface MealFavoriteInput {
   name: string;
-  meal?: Meal | null;
+  meal?: MealKey | null;
   items: MealItem[];
 }
 
@@ -831,6 +842,8 @@ export interface Dashboard {
   date: ISODate;
   targets: NutritionTargets | null;
   totals: DayTotals;
+  /** Totaux par repas du jour (comme `DiaryDay.byMeal`), dont les prises supplémentaires. */
+  by_meal: MealTotals;
   latest_weight: WeightEntry | null;
   weight_trend_7d_kg: number | null; // variation sur 7 jours
   active_workout: WorkoutSummary | null;
@@ -1014,12 +1027,20 @@ export interface BatchImportRequest {
   url: string;
 }
 
+/**
+ * Corps facultatif de POST /api/batch/slots/:slotId/log (phase 13) : noter le repas prévu dans un autre repas,
+ * par exemple une prise supplémentaire `custom_<n>` des préférences (400 si la clé n'y figure pas).
+ */
+export interface BatchSlotLogRequest {
+  meal?: MealKey;
+}
+
 /* Routes :
  * GET  /api/batch/plans → BatchPlanSummary[]            GET /api/batch/plans/:id → BatchPlan
  * POST /api/batch/plans → 202 BatchPlanSummary           DELETE /api/batch/plans/:id → 204
  * POST /api/batch/plans/:id/recipes/:recipeId/replace → 202 BatchPlanSummary
  * PATCH /api/batch/plans/:id/shopping/:key { checked } → ShoppingItem
- * POST /api/batch/slots/:slotId/log → DiaryEntry          POST /api/batch/slots/:slotId/skip → BatchMealSlot
+ * POST /api/batch/slots/:slotId/log [BatchSlotLogRequest] → DiaryEntry   POST /api/batch/slots/:slotId/skip → BatchMealSlot
  * GET  /api/batch/slots?date=YYYY-MM-DD → BatchMealSlot[] (repas « prévus » affichés dans le journal)
  * GET  /api/batch/library → BatchRecipe[]   POST /api/batch/library   DELETE /api/batch/library/:id → 204
  * (phase 10 : GET /api/batch/image/:recipeId supprimée — photos chargées depuis le site d'origine)
@@ -1413,7 +1434,7 @@ export type ThemePreference = 'auto' | 'light' | 'dark';
 
 /** Noms des repas : par défaut selon le pays, personnalisables. */
 export interface MealSlotPreference {
-  key: Meal | `custom_${number}`; // repas standard ou prise supplémentaire
+  key: MealKey; // repas standard ou prise supplémentaire
   label: string | null; // null = libellé par défaut selon langue + pays
   enabled: boolean;
   share: number; // part de l'objectif calorique (0..1), somme ≈ 1

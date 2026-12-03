@@ -36,6 +36,7 @@ const DASHBOARD: Dashboard = {
   date: todayISO(),
   targets: { kcal: 2000, protein_g: 150, carbs_g: 250, fat_g: 70, fiber_g: 31, water_ml: 2500 },
   totals: { kcal: 500, protein_g: 40, carbs_g: 60, fat_g: 20, fiber_g: 8, sugars_g: null, sat_fat_g: null, salt_g: null, micros: {}, water_ml: 500 },
+  by_meal: { breakfast: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, lunch: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, dinner: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, snack: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null } },
   latest_weight: { id: 1, date: todayISO(), weight_kg: 80, note: null },
   weight_trend_7d_kg: null,
   active_workout: null,

@@ -4,7 +4,7 @@ import type { Dashboard } from '../../../shared/types';
 import { all, get, type Db } from '../db/index';
 import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
-import { totalsForDate } from '../services/diary';
+import { dayTotals, listEntries, listWater, mealTotals } from '../services/diary';
 import { userTimeZone } from '../services/preferences';
 import { effectiveTargets, latestWeight } from '../services/profile';
 import { nextProgramDay } from '../services/programs';
@@ -46,6 +46,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     const tz = userTimeZone(db, userId, config.tz);
     const date = requested ?? localDate(app.deps.now(), tz);
     const latest = latestWeight(db, userId, date);
+    const entries = listEntries(db, userId, date);
 
     const active = get<WorkoutRow>(
       db,
@@ -73,7 +74,8 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     return {
       date,
       targets: effectiveTargets(db, userId, date),
-      totals: totalsForDate(db, userId, date),
+      totals: dayTotals(entries, listWater(db, userId, date)),
+      by_meal: mealTotals(db, userId, entries),
       latest_weight: latest ?? null,
       weight_trend_7d_kg: weightTrend(db, userId, latest),
       active_workout: active ? workoutSummary(db, active) : null,

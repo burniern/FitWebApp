@@ -12,6 +12,8 @@ export const CM_PER_IN = 2.54;
 export const IN_PER_FT = 12;
 export const ML_PER_FL_OZ = 29.5735295625;
 export const KJ_PER_KCAL = 4.184;
+/** Once avoirdupois (portions d'aliments en impérial). */
+export const G_PER_OZ = 28.349523125;
 
 export const kgToLb = (kg: number): number => kg / KG_PER_LB;
 export const lbToKg = (lb: number): number => lb * KG_PER_LB;
@@ -21,6 +23,8 @@ export const mlToFlOz = (ml: number): number => ml / ML_PER_FL_OZ;
 export const flOzToMl = (oz: number): number => oz * ML_PER_FL_OZ;
 export const cToF = (c: number): number => (c * 9) / 5 + 32;
 export const fToC = (f: number): number => ((f - 32) * 5) / 9;
+export const gToOz = (g: number): number => g / G_PER_OZ;
+export const ozToG = (oz: number): number => oz * G_PER_OZ;
 export const kcalToKj = (kcal: number): number => kcal * KJ_PER_KCAL;
 export const kjToKcal = (kj: number): number => kj / KJ_PER_KCAL;
 
@@ -39,8 +43,11 @@ export function cmToFtIn(cm: number, inDecimals = 0): { ft: number; in: number }
 
 export const ftInToCm = (ft: number, inches: number): number => inToCm(ft * IN_PER_FT + inches);
 
-/** Grandeurs convertibles. `length` : mensurations (cm ↔ in) ; `height` : taille (cm ↔ ft + in). */
-export type Quantity = 'weight' | 'length' | 'height' | 'volume' | 'energy' | 'temperature';
+/**
+ * Grandeurs convertibles. `length` : mensurations (cm ↔ in) ; `height` : taille (cm ↔ ft + in) ;
+ * `mass` : portions d'aliments (g ↔ oz ; les nutriments restent en grammes).
+ */
+export type Quantity = 'weight' | 'mass' | 'length' | 'height' | 'volume' | 'energy' | 'temperature';
 
 export interface UnitPreferences {
   system: UnitSystem;
@@ -84,6 +91,8 @@ export function displayUnit(q: Quantity, u: UnitPreferences = currentUnits): str
   switch (q) {
     case 'weight':
       return imperial ? 'lb' : 'kg';
+    case 'mass':
+      return imperial ? 'oz' : 'g';
     case 'length':
     case 'height':
       return imperial ? 'in' : 'cm';
@@ -102,6 +111,8 @@ export function toDisplay(q: Quantity, metric: number, u: UnitPreferences = curr
   switch (q) {
     case 'weight':
       return imperial ? kgToLb(metric) : metric;
+    case 'mass':
+      return imperial ? gToOz(metric) : metric;
     case 'length':
     case 'height':
       return imperial ? cmToIn(metric) : metric;
@@ -120,6 +131,8 @@ export function fromDisplay(q: Quantity, value: number, u: UnitPreferences = cur
   switch (q) {
     case 'weight':
       return imperial ? lbToKg(value) : value;
+    case 'mass':
+      return imperial ? ozToG(value) : value;
     case 'length':
     case 'height':
       return imperial ? inToCm(value) : value;
@@ -137,6 +150,7 @@ export function defaultDecimals(q: Quantity, u: UnitPreferences = currentUnits):
   const imperial = u.system === 'imperial';
   switch (q) {
     case 'weight':
+    case 'mass':
       return 1;
     case 'length':
     case 'height':

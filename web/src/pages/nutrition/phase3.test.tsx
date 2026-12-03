@@ -47,6 +47,7 @@ function dashboard(over: Partial<Dashboard> = {}, totals: Partial<Dashboard['tot
       water_ml: 750,
       ...totals,
     },
+    by_meal: { breakfast: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, lunch: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, dinner: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, snack: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null } },
     latest_weight: { id: 1, date: todayISO(), weight_kg: 78.2, note: null },
     weight_trend_7d_kg: -0.4,
     active_workout: null,
