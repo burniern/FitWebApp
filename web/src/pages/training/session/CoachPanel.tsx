@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import type { CoachSuggestion, GymEquipment, WorkoutSet } from '@shared/types';
 import { plateLoading, type LoadSource } from '@shared/coach';
 import { BottomSheet, Button } from '../../../components';
 import { cn } from '../../../lib/cn';
-import { badgeFor, KIND_LABELS, KIND_ORDER, kgText, plateText, reasonText, type BadgeTone } from '../../../lib/coach';
+import { badgeFor, KIND_ORDER, kgText, kindLabel, plateText, reasonText, type BadgeTone } from '../../../lib/coach';
+import { getFormatLocale } from '../../../lib/format';
 
-const TONES: Record<BadgeTone, string> = {
+export const BADGE_TONES: Record<BadgeTone, string> = {
   up: 'border-accent/60 bg-accent/15 text-accent',
   reps: 'border-protein/60 bg-protein/15 text-protein',
   same: 'border-border bg-surface2 text-text',
@@ -24,17 +26,95 @@ interface CoachPanelProps {
   equipmentId: number | null;
   src: LoadSource;
   onChangeEquipment: (equipmentId: number | null) => void;
+  /** Mode grand confort : sélecteur d'équipement masqué s'il n'y a qu'un choix possible. */
+  comfort?: boolean;
+}
+
+/** Sélecteur d'équipement trié par type puis par nom (langue courante). */
+export function EquipmentSelect({
+  exerciseName,
+  equipment,
+  equipmentId,
+  onChange,
+  className,
+}: {
+  exerciseName: string;
+  equipment: GymEquipment[];
+  equipmentId: number | null;
+  onChange: (equipmentId: number | null) => void;
+  className?: string;
+}) {
+  const { t } = useTranslation('coach');
+  const sorted = [...equipment].sort(
+    (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, getFormatLocale()),
+  );
+  return (
+    <label className={cn('flex flex-col gap-1', className)}>
+      <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">{t('panel.equipment')}</span>
+      <select
+        data-testid="equipment-select"
+        aria-label={t('panel.equipmentFor', { name: exerciseName })}
+        value={equipmentId !== null ? String(equipmentId) : NO_EQUIPMENT}
+        onChange={(e) => onChange(e.target.value === NO_EQUIPMENT ? null : Number(e.target.value))}
+        className="min-h-touch w-full min-w-0 truncate rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+      >
+        <option value={NO_EQUIPMENT}>{t('panel.noEquipment')}</option>
+        {sorted.map((e) => (
+          <option key={e.id} value={String(e.id)}>
+            {t('panel.equipmentOption', { kind: kindLabel(e.kind), name: e.name })}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Feuille « Stagnation » : conseils, rien n'est modifié automatiquement. */
+export function StagnationSheet({ open, onClose, exerciseName }: { open: boolean; onClose: () => void; exerciseName: string }) {
+  const { t } = useTranslation('coach');
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      title={t('stagnation.title')}
+      footer={
+        <div className="pb-3">
+          <Button block onClick={onClose}>
+            {t('stagnation.ok')}
+          </Button>
+        </div>
+      }
+    >
+      <div className="flex flex-col gap-3 text-base" data-testid="stagnation-tips">
+        <p className="text-muted">{t('stagnation.intro', { name: exerciseName })}</p>
+        <ul className="flex list-disc flex-col gap-2 ps-5">
+          <li>{t('stagnation.sleep')}</li>
+          <li>
+            {t('stagnation.nutrition')}{' '}
+            <Link to="/profil/objectifs" className="font-semibold text-accent underline">
+              {t('stagnation.checkGoals')}
+            </Link>
+          </li>
+          <li>{t('stagnation.technique')}</li>
+          <li>{t('stagnation.variant')}</li>
+          <li>{t('stagnation.deload')}</li>
+        </ul>
+      </div>
+    </BottomSheet>
+  );
 }
 
 /** Badge du coach (avec explication au toucher), stagnation, sélecteur d'équipement et chargement de barre. */
-export function CoachPanel({ exerciseName, suggestion, block, equipment, equipmentId, src, onChangeEquipment }: CoachPanelProps) {
+export function CoachPanel({ exerciseName, suggestion, block, equipment, equipmentId, src, onChangeEquipment, comfort }: CoachPanelProps) {
+  const { t } = useTranslation('coach');
   const [explain, setExplain] = useState(false);
   const [stagnation, setStagnation] = useState(false);
   const badge = suggestion ? badgeFor(suggestion) : null;
-  const sorted = [...equipment].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, 'fr'));
   const current = block.find((s) => !s.done && !s.is_warmup) ?? block.find((s) => !s.is_warmup);
   const barWeight = current?.weight_kg ?? suggestion?.weight_kg ?? null;
   const loading = src.kind === 'barbell' && barWeight !== null ? plateLoading(barWeight, src.bar_kg, src.plates_kg) : null;
+  // Grand confort : pas de sélecteur s'il n'y a aucun équipement configuré (un seul choix possible).
+  const showSelect = !comfort || equipment.length > 0;
 
   return (
     <div className="flex flex-col gap-2 px-1.5 pb-2">
@@ -45,9 +125,9 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
               type="button"
               data-testid="coach-badge"
               aria-expanded={explain}
-              aria-label={`Conseil du coach : ${badge.label}. Toucher pour ${explain ? 'masquer' : 'voir'} l’explication`}
+              aria-label={t(explain ? 'panel.badgeHide' : 'panel.badgeShow', { label: badge.label })}
               onClick={() => setExplain((v) => !v)}
-              className={cn('min-h-touch rounded-xl border px-3 text-base font-semibold tabular-nums', TONES[badge.tone])}
+              className={cn('min-h-touch rounded-xl border px-3 text-base font-semibold tabular-nums', BADGE_TONES[badge.tone])}
             >
               {badge.label}
             </button>
@@ -58,9 +138,9 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
               data-testid="stagnation-badge"
               onClick={() => setStagnation(true)}
               className="min-h-touch rounded-xl border border-danger/50 bg-danger/10 px-3 text-base font-semibold text-danger"
-              aria-label="Stagnation : voir les conseils"
+              aria-label={t('stagnation.seeTips')}
             >
-              Stagnation
+              {t('stagnation.title')}
             </button>
           )}
         </div>
@@ -71,72 +151,27 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
           {suggestion.default_steps && (
             <>
               {' '}
-              <Link to="/profil/materiel" className="font-semibold text-accent underline">
-                Configurez votre matériel
-              </Link>{' '}
-              pour des charges exactes.
+              <Trans
+                t={t}
+                i18nKey="panel.configureForExact"
+                components={{ link: <Link to="/profil/materiel" className="font-semibold text-accent underline" /> }}
+              />
             </>
           )}
         </p>
       )}
 
-      <label className="flex flex-col gap-1">
-        <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">Équipement</span>
-        <select
-          data-testid="equipment-select"
-          aria-label={`Équipement utilisé pour ${exerciseName}`}
-          value={equipmentId !== null ? String(equipmentId) : NO_EQUIPMENT}
-          onChange={(e) => onChangeEquipment(e.target.value === NO_EQUIPMENT ? null : Number(e.target.value))}
-          className="min-h-touch w-full min-w-0 truncate rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
-        >
-          <option value={NO_EQUIPMENT}>Non configuré (pas standard)</option>
-          {sorted.map((e) => (
-            <option key={e.id} value={String(e.id)}>
-              {KIND_LABELS[e.kind]} — {e.name}
-            </option>
-          ))}
-        </select>
-      </label>
+      {showSelect && <EquipmentSelect exerciseName={exerciseName} equipment={equipment} equipmentId={equipmentId} onChange={onChangeEquipment} />}
 
-      {loading && (
+      {loading && barWeight !== null && (
         <p data-testid="plate-loading" className="rounded-xl bg-surface2 px-3 py-2 text-sm tabular-nums">
-          <span className="text-muted">Chargement pour {kgText(barWeight!)} : </span>
+          <span className="text-muted">{t('panel.loadingFor', { weight: kgText(barWeight) })} </span>
           <span className="font-semibold">{plateText(loading)}</span>
-          {!loading.exact && <span className="block text-carbs">Charge non réalisable exactement : {kgText(loading.total_kg)} avec vos disques.</span>}
+          {!loading.exact && <span className="block text-carbs">{t('panel.notExact', { weight: kgText(loading.total_kg) })}</span>}
         </p>
       )}
 
-      <BottomSheet
-        open={stagnation}
-        onClose={() => setStagnation(false)}
-        title="Stagnation"
-        footer={
-          <div className="pb-3">
-            <Button block onClick={() => setStagnation(false)}>
-              Compris
-            </Button>
-          </div>
-        }
-      >
-        <div className="flex flex-col gap-3 text-base" data-testid="stagnation-tips">
-          <p className="text-muted">
-            Ni la charge ni le total de répétitions n’ont progressé sur vos 3 dernières séances de {exerciseName.toLowerCase()}. Rien n’est modifié
-            automatiquement : voici quelques pistes.
-          </p>
-          <ul className="flex list-disc flex-col gap-2 ps-5">
-            <li>Sommeil : visez 7 à 9 h ; la récupération fait la progression.</li>
-            <li>
-              Nutrition : assez de protéines et de calories ?{' '}
-              <Link to="/profil/objectifs" className="font-semibold text-accent underline">
-                Vérifier mes objectifs
-              </Link>
-            </li>
-            <li>Technique : amplitude complète, tempo contrôlé, filmez une série.</li>
-            <li>Variante : changez d’exercice pour le même muscle pendant quelques semaines.</li>
-            <li>Décharge : une semaine à environ −10 % de charge, puis reprenez la progression (à faire vous-même).</li>
-          </ul>
-        </div>
-      </BottomSheet>
+      <StagnationSheet open={stagnation} onClose={() => setStagnation(false)} exerciseName={exerciseName} />
     </div>
   );
 }

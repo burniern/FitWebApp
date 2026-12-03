@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { formatNumber, parseDecimal } from '../../../lib/format';
 import { cn } from '../../../lib/cn';
 
-interface NumInputProps {
+export interface NumInputProps {
   value: number | null;
   onChange: (value: number | null) => void;
   /** Décimales autorisées (0 → entier). */

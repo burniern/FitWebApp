@@ -31,17 +31,19 @@ import {
   type CoachTarget,
   type LoadSource,
 } from '@shared/coach';
+import i18n from '../i18n';
 import { formatNumber } from './format';
+import { weightDelta, weightNum, weightText, weightUnit } from './weight';
 import { normalizeSets } from './workoutLogic';
 
 // ───────────── Formats ─────────────
 
-/** « 62,5 » (Intl fr-CH, au gramme près, sans zéros inutiles). */
+/** Nombre selon la locale (« 62,5 », sans zéros inutiles) : répétitions, numéros… (pas les charges). */
 export const num = (v: number): string => formatNumber(v, 3);
-/** « 62,5 kg ». */
-export const kgText = (v: number): string => `${num(v)} kg`;
+/** Charge dans l'unité de l'utilisateur : « 62,5 kg » ou « 138 lb » (voir `lib/weight.ts`). */
+export const kgText = (v: number): string => weightText(v);
 
-/** « 12, 12, 10 » ou « 3×12 » si toutes identiques. */
+/** « 12, 12, 10 » ou « 3 × 12 » si toutes identiques. */
 export function repsList(reps: ReadonlyArray<number>): string {
   if (reps.length > 1 && reps.every((r) => r === reps[0])) return `${reps.length} × ${reps[0]}`;
   return reps.join(', ');
@@ -55,64 +57,55 @@ export function seriesText(sets: ReadonlyArray<{ reps: number | null; weight_kg:
   const sameWeight = list.every((s) => s.weight_kg === w0);
   const reps = (s: { reps: number | null }) => (s.reps === null ? '–' : String(s.reps));
   if (sameWeight) {
-    const head = w0 === null || w0 === 0 ? 'Poids du corps' : kgText(w0);
+    const head = w0 === null || w0 === 0 ? i18n.t('coach:bodyweight') : kgText(w0);
     return `${head} × ${list.map(reps).join(', ')}`;
   }
-  return list.map((s) => `${s.weight_kg === null ? 'PdC' : kgText(s.weight_kg)} × ${reps(s)}`).join(', ');
+  return list.map((s) => `${s.weight_kg === null ? i18n.t('coach:bodyweightShort') : kgText(s.weight_kg)} × ${reps(s)}`).join(', ');
 }
 
 // ───────────── Libellés ─────────────
 
-export const KIND_LABELS: Record<GymEquipmentKind, string> = {
-  dumbbells: 'Haltères',
-  barbell: 'Barre et disques',
-  machine: 'Machine / poulie',
-  kettlebells: 'Kettlebells',
-  bands: 'Élastiques',
-  bodyweight: 'Poids du corps',
-};
-
 export const KIND_ORDER: GymEquipmentKind[] = ['dumbbells', 'barbell', 'machine', 'kettlebells', 'bands', 'bodyweight'];
 
-export const FOCUS_LABELS: Record<CoachFocus | 'auto', string> = {
-  auto: 'Automatique',
-  full: 'Tout le corps',
-  upper: 'Haut du corps',
-  lower: 'Bas du corps',
-  push: 'Poussée',
-  pull: 'Tirage',
-  legs: 'Jambes',
-};
+/** « Haltères », « Barre et disques »… (langue courante). */
+export const kindLabel = (k: GymEquipmentKind): string => i18n.t(`coach:kinds.${k}`);
 
-/** Clés de muscles acceptées par le serveur (`avoid_muscles`) et leurs libellés. */
-export const MUSCLES: ReadonlyArray<{ key: string; label: string }> = [
-  { key: 'chest', label: 'Pectoraux' },
-  { key: 'shoulders', label: 'Épaules' },
-  { key: 'triceps', label: 'Triceps' },
-  { key: 'biceps', label: 'Biceps' },
-  { key: 'forearms', label: 'Avant-bras' },
-  { key: 'lats', label: 'Grand dorsal' },
-  { key: 'middle back', label: 'Milieu du dos' },
-  { key: 'lower back', label: 'Lombaires' },
-  { key: 'traps', label: 'Trapèzes' },
-  { key: 'neck', label: 'Nuque' },
-  { key: 'abdominals', label: 'Abdominaux' },
-  { key: 'quadriceps', label: 'Quadriceps' },
-  { key: 'hamstrings', label: 'Ischio-jambiers' },
-  { key: 'glutes', label: 'Fessiers' },
-  { key: 'calves', label: 'Mollets' },
-  { key: 'adductors', label: 'Adducteurs' },
-  { key: 'abductors', label: 'Abducteurs' },
-];
-export const muscleLabel = (key: string): string => MUSCLES.find((m) => m.key === key)?.label ?? key;
+export const FOCUS_ORDER: ReadonlyArray<CoachFocus | 'auto'> = ['auto', 'full', 'upper', 'lower', 'push', 'pull', 'legs'];
+export const focusLabel = (f: CoachFocus | 'auto'): string => i18n.t(`coach:focus.${f}`);
 
-const PATTERN_LABELS: Record<string, string> = {
-  push: 'poussée',
-  pull: 'tirage',
-  legs: 'jambes',
-  core: 'gainage',
-  other: 'complément',
-};
+/** Clés de muscles acceptées par le serveur (`avoid_muscles`). */
+export const MUSCLE_KEYS = [
+  'chest',
+  'shoulders',
+  'triceps',
+  'biceps',
+  'forearms',
+  'lats',
+  'middle back',
+  'lower back',
+  'traps',
+  'neck',
+  'abdominals',
+  'quadriceps',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'adductors',
+  'abductors',
+] as const;
+export type MuscleKey = (typeof MUSCLE_KEYS)[number];
+const isMuscleKey = (k: string): k is MuscleKey => (MUSCLE_KEYS as readonly string[]).includes(k);
+
+export const muscleLabel = (key: string): string => (isMuscleKey(key) ? i18n.t(`coach:muscles.${key}`) : key);
+
+/** Muscles et leurs libellés (langue courante). */
+export function muscleOptions(): Array<{ key: MuscleKey; label: string }> {
+  return MUSCLE_KEYS.map((key) => ({ key, label: muscleLabel(key) }));
+}
+
+const PATTERNS = ['push', 'pull', 'legs', 'core', 'other'] as const;
+const patternLabel = (pat: string): string =>
+  (PATTERNS as readonly string[]).includes(pat) ? i18n.t(`coach:patterns.${pat as (typeof PATTERNS)[number]}`) : pat;
 
 const p = (params: Record<string, string | number>, key: string): string | number | undefined => params[key];
 const pkg = (params: Record<string, string | number>, key: string): string => {
@@ -129,25 +122,25 @@ export function reasonText(s: Pick<CoachSuggestion, 'reason' | 'reason_params'>)
   const q = s.reason_params;
   switch (s.reason) {
     case 'first_time_loaded':
-      return `Première fois : faites une série test avec une charge confortable pour ${pstr(q, 'min')} à ${pstr(q, 'max')} répétitions. Le coach calibrera ensuite.`;
+      return i18n.t('coach:reason.first_time_loaded', { min: pstr(q, 'min'), max: pstr(q, 'max') });
     case 'first_time_bodyweight':
-      return `Première fois : série test, visez ${pstr(q, 'min')} à ${pstr(q, 'max')} répétitions propres.`;
+      return i18n.t('coach:reason.first_time_bodyweight', { min: pstr(q, 'min'), max: pstr(q, 'max') });
     case 'increase':
-      return `Vous avez fait ${pstr(q, 'reps')} à ${pkg(q, 'from')} la dernière fois → on monte à ${pkg(q, 'to')} (+${pkg(q, 'delta')}).`;
+      return i18n.t('coach:reason.increase', { reps: pstr(q, 'reps'), from: pkg(q, 'from'), to: pkg(q, 'to'), delta: pkg(q, 'delta') });
     case 'add_rep':
-      return `Dernière fois : ${pstr(q, 'reps')}. Même charge, +1 répétition sur la série ${pstr(q, 'set')} (${pstr(q, 'target')}).`;
+      return i18n.t('coach:reason.add_rep', { reps: pstr(q, 'reps'), set: pstr(q, 'set'), target: pstr(q, 'target') });
     case 'big_jump':
-      return `Toutes les séries au maximum, mais le palier suivant (${pkg(q, 'next')}) est un gros saut : visez d’abord ${pstr(q, 'ceiling')} répétitions à ${pkg(q, 'weight')}.`;
+      return i18n.t('coach:reason.big_jump', { next: pkg(q, 'next'), ceiling: pstr(q, 'ceiling'), weight: pkg(q, 'weight') });
     case 'max_load':
-      return `Charge maximale de cet équipement atteinte (${pkg(q, 'weight')}) : visez +1 répétition par série.`;
+      return i18n.t('coach:reason.max_load', { weight: pkg(q, 'weight') });
     case 'hard_session':
-      return `Séance difficile la dernière fois (une série sous ${pstr(q, 'min')} répétitions) : on garde ${pkg(q, 'weight')}, visez au moins ${pstr(q, 'min')} répétitions.`;
+      return i18n.t('coach:reason.hard_session', { min: pstr(q, 'min'), weight: pkg(q, 'weight') });
     case 'bodyweight_variant':
-      return `Toutes les séries au maximum (${pstr(q, 'reps')}) : +1 répétition par série, ou passez à une variante plus difficile.`;
+      return i18n.t('coach:reason.bodyweight_variant', { reps: pstr(q, 'reps') });
     case 'band_next_level':
-      return `Vous avez fait ${pstr(q, 'reps')} la dernière fois → passez à l’élastique plus résistant.`;
+      return i18n.t('coach:reason.band_next_level', { reps: pstr(q, 'reps') });
     case 'adjusted':
-      return `${pkg(q, 'from')} n’est pas réalisable avec cet équipement : charge la plus proche ${pkg(q, 'to')}.`;
+      return i18n.t('coach:reason.adjusted', { from: pkg(q, 'from'), to: pkg(q, 'to') });
   }
 }
 
@@ -157,31 +150,25 @@ export function whyText(keys: ReadonlyArray<CoachWhyKey>, params: Record<string,
   for (const k of keys) {
     switch (k) {
       case 'program':
-        parts.push(`Prévu dans « ${pstr(params, 'day')} » de votre programme.`);
+        parts.push(i18n.t('coach:why.program', { day: pstr(params, 'day') }));
         break;
       case 'replaced':
-        parts.push(`Remplace « ${pstr(params, 'replaced')} » (matériel, douleur ou récupération).`);
+        parts.push(i18n.t('coach:why.replaced', { name: pstr(params, 'replaced') }));
         break;
-      case 'compound': {
-        const pat = String(params.pattern ?? '');
-        parts.push(`Polyarticulaire (${PATTERN_LABELS[pat] ?? pat}) en début de séance.`);
+      case 'compound':
+        parts.push(i18n.t('coach:why.compound', { pattern: patternLabel(String(params.pattern ?? '')) }));
         break;
-      }
-      case 'isolation': {
-        const m = String(params.muscle ?? '');
-        parts.push(`Isolation (${muscleLabel(m).toLowerCase()}) pour compléter.`);
+      case 'isolation':
+        parts.push(i18n.t('coach:why.isolation', { muscle: muscleLabel(String(params.muscle ?? '')).toLocaleLowerCase() }));
         break;
-      }
-      case 'balance': {
-        const pat = String(params.pattern ?? '');
-        parts.push(`La ${PATTERN_LABELS[pat] ?? pat} est la moins travaillée cette semaine.`);
+      case 'balance':
+        parts.push(i18n.t('coach:why.balance', { pattern: patternLabel(String(params.pattern ?? '')) }));
         break;
-      }
       case 'practiced':
-        parts.push('Déjà pratiqué : charges connues.');
+        parts.push(i18n.t('coach:why.practiced'));
         break;
       case 'stable':
-        parts.push('Machine stable, adaptée au mode confort.');
+        parts.push(i18n.t('coach:why.stable'));
         break;
     }
   }
@@ -194,36 +181,38 @@ export type BadgeTone = 'up' | 'reps' | 'same' | 'first';
 export function badgeFor(s: CoachSuggestion): { label: string; tone: BadgeTone } {
   switch (s.change) {
     case 'first_time':
-      return { label: 'Première fois : série test', tone: 'first' };
+      return { label: i18n.t('coach:badge.first'), tone: 'first' };
     case 'increase':
-      if (s.delta_kg !== null && s.delta_kg > 0) return { label: `+${kgText(s.delta_kg)}`, tone: 'up' };
-      return { label: s.equipment_kind === 'bands' ? 'Élastique suivant' : 'Palier suivant', tone: 'up' };
+      if (s.delta_kg !== null && s.delta_kg > 0) return { label: weightDelta(s.delta_kg), tone: 'up' };
+      return { label: s.equipment_kind === 'bands' ? i18n.t('coach:badge.nextBand') : i18n.t('coach:badge.nextLevel'), tone: 'up' };
     case 'reps': {
       const prev = s.last?.sets.filter((x) => x.reps > 0).map((x) => x.reps) ?? [];
       const gained = s.reps.reduce((t, r, i) => t + Math.max(0, r - (prev[i] ?? r)), 0);
-      return { label: gained > 1 ? `+${gained} rép.` : '+1 rép.', tone: 'reps' };
+      return { label: i18n.t('coach:badge.reps', { count: Math.max(1, gained) }), tone: 'reps' };
     }
     case 'same':
-      return { label: 'Même charge', tone: 'same' };
+      return { label: i18n.t('coach:badge.same'), tone: 'same' };
   }
 }
 
+type TargetLike = Pick<CoachSuggestion, 'weight_kg' | 'reps' | 'equipment_kind' | 'change'>;
+const targetKind = (s: Pick<CoachSuggestion, 'weight_kg' | 'equipment_kind'>): 'band' | 'choose' | 'bodyweight' | 'weight' => {
+  if (s.weight_kg === null) return s.equipment_kind === 'bands' ? 'band' : 'choose';
+  if (s.weight_kg === 0 && (s.equipment_kind === 'bodyweight' || s.equipment_kind === null)) return 'bodyweight';
+  return 'weight';
+};
+
 /** Cible lisible : « 62,5 kg × 8, 8, 8 », « Charge à choisir × 12, 12 », « Poids du corps × 10, 10 ». */
-export function targetText(s: Pick<CoachSuggestion, 'weight_kg' | 'reps' | 'equipment_kind' | 'change'>): string {
+export function targetText(s: TargetLike): string {
   // « 12, 12, 12 » (et non « 3 × 12 » : « Charge à choisir × 3 × 12 » était ambigu).
   const reps = s.reps.join(', ');
-  if (s.weight_kg === null) {
-    if (s.equipment_kind === 'bands') return `Élastique × ${reps}`;
-    return `Charge à choisir × ${reps}`;
-  }
-  if (s.weight_kg === 0 && (s.equipment_kind === 'bodyweight' || s.equipment_kind === null)) return `Poids du corps × ${reps}`;
-  return `${kgText(s.weight_kg)} × ${reps}`;
+  return i18n.t(`coach:target.${targetKind(s)}`, { reps, weight: s.weight_kg !== null ? kgText(s.weight_kg) : '' });
 }
 
 /** « Barre 20 kg + de chaque côté : 15 + 2,5 » (barre seule : « Barre seule (20 kg) »). */
 export function plateText(l: PlateLoading): string {
-  if (l.per_side_kg.length === 0) return `Barre seule (${kgText(l.bar_kg)})`;
-  return `Barre ${kgText(l.bar_kg)} + de chaque côté : ${l.per_side_kg.map(num).join(' + ')}`;
+  if (l.per_side_kg.length === 0) return i18n.t('coach:plates.barOnly', { bar: kgText(l.bar_kg) });
+  return i18n.t('coach:plates.loaded', { bar: kgText(l.bar_kg), plates: l.per_side_kg.map((x) => weightNum(x)).join(' + ') });
 }
 
 // ───────────── Matériel ─────────────
@@ -276,28 +265,35 @@ export function stepDown(weight: number | null, src: LoadSource): number | null 
 
 /** Aperçu des charges disponibles : « 2 – 4 – 6 … 30 kg (15 charges) ». */
 export function loadsPreview(cfg: GymEquipmentConfig, max = 10): string {
-  if (cfg.kind === 'bands') return cfg.levels.length ? cfg.levels.join(' – ') : 'Aucun niveau';
+  if (cfg.kind === 'bands') return cfg.levels.length ? cfg.levels.join(' – ') : i18n.t('coach:loads.noLevel');
   const loads = availableLoads(cfg) ?? [];
-  if (loads.length === 0) return 'Aucune charge';
-  const shown = loads.length > max ? [...loads.slice(0, max - 1).map(num), '…', num(loads[loads.length - 1]!)] : loads.map(num);
-  return `${shown.join(' – ')} kg (${loads.length} charge${loads.length > 1 ? 's' : ''})`;
+  if (loads.length === 0) return i18n.t('coach:loads.none');
+  const w = (x: number) => weightNum(x);
+  const shown = loads.length > max ? [...loads.slice(0, max - 1).map(w), '…', w(loads[loads.length - 1]!)] : loads.map(w);
+  return i18n.t('coach:loads.preview', { list: shown.join(' – '), unit: weightUnit(), count: loads.length });
 }
 
 /** Résumé court d'un équipement (liste du matériel). */
 export function equipmentSummary(e: GymEquipmentConfig): string {
   switch (e.kind) {
     case 'dumbbells':
-      return e.mode === 'fixed' ? `Haltères fixes · ${e.weights_kg.length} poids` : `Réglables · poignée ${kgText(e.handle_kg)}`;
+      return e.mode === 'fixed'
+        ? i18n.t('coach:equipmentSummary.dumbbellsFixed', { count: e.weights_kg.length })
+        : i18n.t('coach:equipmentSummary.dumbbellsAdjustable', { handle: kgText(e.handle_kg) });
     case 'barbell':
-      return `Barre ${kgText(e.bar_kg)} · ${e.plates_kg.length} sorte${e.plates_kg.length > 1 ? 's' : ''} de disques`;
+      return i18n.t('coach:equipmentSummary.barbell', { bar: kgText(e.bar_kg), count: e.plates_kg.length });
     case 'machine':
-      return `Pas ${kgText(e.step_kg)} · ${num(e.min_kg)} à ${kgText(e.max_kg)}${e.micro_kg ? ` · micro ${kgText(e.micro_kg)}` : ''}`;
+      return e.micro_kg
+        ? i18n.t('coach:equipmentSummary.machineMicro', { step: kgText(e.step_kg), min: weightNum(e.min_kg), max: kgText(e.max_kg), micro: kgText(e.micro_kg) })
+        : i18n.t('coach:equipmentSummary.machine', { step: kgText(e.step_kg), min: weightNum(e.min_kg), max: kgText(e.max_kg) });
     case 'kettlebells':
-      return `${e.weights_kg.length} kettlebell${e.weights_kg.length > 1 ? 's' : ''}`;
+      return i18n.t('coach:equipmentSummary.kettlebells', { count: e.weights_kg.length });
     case 'bands':
-      return `${e.levels.length} niveau${e.levels.length > 1 ? 'x' : ''}`;
+      return i18n.t('coach:equipmentSummary.bands', { count: e.levels.length });
     case 'bodyweight':
-      return e.added_weights_kg.length ? `Lests : ${e.added_weights_kg.map(num).join(', ')} kg` : 'Sans lest';
+      return e.added_weights_kg.length
+        ? i18n.t('coach:equipmentSummary.bodyweightLoaded', { list: e.added_weights_kg.map((x) => weightNum(x)).join(', '), unit: weightUnit() })
+        : i18n.t('coach:equipmentSummary.bodyweight');
   }
 }
 
@@ -467,13 +463,13 @@ export function exerciseOutcome(args: {
     const topBefore = Math.max(...before.sets.map((s) => s.weight_kg ?? 0));
     const repsAt = (list: ReadonlyArray<{ reps: number; weight_kg: number | null }>, w: number) =>
       list.filter((s) => (s.weight_kg ?? 0) === w).reduce((t, s) => t + s.reps, 0);
-    if (topNow > topBefore + 1e-6) progress = `+${kgText(r3(topNow - topBefore))} par rapport à la dernière fois`;
+    if (topNow > topBefore + 1e-6) progress = i18n.t('coach:outcome.heavier', { delta: weightDelta(r3(topNow - topBefore)) });
     else if (Math.abs(topNow - topBefore) < 1e-6) {
       const diff = repsAt(done, topNow) - repsAt(before.sets, topBefore);
-      if (diff > 0) progress = `+${diff} rép. à la même charge`;
-      else if (diff === 0) progress = 'Même performance que la dernière fois';
-      else progress = `${diff} rép. par rapport à la dernière fois`;
-    } else progress = `Charge plus légère que la dernière fois (${kgText(topBefore)})`;
+      if (diff > 0) progress = i18n.t('coach:outcome.moreReps', { count: diff });
+      else if (diff === 0) progress = i18n.t('coach:outcome.same');
+      else progress = i18n.t('coach:outcome.fewerReps', { count: diff });
+    } else progress = i18n.t('coach:outcome.lighter', { weight: kgText(topBefore) });
   }
   return { done, progress, next };
 }
@@ -481,9 +477,7 @@ export function exerciseOutcome(args: {
 /** « La prochaine fois : 62,5 kg × 9, 8, 8 » (cible de chaque série de travail, comme l'historique). */
 export function nextTargetText(s: CoachSuggestion): string {
   const reps = (s.reps.length ? s.reps : [s.target.rep_min]).join(', ');
-  if (s.weight_kg === null) return `La prochaine fois : ${s.equipment_kind === 'bands' ? 'élastique suivant' : 'charge à choisir'} × ${reps}`;
-  if (s.weight_kg === 0 && (s.equipment_kind === 'bodyweight' || s.equipment_kind === null)) return `La prochaine fois : poids du corps × ${reps}`;
-  return `La prochaine fois : ${kgText(s.weight_kg)} × ${reps}`;
+  return i18n.t(`coach:next.${targetKind(s)}`, { reps, weight: s.weight_kg !== null ? kgText(s.weight_kg) : '' });
 }
 
 export { plateLoading };
