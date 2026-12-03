@@ -211,6 +211,8 @@ export interface AcceptInvitationRequest {
   password?: string; // absent si l'utilisateur choisit une passkey seule
   locale?: string; // ex. 'fr-CH' (phase 12) : langue et pays initiaux du compte créé
   timezone?: string; // fuseau IANA du navigateur (phase 12), ignoré s'il est inconnu
+  theme?: ThemePreference; // thème choisi avant l'acceptation (phase 13)
+  comfort?: boolean; // mode « grand confort » choisi avant l'acceptation (phase 13)
 }
 
 /* ── Formes complémentaires (figées d'après l'interface, phase 7) ── */
@@ -1092,6 +1094,8 @@ export interface SignupRequest {
   turnstile_token?: string;
   locale?: string; // ex. 'fr-CH'
   timezone?: string; // fuseau IANA du navigateur (phase 12), ignoré s'il est inconnu
+  theme?: ThemePreference; // thème choisi avant l'inscription (phase 13)
+  comfort?: boolean; // mode « grand confort » choisi avant l'inscription (phase 13)
 }
 /** POST /api/auth/email/verify { token } → MeResponse ; POST /api/auth/email/resend → 204 (limité). */
 export interface EmailVerifyRequest {

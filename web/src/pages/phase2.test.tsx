@@ -99,7 +99,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Votre gabarit' })).toBeInTheDocument();
     await user.type(screen.getByTestId('onb-height'), '20');
     await user.click(screen.getByTestId('onb-next'));
-    expect(screen.getByText('La taille doit être comprise entre 100 et 250 cm.')).toBeInTheDocument();
+    expect(screen.getByText(/La taille doit être comprise entre 100.cm et 250.cm/)).toBeInTheDocument();
     await user.clear(screen.getByTestId('onb-height'));
     await user.type(screen.getByTestId('onb-height'), '168');
     await user.type(screen.getByTestId('onb-weight'), '64,5');

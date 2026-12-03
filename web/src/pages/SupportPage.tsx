@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useMe } from '../api/hooks';
 import { usePublicConfig } from '../api/public';
 import { Card, ErrorState, PageHeader, Spinner } from '../components';
@@ -6,6 +7,7 @@ import { DONATION_KIND_LABELS, isSupporter, safeDonationLinks, SUPPORT_TEXTS } f
 
 /** `/soutenir` : dons (TWINT, PayPal, Stripe) ouverts sur le site du prestataire. */
 export function SupportPage() {
+  useTranslation('profile');
   const config = usePublicConfig();
   const me = useMe();
   const user = me.data?.user;
@@ -15,7 +17,7 @@ export function SupportPage() {
   return (
     <>
       <PageHeader title={SUPPORT_TEXTS.title} back />
-      <div className="flex flex-col gap-4 pb-4" data-testid="support-page">
+      <div className="mx-auto flex w-full max-w-2xl flex-col gap-4 pb-4" data-testid="support-page">
         <Card>
           <div className="flex items-start gap-3">
             <span className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">

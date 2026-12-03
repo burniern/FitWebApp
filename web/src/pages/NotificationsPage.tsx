@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import type { Reminder, ReminderInput, ReminderKind } from '@shared/types';
 import { api, errorMessage } from '../api/client';
@@ -16,6 +17,7 @@ import {
   Spinner,
   Switch,
   useToast,
+  useWideLayout,
 } from '../components';
 import { IconBell, IconChevronRight, IconPlus } from '../components/icons';
 import { cn } from '../lib/cn';
@@ -34,28 +36,34 @@ import {
   validateReminder,
 } from '../lib/reminders';
 
-const STATUS_TEXT: Record<PushStatus, string> = {
-  subscribed: 'Activées sur cet appareil',
-  'not-subscribed': 'Désactivées sur cet appareil',
-  default: 'Désactivées sur cet appareil',
-  denied: 'Refusées dans les réglages',
-  'ios-not-installed': 'Application non installée',
-  unsupported: 'Non prises en charge par ce navigateur',
-};
+const STATUS_KEY = {
+  subscribed: 'subscribed',
+  'not-subscribed': 'notSubscribed',
+  default: 'notSubscribed',
+  denied: 'denied',
+  'ios-not-installed': 'iosNotInstalled',
+  unsupported: 'unsupported',
+} as const satisfies Record<PushStatus, string>;
+
+const STRONG = { strong: <span className="font-semibold text-text" /> };
 
 export function NotificationsPage() {
+  const { t } = useTranslation('profile');
   const status = usePushStatus();
+  useWideLayout();
   return (
     <>
-      <PageHeader title="Notifications" back />
-      <div className="flex flex-col gap-4 pb-4">
-        <PushStatusCard status={status.data} loading={status.isPending} />
-        <Card>
-          <p className="text-sm text-muted">
-            <span className="font-semibold text-text">Minuteur de repos.</span> La fin du repos est signalée par une
-            notification (l’iPhone ne vibre pas depuis une web app).
-          </p>
-        </Card>
+      <PageHeader title={t('notif.title')} back />
+      {/* PC / tablette : état de l'appareil à gauche, rappels à droite. */}
+      <div className="grid grid-cols-1 gap-4 pb-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
+        <div className="flex flex-col gap-4">
+          <PushStatusCard status={status.data} loading={status.isPending} />
+          <Card>
+            <p className="text-sm text-muted">
+              <Trans t={t} i18nKey="notif.restTimer" components={STRONG} />
+            </p>
+          </Card>
+        </div>
         <RemindersSection subscribed={status.data === 'subscribed'} statusKnown={status.isSuccess} />
       </div>
     </>
@@ -65,6 +73,7 @@ export function NotificationsPage() {
 // ───────────── État des notifications ─────────────
 
 function PushStatusCard({ status, loading }: { status: PushStatus | undefined; loading: boolean }) {
+  const { t } = useTranslation('profile');
   const qc = useQueryClient();
   const toast = useToast();
   const [busy, setBusy] = useState<'enable' | 'disable' | null>(null);
@@ -77,7 +86,7 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
     subscribe()
       .then((s) => {
         setStatus(s);
-        toast.show('Notifications activées.', { variant: 'success' });
+        toast.show(t('notif.enabled'), { variant: 'success' });
       })
       .catch((e: unknown) => {
         toast.show(errorMessage(e), { variant: 'error' });
@@ -91,7 +100,7 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
     unsubscribe()
       .then((s) => {
         setStatus(s);
-        toast.show('Notifications désactivées sur cet appareil.');
+        toast.show(t('notif.disabled'));
       })
       .catch((e: unknown) => toast.show(errorMessage(e), { variant: 'error' }))
       .finally(() => setBusy(null));
@@ -100,14 +109,14 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
   const test = useMutation({
     mutationFn: () => api<{ sent: number; failed: number }>('POST', '/api/push/test'),
     onSuccess: (r) => {
-      if (r.sent > 0) toast.show('Notification de test envoyée.', { variant: 'success' });
-      else toast.show('La notification n’a pas pu être envoyée. Désactivez puis réactivez les notifications.', { variant: 'error' });
+      if (r.sent > 0) toast.show(t('notif.testSent'), { variant: 'success' });
+      else toast.show(t('notif.testFailed'), { variant: 'error' });
     },
     onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
   });
 
   return (
-    <Card title="Sur cet appareil">
+    <Card title={t('notif.thisDevice')}>
       {loading || !status ? (
         <div className="flex justify-center py-4 text-accent">
           <Spinner />
@@ -122,47 +131,44 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
                 status === 'subscribed' ? 'bg-accent' : status === 'denied' ? 'bg-danger' : 'bg-muted',
               )}
             />
-            {STATUS_TEXT[status]}
+            {t(`notif.statusText.${STATUS_KEY[status]}`)}
           </p>
 
           {status === 'ios-not-installed' && (
             <div className="flex flex-col gap-2 text-sm text-muted">
-              <p>Pour recevoir des notifications sur iPhone, installez d’abord l’application :</p>
+              <p>{t('notif.installIntro')}</p>
               <ol className="list-decimal space-y-1 ps-5">
                 <li>
-                  dans Safari, touchez le bouton <span className="font-semibold text-text">Partager</span> ;
+                  <Trans t={t} i18nKey="notif.install1" components={STRONG} />
                 </li>
                 <li>
-                  choisissez <span className="font-semibold text-text">Sur l’écran d’accueil</span> ;
+                  <Trans t={t} i18nKey="notif.install2" components={STRONG} />
                 </li>
-                <li>ouvrez FitWebApp depuis l’écran d’accueil, puis revenez ici (Profil › Notifications).</li>
+                <li>{t('notif.install3')}</li>
               </ol>
-              <p>iOS 16.4 ou plus récent est nécessaire.</p>
+              <p>{t('notif.iosVersion')}</p>
             </div>
           )}
 
           {status === 'denied' && (
             <p className="text-sm text-muted">
-              Les notifications ont été refusées. Pour les réactiver, ouvrez{' '}
-              <span className="font-semibold text-text">Réglages › Notifications › FitWebApp</span> et autorisez les
-              notifications, puis revenez ici.
+              <Trans t={t} i18nKey="notif.deniedText" components={STRONG} />
             </p>
           )}
 
           {status === 'unsupported' && (
             <p className="text-sm text-muted">
-              Ce navigateur ne permet pas les notifications Web Push. Elles nécessitent une connexion HTTPS et, sur
-              iPhone, l’application installée sur l’écran d’accueil (iOS 16.4 ou plus récent).
+              {t('notif.unsupportedText')}
             </p>
           )}
 
           {(status === 'default' || status === 'not-subscribed') && (
             <>
               <p className="text-sm text-muted">
-                Activez les notifications pour recevoir la fin du repos pendant vos séances et vos rappels.
+                {t('notif.enableText')}
               </p>
               <Button block size="lg" loading={busy === 'enable'} onClick={enable} data-testid="notif-enable">
-                Activer les notifications
+                {t('notif.enable')}
               </Button>
             </>
           )}
@@ -170,10 +176,10 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
           {status === 'subscribed' && (
             <div className="flex flex-col gap-3">
               <Button block loading={test.isPending} onClick={() => test.mutate()} data-testid="notif-test">
-                Envoyer une notification de test
+                {t('notif.test')}
               </Button>
               <Button variant="secondary" block loading={busy === 'disable'} onClick={disable} data-testid="notif-disable">
-                Désactiver
+                {t('notif.disable')}
               </Button>
             </div>
           )}
@@ -190,6 +196,7 @@ const NEW_REMINDER: ReminderInput = { kind: 'meal', label: '', time: '12:00', da
 type Editing = { id?: number; input: ReminderInput } | null;
 
 function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; statusKnown: boolean }) {
+  const { t } = useTranslation('profile');
   const toast = useToast();
   const reminders = useReminders();
   const toggle = useToggleReminder();
@@ -210,13 +217,12 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
   return (
     <section aria-labelledby="reminders-title" className="flex flex-col gap-3">
       <h2 id="reminders-title" className="px-1 text-lg font-semibold">
-        Rappels
+        {t('notif.reminders')}
       </h2>
 
       {statusKnown && !subscribed && (
         <p className="rounded-xl border border-carbs/40 bg-carbs/10 p-3 text-sm text-carbs" data-testid="reminders-warning">
-          Les notifications ne sont pas activées sur cet appareil : les rappels ne seront pas reçus. Activez-les
-          ci-dessus.
+          {t('notif.warning')}
         </p>
       )}
 
@@ -231,8 +237,8 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
           <EmptyState
             className="py-6"
             icon={<IconBell />}
-            title="Aucun rappel"
-            description="Ajoutez des rappels pour vos repas, l’hydratation ou vos séances."
+            title={t('notif.empty')}
+            description={t('notif.emptyText')}
           />
         </Card>
       ) : (
@@ -245,7 +251,7 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
                   <button
                     type="button"
                     onClick={() => open({ id: r.id, input: toReminderInput(r) })}
-                    aria-label={`Modifier le rappel ${r.label} de ${formatTime(r.time)}`}
+                    aria-label={t('notif.edit', { label: r.label, time: formatTime(r.time) })}
                     className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 px-4 text-start active:bg-surface2"
                   >
                     <span
@@ -257,15 +263,15 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
                       {formatTime(r.time)}
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className={cn('block truncate font-medium', !r.enabled && 'text-muted')}>{r.label}</span>
-                      <span className="block truncate text-sm text-muted">{formatDays(r.days)}</span>
+                      <span className={cn('block break-words font-medium', !r.enabled && 'text-muted')}>{r.label}</span>
+                      <span className="block break-words text-sm text-muted">{formatDays(r.days)}</span>
                     </span>
                     <IconChevronRight size={18} className="shrink-0 text-muted" />
                   </button>
                   <Switch
                     checked={r.enabled}
                     onChange={(v) => onToggle(r, v)}
-                    label={`Rappel ${r.label} de ${formatTime(r.time)}`}
+                    label={t('notif.toggle', { label: r.label, time: formatTime(r.time) })}
                     data-testid="reminder-toggle"
                   />
                 </li>
@@ -283,7 +289,7 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
         onClick={() => open({ input: { ...NEW_REMINDER, days: [...ALL_DAYS] } })}
         data-testid="reminder-add"
       >
-        Ajouter un rappel
+        {t('notif.add')}
       </Button>
 
       <ReminderEditor key={editorKey} editing={editing} onClose={() => setEditing(null)} />
@@ -292,6 +298,7 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
 }
 
 function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () => void }) {
+  const { t } = useTranslation(['profile', 'common']);
   const toast = useToast();
   const save = useSaveReminder();
   const remove = useDeleteReminder();
@@ -316,7 +323,7 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
       { id, input },
       {
         onSuccess: () => {
-          toast.show(id === undefined ? 'Rappel ajouté.' : 'Rappel enregistré.', { variant: 'success' });
+          toast.show(id === undefined ? t('notif.added') : t('notif.saved'), { variant: 'success' });
           onClose();
         },
         onError: (e) => setError(errorMessage(e)),
@@ -328,7 +335,7 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
     if (id === undefined) return;
     remove.mutate(id, {
       onSuccess: () => {
-        toast.show('Rappel supprimé.');
+        toast.show(t('notif.deleted'));
         setConfirmDelete(false);
         onClose();
       },
@@ -344,16 +351,16 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
       <BottomSheet
         open={editing !== null && !confirmDelete}
         onClose={onClose}
-        title={id === undefined ? 'Nouveau rappel' : 'Modifier le rappel'}
+        title={id === undefined ? t('notif.new') : t('notif.editTitle')}
         footer={
           <div className="flex gap-3 pb-3">
             {id !== undefined && (
               <Button variant="danger" onClick={() => setConfirmDelete(true)} data-testid="reminder-delete">
-                Supprimer
+                {t('common:actions.delete')}
               </Button>
             )}
             <Button block loading={save.isPending} onClick={submit} data-testid="reminder-save">
-              Enregistrer
+              {t('common:actions.save')}
             </Button>
           </div>
         }
@@ -366,11 +373,11 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
           }}
         >
           <div className="flex flex-col gap-1.5">
-            <span className="text-sm font-medium text-muted">Type</span>
+            <span className="text-sm font-medium text-muted">{t('notif.type')}</span>
             <SegmentedControl<ReminderKind>
               kind="radio"
               size="sm"
-              ariaLabel="Type de rappel"
+              ariaLabel={t('notif.typeAria')}
               options={REMINDER_KIND_OPTIONS}
               value={draft.kind}
               onChange={(kind) => update({ kind })}
@@ -378,7 +385,7 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
             />
           </div>
           <Input
-            label="Libellé"
+            label={t('notif.label')}
             value={draft.label}
             maxLength={60}
             placeholder={REMINDER_LABEL_PLACEHOLDERS[draft.kind]}
@@ -386,7 +393,7 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
             data-testid="reminder-label"
           />
           <Input
-            label="Heure"
+            label={t('notif.time')}
             type="time"
             value={draft.time}
             onChange={(e) => update({ time: e.target.value })}
@@ -394,7 +401,7 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
             className="[&_input]:tabular-nums"
           />
           <fieldset className="flex flex-col gap-1.5">
-            <legend className="mb-1.5 text-sm font-medium text-muted">Jours · {formatDays(draft.days)}</legend>
+            <legend className="mb-1.5 text-sm font-medium text-muted">{t('notif.days', { days: formatDays(draft.days) })}</legend>
             <div className="flex justify-between gap-1">
               {ALL_DAYS.map((d) => {
                 const on = draft.days.includes(d);
@@ -426,8 +433,8 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
       </BottomSheet>
       <ConfirmSheet
         open={confirmDelete}
-        title="Supprimer ce rappel ?"
-        message={draft.label ? `« ${draft.label} » ne sera plus envoyé.` : undefined}
+        title={t('notif.deleteTitle')}
+        message={draft.label ? t('notif.deleteText', { label: draft.label }) : undefined}
         onConfirm={doDelete}
         onClose={() => setConfirmDelete(false)}
         loading={remove.isPending}

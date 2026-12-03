@@ -12,7 +12,8 @@ import { Button, Card, ErrorState, Spinner, TargetsSummary, useToast } from '../
 import { IconBack } from '../components/icons';
 import { ActivityField, BodyFields, GoalField, SexBirthFields } from '../components/profile/ProfileFields';
 import { PreviewExplain } from '../components/profile/PreviewExplain';
-import { formatNumber } from '../lib/format';
+import i18n from '../i18n';
+import { formatQuantity } from '../lib/format';
 import {
   draftToInput,
   EMPTY_DRAFT,
@@ -27,16 +28,18 @@ import {
   type ProfileDraft,
 } from '../lib/profile';
 
-const STEPS: ReadonlyArray<{ title: string; subtitle: string; validate: (d: ProfileDraft) => DraftErrors }> = [
-  { title: 'Faisons connaissance', subtitle: 'Pour estimer votre métabolisme.', validate: (d) => validateSexBirth(d) },
-  { title: 'Votre gabarit', subtitle: 'Taille et poids actuels.', validate: validateBody },
-  { title: 'Votre activité', subtitle: 'En dehors des séances, comment bougez-vous ?', validate: validateActivity },
-  { title: 'Votre objectif', subtitle: 'Que souhaitez-vous atteindre ?', validate: validateGoal },
+type StepKey = 'about' | 'body' | 'activity' | 'goal';
+const STEPS: ReadonlyArray<{ key: StepKey; validate: (d: ProfileDraft) => DraftErrors }> = [
+  { key: 'about', validate: (d) => validateSexBirth(d) },
+  { key: 'body', validate: validateBody },
+  { key: 'activity', validate: validateActivity },
+  { key: 'goal', validate: validateGoal },
 ];
 const SUMMARY_STEP = STEPS.length;
 
 /** Assistant de configuration du profil (4 étapes + récapitulatif). */
 export function WelcomePage() {
+  const { t } = useTranslation(['profile', 'common']);
   const navigate = useNavigate();
   const qc = useQueryClient();
   const toast = useToast();
@@ -76,7 +79,7 @@ export function WelcomePage() {
         onSuccess: () => {
           // Évite un aller-retour vers /bienvenue avant le rafraîchissement de la session.
           qc.setQueryData<MeResponse | null>(queryKeys.me, (m) => (m ? { ...m, onboarded: true } : m));
-          toast.show('Profil enregistré. Bienvenue !', { variant: 'success' });
+          toast.show(t('welcome.saved'), { variant: 'success' });
           navigate('/', { replace: true });
         },
         onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
@@ -109,20 +112,20 @@ export function WelcomePage() {
   }
 
   const progress = ((step + 1) / (STEPS.length + 1)) * 100;
-  const title = current?.title ?? 'Vos objectifs';
-  const subtitle = current?.subtitle ?? 'Calculés à partir de vos réponses. Modifiables à tout moment dans Profil.';
+  const title = current ? t(`welcome.steps.${current.key}.title`) : t('welcome.summaryTitle');
+  const subtitle = current ? t(`welcome.steps.${current.key}.subtitle`) : t('welcome.summarySubtitle');
 
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-4">
       <header className="pt-4">
         <div className="mb-2 flex items-center justify-between text-sm text-muted">
-          <span>{current ? `Étape ${step + 1} sur ${STEPS.length}` : 'Récapitulatif'}</span>
-          <span className="font-semibold text-accent">Bienvenue</span>
+          <span>{current ? t('welcome.step', { n: step + 1, total: STEPS.length }) : t('welcome.summary')}</span>
+          <span className="font-semibold text-accent">{t('welcome.badge')}</span>
         </div>
         <div
           className="h-1.5 overflow-hidden rounded-full bg-surface2"
           role="progressbar"
-          aria-label="Progression de la configuration"
+          aria-label={t('welcome.progress')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(progress)}
@@ -138,12 +141,12 @@ export function WelcomePage() {
       <footer className="sticky bottom-0 -mx-4 flex gap-3 border-t border-divider bg-bg/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         {step > 0 && (
           <Button variant="secondary" size="lg" onClick={back} icon={<IconBack size={20} />} data-testid="onb-back">
-            Retour
+            {t('common:actions.back')}
           </Button>
         )}
         {step < SUMMARY_STEP ? (
           <Button size="lg" block onClick={next} data-testid="onb-next">
-            Suivant
+            {t('common:actions.next')}
           </Button>
         ) : (
           <Button
@@ -154,7 +157,7 @@ export function WelcomePage() {
             disabled={!preview.data || !input}
             data-testid="onb-finish"
           >
-            C’est parti
+            {t('welcome.finish')}
           </Button>
         )}
       </footer>
@@ -177,25 +180,28 @@ function OnboardingDisplay() {
 }
 
 function Summary({ preview, draft }: { preview: ReturnType<typeof useProfilePreview>; draft: ProfileDraft }) {
+  const { t } = useTranslation('profile');
   if (preview.isPending) {
     return (
       <div className="flex justify-center py-16 text-accent">
-        <Spinner size={36} label="Calcul de vos objectifs…" />
+        <Spinner size={36} label={t('welcome.computing')} />
       </div>
     );
   }
   if (preview.isError || !preview.data) {
-    return <ErrorState title="Calcul impossible" error={preview.error} onRetry={() => void preview.refetch()} />;
+    return <ErrorState title={t('goals.previewError')} error={preview.error} onRetry={() => void preview.refetch()} />;
   }
   const p = preview.data;
   return (
     <div className="flex flex-col gap-4">
-      <Card title="Objectif quotidien">
+      <Card title={t('welcome.daily')}>
         <TargetsSummary targets={p.targets} kcalTestId="onb-summary-kcal" />
       </Card>
       <p className="text-sm text-muted">
         {labelOf(GOAL_OPTIONS, draft.goal ?? 'maintain')}
-        {draft.goal && draft.goal !== 'maintain' ? ` — ${formatNumber(draft.weekly_rate_kg, 2)} kg par semaine` : ''} · {p.age} ans
+        {draft.goal && draft.goal !== 'maintain' ? ` — ${i18n.t('profile:options.perWeek', { value: formatQuantity('weight', draft.weekly_rate_kg, 2) })}` : ''}
+        {' · '}
+        {t('page.years', { count: p.age })}
       </p>
       <PreviewExplain preview={p} />
     </div>

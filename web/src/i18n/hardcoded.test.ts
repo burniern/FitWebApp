@@ -27,6 +27,18 @@ export const MIGRATED = [
   'pages/ProgressPage.tsx',
   'pages/progress',
   'pages/ProfileGoalsPage.tsx',
+  // Phase 13 — profil, compte, sécurité, administration, pages légales, batch cooking.
+  'pages/ProfilePage.tsx',
+  'pages/NotificationsPage.tsx',
+  'pages/AboutPage.tsx',
+  'pages/SupportPage.tsx',
+  'pages/WelcomePage.tsx',
+  'pages/LoginPage.tsx',
+  'pages/PlaceholderPage.tsx',
+  'pages/RequireAuth.tsx',
+  'pages/account',
+  'pages/legal',
+  'pages/batch',
 ];
 
 const ATTRIBUTES = new Set([

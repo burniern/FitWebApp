@@ -1,5 +1,7 @@
+import i18n, { lazyTexts } from '../../i18n';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../../api/client';
 import { useLogout } from '../../api/account';
 import { useAcceptConsent, usePublicConfig } from '../../api/public';
@@ -9,23 +11,18 @@ import { SIGNUP_TEXTS } from '../../lib/signup';
 import { LegalLinks } from '../../components/LegalLinks';
 import { PublicShell } from '../../components/account/PublicShell';
 
-const TEXTS = {
-  // Même écran pour un compte créé avant la phase 10 (aucun consentement) et pour une nouvelle version des documents.
-  title: 'Avant de continuer',
-  intro: 'Pour utiliser FitWebApp, merci de lire et d’accepter nos conditions (elles ont pu évoluer depuis votre dernière visite).',
-  summary: [
-    'L’app reste gratuite, sans publicité, financée par des dons.',
-    'Vos données de santé servent uniquement à votre suivi et ne sont jamais vendues.',
-    'L’assistant IA est facultatif ; ses résultats sont à vérifier.',
-    'Vous pouvez exporter ou supprimer vos données à tout moment.',
-  ],
-  submit: 'Accepter et continuer',
-  logout: 'Se déconnecter',
-  retry: 'Réessayer',
-} as const;
+const TEXTS = lazyTexts(() => ({
+  title: i18n.t('auth:consentGate.title'),
+  intro: i18n.t('auth:consentGate.intro'),
+  summary: [i18n.t('auth:consentGate.summary.s1'), i18n.t('auth:consentGate.summary.s2'), i18n.t('auth:consentGate.summary.s3'), i18n.t('auth:consentGate.summary.s4')],
+  submit: i18n.t('auth:consentGate.submit'),
+  logout: i18n.t('auth:consentGate.logout'),
+  retry: i18n.t('auth:consentGate.retry'),
+}));
 
 /** Écran bloquant affiché quand `me.needs_consent` (aucun consentement enregistré, ou nouvelle version des documents légaux). */
 export function ConsentGate() {
+  useTranslation('auth');
   const config = usePublicConfig();
   const accept = useAcceptConsent();
   const logout = useLogout();

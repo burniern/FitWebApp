@@ -1,62 +1,48 @@
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useHealth } from '../api/hooks';
 import { Card, PageHeader } from '../components';
 import { IconChevronRight, IconHeart } from '../components/icons';
 import { LegalLinks } from '../components/LegalLinks';
 
-const SOURCES: ReadonlyArray<{ title: string; text: string; href?: string }> = [
-  {
-    title: 'Aliments',
-    text: 'Source : Base de données suisse des valeurs nutritives, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), naehrwertdaten.ch',
-    href: 'https://naehrwertdaten.ch',
-  },
-  {
-    title: 'Produits emballés',
-    text: 'Données produits : Open Food Facts, licence ODbL',
-    href: 'https://world.openfoodfacts.org',
-  },
-  {
-    title: 'Exercices',
-    text: 'Exercices : free-exercise-db (domaine public, Unlicense)',
-    href: 'https://github.com/yuhonas/free-exercise-db',
-  },
-  {
-    title: 'Intelligence artificielle',
-    text: 'Assistant facultatif : analyse des photos de repas et proposition de programmes par Claude (Anthropic). Les résultats sont des estimations à vérifier.',
-    href: 'https://www.anthropic.com',
-  },
+const SOURCES: ReadonlyArray<{ key: 'foods' | 'products' | 'exercises' | 'ai'; href: string }> = [
+  { key: 'foods', href: 'https://naehrwertdaten.ch' },
+  { key: 'products', href: 'https://world.openfoodfacts.org' },
+  { key: 'exercises', href: 'https://github.com/yuhonas/free-exercise-db' },
+  { key: 'ai', href: 'https://www.anthropic.com' },
 ];
 
 export function AboutPage() {
+  const { t } = useTranslation(['profile', 'common']);
   const health = useHealth();
   return (
     <>
-      <PageHeader title="À propos" back />
-      <div className="flex flex-col gap-4">
+      <PageHeader title={t('about.title')} back />
+      <div className="flex flex-col gap-4 pb-4">
         <Card>
-          <p className="font-semibold">FitWebApp</p>
+          <p className="font-semibold">{t('common:appName')}</p>
           <p className="text-sm text-muted">
-            Suivi nutrition et entraînement, gratuit pour tous et sans publicité grâce aux dons.
+            {t('about.tagline')}
             {health.data && (
               <>
                 {' '}
-                Version <span className="tabular-nums">{health.data.version}</span>.
+                {t('about.version')} <span className="tabular-nums">{health.data.version}</span>
               </>
             )}
           </p>
         </Card>
-        <Card title="Sources des données">
+        <Card title={t('about.sources')}>
           <ul className="flex flex-col gap-4" data-testid="about-sources">
             {SOURCES.map((s) => (
-              <li key={s.title}>
-                <p className="text-sm font-semibold text-text">{s.title}</p>
-                <p className="text-sm text-muted">{s.text}</p>
+              <li key={s.key}>
+                <p className="text-sm font-semibold text-text">{t(`about.items.${s.key}.title`)}</p>
+                <p className="text-sm text-muted">{t(`about.items.${s.key}.text`)}</p>
                 {s.href && (
                   <a
                     href={s.href}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex min-h-touch items-center text-sm font-medium text-accent"
+                    className="inline-flex min-h-touch items-center break-all text-sm font-medium text-accent"
                   >
                     {s.href.replace(/^https:\/\/(www\.)?/, '')}
                   </a>
@@ -71,16 +57,13 @@ export function AboutPage() {
           className="flex min-h-touch-lg items-center gap-3 rounded-2xl border border-divider bg-surface px-4 active:bg-surface2"
         >
           <IconHeart className="text-accent" />
-          <span className="flex-1 font-medium">Soutenir l’app</span>
+          <span className="flex-1 font-medium">{t('support.title')}</span>
           <IconChevronRight size={20} className="text-muted" />
         </Link>
-        <Card title="Informations légales">
+        <Card title={t('common:legal.nav')}>
           <LegalLinks className="justify-start" />
         </Card>
-        <p className="px-2 text-xs text-muted">
-          Les valeurs calculées (métabolisme, objectifs) sont des estimations et ne remplacent pas l’avis d’un professionnel de
-          santé.
-        </p>
+        <p className="px-2 text-xs text-muted">{t('about.disclaimer')}</p>
       </div>
     </>
   );

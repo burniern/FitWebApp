@@ -11,9 +11,8 @@ export const KG_PER_LB = 0.45359237;
 export const CM_PER_IN = 2.54;
 export const IN_PER_FT = 12;
 export const ML_PER_FL_OZ = 29.5735295625;
-export const KJ_PER_KCAL = 4.184;
-/** Once avoirdupois (portions d'aliments en impérial). */
 export const G_PER_OZ = 28.349523125;
+export const KJ_PER_KCAL = 4.184;
 
 export const kgToLb = (kg: number): number => kg / KG_PER_LB;
 export const lbToKg = (lb: number): number => lb * KG_PER_LB;
@@ -21,9 +20,10 @@ export const cmToIn = (cm: number): number => cm / CM_PER_IN;
 export const inToCm = (inches: number): number => inches * CM_PER_IN;
 export const mlToFlOz = (ml: number): number => ml / ML_PER_FL_OZ;
 export const flOzToMl = (oz: number): number => oz * ML_PER_FL_OZ;
+/** Grammes → onces (avoirdupois), pour les quantités d'ingrédients en impérial. */
+export const gToOz = (g: number): number => g / G_PER_OZ;
 export const cToF = (c: number): number => (c * 9) / 5 + 32;
 export const fToC = (f: number): number => ((f - 32) * 5) / 9;
-export const gToOz = (g: number): number => g / G_PER_OZ;
 export const ozToG = (oz: number): number => oz * G_PER_OZ;
 export const kcalToKj = (kcal: number): number => kcal * KJ_PER_KCAL;
 export const kjToKcal = (kj: number): number => kj / KJ_PER_KCAL;

@@ -221,6 +221,8 @@ describe('Invitation', () => {
       display_name: 'Léa',
       locale: 'fr-CH',
       timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      theme: 'auto',
+      comfort: false,
     });
 
     await userEvent.click(await screen.findByTestId('setup-passkey'));

@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/cn';
@@ -18,6 +18,27 @@ export interface ResponsiveDialogProps {
 }
 
 const CLOSE_THRESHOLD_PX = 90;
+
+/**
+ * Pile des fenêtres ouvertes (dialogues imbriqués : confirmation au-dessus d'une feuille…). Seule celle du dessus
+ * réagit à Échap et piège le focus ; à sa fermeture, la précédente reprend la main.
+ */
+interface StackEntry {
+  id: symbol;
+  /** Profondeur d'imbrication React (une fenêtre ouverte depuis une autre est au-dessus, même montée en même temps). */
+  depth: number;
+}
+const dialogStack: StackEntry[] = [];
+/** Fenêtre du dessus : la plus profonde ; à profondeur égale, la dernière ouverte. */
+function topDialog(): symbol | undefined {
+  let top: StackEntry | undefined;
+  for (const e of dialogStack) if (!top || e.depth >= top.depth) top = e;
+  return top?.id;
+}
+const isTopDialog = (id: symbol) => topDialog() === id;
+const DialogDepth = createContext(0);
+/** Tests : nombre de fenêtres ouvertes. */
+export const openDialogCount = (): number => dialogStack.length;
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
@@ -64,14 +85,20 @@ export function ResponsiveDialog({ open, onClose, title, children, footer, class
 
   // Rappel courant sans relancer l'effet : un `onClose` recréé à chaque rendu ne doit pas redonner le focus au
   // panneau (sinon la saisie dans un champ de la feuille est interrompue à chaque frappe).
+  const depth = useContext(DialogDepth) + 1;
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!open) return;
     const previouslyFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const id = Symbol('dialog');
+    dialogStack.push({ id, depth });
     const onKey = (e: KeyboardEvent) => {
+      if (!isTopDialog(id)) return;
       if (e.key === 'Escape') {
+        // Une seule fenêtre fermée par appui (celle du dessus), même si plusieurs écoutent le document.
+        e.stopImmediatePropagation();
         onCloseRef.current();
         return;
       }
@@ -93,13 +120,16 @@ export function ResponsiveDialog({ open, onClose, title, children, footer, class
     document.addEventListener('keydown', onKey);
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    panelRef.current?.focus();
+    // Fenêtre imbriquée montée en même temps que sa parente : le focus reste à celle du dessus.
+    if (isTopDialog(id)) panelRef.current?.focus();
     return () => {
+      const at = dialogStack.findIndex((e) => e.id === id);
+      if (at >= 0) dialogStack.splice(at, 1);
       document.removeEventListener('keydown', onKey);
       document.body.style.overflow = prevOverflow;
       if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true });
     };
-  }, [open]);
+  }, [open, depth]);
 
   useEffect(() => {
     if (!open) setDragY(0);
@@ -172,7 +202,9 @@ export function ResponsiveDialog({ open, onClose, title, children, footer, class
             <IconClose />
           </button>
         </div>
-        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          <DialogDepth.Provider value={depth}>{children}</DialogDepth.Provider>
+        </div>
         {footer && <div className={cn('shrink-0 border-t border-divider px-4 pt-3', !sheet && 'pb-1')}>{footer}</div>}
         {/* Clavier ouvert : la zone sûre du bas est déjà sous le clavier. */}
         {sheet && !visible && <div className="pb-safe shrink-0" />}

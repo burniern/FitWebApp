@@ -57,7 +57,6 @@ void i18n
     partialBundledLanguages: true,
     initAsync: false,
     returnNull: false,
-    showSupportNotice: false,
     interpolation: { escapeValue: false }, // React échappe déjà
     react: { useSuspense: false, bindI18n: 'languageChanged loaded' },
   });
@@ -82,6 +81,8 @@ export default i18n;
 export function lazyTexts<T extends object>(build: () => T): T {
   return new Proxy({} as T, {
     get: (_target, prop) => (build() as Record<string | symbol, unknown>)[prop],
+    // `in` et les méthodes de tableau (map, find… testent l'existence de chaque index).
+    has: (_target, prop) => prop in (build() as object),
     ownKeys: () => Reflect.ownKeys(build()),
     getOwnPropertyDescriptor: (_t, prop) => ({ enumerable: true, configurable: true, value: (build() as Record<string | symbol, unknown>)[prop] }),
   });

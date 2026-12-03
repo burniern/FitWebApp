@@ -4,7 +4,7 @@ import { api, errorMessage, isApiError } from '../../api/client';
 import type { RecoveryCodesResponse } from '@shared/types';
 import { useAddPasskey, useTotpEnable, useTotpSetup } from '../../api/account';
 import { groupSecret } from '../../lib/accountRules';
-import { defaultPasskeyName, isPasskeyCancel, passkeyErrorMessage, passkeysSupported, PASSKEY_UNSUPPORTED_MESSAGE } from '../../lib/passkey';
+import { defaultPasskeyName, isPasskeyCancel, passkeyErrorMessage, passkeysSupported, passkeyUnsupportedMessage } from '../../lib/passkey';
 import { Button } from '../Button';
 import { Input } from '../Input';
 import { Spinner } from '../Spinner';
@@ -35,7 +35,7 @@ export function PasskeySetupFlow({
   if (!supported) {
     return (
       <p role="alert" className="rounded-xl bg-danger/15 p-3 text-sm text-danger">
-        {PASSKEY_UNSUPPORTED_MESSAGE}
+        {passkeyUnsupportedMessage()}
       </p>
     );
   }

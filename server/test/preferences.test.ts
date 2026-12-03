@@ -255,6 +255,44 @@ describe('inscription : langue, pays et fuseau initiaux', () => {
   });
 });
 
+describe('inscription : thème et confort choisis avant la création du compte', () => {
+  it('thème + confort transmis → préférences initiales ; valeur invalide → 400', async () => {
+    ctx = await makeApp();
+    const signupBody = (n: number, over: Record<string, unknown> = {}) => ({
+      email: `theme${n}@example.ch`,
+      username: `theme${n}`,
+      display_name: 'Léa',
+      password: STRONG_PASSWORD,
+      birth_year: 1990,
+      accept_terms: true,
+      consent_health_data: true,
+      ...over,
+    });
+    const res = await post(ctx, '/api/auth/signup', signupBody(6, { theme: 'light', comfort: true }));
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json<MeResponse>().preferences).toMatchObject({ theme: 'light', comfort: true });
+    const bad = await post(ctx, '/api/auth/signup', signupBody(7, { theme: 'rose' }), { ip: '203.0.113.9' });
+    expect(bad.statusCode).toBe(400);
+    const badComfort = await post(ctx, '/api/auth/signup', signupBody(8, { comfort: 'oui' }), { ip: '203.0.113.10' });
+    expect(badComfort.statusCode).toBe(400);
+  });
+
+  it('invitation : thème + confort transmis', async () => {
+    ctx = await makeApp();
+    const a = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    const res = await post(ctx, '/api/invitations/accept', {
+      token: a.token,
+      username: 'invtheme',
+      display_name: 'Théo',
+      password: STRONG_PASSWORD,
+      theme: 'dark',
+      comfort: true,
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<MeResponse>().preferences).toMatchObject({ theme: 'dark', comfort: true });
+  });
+});
+
 describe('invitation : langue, pays et fuseau initiaux', () => {
   it('acceptation avec locale + fuseau du navigateur ; fuseau invalide → défaut ; locale invalide → 400', async () => {
     ctx = await makeApp();

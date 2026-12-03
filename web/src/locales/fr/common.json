@@ -102,7 +102,8 @@
     "close": "Fermer"
   },
   "toast": {
-    "region": "Notifications"
+    "region": "Notifications",
+    "dismiss": "Fermer la notification"
   },
   "offline": {
     "banner": "Hors ligne — dernières données connues"
@@ -131,7 +132,28 @@
   "ai": {
     "supporterHint": "Les personnes qui soutiennent l’app ont plus d’analyses.",
     "othersWork": "Tout le reste fonctionne normalement :",
-    "resendVerification": "Renvoyer l’e-mail de vérification"
+    "resendVerification": "Renvoyer l’e-mail de vérification",
+    "period": {
+      "day": "aujourd’hui",
+      "week": "cette semaine",
+      "month": "ce mois-ci"
+    },
+    "photo": {
+      "remaining_one": "{{n}} analyse restante {{period}}",
+      "remaining_other": "{{n}} analyses restantes {{period}}",
+      "quota": "Plus d’analyses {{period}}, renouvelées le {{date}}.",
+      "quotaNoDate": "Plus d’analyses {{period}}.",
+      "budget": "L’assistant photo fait une pause ce mois-ci."
+    },
+    "program": {
+      "remaining_one": "{{n}} programme restant {{period}}",
+      "remaining_other": "{{n}} programmes restants {{period}}",
+      "quota": "Plus de programmes {{period}}, renouvelés le {{date}}.",
+      "quotaNoDate": "Plus de programmes {{period}}.",
+      "budget": "L’assistant programmes fait une pause ce mois-ci."
+    },
+    "emailUnverified": "Vérifiez votre e-mail pour utiliser l’assistant.",
+    "generic": "L’assistant n’est pas disponible pour le moment."
   },
   "theme": {
     "auto": "Automatique",
@@ -140,5 +162,6 @@
   },
   "targets": {
     "pctOfEnergy": "{{pct}} % des {{unit}}"
-  }
+  },
+  "soon": "Bientôt disponible"
 }
