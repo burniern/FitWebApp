@@ -187,7 +187,8 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
                   ariaLabel={t('set.weightAria', { unit: weightUnit() })}
                   placeholder="0"
                   data-testid="gym-weight"
-                  className="h-24 rounded-2xl text-6xl sm:h-28 sm:text-7xl"
+                  className="h-24 rounded-2xl sm:h-28"
+                  textClass="text-6xl sm:text-7xl"
                 />
               </BigStepper>
               <BigStepper
@@ -212,7 +213,8 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
                   ariaLabel={t('set.repsAria')}
                   placeholder={targetReps !== null ? String(targetReps) : '0'}
                   data-testid="gym-reps"
-                  className="h-24 rounded-2xl text-6xl sm:h-28 sm:text-7xl"
+                  className="h-24 rounded-2xl sm:h-28"
+                  textClass="text-6xl sm:text-7xl"
                 />
               </BigStepper>
             </div>
@@ -259,9 +261,14 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
               </button>
             </div>
             {finished && (
-              <Button size="lg" block onClick={onFinish} className="min-h-[88px] text-2xl" data-testid="gym-finish">
+              <button
+                type="button"
+                onClick={onFinish}
+                data-testid="gym-finish"
+                className="flex min-h-[88px] w-full items-center justify-center rounded-3xl bg-accent-fill px-4 text-2xl font-bold text-on-accent active:bg-accent-fill/80"
+              >
                 {t('session.finish')}
-              </Button>
+              </button>
             )}
           </section>
         </div>

@@ -11,8 +11,8 @@ const WEBKIT = process.env.E2E_WEBKIT === '1';
  * - projet « iphone-webkit » : même appareil avec WebKit (moteur de Safari), activé par E2E_WEBKIT=1
  *   (nécessite `npx playwright install --with-deps webkit`), sur le port E2E_PORT + 1.
  *
- * - projets « tablette » (820 × 1180) et « bureau » (1440 × 900), Chromium : navigation responsive seulement
- *   (rail / barre latérale), ports E2E_PORT + 2 et + 3.
+ * - projets « tablette » (820 × 1180) et « bureau » (1440 × 900), Chromium : navigation responsive (+ mode salle
+ *   sur tablette, phase 13), ports E2E_PORT + 2 et + 3.
  *
  * Chaque projet a SON serveur et SA base SQLite vierge : les specs sont écrites pour une base neuve
  * (onboarding, « Aucune mensuration », programme non activé…) et ne peuvent pas partager l'état
@@ -45,6 +45,8 @@ const DESKTOP: PlaywrightTestConfig['use'] = {
   deviceScaleFactor: 1,
 };
 const RESPONSIVE_SPECS = /navigation\.spec\.ts/;
+/** Tablette : en plus, le mode salle de la séance en cours (phase 13 : proposé sur tablette, paysage). */
+const TABLET_SPECS = /(navigation|gym-mode)\.spec\.ts/;
 
 const targets: Target[] = [
   { name: 'iphone', port: PORT, browserName: 'chromium' },
@@ -63,7 +65,7 @@ const targets: Target[] = [
         },
       ]
     : []),
-  { name: 'tablette', port: PORT + 2, browserName: 'chromium', testMatch: RESPONSIVE_SPECS, device: TABLET },
+  { name: 'tablette', port: PORT + 2, browserName: 'chromium', testMatch: TABLET_SPECS, device: TABLET },
   { name: 'bureau', port: PORT + 3, browserName: 'chromium', testMatch: RESPONSIVE_SPECS, device: DESKTOP },
 ];
 

@@ -11,13 +11,15 @@ export interface NumInputProps {
   ariaLabel: string;
   placeholder?: string;
   className?: string;
+  /** Taille du texte (classes Tailwind) : `cn` ne fusionne pas les classes, on ne la passe donc pas par className. */
+  textClass?: string;
   'data-testid'?: string;
 }
 
 const fmt = (v: number | null, decimals: number) => (v === null ? '' : formatNumber(v, decimals).replace(/[’' ]/g, ''));
 
 /** Gros champ numérique (police ≥ 16 px, clavier numérique iOS, virgule décimale acceptée). */
-export function NumInput({ value, onChange, decimals, max, ariaLabel, placeholder, className, ...rest }: NumInputProps) {
+export function NumInput({ value, onChange, decimals, max, ariaLabel, placeholder, className, textClass = 'text-xl', ...rest }: NumInputProps) {
   const [draft, setDraft] = useState<string | null>(null);
 
   // Valeur modifiée de l'extérieur (boutons ±, propagation) pendant l'édition : on resynchronise.
@@ -55,7 +57,9 @@ export function NumInput({ value, onChange, decimals, max, ariaLabel, placeholde
         onChange(Math.min(max, Math.round(n * factor) / factor));
       }}
       className={cn(
-        'h-12 w-full min-w-0 rounded-lg border border-border bg-bg px-0 text-center text-xl font-bold tabular-nums text-text',
+        'h-12 w-full min-w-0 border border-border bg-bg px-0 text-center font-bold tabular-nums text-text',
+        !className?.includes('rounded-') && 'rounded-lg',
+        textClass,
         'placeholder:text-muted/50 focus:border-accent focus:outline-none',
         className,
       )}

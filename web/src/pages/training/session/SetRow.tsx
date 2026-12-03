@@ -65,10 +65,10 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
               'flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-lg text-lg font-bold tabular-nums',
               set.is_warmup ? 'bg-carbs/20 text-carbs' : 'bg-surface2 text-text',
             )}
-            aria-label={set.is_warmup ? t('set.warmup') : t('set.number', { n: label })}
             data-testid="set-warmup"
           >
-            {label}
+            <span aria-hidden="true">{label}</span>
+            <span className="sr-only">{set.is_warmup ? t('set.warmup') : t('set.number', { n: label })}</span>
           </span>
         ) : (
           <button
@@ -142,7 +142,8 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
               ariaLabel={t('set.weightAria', { unit: weightUnit() })}
               placeholder={previous?.weight_kg != null ? weightNum(previous.weight_kg) : '0'}
               data-testid="set-weight"
-              className={comfort ? 'h-14 text-2xl' : undefined}
+              className={comfort ? 'h-14' : undefined}
+              textClass={comfort ? 'text-2xl' : undefined}
             />
             <button
               type="button"
@@ -170,7 +171,8 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
               ariaLabel={t('set.repsAria')}
               placeholder={targetReps !== null ? String(targetReps) : '0'}
               data-testid="set-reps"
-              className={comfort ? 'h-14 text-2xl' : undefined}
+              className={comfort ? 'h-14' : undefined}
+              textClass={comfort ? 'text-2xl' : undefined}
             />
             <button type="button" className={step} aria-label={t('set.repsUp')} data-testid="set-reps-up" onClick={() => onChange({ reps: stepReps(set.reps, 1) })}>
               +
