@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { Button } from './Button';
+import i18n from '../i18n';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -45,19 +46,19 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
     const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
     const description =
       isChunkError(error) || offline
-        ? 'Cette page n’a pas pu être chargée. Vérifiez votre connexion puis rechargez l’application.'
-        : 'Une erreur inattendue est survenue. Rechargez l’application ; vos données enregistrées ne sont pas perdues.';
+        ? i18n.t('common:errorBoundary.chunk')
+        : i18n.t('common:errorBoundary.generic');
     return (
       <div
         role="alert"
         className="flex min-h-[60dvh] flex-col items-center justify-center gap-3 px-6 py-12 text-center"
         data-testid="error-boundary"
       >
-        <h1 className="text-xl font-bold">Oups, un problème est survenu</h1>
+        <h1 className="text-xl font-bold">{i18n.t('common:errorBoundary.title')}</h1>
         <p className="max-w-xs text-sm text-muted">{description}</p>
         <div className="mt-2 w-full max-w-xs">
           <Button block onClick={() => window.location.reload()}>
-            Recharger
+            {i18n.t('common:actions.reload')}
           </Button>
         </div>
       </div>

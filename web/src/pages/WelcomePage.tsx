@@ -1,3 +1,7 @@
+import { usePreferences } from '../lib/preferences';
+import { EssentialDisplayFields } from '../components/profile/DisplayPreferences';
+import { useSavePreferences } from '../api/preferences';
+import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -84,7 +88,12 @@ export function WelcomePage() {
   const fieldProps = { draft, errors, onChange };
   switch (step) {
     case 0:
-      body = <SexBirthFields {...fieldProps} />;
+      body = (
+        <div className="flex flex-col gap-6">
+          <OnboardingDisplay />
+          <SexBirthFields {...fieldProps} />
+        </div>
+      );
       break;
     case 1:
       body = <BodyFields {...fieldProps} />;
@@ -126,7 +135,7 @@ export function WelcomePage() {
 
       <div className="flex-1 py-6">{body}</div>
 
-      <footer className="sticky bottom-0 -mx-4 flex gap-3 border-t border-border/60 bg-bg/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
+      <footer className="sticky bottom-0 -mx-4 flex gap-3 border-t border-divider bg-bg/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         {step > 0 && (
           <Button variant="secondary" size="lg" onClick={back} icon={<IconBack size={20} />} data-testid="onb-back">
             Retour
@@ -150,6 +159,20 @@ export function WelcomePage() {
         )}
       </footer>
     </main>
+  );
+}
+
+/** Étape 1 : langue, thème et confort, appliqués et enregistrés tout de suite. */
+function OnboardingDisplay() {
+  const { t } = useTranslation('profile');
+  const prefs = usePreferences();
+  const save = useSavePreferences();
+  return (
+    <section className="rounded-2xl border border-divider bg-surface p-4" data-testid="onb-display">
+      <h2 className="text-base font-semibold">{t('onboardingDisplay.title')}</h2>
+      <p className="mb-4 text-sm text-muted">{t('onboardingDisplay.hint')}</p>
+      <EssentialDisplayFields prefs={prefs} onChange={(patch) => save.mutate(patch)} />
+    </section>
   );
 }
 

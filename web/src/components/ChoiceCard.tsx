@@ -23,9 +23,9 @@ export function ChoiceCard({ selected, onSelect, title, description, icon, testI
       data-testid={testId}
       onClick={onSelect}
       className={cn(
-        'flex w-full min-h-[56px] rounded-2xl border-2 bg-surface px-4 py-3 text-left transition-colors',
+        'flex w-full min-h-touch-lg rounded-2xl border-2 bg-surface px-4 py-3 text-start transition-colors',
         large ? 'flex-col items-center justify-center gap-2 py-6 text-center' : 'items-center gap-3',
-        selected ? 'border-accent bg-accent/10' : 'border-border/60 active:bg-surface2',
+        selected ? 'border-accent bg-accent/10' : 'border-divider active:bg-surface2',
         className,
       )}
     >
@@ -38,7 +38,7 @@ export function ChoiceCard({ selected, onSelect, title, description, icon, testI
         <span
           aria-hidden="true"
           className={cn(
-            'ml-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
+            'ms-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
             selected ? 'border-accent bg-accent' : 'border-border',
           )}
         >

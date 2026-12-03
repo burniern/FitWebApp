@@ -17,6 +17,7 @@ import type {
   ShoppingItem,
 } from '@shared/types';
 import { AISLES, APPLIANCES, DEFAULT_RECIPE_SITES, MEALS } from '@shared/types';
+import { mealLabel } from './meals';
 import { formatNumber, formatShortDate, addDaysISO } from './format';
 
 // ───────────── Libellés ─────────────
@@ -84,7 +85,7 @@ export function stepState(step: BatchPlanStatus, current: BatchPlanStatus): 'don
   return i === c ? 'current' : 'todo';
 }
 
-export const mealLabelOf = (meal: Meal): string => MEALS.find((m) => m.key === meal)?.label ?? meal;
+export const mealLabelOf = (meal: Meal): string => mealLabel(meal);
 export const applianceLabel = (a: Appliance): string => APPLIANCES.find((x) => x.key === a)?.label ?? a;
 export const aisleLabel = (a: Aisle): string => AISLES.find((x) => x.key === a)?.label ?? 'Autres';
 export const dietLabel = (d: DietTag): string => DIETS.find((x) => x.key === d)?.label ?? d;

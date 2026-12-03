@@ -1,5 +1,6 @@
 import { useEffect, useSyncExternalStore } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useBatchPlan, useBatchShoppingSync } from '../../api/batch';
 import { isTerminalStatus } from '../../lib/batch';
 import { getWatchedPlan, setWatchedPlan, subscribeWatchedPlan } from '../../lib/batchWatch';
@@ -17,6 +18,7 @@ export function BatchWatcher() {
   const { pathname } = useLocation();
   const onPlanPage = id !== null && pathname === `/nutrition/batch/${id}`;
   const plan = useBatchPlan(id !== null && !onPlanPage ? id : null);
+  const { t } = useTranslation(['common', 'batch']);
   const toast = useToast();
   const navigate = useNavigate();
   const status = plan.data?.status;
@@ -25,18 +27,18 @@ export function BatchWatcher() {
     if (id === null || onPlanPage || !status || !isTerminalStatus(status)) return;
     setWatchedPlan(null);
     if (status === 'done') {
-      toast.show('Votre plan de batch cooking est prêt.', {
+      toast.show(t('batch:watcher.ready'), {
         variant: 'success',
         duration: 8000,
-        action: { label: 'Voir', onClick: () => navigate(`/nutrition/batch/${id}`) },
+        action: { label: t('actions.see'), onClick: () => navigate(`/nutrition/batch/${id}`) },
       });
     } else {
-      toast.show('La génération du plan de batch cooking a échoué.', {
+      toast.show(t('batch:watcher.failed'), {
         variant: 'error',
-        action: { label: 'Voir', onClick: () => navigate(`/nutrition/batch/${id}`) },
+        action: { label: t('actions.see'), onClick: () => navigate(`/nutrition/batch/${id}`) },
       });
     }
-  }, [id, onPlanPage, status, toast, navigate]);
+  }, [id, onPlanPage, status, toast, navigate, t]);
 
   // Plan supprimé ou inaccessible : on arrête de le suivre.
   useEffect(() => {

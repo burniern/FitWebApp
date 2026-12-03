@@ -15,6 +15,7 @@ import type {
   RecoveryCodesResponse,
   SessionInfo,
   TotpSetupResponse,
+  UserPreferences,
 } from '../../../shared/types';
 import { get, run, transaction } from '../db/index';
 import { AppError, badRequest, notFound } from '../errors';
@@ -37,6 +38,7 @@ import { audit, detachAuditUser, listAudit } from '../services/audit';
 import { canStillLogIn, decryptTotp, encryptTotp, recordAuthFailure, throwIfLimited } from '../services/authFlow';
 import { base32Decode } from '../services/crypto';
 import { passwordPolicyError } from '../services/passwords';
+import { getPreferences, preferencesUpdateSchema, savePreferences } from '../services/preferences';
 import { regenerateRecoveryCodes } from '../services/recoveryCodes';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../services/totp';
 import {
@@ -130,6 +132,21 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const user = me(request);
     run(db, 'UPDATE users SET display_name = ?, updated_at = ? WHERE id = ?', body.display_name, nowIso(), user.id);
     return toAuthUser(db, getUserRow(db, user.id)!);
+  });
+
+  // ───────────── Préférences (phase 12) ─────────────
+
+  app.get('/api/account/preferences', async (request): Promise<UserPreferences> =>
+    getPreferences(db, currentUser(request).id, app.deps.config.tz),
+  );
+
+  /** Mise à jour partielle : seuls les champs fournis changent ; renvoie les préférences complètes. */
+  app.put('/api/account/preferences', async (request): Promise<UserPreferences> => {
+    const patch = preferencesUpdateSchema.parse(request.body ?? {});
+    const userId = currentUser(request).id;
+    const next: UserPreferences = { ...getPreferences(db, userId, app.deps.config.tz), ...patch };
+    savePreferences(db, userId, next, nowIso());
+    return getPreferences(db, userId, app.deps.config.tz);
   });
 
   // ───────────── Consentement (phase 10) ─────────────

@@ -8,14 +8,14 @@ const at = (h: number, m: number) => new Date(2026, 11, 1, h, m);
 
 describe('mealForTime', () => {
   it('choisit le repas selon l’heure', () => {
-    expect(mealForTime(at(7, 0))).toBe('breakfast');
-    expect(mealForTime(at(10, 29))).toBe('breakfast');
-    expect(mealForTime(at(10, 30))).toBe('lunch');
-    expect(mealForTime(at(14, 29))).toBe('lunch');
-    expect(mealForTime(at(14, 30))).toBe('snack');
-    expect(mealForTime(at(17, 29))).toBe('snack');
-    expect(mealForTime(at(17, 30))).toBe('dinner');
-    expect(mealForTime(at(23, 59))).toBe('dinner');
+    expect(mealForTime(at(7, 0), null)).toBe('breakfast');
+    expect(mealForTime(at(10, 29), null)).toBe('breakfast');
+    expect(mealForTime(at(10, 30), null)).toBe('lunch');
+    expect(mealForTime(at(14, 29), null)).toBe('lunch');
+    expect(mealForTime(at(14, 30), null)).toBe('snack');
+    expect(mealForTime(at(17, 29), null)).toBe('snack');
+    expect(mealForTime(at(17, 30), null)).toBe('dinner');
+    expect(mealForTime(at(23, 59), null)).toBe('dinner');
   });
 });
 

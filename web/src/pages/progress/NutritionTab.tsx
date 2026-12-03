@@ -1,3 +1,4 @@
+import { useThemeColors } from '../../theme/useThemeColors';
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DiarySummaryDay } from '@shared/types';
@@ -14,7 +15,6 @@ const RANGES: ReadonlyArray<{ value: Range; label: string }> = [
   { value: '30', label: '30 jours' },
 ];
 
-const COLORS = { muted: '#8B94A3', border: '#2A303B', surface: '#1E232C', text: '#F3F5F7', accent: '#C6FF3D', danger: '#FF5A5F' };
 
 export function NutritionTab() {
   const [range, setRange] = useState<Range>('7');
@@ -61,6 +61,8 @@ function NutritionContent({
   target: number | null;
   days: number;
 }) {
+  const c = useThemeColors();
+  const COLORS = { muted: c['text-muted'], border: c.divider, surface: c['surface-2'], text: c.text, accent: c['accent-text'], danger: c.danger };
   const stats = useMemo(() => nutritionStats(summary, target), [summary, target]);
   const data = useMemo(() => fillDays(summary, from, to), [summary, from, to]);
 
@@ -80,7 +82,7 @@ function NutritionContent({
   return (
     <>
       <Card title="Calories par jour">
-        <div role="img" aria-label={`Calories par jour sur ${days} jours`} style={{ height: 220 }} className="-ml-2">
+        <div role="img" aria-label={`Calories par jour sur ${days} jours`} style={{ height: 220 }} className="-ms-2">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke={COLORS.border} strokeDasharray="3 3" vertical={false} />
@@ -106,7 +108,7 @@ function NutritionContent({
                 width={44}
               />
               <Tooltip
-                cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                cursor={{ fill: COLORS.text, fillOpacity: 0.06 }}
                 contentStyle={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 12 }}
                 labelStyle={{ color: COLORS.muted }}
                 itemStyle={{ color: COLORS.text }}

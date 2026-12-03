@@ -50,6 +50,7 @@ describe('inscription', () => {
       accept_terms: true,
       consent_health_data: true,
       locale: 'fr-CH',
+      timezone: expect.any(String),
       password: 'une phrase de passe solide',
       turnstile_token: 'tok',
     });

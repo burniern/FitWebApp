@@ -12,12 +12,12 @@ export function LegalPage() {
   const back = () => (window.history.length > 1 ? navigate(-1) : navigate('/connexion'));
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-lg flex-col px-4 pb-safe pt-safe" data-testid={`legal-${page}`}>
-      <header className="sticky top-safe z-20 -mx-4 flex min-h-[56px] items-center gap-1 bg-bg/90 px-4 py-2 backdrop-blur">
+      <header className="sticky top-safe z-20 -mx-4 flex min-h-touch-lg items-center gap-1 bg-bg/90 px-4 py-2 backdrop-blur">
         <button
           type="button"
           onClick={back}
           aria-label="Retour"
-          className="-ml-3 flex h-12 w-12 items-center justify-center rounded-full active:bg-surface2"
+          className="-ms-3 flex min-h-touch min-w-touch items-center justify-center rounded-full active:bg-surface2"
         >
           <IconBack />
         </button>
@@ -37,7 +37,7 @@ export function LegalPage() {
               </p>
             ))}
             {s.items && (
-              <ul className="flex list-disc flex-col gap-1.5 pl-5 leading-relaxed text-text/90">
+              <ul className="flex list-disc flex-col gap-1.5 ps-5 leading-relaxed text-text/90">
                 {s.items.map((i) => (
                   <li key={i}>{i}</li>
                 ))}
@@ -46,7 +46,7 @@ export function LegalPage() {
           </section>
         ))}
       </article>
-      <LegalLinks className="border-t border-border/60 pt-2" />
+      <LegalLinks className="border-t border-divider pt-2" />
     </main>
   );
 }

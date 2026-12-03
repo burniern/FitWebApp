@@ -15,11 +15,11 @@ export function DateNav({ date, onChange }: DateNavProps) {
         onClick={() => onChange(addDaysISO(date, -1))}
         aria-label="Jour précédent"
         data-testid="journal-date-prev"
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full active:bg-surface2"
+        className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full active:bg-surface2"
       >
         <IconChevronLeft />
       </button>
-      <label className="relative flex min-h-[48px] min-w-0 flex-1 items-center justify-center rounded-xl px-2 active:bg-surface2">
+      <label className="relative flex min-h-touch min-w-0 flex-1 items-center justify-center rounded-xl px-2 active:bg-surface2">
         <span className="truncate text-lg font-semibold first-letter:uppercase" data-testid="journal-date-label">
           {formatRelativeDay(date)}
         </span>
@@ -38,7 +38,7 @@ export function DateNav({ date, onChange }: DateNavProps) {
         onClick={() => onChange(addDaysISO(date, 1))}
         aria-label="Jour suivant"
         data-testid="journal-date-next"
-        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full active:bg-surface2"
+        className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full active:bg-surface2"
       >
         <IconChevronRightSmall />
       </button>

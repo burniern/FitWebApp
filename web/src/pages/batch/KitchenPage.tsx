@@ -69,7 +69,7 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
                     aria-hidden="true"
                     className={cn(
                       'flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-accent',
-                      checked ? 'border-accent bg-accent text-bg' : 'border-border',
+                      checked ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-border',
                     )}
                   >
                     {checked && <IconCheck size={18} />}
@@ -86,10 +86,10 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
         <p className="mb-3 text-sm text-muted">
           La liste des courses suit l’ordre de votre magasin. Déplacez les rayons avec les flèches.
         </p>
-        <ol className="flex flex-col divide-y divide-border/50" data-testid="kitchen-aisles">
+        <ol className="flex flex-col divide-y divide-divider" data-testid="kitchen-aisles">
           {order.map((a, i) => (
-            <li key={a} className="flex min-h-[56px] items-center gap-2" data-testid="kitchen-aisle">
-              <span className="w-6 text-right text-sm tabular-nums text-muted">{i + 1}</span>
+            <li key={a} className="flex min-h-touch-lg items-center gap-2" data-testid="kitchen-aisle">
+              <span className="w-6 text-end text-sm tabular-nums text-muted">{i + 1}</span>
               <span className="flex-1 font-medium">{aisleLabel(a)}</span>
               <button
                 type="button"
@@ -97,7 +97,7 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
                 disabled={i === 0}
                 aria-label={`Monter « ${aisleLabel(a)} »`}
                 data-testid={`kitchen-aisle-up-${a}`}
-                className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface2 active:bg-border disabled:opacity-30"
+                className="flex min-h-touch min-w-touch items-center justify-center rounded-xl bg-surface2 active:bg-border disabled:opacity-30"
               >
                 <IconArrowUp size={22} />
               </button>
@@ -107,7 +107,7 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
                 disabled={i === order.length - 1}
                 aria-label={`Descendre « ${aisleLabel(a)} »`}
                 data-testid={`kitchen-aisle-down-${a}`}
-                className="flex h-12 w-12 items-center justify-center rounded-xl bg-surface2 active:bg-border disabled:opacity-30"
+                className="flex min-h-touch min-w-touch items-center justify-center rounded-xl bg-surface2 active:bg-border disabled:opacity-30"
               >
                 <IconArrowDown size={22} />
               </button>

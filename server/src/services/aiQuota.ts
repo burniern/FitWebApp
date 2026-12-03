@@ -11,7 +11,8 @@
  * - e-mail renseigné mais non vérifié → indisponible (`email_unverified`), seulement si les e-mails sont activés
  *   (RESEND_API_KEY) ; en mode « e-mails désactivés », les comptes sont considérés comme vérifiés. Les comptes
  *   historiques sans e-mail (créés sur invitation) gardent l'accès.
- * Périodes en heure locale (config TZ) : jour, semaine (lundi), mois civil. Les appels réussis sont comptés dans
+ * Périodes en heure locale de l'utilisateur (fuseau de ses préférences, `config.tz` à défaut) : jour, semaine
+ * (lundi), mois civil ; le budget global (tous comptes) suit `config.tz`. Les appels réussis sont comptés dans
  * `ai_usage` (kind = fonction) ; les appels en cours sont comptés en mémoire (requêtes simultanées).
  */
 import type { AiFeature, AiFeatureStatus, AiTier, PlatformSettings } from '../../../shared/types';
@@ -21,12 +22,14 @@ import { AppError } from '../errors';
 import type { AppDeps } from '../types';
 import { audit } from './audit';
 import { localDate } from './dates';
+import { intlLocale } from './i18n';
 import { emailsEnabled } from './mailer';
 import { AI_FEATURES, getSettings } from './platformSettings';
+import { getPreferences, userTimeZone } from './preferences';
 
 type Period = 'day' | 'week' | 'month';
 
-// ───────────── Périodes (fuseau de la configuration) ─────────────
+// ───────────── Périodes (fuseau donné : celui de l'utilisateur, ou `config.tz` pour le budget global) ─────────────
 
 /** Décalage (ms) de l'heure locale du fuseau par rapport à UTC à l'instant `ts`. */
 function tzOffsetMs(ts: number, timeZone: string): number {
@@ -194,7 +197,8 @@ function evaluate(ctx: AiStatusContext, userId: number, feature: AiFeature, pend
   const u = userRow(db, userId);
   const tier: AiTier = isSupporter(u.supporter_until, now) ? 'supporter' : 'free';
   const quota = settings.quotas[tier][feature];
-  const { start, end } = periodBounds(now, config.tz, quota.period);
+  const tz = userTimeZone(db, userId, config.tz);
+  const { start, end } = periodBounds(now, tz, quota.period);
   const used = usedInPeriod(db, u.id, feature, start, end);
   const status = (reason: AiFeatureStatus['reason']): AiFeatureStatus => ({
     available: reason === null,
@@ -213,9 +217,9 @@ function evaluate(ctx: AiStatusContext, userId: number, feature: AiFeature, pend
   if (used + pending >= quota.limit) return st(status('quota'));
   // Plafond quotidien de sécurité (surcharge admin `ai_daily_limit`, sinon AI_DAILY_LIMIT) : il devient la limite affichée.
   const dailyCap = u.ai_daily_limit ?? config.aiDailyLimit;
-  const usedToday = aiUsedToday(db, u.id, now, config.tz);
+  const usedToday = aiUsedToday(db, u.id, now, tz);
   if (usedToday + pending >= dailyCap) {
-    const day = periodBounds(now, config.tz, 'day');
+    const day = periodBounds(now, tz, 'day');
     return st({ ...status('quota'), used: usedToday, limit: dailyCap, period: 'day', resets_at: day.end.toISOString() }, true);
   }
   return st(status(null));
@@ -231,12 +235,16 @@ export function aiFeatures(deps: AppDeps, userId: number): Record<AiFeature, AiF
 const FEATURE_LABEL: Record<AiFeature, string> = { photo: 'analyse(s) de photo', program: 'programme(s) généré(s)' };
 const PERIOD_LABEL: Record<Period, string> = { day: 'jour', week: 'semaine', month: 'mois' };
 
-function formatDate(iso: string, tz: string): string {
-  return new Intl.DateTimeFormat('fr-CH', { timeZone: tz, dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso));
+/** Date et heure dans le fuseau et la langue de l'utilisateur. */
+function formatDate(iso: string, tz: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { timeZone: tz, dateStyle: 'long', timeStyle: 'short' }).format(new Date(iso));
 }
 
-/** Erreur correspondant à une capacité indisponible. */
-export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: string, dailyCap = false): AppError {
+/**
+ * Erreur correspondant à une capacité indisponible (messages en français ; date de renouvellement formatée dans
+ * le fuseau `tz` et la locale `locale` de l'utilisateur).
+ */
+export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: string, dailyCap = false, locale = 'fr-CH'): AppError {
   const details = { reason: s.reason, resets_at: s.resets_at, tier: s.tier };
   switch (s.reason) {
     case 'not_configured':
@@ -257,7 +265,7 @@ export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: s
       return new AppError(
         429,
         'AI_QUOTA',
-        `Quota IA atteint (${s.limit} ${FEATURE_LABEL[feature]} par ${PERIOD_LABEL[s.period]}). Prochain renouvellement : ${formatDate(s.resets_at, tz)}.`,
+        `Quota IA atteint (${s.limit} ${FEATURE_LABEL[feature]} par ${PERIOD_LABEL[s.period]}). Prochain renouvellement : ${formatDate(s.resets_at, tz, locale)}.`,
         details,
       );
   }
@@ -281,8 +289,10 @@ export function assertAiAvailable(deps: AppDeps, userId: number, feature: AiFeat
   const pending = inFlight.get(deps.db)?.get(userId) ?? 0;
   const { status: s, dailyCap } = evaluate(aiStatusContext(deps), userId, feature, pending);
   if (s.available) return;
-  if (s.reason === 'quota') auditQuotaExceeded(deps.db, deps.now(), deps.config.tz, userId, feature, s.limit);
-  throw aiUnavailableError(s, feature, deps.config.tz, dailyCap);
+  const prefs = getPreferences(deps.db, userId, deps.config.tz);
+  if (s.reason === 'quota') auditQuotaExceeded(deps.db, deps.now(), prefs.timezone, userId, feature, s.limit);
+  // Messages d'erreur encore en français (phase 14) : date au format français dans le fuseau de l'utilisateur.
+  throw aiUnavailableError(s, feature, prefs.timezone, dailyCap, intlLocale('fr', prefs.region));
 }
 
 /**

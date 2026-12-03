@@ -1,5 +1,5 @@
 import { vi } from 'vitest';
-import type { AiFeature, AiFeatureStatus, AuthUser, MeResponse } from '@shared/types';
+import type { AiFeature, AiFeatureStatus, AuthUser, MeResponse, UserPreferences } from '@shared/types';
 import { setWebAuthnDriver, type WebAuthnDriver } from '../lib/passkey';
 
 export function userFixture(overrides: Partial<AuthUser> = {}): AuthUser {
@@ -43,6 +43,27 @@ export function aiFeaturesFixture(
   };
 }
 
+/** Préférences par défaut des tests : français, Suisse, métrique, thème automatique. */
+export function preferencesFixture(overrides: Partial<UserPreferences> = {}): UserPreferences {
+  return {
+    locale: 'fr',
+    region: 'CH',
+    timezone: 'Europe/Zurich',
+    unit_system: 'metric',
+    energy_unit: 'kcal',
+    theme: 'auto',
+    comfort: false,
+    meals: [
+      { key: 'breakfast', label: null, enabled: true, share: 0.25 },
+      { key: 'lunch', label: null, enabled: true, share: 0.35 },
+      { key: 'dinner', label: null, enabled: true, share: 0.3 },
+      { key: 'snack', label: null, enabled: true, share: 0.1 },
+    ],
+    donation_prompts: true,
+    ...overrides,
+  };
+}
+
 export function meFixture(overrides: Partial<Omit<MeResponse, 'user'>> & { user?: Partial<AuthUser> } = {}): MeResponse {
   const { user, ...rest } = overrides;
   return {
@@ -55,6 +76,7 @@ export function meFixture(overrides: Partial<Omit<MeResponse, 'user'>> & { user?
     ai_features: aiFeaturesFixture(),
     needs_email_verification: false,
     needs_consent: false,
+    preferences: preferencesFixture(),
     ...rest,
   };
 }

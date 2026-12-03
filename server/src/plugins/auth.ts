@@ -65,6 +65,10 @@ export const RESTRICTED_ALLOWED = new Set([
   'POST /api/account/passkeys/options',
   'POST /api/account/passkeys/verify',
   'POST /api/account/consent',
+  // Langue, thème, confort : réglables dès l'écran de configuration de la 2FA.
+  'GET /api/account/preferences',
+  'HEAD /api/account/preferences',
+  'PUT /api/account/preferences',
 ]);
 
 /** Routes permises tant que le consentement (CGU, données de santé) n'est pas donné pour la version courante. */

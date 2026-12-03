@@ -26,6 +26,7 @@ import type {
   Program,
   Recipe,
   Reminder,
+  UserPreferences,
   Workout,
   WorkoutTemplate,
 } from '../../shared/types';
@@ -518,6 +519,16 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
       bodies.push(res.body);
       return res.json<T>();
     };
+    // Préférences (phase 12) : celles de A (nom de repas marqué) ne sont jamais visibles pour B.
+    const prefsA = await A('PUT', '/api/account/preferences', {
+      locale: 'en',
+      theme: 'dark',
+      meals: [{ key: 'custom_1', label: `${MARK} repas`, enabled: true, share: 1 }],
+    });
+    expect(prefsA.statusCode).toBe(200);
+    const prefsB = await getB<UserPreferences>('/api/account/preferences');
+    expect(prefsB).toMatchObject({ locale: 'fr', theme: 'auto', timezone: 'Europe/Zurich' });
+    expect((await getB<MeResponse>('/api/auth/me')).preferences).toEqual(prefsB);
     expect(await getB('/api/profile')).toEqual({ profile: null });
     expect((await getB<MeResponse>('/api/auth/me')).onboarded).toBe(false);
     expect(await getB('/api/weights')).toEqual([]);

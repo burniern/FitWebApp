@@ -102,7 +102,7 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
           data={data}
           series={[
             { key: 'e1rm', name: '1RM estimé', dots: data.length < 20 },
-            { key: 'weight', name: 'Charge max', color: '#4FC3F7', dots: data.length < 20 },
+            { key: 'weight', name: 'Charge max', color: 'protein', dots: data.length < 20 },
           ]}
           unit="kg"
           ariaLabel="Évolution du 1RM estimé et de la charge maximale par séance"
@@ -119,7 +119,7 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
       <Card title="Volume par séance">
         <TimeChart
           data={data}
-          series={[{ key: 'volume', name: 'Volume', color: '#FFB74D', dots: data.length < 20 }]}
+          series={[{ key: 'volume', name: 'Volume', color: 'carbs', dots: data.length < 20 }]}
           unit="kg"
           decimals={0}
           ariaLabel="Évolution du volume par séance"
@@ -179,7 +179,7 @@ function HistoryList({ exerciseId, equipmentId }: { exerciseId: string; equipmen
   if (sessions.length === 0) return null;
   return (
     <Card title="Historique série par série" data-testid="exercise-history">
-      <ol className="flex flex-col divide-y divide-border/60">
+      <ol className="flex flex-col divide-y divide-divider">
         {sessions.map((s) => {
           const working = s.sets.filter((x) => !x.is_warmup);
           const warm = s.sets.filter((x) => x.is_warmup);
@@ -393,7 +393,7 @@ export function ExerciseDetailPage() {
               data-testid="exercise-equipment-filter"
               value={equipmentId ?? ''}
               onChange={(e) => setEquipmentId(e.target.value ? Number(e.target.value) : null)}
-              className="min-h-[48px] rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+              className="min-h-touch rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
             >
               <option value="">Tous les équipements</option>
               {gear.map(({ e, label }) => (
@@ -427,7 +427,7 @@ export function ExerciseDetailPage() {
                   Consignes d’origine en anglais.
                 </p>
               )}
-              <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
+              <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
                 {ex.instructions.map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}

@@ -43,7 +43,7 @@ export function ChipGroup<T extends string>({
               data-testid={testIdPrefix ? `${testIdPrefix}-${o.value}` : undefined}
               onClick={() => onToggle(o.value)}
               className={cn(
-                'min-h-[48px] rounded-xl border px-4 text-base font-medium transition-colors',
+                'min-h-touch rounded-xl border px-4 text-base font-medium transition-colors',
                 on ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2 text-text active:bg-border',
               )}
             >
@@ -108,8 +108,8 @@ export function LinkButton({
   return (
     <Link
       className={cn(
-        'inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors',
-        variant === 'primary' ? 'bg-accent text-bg active:bg-accent/80' : 'border border-border bg-surface2 text-text active:bg-border',
+        'inline-flex min-h-touch items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors',
+        variant === 'primary' ? 'bg-accent-fill text-on-accent active:bg-accent-fill/80' : 'border border-border bg-surface2 text-text active:bg-border',
         className,
       )}
       {...rest}

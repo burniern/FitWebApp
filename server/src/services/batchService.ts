@@ -50,6 +50,8 @@ import {
   type MealTargets,
 } from './batchPlanner';
 import { localDate } from './dates';
+import { t } from './i18n';
+import { getPreferences, mealShares, userTimeZone } from './preferences';
 import { siteOfHost } from './netGuard';
 import { effectiveTargets } from './profile';
 import { sendToUser } from './push';
@@ -331,8 +333,14 @@ export class BatchService {
     this.closed = true;
   }
 
+  /** Fuseau du compte (préférences), `deps.tz` à défaut. */
+  private tzOf(userId: number): string {
+    return userTimeZone(this.deps.db, userId, this.deps.tz);
+  }
+
   usedToday(userId: number): number {
-    const { db, now, tz } = this.deps;
+    const { db, now } = this.deps;
+    const tz = this.tzOf(userId);
     const today = localDate(now(), tz);
     const since = new Date(now().getTime() - 48 * 3600 * 1000).toISOString();
     return all<{ created_at: string }>(db, 'SELECT created_at FROM batch_usage WHERE user_id = ? AND created_at >= ?', userId, since).filter(
@@ -602,9 +610,12 @@ export class BatchService {
       );
       if (!getPlanRow(db, userId, planId)) return; // plan supprimé pendant la génération
       this.setStatus(userId, planId, 'computing', 85, 'Calcul de la nutrition et du plan…');
-      const targets = mealTargets(effectiveTargets(db, userId, localDate(now(), this.deps.tz)), req.meals);
+      const today = localDate(now(), this.tzOf(userId));
+      // Parts des repas selon les préférences (noms de repas personnalisables, phase 12).
+      const shares = mealShares(getPreferences(db, userId, this.deps.tz));
+      const targets = mealTargets(effectiveTargets(db, userId, today), req.meals, shares);
       const warnings: string[] = [];
-      if (!effectiveTargets(db, userId, localDate(now(), this.deps.tz))) {
+      if (!effectiveTargets(db, userId, today)) {
         warnings.push('Profil incomplet : objectifs par défaut utilisés (2000 kcal, 100 g de protéines par jour).');
       }
       const candidates = this.candidatesFor(userId, req, found);
@@ -694,7 +705,7 @@ export class BatchService {
           (c) => c.group === target.meal_group && !excluded.has(c.id),
         );
         const { ok } = this.filter(req, candidates);
-        const sel = selectRecipes({ ...req, recipe_count: 1, meals: req.meals.filter((m) => groupOfMeal(m) === target.meal_group), same_dish_lunch_dinner: true }, ok, json<MealTargets>(row.targets_per_meal, mealTargets(null, req.meals)), row.seed + 1, excluded);
+        const sel = selectRecipes({ ...req, recipe_count: 1, meals: req.meals.filter((m) => groupOfMeal(m) === target.meal_group), same_dish_lunch_dinner: true }, ok, json<MealTargets>(row.targets_per_meal, mealTargets(null, req.meals, mealShares(getPreferences(db, userId, this.deps.tz)))), row.seed + 1, excluded);
         replacement = sel.byGroup[target.meal_group][0] ?? null;
       }
       if (!replacement) {
@@ -833,6 +844,7 @@ export class BatchService {
     const { db, push } = this.deps;
     if (!push) return;
     const titles = planTitles(db, userId, planId);
+    const lang = getPreferences(db, userId, this.deps.tz).locale;
     try {
       await sendToUser(
         db,
@@ -840,14 +852,14 @@ export class BatchService {
         userId,
         ok
           ? {
-              title: 'Batch cooking prêt',
-              body: `Votre plan de ${titles.length} recette(s) est prêt : ${titles.slice(0, 3).join(', ')}.`.slice(0, 180),
+              title: t(lang, 'push.batch.ready.title'),
+              body: t(lang, 'push.batch.ready.body', { count: titles.length, titles: titles.slice(0, 3).join(', ') }).slice(0, 180),
               tag: `batch-${planId}`,
               url: `/nutrition/batch/${planId}`,
             }
           : {
-              title: 'Batch cooking',
-              body: 'La génération du plan n’a pas abouti. Ouvrez le plan pour en savoir plus.',
+              title: t(lang, 'push.batch.failed.title'),
+              body: t(lang, 'push.batch.failed.body'),
               tag: `batch-${planId}`,
               url: `/nutrition/batch/${planId}`,
             },

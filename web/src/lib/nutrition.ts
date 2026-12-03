@@ -5,6 +5,8 @@
 import type { EntryOrigin, Food, FoodSource, Macros, Meal, Micros } from '@shared/types';
 import { MEALS } from '@shared/types';
 import { scaleMacros, sumMacros, type MacrosWithMicros } from '@shared/nutrition';
+import { mealDestinationLabel, mealLabel as mealLabelFromPrefs } from './meals';
+import { getPreferences } from './preferences';
 
 export const MAX_QUANTITY_G = 5000;
 export const MAX_KCAL_PER100 = 1000;
@@ -16,18 +18,37 @@ export function isMeal(v: unknown): v is Meal {
   return typeof v === 'string' && MEAL_KEYS.has(v);
 }
 
+/** Nom du repas selon les préférences (personnalisé, sinon langue + pays : voir `lib/meals.ts`). */
 export function mealLabel(meal: Meal): string {
-  return MEALS.find((m) => m.key === meal)?.label ?? meal;
+  return mealLabelFromPrefs(meal);
 }
 
-/** Noms suisses : « au petit-déjeuner », « au dîner » (midi), « au souper » (soir), « aux collations ». */
+/** « au petit-déjeuner », « au dîner » (midi, CH), « au souper » (soir, CH), « aux collations ». */
 export function toMealLabel(meal: Meal): string {
-  return meal === 'snack' ? 'aux collations' : `au ${mealLabel(meal).toLowerCase()}`;
+  return mealDestinationLabel(meal);
 }
 
-/** Repas proposé selon l'heure locale : < 10 h 30 petit-déjeuner, < 14 h 30 dîner (midi), < 17 h 30 collation, sinon souper (soir). */
-export function mealForTime(now: Date = new Date()): Meal {
-  const minutes = now.getHours() * 60 + now.getMinutes();
+/** Minutes écoulées depuis minuit dans le fuseau donné (celui de l'appareil si absent ou inconnu). */
+function minutesOfDay(now: Date, timeZone: string | null): number {
+  if (timeZone) {
+    try {
+      const parts = new Intl.DateTimeFormat('en-GB', { timeZone, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(now);
+      const h = Number(parts.find((p) => p.type === 'hour')?.value);
+      const m = Number(parts.find((p) => p.type === 'minute')?.value);
+      if (Number.isFinite(h) && Number.isFinite(m)) return h * 60 + m;
+    } catch {
+      /* fuseau inconnu : heure de l'appareil */
+    }
+  }
+  return now.getHours() * 60 + now.getMinutes();
+}
+
+/**
+ * Repas proposé selon l'heure (fuseau de l'utilisateur) : < 10 h 30 petit-déjeuner, < 14 h 30 dîner (midi),
+ * < 17 h 30 collation, sinon souper (soir). `timeZone: null` : heure de l'appareil.
+ */
+export function mealForTime(now: Date = new Date(), timeZone: string | null = getPreferences().timezone): Meal {
+  const minutes = minutesOfDay(now, timeZone);
   if (minutes < 10 * 60 + 30) return 'breakfast';
   if (minutes < 14 * 60 + 30) return 'lunch';
   if (minutes < 17 * 60 + 30) return 'snack';

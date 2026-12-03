@@ -175,7 +175,7 @@ function RecipeEditor({ initial }: { initial: Recipe | null }) {
         <Card title={`Ingrédients (${rows.length})`}>
           <div className="flex flex-col gap-4">
             {rows.length > 0 && (
-              <ul className="flex flex-col divide-y divide-border/60" data-testid="recipe-ingredients">
+              <ul className="flex flex-col divide-y divide-divider" data-testid="recipe-ingredients">
                 {rows.map((r) => (
                   <li key={r.key} className="flex items-start gap-2 py-3 first:pt-0">
                     <div className="min-w-0 flex-1">
@@ -268,28 +268,28 @@ function RecipeTotalsTable({ totals }: { totals: ReturnType<typeof recipeTotals>
       </p>
       <table className="w-full text-sm tabular-nums">
         <thead>
-          <tr className="text-left text-muted">
+          <tr className="text-start text-muted">
             <th className="py-1 font-medium" scope="col">
               <span className="sr-only">Nutriment</span>
             </th>
-            <th className="py-1 text-right font-medium" scope="col">
+            <th className="py-1 text-end font-medium" scope="col">
               Par portion
             </th>
-            <th className="py-1 text-right font-medium" scope="col">
+            <th className="py-1 text-end font-medium" scope="col">
               Pour 100 g
             </th>
           </tr>
         </thead>
         <tbody>
           {rows.map((r) => (
-            <tr key={r.key} className="border-t border-border/60">
-              <th scope="row" className={`py-2 text-left font-medium ${r.color ?? ''}`}>
+            <tr key={r.key} className="border-t border-divider">
+              <th scope="row" className={`py-2 text-start font-medium ${r.color ?? ''}`}>
                 {r.label}
               </th>
-              <td className="py-2 text-right font-semibold" data-testid={`recipe-serving-${r.key}`}>
+              <td className="py-2 text-end font-semibold" data-testid={`recipe-serving-${r.key}`}>
                 {formatNumber(totals.per_serving[r.key], r.key === 'kcal' ? 0 : 1)} {r.unit}
               </td>
-              <td className="py-2 text-right text-muted" data-testid={`recipe-per100-${r.key}`}>
+              <td className="py-2 text-end text-muted" data-testid={`recipe-per100-${r.key}`}>
                 {formatNumber(totals.per100[r.key], r.key === 'kcal' ? 0 : 1)} {r.unit}
               </td>
             </tr>

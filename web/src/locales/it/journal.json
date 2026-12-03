@@ -1,0 +1,18 @@
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "food": {
+    "per100": "{{kcal}} pour 100 g",
+    "per100Short": "pour 100 g",
+    "favorite": "Favori",
+    "addFavorite": "Ajouter aux favoris",
+    "removeFavorite": "Retirer des favoris",
+    "addedFavorite": "Ajouté aux favoris.",
+    "removedFavorite": "Retiré des favoris.",
+    "quantity": "Quantité",
+    "quickQuantities": "Quantités rapides",
+    "addTo": "Ajouter {{meal}}",
+    "cameraPreview": "Aperçu de la caméra",
+    "scanHint": "Placez le code-barres dans le cadre",
+    "cameraOpening": "Ouverture de la caméra…"
+  }
+}

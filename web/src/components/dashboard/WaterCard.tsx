@@ -1,7 +1,9 @@
 import type { ISODate } from '@shared/types';
 import { errorMessage } from '../../api/client';
 import { useAddWater, useDeleteWater } from '../../api/diary';
-import { formatNumber } from '../../lib/format';
+import { useTranslation } from 'react-i18next';
+import { formatQuantity, formatQuantityValue } from '../../lib/format';
+import { displayUnit } from '../../lib/units';
 import { Button } from '../Button';
 import { Card } from '../Card';
 import { useToast } from '../Toast';
@@ -21,17 +23,18 @@ function Drop({ fill }: { fill: number }) {
     <svg width="22" height="28" viewBox="0 0 22 28" aria-hidden="true" focusable="false">
       <defs>
         <linearGradient id={id} x1="0" y1="1" x2="0" y2="0">
-          <stop offset={fill} stopColor="#29B6F6" />
-          <stop offset={fill} stopColor="#29B6F6" stopOpacity="0.15" />
+          <stop offset={fill} stopColor="currentColor" />
+          <stop offset={fill} stopColor="currentColor" stopOpacity="0.15" />
         </linearGradient>
       </defs>
-      <path d="M11 1.5C11 1.5 2 12 2 18a9 9 0 0 0 18 0C20 12 11 1.5 11 1.5Z" fill={`url(#${id})`} stroke="#29B6F6" strokeWidth="1.5" />
+      <path d="M11 1.5C11 1.5 2 12 2 18a9 9 0 0 0 18 0C20 12 11 1.5 11 1.5Z" fill={`url(#${id})`} stroke="currentColor" strokeWidth="1.5" />
     </svg>
   );
 }
 
 /** Carte Eau : total / objectif, jauge en gouttes (1 goutte = 250 ml), ajout rapide en un tap avec « Annuler ». */
 export function WaterCard({ date, totalMl, targetMl }: WaterCardProps) {
+  const { t } = useTranslation(['today', 'common']);
   const toast = useToast();
   const add = useAddWater();
   const remove = useDeleteWater();
@@ -43,11 +46,11 @@ export function WaterCard({ date, totalMl, targetMl }: WaterCardProps) {
       { date, ml },
       {
         onSuccess: (entry) => {
-          toast.show(`${formatNumber(ml, 0)} ml d’eau ajoutés.`, {
+          toast.show(t('water.added', { amount: formatQuantity('volume', ml) }), {
             variant: 'success',
             duration: 5000,
             action: {
-              label: 'Annuler',
+              label: t('common:actions.undo'),
               onClick: () =>
                 remove.mutate(
                   { id: entry.id, date, ml: entry.ml },
@@ -56,25 +59,25 @@ export function WaterCard({ date, totalMl, targetMl }: WaterCardProps) {
             },
           });
         },
-        onError: (e) => toast.show(`Eau non enregistrée : ${errorMessage(e)}`, { variant: 'error' }),
+        onError: (e) => toast.show(t('water.notSaved', { error: errorMessage(e) }), { variant: 'error' }),
       },
     );
   };
 
   return (
-    <Card title="Eau">
+    <Card title={t('water.title')}>
       <p className="flex items-baseline gap-1.5">
         <span className="text-4xl font-bold tabular-nums text-water" data-testid="water-total">
-          {formatNumber(totalMl, 0)}
+          {formatQuantityValue('volume', totalMl)}
         </span>
         <span className="text-muted tabular-nums">
-          {target ? `/ ${formatNumber(target, 0)} ml` : 'ml'}
+          {target ? `/ ${formatQuantity('volume', target)}` : displayUnit('volume')}
         </span>
       </p>
       <div
-        className="mt-3 flex flex-wrap gap-1.5"
+        className="mt-3 flex flex-wrap gap-1.5 text-water"
         role="progressbar"
-        aria-label="Eau bue"
+        aria-label={t('water.drunk')}
         aria-valuemin={0}
         aria-valuemax={target ?? undefined}
         aria-valuenow={Math.round(totalMl)}
@@ -86,11 +89,11 @@ export function WaterCard({ date, totalMl, targetMl }: WaterCardProps) {
         })}
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <Button variant="secondary" onClick={() => addMl(250)} data-testid="water-add-250" aria-label="Ajouter 250 ml d’eau">
-          +250 ml
+        <Button variant="secondary" onClick={() => addMl(250)} data-testid="water-add-250" aria-label={t('water.addAria', { amount: formatQuantity('volume', 250) })}>
+          +{formatQuantity('volume', 250)}
         </Button>
-        <Button variant="secondary" onClick={() => addMl(500)} data-testid="water-add-500" aria-label="Ajouter 500 ml d’eau">
-          +500 ml
+        <Button variant="secondary" onClick={() => addMl(500)} data-testid="water-add-500" aria-label={t('water.addAria', { amount: formatQuantity('volume', 500) })}>
+          +{formatQuantity('volume', 500)}
         </Button>
       </div>
     </Card>

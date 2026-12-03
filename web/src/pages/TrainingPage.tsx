@@ -57,7 +57,7 @@ function ActiveWorkoutCard() {
       <p className="text-sm tabular-nums text-muted" data-testid="training-resume-elapsed">
         Depuis {formatTime(w.started_at)} · {formatElapsedMinutes(elapsed)} · {done} série{done > 1 ? 's' : ''} faite{done > 1 ? 's' : ''}
       </p>
-      <LinkButton to={SESSION_PATH} variant="primary" className="mt-3 min-h-[56px] w-full text-lg" data-testid="training-resume">
+      <LinkButton to={SESSION_PATH} variant="primary" className="mt-3 min-h-touch-lg w-full text-lg" data-testid="training-resume">
         <IconTraining size={22} />
         Reprendre la séance
       </LinkButton>
@@ -146,7 +146,7 @@ function TemplatePickerSheet({ open, onClose }: { open: boolean; onClose: () => 
                 data-testid="training-template-option"
                 disabled={pendingKey !== null}
                 onClick={() => start({ kind: 'template', template: t })}
-                className="flex min-h-[64px] w-full items-center gap-3 rounded-xl border border-border/60 bg-surface2 px-4 py-2 text-left active:bg-border disabled:opacity-60"
+                className="flex min-h-[64px] w-full items-center gap-3 rounded-xl border border-divider bg-surface2 px-4 py-2 text-start active:bg-border disabled:opacity-60"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-semibold">{t.name}</span>
@@ -173,7 +173,7 @@ function GearCard() {
     <Link
       to="/profil/materiel"
       data-testid="training-gear"
-      className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-border/60 bg-surface px-4 py-3 active:bg-surface2"
+      className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-divider bg-surface px-4 py-3 active:bg-surface2"
     >
       <span className="min-w-0 flex-1">
         <span className="block font-semibold">Mon matériel</span>
@@ -302,7 +302,7 @@ export function TrainingPage() {
           </Card>
         )}
 
-        <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+        <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
           <NavRow
             to="/entrainement/programmes"
             title="Programmes"

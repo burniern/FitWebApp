@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Input, type InputProps } from '../Input';
 import { assessPassword } from '../../lib/accountRules';
@@ -13,6 +14,7 @@ interface PasswordFieldProps extends Omit<InputProps, 'type' | 'suffix' | 'onCha
 
 /** Champ mot de passe avec bouton Afficher/Masquer et indicateur de robustesse optionnel (longueur seulement). */
 export function PasswordField({ value, onChange, showStrength, username, hint, ...rest }: PasswordFieldProps) {
+  const { t } = useTranslation('auth');
   const [visible, setVisible] = useState(false);
   const a = assessPassword(value, username);
   const colors = ['bg-danger', 'bg-carbs', 'bg-protein', 'bg-accent'];
@@ -31,11 +33,11 @@ export function PasswordField({ value, onChange, showStrength, username, hint, .
           <button
             type="button"
             onClick={() => setVisible((v) => !v)}
-            aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
+            aria-label={visible ? t('password.hide') : t('password.show')}
             aria-pressed={visible}
-            className="-mr-3 min-h-[44px] min-w-[48px] px-2 text-sm font-semibold text-accent"
+            className="-me-3 min-h-[44px] min-w-touch px-2 text-sm font-semibold text-accent"
           >
-            {visible ? 'Masquer' : 'Afficher'}
+            {visible ? t('password.hideShort') : t('password.showShort')}
           </button>
         }
       />

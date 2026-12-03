@@ -1,0 +1,20 @@
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "sessionExpired": "Session expirée, veuillez vous reconnecter.",
+  "csrf": "Requête refusée par la protection de sécurité. Rechargez la page puis réessayez.",
+  "accessDenied": "Accès refusé par la protection d’accès (Cloudflare Access). Rechargez la page pour vous identifier à nouveau.",
+  "reauthCancelled": "Cette action nécessite de confirmer votre identité.",
+  "network": "Pas de connexion réseau",
+  "unexpected": "Une erreur inattendue est survenue.",
+  "rateLimitedIn": "Trop de tentatives, réessayez dans {{minutes}} min.",
+  "http": {
+    "400": "Requête invalide.",
+    "403": "Accès refusé.",
+    "404": "Élément introuvable.",
+    "409": "Conflit avec des données existantes.",
+    "413": "Fichier trop volumineux.",
+    "429": "Trop de tentatives, réessayez dans un moment.",
+    "503": "Service momentanément indisponible.",
+    "other": "Erreur du serveur ({{status}})."
+  }
+}

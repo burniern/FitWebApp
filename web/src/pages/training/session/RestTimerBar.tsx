@@ -48,7 +48,7 @@ export function RestTimerBar() {
             type="button"
             onClick={() => restTimer.skip()}
             data-testid="rest-timer-skip"
-            className="flex h-12 items-center justify-center rounded-xl bg-accent px-4 font-semibold text-bg active:bg-accent/80"
+            className="flex h-12 items-center justify-center rounded-xl bg-accent-fill px-4 font-semibold text-on-accent active:bg-accent-fill/80"
           >
             Passer
           </button>

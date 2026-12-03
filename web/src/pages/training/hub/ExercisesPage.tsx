@@ -9,7 +9,7 @@ import { useDebouncedValue } from '../../../lib/useDebouncedValue';
 import { Badge, LinkButton, LoadingBlock } from './ui';
 
 const SELECT =
-  'min-h-[48px] w-full min-w-0 text-ellipsis rounded-xl border border-border bg-surface2 pl-2 pr-1 text-base text-text focus:border-accent focus:outline-none';
+  'min-h-touch w-full min-w-0 text-ellipsis rounded-xl border border-border bg-surface2 ps-2 pe-1 text-base text-text focus:border-accent focus:outline-none';
 
 /** `/entrainement/exercices` : bibliothèque (recherche, filtres, « Charger plus »). */
 export function ExercisesPage() {
@@ -33,7 +33,7 @@ export function ExercisesPage() {
             to="/entrainement/exercices/nouveau"
             aria-label="Créer un exercice"
             data-testid="exercise-new"
-            className="flex h-12 w-12 items-center justify-center rounded-full text-accent active:bg-surface2"
+            className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-accent active:bg-surface2"
           >
             <IconPlus />
           </Link>
@@ -50,7 +50,7 @@ export function ExercisesPage() {
           data-testid="exercise-search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
         <div className="grid grid-cols-3 gap-2">
           <select aria-label="Filtrer par muscle" className={SELECT} value={muscle} onChange={(e) => setMuscle(e.target.value)} data-testid="exercise-filter-muscle">
@@ -100,7 +100,7 @@ export function ExercisesPage() {
           />
         ) : (
           <>
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+            <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
               {items.map((ex) => (
                 <li key={ex.id}>
                   <Link

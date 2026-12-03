@@ -246,7 +246,7 @@ export function ForgotPasswordPage() {
         <p role="status" className="rounded-xl bg-surface2 p-4 text-center" data-testid="forgot-disabled">
           {TEXTS.forgot.disabled}
         </p>
-        <Link to="/connexion" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+        <Link to="/connexion" className="inline-flex min-h-touch items-center justify-center font-semibold text-accent">
           {TEXTS.forgot.back}
         </Link>
       </PublicShell>
@@ -280,7 +280,7 @@ export function ForgotPasswordPage() {
           <p role="status" className="rounded-xl bg-surface2 p-4" data-testid="forgot-done">
             {TEXTS.forgot.done}
           </p>
-          <Link to="/connexion" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+          <Link to="/connexion" className="inline-flex min-h-touch items-center justify-center font-semibold text-accent">
             {TEXTS.forgot.back}
           </Link>
         </div>
@@ -305,7 +305,7 @@ export function ForgotPasswordPage() {
             {TEXTS.forgot.submit}
           </Button>
           <p className="text-center text-sm text-muted">{TEXTS.forgot.noEmail}</p>
-          <Link to="/connexion" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+          <Link to="/connexion" className="inline-flex min-h-touch items-center justify-center font-semibold text-accent">
             {TEXTS.forgot.back}
           </Link>
         </form>

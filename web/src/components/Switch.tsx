@@ -22,7 +22,7 @@ export function Switch({ checked, onChange, label, disabled, className, 'data-te
       data-testid={testId}
       onClick={() => onChange(!checked)}
       className={cn(
-        'inline-flex min-h-[48px] min-w-[56px] shrink-0 items-center justify-center rounded-full disabled:opacity-50',
+        'inline-flex min-h-touch min-w-[56px] shrink-0 items-center justify-center rounded-full disabled:opacity-50',
         className,
       )}
     >

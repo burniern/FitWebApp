@@ -40,7 +40,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(o.value)}
             className={cn(
               'flex-1 rounded-lg px-2 font-semibold transition-colors',
-              size === 'md' ? 'min-h-[48px] text-base' : 'min-h-[48px] text-sm',
+              size === 'md' ? 'min-h-touch text-base' : 'min-h-touch text-sm',
               active ? 'bg-surface text-accent shadow shadow-black/30' : 'text-muted active:text-text',
             )}
           >

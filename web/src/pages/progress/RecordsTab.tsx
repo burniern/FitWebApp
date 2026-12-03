@@ -43,10 +43,10 @@ export function RecordsTab() {
           aria-label="Filtrer les records par exercice"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
       )}
-      <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+      <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
         {list.map((r) => (
           <li key={r.exercise_id}>
             <Link

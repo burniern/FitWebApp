@@ -68,7 +68,7 @@ function MeasurementsContent({ items }: { items: Measurement[] }) {
               onClick={() => setSelected(f.key)}
               data-testid={`measure-chip-${f.key}`}
               className={cn(
-                'min-h-[48px] shrink-0 rounded-full border px-4 text-sm font-medium',
+                'min-h-touch shrink-0 rounded-full border px-4 text-sm font-medium',
                 f.key === selected ? 'border-accent bg-accent/15 text-accent' : 'border-border text-muted',
               )}
             >
@@ -83,7 +83,7 @@ function MeasurementsContent({ items }: { items: Measurement[] }) {
             </span>
             <span className="text-muted">{field.unit}</span>
             {first && first !== last && (
-              <span className="ml-auto whitespace-nowrap text-sm tabular-nums text-muted">
+              <span className="ms-auto whitespace-nowrap text-sm tabular-nums text-muted">
                 {last.value - first.value >= 0 ? '+' : '−'}
                 {formatNumber(Math.abs(last.value - first.value), 1)}&nbsp;{field.unit} depuis le{' '}
                 {formatShortDate(first.date)}
@@ -118,9 +118,9 @@ function MeasurementHistory({ items }: { items: Measurement[] }) {
 
   return (
     <Card title="Historique" padded={false} className="pt-4">
-      <ul className="divide-y divide-border/60" data-testid="measure-list">
+      <ul className="divide-y divide-divider" data-testid="measure-list">
         {items.map((m) => (
-          <li key={m.id} className="flex items-start gap-3 py-2 pl-4 pr-1">
+          <li key={m.id} className="flex items-start gap-3 py-2 ps-4 pe-1">
             <div className="min-w-0 flex-1 py-1">
               <p className="font-medium">{formatRelativeDay(m.date)}</p>
               <p className="text-sm tabular-nums text-muted">

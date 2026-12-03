@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { MeResponse, PasskeyOptionsResponse, ReauthPasswordRequest } from '@shared/types';
@@ -25,6 +26,7 @@ export const useReauth = () => useContext(ReauthContext);
  * la feuille s'ouvre, et la requête est rejouée une fois l'identité confirmée (promesse partagée).
  */
 export function ReauthProvider({ children }: { children: ReactNode }) {
+  const { t } = useTranslation('auth');
   const [open, setOpen] = useState(false);
   const resolver = useRef<((ok: boolean) => void) | null>(null);
 
@@ -54,7 +56,7 @@ export function ReauthProvider({ children }: { children: ReactNode }) {
   return (
     <ReauthContext.Provider value={value}>
       {children}
-      <BottomSheet open={open} onClose={() => finish(false)} title="Confirmez votre identité">
+      <BottomSheet open={open} onClose={() => finish(false)} title={t('reauth.title')}>
         {open && <ReauthForm onDone={() => finish(true)} />}
       </BottomSheet>
     </ReauthContext.Provider>
@@ -62,6 +64,7 @@ export function ReauthProvider({ children }: { children: ReactNode }) {
 }
 
 function ReauthForm({ onDone }: { onDone: () => void }) {
+  const { t } = useTranslation('auth');
   const qc = useQueryClient();
   const me = useMe();
   const user = me.data?.user;
@@ -112,9 +115,9 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
 
   const submit = async (e?: FormEvent) => {
     e?.preventDefault();
-    if (!password) return setError('Saisissez votre mot de passe.');
-    if (needsCode && !useRecovery && code.length !== 6) return setError('Saisissez le code à 6 chiffres.');
-    if (needsCode && useRecovery && !isCompleteRecoveryCode(recovery)) return setError('Code de secours au format XXXX-XXXX.');
+    if (!password) return setError(t('reauth.enterPassword'));
+    if (needsCode && !useRecovery && code.length !== 6) return setError(t('reauth.enterCode'));
+    if (needsCode && useRecovery && !isCompleteRecoveryCode(recovery)) return setError(t('reauth.recoveryFormat'));
     setError(null);
     setBusy('password');
     const body: ReauthPasswordRequest = { password };
@@ -129,7 +132,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
       setCode('');
       setError(
         isApiError(err) && err.status === 401
-          ? 'Mot de passe ou code incorrect.'
+          ? t('reauth.wrong')
           : errorMessage(err),
       );
     } finally {
@@ -139,7 +142,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
 
   return (
     <div data-testid="reauth-sheet" className="flex flex-col gap-4 pb-2">
-      <p className="text-sm text-muted">Pour cette action sensible, confirmez qu’il s’agit bien de vous. Valable 10 minutes.</p>
+      <p className="text-sm text-muted">{t('reauth.intro')}</p>
       {error && (
         <p role="alert" className="rounded-xl bg-danger/15 p-3 text-sm text-danger">
           {error}
@@ -147,18 +150,18 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
       )}
       {canPasskey && (
         <Button size="lg" block loading={busy === 'passkey'} disabled={busy !== null} onClick={() => void withPasskey()} data-testid="reauth-passkey">
-          Confirmer avec Face ID
+          {t('reauth.withFaceId')}
         </Button>
       )}
       {canPasskey && canPassword && (
         <div className="flex items-center gap-3 text-sm text-muted" aria-hidden="true">
-          <span className="h-px flex-1 bg-border" /> ou <span className="h-px flex-1 bg-border" />
+          <span className="h-px flex-1 bg-border" /> {t('reauth.or')} <span className="h-px flex-1 bg-border" />
         </div>
       )}
       {canPassword && (
         <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-3" noValidate>
           <PasswordField
-            label="Mot de passe"
+            label={t('reauth.password')}
             name="password"
             autoComplete="current-password"
             value={password}
@@ -168,14 +171,14 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
           {needsCode &&
             (useRecovery ? (
               <Input
-                label="Code de secours"
+                label={t('reauth.recoveryCode')}
                 value={recovery}
                 onChange={(e) => setRecovery(normalizeRecoveryCode(e.target.value))}
                 autoCapitalize="characters"
                 autoCorrect="off"
                 spellCheck={false}
                 autoComplete="off"
-                placeholder="XXXX-XXXX"
+                placeholder={t('reauth.recoveryPlaceholder')}
                 data-testid="reauth-code"
               />
             ) : (
@@ -184,13 +187,13 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
           {needsCode && hasTotp && (
             <button
               type="button"
-              className="min-h-[48px] self-start text-sm font-semibold text-accent"
+              className="min-h-touch self-start text-sm font-semibold text-accent"
               onClick={() => {
                 setUseRecovery((v) => !v);
                 setError(null);
               }}
             >
-              {useRecovery ? 'Utiliser le code de l’application' : 'Utiliser un code de secours'}
+              {useRecovery ? t('reauth.useAppCode') : t('reauth.useRecovery')}
             </button>
           )}
           <Button
@@ -202,7 +205,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
             disabled={busy !== null}
             data-testid="reauth-submit"
           >
-            Confirmer
+            {t('reauth.confirm')}
           </Button>
         </form>
       )}

@@ -3,6 +3,8 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useNavigate } from
 import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { isApiError, setConsentRequiredHandler, setUnauthorizedHandler } from './api/client';
 import { queryKeys } from './api/hooks';
+import { PreferencesSync } from './api/preferences';
+import i18n from './i18n';
 import { ErrorBoundary, OfflineBanner, PageSpinner, ToastProvider, useToast } from './components';
 import { consumeUpdateFlag, setupPwa } from './lib/pwa';
 import { AppLayout } from './pages/AppLayout';
@@ -19,6 +21,8 @@ import { AboutPage } from './pages/AboutPage';
 import { ProfileGoalsPage } from './pages/ProfileGoalsPage';
 import { NotificationsPage } from './pages/NotificationsPage';
 import { ProfilePage } from './pages/ProfilePage';
+import { PreferencesPage } from './pages/PreferencesPage';
+
 import { RequireAuth, SECURITY_SETUP_PATH } from './pages/RequireAuth';
 import { TodayPage } from './pages/TodayPage';
 import { trainingHubRoutes } from './pages/training/hub/routes';
@@ -94,7 +98,7 @@ function PwaUpdates() {
   const toast = useToast();
   useEffect(() => {
     if (consumeUpdateFlag()) {
-      toast.show('Nouvelle version disponible : l’application a été mise à jour.', { variant: 'success' });
+      toast.show(i18n.t('common:pwa.updated'), { variant: 'success' });
     }
     setupPwa((message) => toast.show(message));
   }, [toast]);
@@ -147,6 +151,8 @@ export function AppRoutes() {
           <Route path="/profil" element={<ProfilePage />} />
           <Route path="/profil/objectifs" element={<ProfileGoalsPage />} />
           <Route path="/profil/notifications" element={<NotificationsPage />} />
+          <Route path="/profil/preferences" element={<PreferencesPage />} />
+
           <Route path="/profil/a-propos" element={<AboutPage />} />
           <Route path="/profil/recettes" element={<RecipesPage />} />
           <Route path="/profil/recettes/nouvelle" element={<RecipeEditorPage />} />
@@ -174,6 +180,7 @@ export function AppRoutes() {
 export function App({ queryClient = createQueryClient() }: { queryClient?: QueryClient }) {
   return (
     <QueryClientProvider client={queryClient}>
+      <PreferencesSync />
       <ToastProvider>
         <BrowserRouter>
           <ReauthProvider>

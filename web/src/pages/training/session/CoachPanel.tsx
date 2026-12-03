@@ -47,7 +47,7 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
               aria-expanded={explain}
               aria-label={`Conseil du coach : ${badge.label}. Toucher pour ${explain ? 'masquer' : 'voir'} l’explication`}
               onClick={() => setExplain((v) => !v)}
-              className={cn('min-h-[48px] rounded-xl border px-3 text-base font-semibold tabular-nums', TONES[badge.tone])}
+              className={cn('min-h-touch rounded-xl border px-3 text-base font-semibold tabular-nums', TONES[badge.tone])}
             >
               {badge.label}
             </button>
@@ -57,7 +57,7 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
               type="button"
               data-testid="stagnation-badge"
               onClick={() => setStagnation(true)}
-              className="min-h-[48px] rounded-xl border border-danger/50 bg-danger/10 px-3 text-base font-semibold text-danger"
+              className="min-h-touch rounded-xl border border-danger/50 bg-danger/10 px-3 text-base font-semibold text-danger"
               aria-label="Stagnation : voir les conseils"
             >
               Stagnation
@@ -87,7 +87,7 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
           aria-label={`Équipement utilisé pour ${exerciseName}`}
           value={equipmentId !== null ? String(equipmentId) : NO_EQUIPMENT}
           onChange={(e) => onChangeEquipment(e.target.value === NO_EQUIPMENT ? null : Number(e.target.value))}
-          className="min-h-[48px] w-full min-w-0 truncate rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+          className="min-h-touch w-full min-w-0 truncate rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
         >
           <option value={NO_EQUIPMENT}>Non configuré (pas standard)</option>
           {sorted.map((e) => (
@@ -123,7 +123,7 @@ export function CoachPanel({ exerciseName, suggestion, block, equipment, equipme
             Ni la charge ni le total de répétitions n’ont progressé sur vos 3 dernières séances de {exerciseName.toLowerCase()}. Rien n’est modifié
             automatiquement : voici quelques pistes.
           </p>
-          <ul className="flex list-disc flex-col gap-2 pl-5">
+          <ul className="flex list-disc flex-col gap-2 ps-5">
             <li>Sommeil : visez 7 à 9 h ; la récupération fait la progression.</li>
             <li>
               Nutrition : assez de protéines et de calories ?{' '}

@@ -1,5 +1,7 @@
+import { useTranslation } from 'react-i18next';
 import type { DayTotals, NutritionTargets } from '@shared/types';
-import { formatNumber } from '../../lib/format';
+import { formatQuantityValue } from '../../lib/format';
+import { displayUnit } from '../../lib/units';
 import { kcalRemaining } from './logic';
 import { Card } from '../Card';
 import { MacroBar } from '../MacroBar';
@@ -10,10 +12,13 @@ interface CaloriesCardProps {
   targets: NutritionTargets;
 }
 
-/** Anneau « kcal restantes » + barres macros et fibres. */
+/** Anneau « kcal restantes » + barres macros et fibres (énergie en kcal ou kJ selon les préférences). */
 export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
+  const { t } = useTranslation(['today', 'common']);
   const remaining = kcalRemaining(totals.kcal, targets.kcal);
   const over = remaining < 0;
+  const unit = displayUnit('energy');
+  const energy = (kcal: number) => formatQuantityValue('energy', kcal, 0);
   return (
     <Card>
       <div className="flex flex-col items-center">
@@ -24,48 +29,48 @@ export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
           strokeWidth={16}
           ariaLabel={
             over
-              ? `Objectif dépassé de ${formatNumber(-remaining, 0)} kcal`
-              : `${formatNumber(remaining, 0)} kcal restantes sur ${formatNumber(targets.kcal, 0)}`
+              ? t('calories.ariaOver', { value: energy(-remaining), unit })
+              : t('calories.ariaRemaining', { value: energy(remaining), unit, target: energy(targets.kcal) })
           }
         >
           <span
             className={`text-5xl font-bold leading-none tabular-nums ${over ? 'text-danger' : 'text-text'}`}
             data-testid="dash-kcal-remaining"
           >
-            {over ? `+${formatNumber(-remaining, 0)}` : formatNumber(remaining, 0)}
+            {over ? `+${energy(-remaining)}` : energy(remaining)}
           </span>
           <span className={`mt-1 text-sm ${over ? 'font-semibold text-danger' : 'text-muted'}`}>
-            {over ? 'kcal de trop' : 'kcal restantes'}
+            {over ? t('calories.over', { unit }) : t('calories.remaining', { unit })}
           </span>
-          <span className="mt-0.5 text-xs tabular-nums text-muted">sur {formatNumber(targets.kcal, 0)}</span>
+          <span className="mt-0.5 text-xs tabular-nums text-muted">{t('calories.ofTarget', { target: energy(targets.kcal) })}</span>
         </ProgressRing>
         <dl className="mt-4 grid w-full grid-cols-2 gap-2 text-center">
           <div className="rounded-xl bg-surface2 px-3 py-2">
-            <dt className="text-xs text-muted">Consommé</dt>
+            <dt className="text-xs text-muted">{t('calories.consumed')}</dt>
             <dd className="text-lg font-semibold tabular-nums">
-              <span data-testid="dash-kcal-consumed">{formatNumber(totals.kcal, 0)}</span>&nbsp;kcal
+              <span data-testid="dash-kcal-consumed">{energy(totals.kcal)}</span>&nbsp;{unit}
             </dd>
           </div>
           <div className="rounded-xl bg-surface2 px-3 py-2">
-            <dt className="text-xs text-muted">Objectif</dt>
+            <dt className="text-xs text-muted">{t('calories.target')}</dt>
             <dd className="text-lg font-semibold tabular-nums">
-              <span data-testid="targets-kcal">{formatNumber(targets.kcal, 0)}</span>&nbsp;kcal
+              <span data-testid="targets-kcal">{energy(targets.kcal)}</span>&nbsp;{unit}
             </dd>
           </div>
         </dl>
       </div>
       <div className="mt-5 flex flex-col gap-3">
         <div data-testid="dash-macro-protein">
-          <MacroBar label="Protéines" value={totals.protein_g} target={targets.protein_g} color="#4FC3F7" />
+          <MacroBar label={t('common:macros.protein')} value={totals.protein_g} target={targets.protein_g} tone="protein" />
         </div>
         <div data-testid="dash-macro-carbs">
-          <MacroBar label="Glucides" value={totals.carbs_g} target={targets.carbs_g} color="#FFB74D" />
+          <MacroBar label={t('common:macros.carbs')} value={totals.carbs_g} target={targets.carbs_g} tone="carbs" />
         </div>
         <div data-testid="dash-macro-fat">
-          <MacroBar label="Lipides" value={totals.fat_g} target={targets.fat_g} color="#F06292" />
+          <MacroBar label={t('common:macros.fat')} value={totals.fat_g} target={targets.fat_g} tone="fat" />
         </div>
         <div data-testid="dash-macro-fiber">
-          <MacroBar label="Fibres" value={totals.fiber_g ?? 0} target={targets.fiber_g} color="#8B94A3" />
+          <MacroBar label={t('common:macros.fiber')} value={totals.fiber_g ?? 0} target={targets.fiber_g} tone="fiber" />
         </div>
       </div>
     </Card>

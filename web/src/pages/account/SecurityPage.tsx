@@ -107,7 +107,7 @@ const TWO_FA_TEXTS = {
 function TwoFactorIntro({ user }: { user: AuthUser }) {
   if (isAdminRole(user.role)) {
     return (
-      <p className="rounded-2xl border border-border/60 bg-surface p-4 text-sm" data-testid="security-2fa-required">
+      <p className="rounded-2xl border border-divider bg-surface p-4 text-sm" data-testid="security-2fa-required">
         <span className="block font-semibold">{TWO_FA_TEXTS.adminTitle}</span>
         <span className="text-muted">{TWO_FA_TEXTS.adminText}</span>
       </p>
@@ -171,7 +171,7 @@ function PasskeysCard({ user, onCodes }: { user: AuthUser; onCodes: (c: string[]
         ) : passkeys.data.length === 0 ? (
           <p className="text-sm text-muted">Aucune passkey. Ajoutez-en une pour vous connecter avec Face ID.</p>
         ) : (
-          <ul className="flex flex-col divide-y divide-border/60">
+          <ul className="flex flex-col divide-y divide-divider">
             {passkeys.data.map((p) => (
               <li key={p.id} data-testid="passkey-item" className="flex flex-col gap-2 py-3">
                 <div className="flex items-start justify-between gap-2">
@@ -488,7 +488,7 @@ function SessionsCard() {
         <ErrorState error={sessions.error} onRetry={() => void sessions.refetch()} />
       ) : (
         <div className="flex flex-col gap-3">
-          <ul className="flex flex-col divide-y divide-border/60">
+          <ul className="flex flex-col divide-y divide-divider">
             {sorted.map((s) => (
               <SessionRow
                 key={s.id}
@@ -592,7 +592,7 @@ function AuditCard() {
 
 export function AuditList({ entries, showUser }: { entries: AuditEntry[]; showUser?: boolean }) {
   return (
-    <ul className="flex flex-col divide-y divide-border/60">
+    <ul className="flex flex-col divide-y divide-divider">
       {entries.map((e) => {
         const details = auditDetails(e);
         return (

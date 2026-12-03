@@ -56,7 +56,7 @@ const DURATIONS: ReadonlyArray<{ hours: number; label: string }> = [
   { hours: 168, label: '7 jours' },
 ];
 const SELECT =
-  'min-h-[48px] w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
+  'min-h-touch w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
 const nf = new Intl.NumberFormat('fr-CH');
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -157,7 +157,7 @@ function UsersTab() {
               type="button"
               onClick={() => setSelected(u.id)}
               data-testid="admin-user-item"
-              className="flex w-full flex-col gap-1 rounded-2xl border border-border/60 bg-surface p-4 text-left active:bg-surface2"
+              className="flex w-full flex-col gap-1 rounded-2xl border border-divider bg-surface p-4 text-start active:bg-surface2"
             >
               <span className="flex flex-wrap items-center gap-2">
                 <span className="truncate font-semibold">{u.display_name}</span>
@@ -334,12 +334,12 @@ export function UserActions({
           <LinkReveal url={resetUrl.url} expiresAt={resetUrl.expires_at} testId="admin-reset-url" />
         ) : (
           <>
-            <label className="flex min-h-[48px] items-center gap-3 rounded-xl bg-surface2 p-3">
+            <label className="flex min-h-touch items-center gap-3 rounded-xl bg-surface2 p-3">
               <input
                 type="checkbox"
                 checked={remove2fa}
                 onChange={(e) => setRemove2fa(e.target.checked)}
-                className="h-6 w-6 shrink-0 accent-[#C6FF3D]"
+                className="h-6 w-6 shrink-0 accent-accent"
                 data-testid="admin-user-reset-remove2fa"
               />
               <span className="text-sm">Retirer la 2FA et les passkeys (appareil perdu)</span>

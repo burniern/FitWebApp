@@ -245,7 +245,7 @@ export function CoachSessionPage() {
                 const badge = badgeFor(it.suggestion);
                 const open = explain === it.key;
                 return (
-                  <li key={it.key} data-testid="coach-exercise" className="rounded-2xl border border-border/60 bg-surface p-3">
+                  <li key={it.key} data-testid="coach-exercise" className="rounded-2xl border border-divider bg-surface p-3">
                     <div className="flex items-start gap-3">
                       <ExerciseThumb src={it.exercise.images[0]} name={it.exercise.name} size={52} />
                       <div className="min-w-0 flex-1">
@@ -272,7 +272,7 @@ export function CoachSessionPage() {
                         aria-expanded={open}
                         onClick={() => setExplain(open ? null : it.key)}
                         className={cn(
-                          'min-h-[48px] rounded-xl border px-3 font-semibold tabular-nums',
+                          'min-h-touch rounded-xl border px-3 font-semibold tabular-nums',
                           badge.tone === 'up' ? 'border-accent/60 bg-accent/15 text-accent' : 'border-border bg-surface2',
                         )}
                         aria-label={`Conseil du coach : ${badge.label}. Toucher pour l’explication`}
@@ -366,7 +366,7 @@ export function CoachSessionPage() {
                 data-testid={`coach-minutes-${m}`}
                 onClick={() => setMinutes(m)}
                 className={cn(
-                  'min-h-[56px] rounded-xl border text-lg font-semibold tabular-nums',
+                  'min-h-touch-lg rounded-xl border text-lg font-semibold tabular-nums',
                   minutes === m ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2',
                 )}
               >
@@ -427,7 +427,7 @@ export function CoachSessionPage() {
                     onClick={() => setAvoid((l) => l.filter((x) => x !== m))}
                     aria-label={`Ne plus éviter : ${muscleLabel(m)}`}
                     data-testid="coach-avoid-chip"
-                    className="flex min-h-[48px] items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 px-3 font-medium"
+                    className="flex min-h-touch items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 px-3 font-medium"
                   >
                     {muscleLabel(m)} <span aria-hidden="true">×</span>
                   </button>
@@ -443,7 +443,7 @@ export function CoachSessionPage() {
               const v = e.target.value;
               if (v) setAvoid((l) => (l.includes(v) ? l : [...l, v]));
             }}
-            className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+            className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
           >
             <option value="">Ajouter un muscle…</option>
             {MUSCLES.filter((m) => !avoid.includes(m.key)).map((m) => (

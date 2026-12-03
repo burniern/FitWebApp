@@ -1,3 +1,5 @@
+import i18n, { lazyTexts } from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useState, type FormEvent } from 'react';
 import { errorMessage } from '../../api/client';
 import { useChangeEmail } from '../../api/public';
@@ -5,15 +7,16 @@ import { emailError, normalizeEmail } from '../../lib/signup';
 import { Button } from '../Button';
 import { Input } from '../Input';
 
-const TEXTS = {
-  label: 'Nouvelle adresse e-mail',
-  hint: 'Un lien de vérification sera envoyé à cette adresse.',
-  same: 'C’est déjà votre adresse actuelle.',
-  submit: 'Envoyer le lien de vérification',
-} as const;
+const TEXTS = lazyTexts(() => ({
+  label: i18n.t('auth:emailChange.label'),
+  hint: i18n.t('auth:emailChange.hint'),
+  same: i18n.t('auth:emailChange.same'),
+  submit: i18n.t('auth:emailChange.submit'),
+}));
 
 /** Changement (ou ajout) d'adresse e-mail ; la réauthentification est demandée par le client si nécessaire. */
 export function EmailChangeForm({ current, onDone }: { current: string | null; onDone: (email: string) => void }) {
+  useTranslation();
   const change = useChangeEmail();
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);

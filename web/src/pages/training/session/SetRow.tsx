@@ -21,7 +21,7 @@ interface SetRowProps {
 }
 
 const step =
-  'flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-surface2 text-2xl font-bold text-text active:bg-border select-none';
+  'flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-lg bg-surface2 text-2xl font-bold text-text active:bg-border select-none';
 
 function CheckIcon() {
   return (
@@ -53,7 +53,7 @@ export function SetRow({ set, label, previous, targetReps, src, onChange, onTogg
           aria-pressed={set.is_warmup}
           data-testid="set-warmup"
           className={cn(
-            'flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-lg font-bold tabular-nums',
+            'flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-lg text-lg font-bold tabular-nums',
             set.is_warmup ? 'bg-carbs/20 text-carbs' : 'bg-surface2 text-text',
           )}
         >
@@ -70,7 +70,7 @@ export function SetRow({ set, label, previous, targetReps, src, onChange, onTogg
             </span>
           )}
         </div>
-        <button type="button" onClick={onRemove} aria-label="Supprimer la série" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-muted active:bg-surface2">
+        <button type="button" onClick={onRemove} aria-label="Supprimer la série" className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-lg text-muted active:bg-surface2">
           <IconTrash size={20} />
         </button>
         <button
@@ -81,7 +81,7 @@ export function SetRow({ set, label, previous, targetReps, src, onChange, onTogg
           data-testid="set-done"
           className={cn(
             'flex h-14 w-16 shrink-0 items-center justify-center rounded-xl border-2',
-            set.done ? 'border-accent bg-accent text-bg' : 'border-border bg-surface2 text-muted active:bg-border',
+            set.done ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-border bg-surface2 text-muted active:bg-border',
           )}
         >
           <CheckIcon />

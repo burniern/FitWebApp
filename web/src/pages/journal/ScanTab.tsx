@@ -93,7 +93,7 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
       )}
 
       {state.kind === 'notfound' && (
-        <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4" data-testid="scan-notfound">
+        <div className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-4" data-testid="scan-notfound">
           <p className="font-semibold">Produit introuvable</p>
           <p className="text-sm text-muted">
             Le code {state.code} n’est ni dans votre base ni sur Open Food Facts. Créez l’aliment à partir de l’étiquette

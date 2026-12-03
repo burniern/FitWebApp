@@ -1,0 +1,46 @@
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "title": "Aujourd'hui",
+  "addMeal": "Ajouter un repas",
+  "noTargets": {
+    "title": "Objectifs du jour",
+    "text": "Configurez votre profil pour calculer vos objectifs de calories, de macronutriments et d’eau.",
+    "consumed": "Consommé aujourd’hui :",
+    "setup": "Configurer mon profil"
+  },
+  "weight": {
+    "title": "Poids",
+    "add": "Pesée",
+    "seeTrend": "Voir l’évolution du poids",
+    "over7Days": "sur 7 jours",
+    "none": "Aucune pesée pour l’instant."
+  },
+  "calories": {
+    "ariaOver": "Objectif dépassé de {{value}} {{unit}}",
+    "ariaRemaining": "{{value}} {{unit}} restantes sur {{target}}",
+    "over": "{{unit}} de trop",
+    "remaining": "{{unit}} restantes",
+    "ofTarget": "sur {{target}}",
+    "consumed": "Consommé",
+    "target": "Objectif"
+  },
+  "water": {
+    "title": "Eau",
+    "added": "{{amount}} d’eau ajoutés.",
+    "notSaved": "Eau non enregistrée : {{error}}",
+    "drunk": "Eau bue",
+    "addAria": "Ajouter {{amount}} d’eau"
+  },
+  "workout": {
+    "title": "Entraînement",
+    "thisWeek_one": "{{count}} séance cette semaine",
+    "thisWeek_other": "{{count}} séances cette semaine",
+    "inProgressSince": "En cours depuis {{time}}",
+    "sets_one": "{{count}} série",
+    "sets_other": "{{count}} séries",
+    "resume": "Reprendre la séance",
+    "next": "Prochaine séance : {{day}}",
+    "startThis": "Démarrer cette séance",
+    "start": "Démarrer une séance"
+  }
+}

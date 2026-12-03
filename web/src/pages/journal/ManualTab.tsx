@@ -198,18 +198,18 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="min-h-[48px] self-start text-sm font-semibold text-accent"
+          className="min-h-touch self-start text-sm font-semibold text-accent"
         >
           {showMore ? 'Masquer les détails' : 'Fibres, sucres, AG saturés, sel…'}
         </button>
 
-        <label className="flex min-h-[48px] items-center gap-3">
+        <label className="flex min-h-touch items-center gap-3">
           <input
             type="checkbox"
             checked={saveAsFood}
             onChange={(e) => setSaveAsFood(e.target.checked)}
             disabled={!!barcode}
-            className="h-6 w-6 accent-[#C6FF3D]"
+            className="h-6 w-6 accent-accent"
             data-testid="manual-save-food"
           />
           <span>
@@ -242,7 +242,7 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
       </form>
 
       {!barcode && (
-        <section className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-4" aria-labelledby="quick-title">
+        <section className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-4" aria-labelledby="quick-title">
           <h2 id="quick-title" className="font-semibold">
             Ajout rapide de calories
           </h2>

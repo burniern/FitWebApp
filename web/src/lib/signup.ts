@@ -2,6 +2,7 @@
  * Inscription libre (phase 10) : validations côté client (le serveur reste seul juge) et construction de la requête.
  * Textes regroupés pour l'extraction i18n.
  */
+import { detectTimeZone, getPreferences, intlLocale } from './preferences';
 import type { PublicConfig, SignupRequest } from '@shared/types';
 import { assessPassword, displayNameError, normalizeUsername, usernameError } from './accountRules';
 
@@ -96,7 +97,9 @@ export function buildSignupRequest(f: SignupForm, turnstileToken: string | null)
     birth_year: Number(f.birthYear.trim()),
     accept_terms: f.acceptTerms,
     consent_health_data: f.consentHealth,
-    locale: 'fr-CH',
+    // Langue choisie sur l'écran d'inscription (ou détectée) et fuseau de l'appareil (phase 12).
+    locale: intlLocale(getPreferences()),
+    timezone: detectTimeZone(),
   };
   if (f.method === 'password') body.password = f.password;
   const code = normalizeInviteCode(f.inviteCode);

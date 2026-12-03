@@ -11,6 +11,9 @@ const WEBKIT = process.env.E2E_WEBKIT === '1';
  * - projet « iphone-webkit » : même appareil avec WebKit (moteur de Safari), activé par E2E_WEBKIT=1
  *   (nécessite `npx playwright install --with-deps webkit`), sur le port E2E_PORT + 1.
  *
+ * - projets « tablette » (820 × 1180) et « bureau » (1440 × 900), Chromium : navigation responsive seulement
+ *   (rail / barre latérale), ports E2E_PORT + 2 et + 3.
+ *
  * Chaque projet a SON serveur et SA base SQLite vierge : les specs sont écrites pour une base neuve
  * (onboarding, « Aucune mensuration », programme non activé…) et ne peuvent pas partager l'état
  * laissé par l'autre navigateur.
@@ -22,7 +25,26 @@ interface Target {
   browserName: 'chromium' | 'webkit';
   /** Tests exclus pour ce navigateur (limites de l'environnement de test, pas de l'app). */
   grepInvert?: RegExp;
+  /** Specs exécutées (par défaut : toutes). */
+  testMatch?: RegExp;
+  /** Appareil simulé (par défaut : iPhone 14). */
+  device?: PlaywrightTestConfig['use'];
 }
+
+/**
+ * Tablette (820 × 1180, rail de navigation) et bureau (1440 × 900, barre latérale) : specs de mise en page
+ * responsive seulement (phase 12), chacune avec son serveur (ports E2E_PORT + 2 et + 3).
+ */
+const TABLET: PlaywrightTestConfig['use'] = {
+  ...devices['iPad (gen 7)'],
+  viewport: { width: 820, height: 1180 },
+};
+const DESKTOP: PlaywrightTestConfig['use'] = {
+  ...devices['Desktop Chrome'],
+  viewport: { width: 1440, height: 900 },
+  deviceScaleFactor: 1,
+};
+const RESPONSIVE_SPECS = /navigation\.spec\.ts/;
 
 const targets: Target[] = [
   { name: 'iphone', port: PORT, browserName: 'chromium' },
@@ -41,6 +63,8 @@ const targets: Target[] = [
         },
       ]
     : []),
+  { name: 'tablette', port: PORT + 2, browserName: 'chromium', testMatch: RESPONSIVE_SPECS, device: TABLET },
+  { name: 'bureau', port: PORT + 3, browserName: 'chromium', testMatch: RESPONSIVE_SPECS, device: DESKTOP },
 ];
 
 const webServer: NonNullable<PlaywrightTestConfig['webServer']> = targets.map((t) => ({
@@ -73,8 +97,9 @@ export default defineConfig({
   projects: targets.map((t) => ({
     name: t.name,
     ...(t.grepInvert ? { grepInvert: t.grepInvert } : {}),
+    ...(t.testMatch ? { testMatch: t.testMatch } : {}),
     use: {
-      ...devices['iPhone 14'],
+      ...(t.device ?? devices['iPhone 14']),
       browserName: t.browserName,
       // « localhost » (et non 127.0.0.1) : WebAuthn exige un contexte sécurisé dont le RP ID est PUBLIC_URL.
       baseURL: `http://localhost:${t.port}`,

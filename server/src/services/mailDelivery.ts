@@ -6,23 +6,32 @@
 import type { FastifyInstance } from 'fastify';
 import { get, run, type Db } from '../db/index';
 import type { MailContent, TemplateContext } from './emailTemplates';
+import { intlLocale } from './i18n';
 import { MailerError } from './mailer';
+import { getPreferences } from './preferences';
 
 export interface Recipient {
   to: string;
   ctx: TemplateContext;
+  /** Fuseau horaire du compte (dates affichées dans les e-mails). */
+  timeZone: string;
 }
 
-/** Contexte de modèle pour un compte (nom affiché, langue). */
+/** Contexte de modèle pour un compte (nom affiché, langue + pays et fuseau de ses préférences). */
 export function recipientFor(app: FastifyInstance, userId: number, to?: string): Recipient | null {
-  const u = get<{ email: string | null; display_name: string; username: string; locale: string | null }>(
+  const u = get<{ email: string | null; display_name: string; username: string }>(
     app.deps.db,
-    'SELECT email, display_name, username, locale FROM users WHERE id = ?',
+    'SELECT email, display_name, username FROM users WHERE id = ?',
     userId,
   );
   const address = to ?? u?.email ?? null;
   if (!u || !address) return null;
-  return { to: address, ctx: { locale: u.locale, publicUrl: app.deps.config.publicUrl, name: u.display_name, username: u.username } };
+  const prefs = getPreferences(app.deps.db, userId, app.deps.config.tz);
+  return {
+    to: address,
+    timeZone: prefs.timezone,
+    ctx: { locale: intlLocale(prefs.locale, prefs.region), publicUrl: app.deps.config.publicUrl, name: u.display_name, username: u.username },
+  };
 }
 
 function logEmail(db: Db, kind: string, ok: boolean, now: Date): void {

@@ -1,3 +1,5 @@
+import i18n, { lazyTexts } from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import { useMe } from '../../api/hooks';
@@ -5,15 +7,16 @@ import { usePublicConfig, useResendVerification } from '../../api/public';
 import { useToast } from '../Toast';
 import { IconMail } from '../icons';
 
-const TEXTS = {
-  text: 'Vérifiez votre adresse e-mail pour profiter de l’assistant IA.',
-  details: 'Détails',
-  resend: 'Renvoyer',
-  resent: 'E-mail de vérification renvoyé.',
-} as const;
+const TEXTS = lazyTexts(() => ({
+  text: i18n.t('auth:verifyBanner.text'),
+  details: i18n.t('auth:verifyBanner.details'),
+  resend: i18n.t('auth:verifyBanner.resend'),
+  resent: i18n.t('auth:verifyBanner.resent'),
+}));
 
 /** Bandeau discret tant que l'adresse e-mail n'est pas vérifiée (l'app reste utilisable). */
 export function VerifyBanner() {
+  useTranslation();
   const me = useMe();
   const resend = useResendVerification();
   const toast = useToast();
@@ -21,7 +24,7 @@ export function VerifyBanner() {
   if (!me.data?.needs_email_verification || config.data?.emails_enabled !== true) return null;
   return (
     <div
-      className="mt-2 flex items-center gap-2 rounded-xl border border-border/60 bg-surface px-3 py-1 text-sm"
+      className="mt-2 flex items-center gap-2 rounded-xl border border-divider bg-surface px-3 py-1 text-sm"
       role="status"
       data-testid="verify-banner"
     >
@@ -38,7 +41,7 @@ export function VerifyBanner() {
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
           })
         }
-        className="min-h-[48px] shrink-0 px-2 font-semibold text-accent disabled:opacity-50"
+        className="min-h-touch shrink-0 px-2 font-semibold text-accent disabled:opacity-50"
         data-testid="verify-resend"
       >
         {TEXTS.resend}

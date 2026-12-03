@@ -74,7 +74,7 @@ export function FavoritesTab({ ctx }: { ctx: AddContext }) {
                   type="button"
                   onClick={() => setRecipe(r)}
                   data-testid="recipe-row"
-                  className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left active:bg-surface2"
+                  className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start active:bg-surface2"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{r.name}</span>
@@ -100,13 +100,13 @@ function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddCo
   const log = useLogMealFavorite();
   const n = favorite.items.length;
   return (
-    <li className="rounded-2xl border border-border/60 bg-surface">
+    <li className="rounded-2xl border border-divider bg-surface">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-testid="meal-favorite-row"
-        className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-left"
+        className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-start"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{favorite.name}</span>
@@ -117,7 +117,7 @@ function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddCo
         <IconChevronRight className={cn('shrink-0 text-muted transition-transform', open && 'rotate-90')} />
       </button>
       {open && (
-        <div className="flex flex-col gap-3 border-t border-border/40 px-4 pb-4 pt-2">
+        <div className="flex flex-col gap-3 border-t border-divider px-4 pb-4 pt-2">
           <ul className="text-sm">
             {favorite.items.map((it, i) => (
               <li key={i} className="flex justify-between gap-2 py-1">

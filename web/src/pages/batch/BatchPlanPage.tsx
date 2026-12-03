@@ -78,7 +78,7 @@ export function BatchPlanPage() {
               type="button"
               onClick={() => setConfirmDelete(true)}
               aria-label="Supprimer ce plan"
-              className="-mr-2 flex h-12 w-12 items-center justify-center rounded-full text-muted active:bg-surface2"
+              className="-me-2 flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted active:bg-surface2"
             >
               <IconTrash size={22} />
             </button>
@@ -150,7 +150,7 @@ function ProgressView({ plan }: { plan: BatchPlan }) {
                   aria-hidden="true"
                   className={cn(
                     'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2',
-                    st === 'done' && 'border-accent bg-accent text-bg',
+                    st === 'done' && 'border-accent-fill bg-accent-fill text-on-accent',
                     st === 'current' && 'animate-pulse border-accent',
                     st === 'todo' && 'border-border',
                   )}
@@ -172,7 +172,7 @@ function ProgressView({ plan }: { plan: BatchPlan }) {
       </p>
       <Link
         to="/nutrition/batch"
-        className="inline-flex min-h-[48px] items-center justify-center rounded-xl border border-border bg-surface2 px-5 font-semibold active:bg-border"
+        className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border bg-surface2 px-5 font-semibold active:bg-border"
       >
         Retour aux plans
       </Link>
@@ -189,7 +189,7 @@ function FailedView({ plan }: { plan: BatchPlan }) {
         action={
           <Link
             to="/nutrition/batch/nouveau"
-            className="inline-flex min-h-[48px] w-full items-center justify-center rounded-xl bg-accent px-5 font-semibold text-bg"
+            className="inline-flex min-h-touch w-full items-center justify-center rounded-xl bg-accent-fill px-5 font-semibold text-on-accent"
           >
             Nouveau plan
           </Link>
@@ -248,9 +248,9 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
         <EmptyState title="Aucun repas planifié" />
       ) : (
         days.map((d) => (
-          <section key={d.date} aria-label={formatDate(d.date)} className="rounded-2xl border border-border/60 bg-surface">
+          <section key={d.date} aria-label={formatDate(d.date)} className="rounded-2xl border border-divider bg-surface">
             <h2 className="px-4 pb-1 pt-3 text-base font-semibold first-letter:uppercase">{formatDate(d.date)}</h2>
-            <ul className="divide-y divide-border/40">
+            <ul className="divide-y divide-divider">
               {d.slots.map((s) => {
                 const r = recipes.get(s.batch_recipe_id);
                 const equiv = r ? formatServingsEquivalent(servingsEquivalent(r, s.portion_g)) : null;
@@ -297,7 +297,7 @@ function Warnings({ plan }: { plan: BatchPlan }) {
   return (
     <div role="note" className="rounded-2xl border border-carbs/40 bg-carbs/10 p-4" data-testid="batch-warnings">
       <p className="mb-1 font-semibold text-carbs">À savoir</p>
-      <ul className="list-disc pl-5 text-sm">
+      <ul className="list-disc ps-5 text-sm">
         {plan.warnings.map((w, i) => (
           <li key={i}>{w}</li>
         ))}
@@ -435,14 +435,14 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
         <EmptyState title="Tout est dans le panier" description="Désactivez « Masquer les articles cochés » pour revoir la liste." />
       ) : (
         groups.map((g) => (
-          <section key={g.aisle} aria-labelledby={`aisle-${g.aisle}`} className="rounded-2xl border border-border/60 bg-surface">
+          <section key={g.aisle} aria-labelledby={`aisle-${g.aisle}`} className="rounded-2xl border border-divider bg-surface">
             <h2 id={`aisle-${g.aisle}`} className="px-4 pb-1 pt-3 text-sm font-semibold uppercase tracking-wide text-muted">
               {g.label}
             </h2>
-            <ul className="divide-y divide-border/40">
+            <ul className="divide-y divide-divider">
               {g.items.map((i) => (
                 <li key={i.key} data-testid="shopping-item">
-                  <label className="flex min-h-[56px] cursor-pointer items-center gap-3 px-4 py-2 active:bg-surface2">
+                  <label className="flex min-h-touch-lg cursor-pointer items-center gap-3 px-4 py-2 active:bg-surface2">
                     <input
                       type="checkbox"
                       className="peer sr-only"
@@ -459,7 +459,7 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
                       aria-hidden="true"
                       className={cn(
                         'flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-2 peer-focus-visible:ring-2 peer-focus-visible:ring-accent',
-                        i.checked ? 'border-accent bg-accent text-bg' : 'border-border',
+                        i.checked ? 'border-accent-fill bg-accent-fill text-on-accent' : 'border-border',
                       )}
                     >
                       {i.checked && <IconCheck size={16} />}
@@ -520,7 +520,7 @@ function SessionTab({ plan }: { plan: BatchPlan }) {
           .filter((r) => plan.session_steps.some((s) => s.recipe_id === r.id))
           .map((r) => (
             <Card key={r.id} title={r.title}>
-              <ol className="flex list-decimal flex-col gap-2 pl-5 marker:font-semibold marker:text-accent">
+              <ol className="flex list-decimal flex-col gap-2 ps-5 marker:font-semibold marker:text-accent">
                 {plan.session_steps
                   .filter((s) => s.recipe_id === r.id)
                   .map((s, i) => (

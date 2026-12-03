@@ -33,10 +33,14 @@ describe('noms de repas suisses', () => {
   });
   it('mealForTime : midi → Dîner, soir → Souper', () => {
     const at = (h: number, m = 0) => new Date(2026, 11, 2, h, m);
-    expect(mealLabel(mealForTime(at(7)))).toBe('Petit-déjeuner');
-    expect(mealLabel(mealForTime(at(12, 15)))).toBe('Dîner');
-    expect(mealLabel(mealForTime(at(16)))).toBe('Collations');
-    expect(mealLabel(mealForTime(at(19, 30)))).toBe('Souper');
+    expect(mealLabel(mealForTime(at(7), null))).toBe('Petit-déjeuner');
+    expect(mealLabel(mealForTime(at(12, 15), null))).toBe('Dîner');
+    expect(mealLabel(mealForTime(at(16), null))).toBe('Collations');
+    expect(mealLabel(mealForTime(at(19, 30), null))).toBe('Souper');
+    // Fuseau de l'utilisateur : 11:15 UTC = 12:15 à Zurich (dîner), 06:15 à New York (petit-déjeuner).
+    const instant = new Date('2026-12-02T11:15:00Z');
+    expect(mealForTime(instant, 'Europe/Zurich')).toBe('lunch');
+    expect(mealForTime(instant, 'America/New_York')).toBe('breakfast');
   });
 });
 

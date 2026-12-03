@@ -1,10 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { ProfileInput, ProfilePreview, ProfileResponse } from '../../../shared/types';
 import { ageFromBirthDate, computeTargets } from '../../../shared/nutrition';
 import { transaction } from '../db/index';
 import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
+import { userTimeZone } from '../services/preferences';
 import { loadProfile, saveProfile } from '../services/profile';
 
 export const MIN_AGE = 14;
@@ -84,14 +85,15 @@ export function profilePreviewSchema(today: string) {
 }
 
 export async function profileRoutes(app: FastifyInstance): Promise<void> {
-  const today = () => localDate(app.deps.now(), app.deps.config.tz);
+  /** Date du jour dans le fuseau de l'utilisateur. */
+  const today = (request: FastifyRequest) => localDate(app.deps.now(), userTimeZone(app.deps.db, userIdOf(request), app.deps.config.tz));
 
   app.get('/api/profile', async (request): Promise<ProfileResponse> => ({
-    profile: loadProfile(app.deps.db, userIdOf(request), today()),
+    profile: loadProfile(app.deps.db, userIdOf(request), today(request)),
   }));
 
   app.put('/api/profile', async (request): Promise<ProfileResponse> => {
-    const day = today();
+    const day = today(request);
     const parsed = profileInputSchema(day).parse(request.body ?? {});
     const input: ProfileInput = { ...parsed, targets: parsed.targets_mode === 'manual' ? parsed.targets : undefined };
     const { db } = app.deps;
@@ -101,7 +103,7 @@ export async function profileRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/profile/preview', async (request): Promise<ProfilePreview> => {
-    const day = today();
+    const day = today(request);
     const input = profilePreviewSchema(day).parse(request.body ?? {});
     return computeTargets(input, day);
   });

@@ -46,7 +46,7 @@ export function ProgramsPage() {
       <div className="flex flex-col gap-4 pb-4">
         {ai.visibility === 'available' && (
           <div className="flex flex-col gap-1">
-            <LinkButton to="/entrainement/programmes/generer" variant="primary" data-testid="program-generate" className="min-h-[56px] text-lg">
+            <LinkButton to="/entrainement/programmes/generer" variant="primary" data-testid="program-generate" className="min-h-touch-lg text-lg">
               <IconSparkle size={22} />
               Générer avec l’IA
             </LinkButton>
@@ -58,12 +58,12 @@ export function ProgramsPage() {
           </div>
         )}
         {ai.visibility === 'unavailable' && (
-          <div className="flex flex-col gap-2 rounded-2xl border border-border/60 bg-surface p-3" data-testid="ai-unavailable">
+          <div className="flex flex-col gap-2 rounded-2xl border border-divider bg-surface p-3" data-testid="ai-unavailable">
             <button
               type="button"
               disabled
               data-testid="program-generate"
-              className="inline-flex min-h-[56px] items-center justify-center gap-2 rounded-xl bg-surface2 px-5 text-lg font-semibold text-muted"
+              className="inline-flex min-h-touch-lg items-center justify-center gap-2 rounded-xl bg-surface2 px-5 text-lg font-semibold text-muted"
             >
               <IconSparkle size={22} />
               Générer avec l’IA
@@ -85,7 +85,7 @@ export function ProgramsPage() {
             return (
               <section key={source}>
                 <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h2>
-                <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+                <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
                   {list.map((p) => (
                     <li key={p.id}>
                       <ProgramRow p={p} />

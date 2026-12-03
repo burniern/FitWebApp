@@ -1,0 +1,46 @@
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "planned": {
+    "fallbackTitle": "Plat du batch cooking",
+    "added": "« {{title}} » ajouté {{meal}}.",
+    "badge": "Prévu",
+    "proteinShort": "P {{value}}",
+    "ate": "J’ai mangé ça",
+    "ateAria": "J’ai mangé ça : {{title}}",
+    "skip": "Ignorer",
+    "skipAria": "Ignorer : {{title}}",
+    "listAria": "Repas prévus",
+    "todayTitle": "Prévu aujourd’hui",
+    "todayListAria": "Repas prévus aujourd’hui",
+    "batchLink": "Batch cooking"
+  },
+  "watcher": {
+    "ready": "Votre plan de batch cooking est prêt.",
+    "failed": "La génération du plan de batch cooking a échoué."
+  },
+  "recipe": {
+    "original": "Voir la recette originale",
+    "newTab": "(nouvel onglet)",
+    "prep": "Préparation",
+    "cook": "Cuisson",
+    "total": "Total",
+    "servings": "Portions d’origine :",
+    "servingsUnknown": "non indiquées",
+    "appliances": "Appareils :",
+    "nutritionAria": "Nutrition calculée",
+    "nutritionTitle": "Nutrition calculée (base suisse)",
+    "per100": "Pour 100 g",
+    "myPortion": "Ma portion ({{portion}})",
+    "coverage": "Couverture nutritionnelle :",
+    "lowCoverage": " — certains ingrédients n’ont pas pu être reliés, valeurs sous-estimées.",
+    "siteSays": "Le site indique {{site}} par portion d’origine ; calcul : {{computed}}",
+    "gap": " (écart de {{gap}}, à vérifier).",
+    "consistent": " (cohérent).",
+    "ingredients": "Ingrédients (tels que publiés)",
+    "steps": "Étapes",
+    "estimated": "poids estimé",
+    "notCounted": "non compté",
+    "notLinked": "non relié",
+    "photoAlt": "Photo : {{title}}"
+  }
+}

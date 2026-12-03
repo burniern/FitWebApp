@@ -1,0 +1,145 @@
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "appName": "FitWebApp",
+  "loading": "Chargement…",
+  "actions": {
+    "add": "Ajouter",
+    "back": "Retour",
+    "cancel": "Annuler",
+    "close": "Fermer",
+    "confirm": "Confirmer",
+    "continue": "Continuer",
+    "delete": "Supprimer",
+    "learnMore": "En savoir plus",
+    "next": "Suivant",
+    "reload": "Recharger",
+    "retry": "Réessayer",
+    "save": "Enregistrer",
+    "see": "Voir",
+    "undo": "Annuler"
+  },
+  "nav": {
+    "main": "Navigation principale",
+    "today": "Aujourd'hui",
+    "journal": "Journal",
+    "training": "Entraînement",
+    "progress": "Progrès",
+    "profile": "Profil",
+    "profileSections": "Profil et réglages",
+    "gear": "Mon matériel",
+    "recipes": "Mes recettes",
+    "batch": "Batch cooking",
+    "security": "Sécurité",
+    "preferences": "Préférences",
+    "admin": "Administration",
+    "superadmin": "Super admin",
+    "skipToContent": "Aller au contenu"
+  },
+  "relativeDay": {
+    "today": "Aujourd'hui",
+    "yesterday": "Hier",
+    "tomorrow": "Demain"
+  },
+  "ago": {
+    "now": "à l’instant",
+    "minutes": "il y a {{n}} min",
+    "hours": "il y a {{n}} h",
+    "days": "il y a {{n}} j"
+  },
+  "units": {
+    "kcal": "kcal",
+    "kj": "kJ",
+    "g": "g",
+    "kg": "kg",
+    "lb": "lb",
+    "ml": "ml",
+    "flOz": "fl oz",
+    "cm": "cm",
+    "in": "in",
+    "ft": "ft",
+    "perDay": "{{unit}} / jour"
+  },
+  "macros": {
+    "protein": "Protéines",
+    "carbs": "Glucides",
+    "fat": "Lipides",
+    "fiber": "Fibres",
+    "water": "Eau",
+    "proteinShort": "P",
+    "proteinLetter": "P",
+    "carbsLetter": "G",
+    "fatLetter": "L"
+  },
+  "meals": {
+    "breakfast": "Frühstück",
+    "lunch": "Mittagessen",
+    "lunch_CH": "Mittagessen",
+    "lunch_BE": "Mittagessen",
+    "lunch_CA": "Mittagessen",
+    "dinner": "Abendessen",
+    "dinner_CH": "Abendessen",
+    "dinner_BE": "Abendessen",
+    "dinner_CA": "Abendessen",
+    "snack": "Zwischenmahlzeiten",
+    "custom": "Mahlzeit {{n}}",
+    "intoCustom": "zu „{{meal}}“",
+    "into": {
+      "breakfast": "zum Frühstück",
+      "lunch": "zum Mittagessen",
+      "lunch_CH": "zum Mittagessen",
+      "lunch_BE": "zum Mittagessen",
+      "lunch_CA": "zum Mittagessen",
+      "dinner": "zum Abendessen",
+      "dinner_CH": "zum Abendessen",
+      "dinner_BE": "zum Abendessen",
+      "dinner_CA": "zum Abendessen",
+      "snack": "zu den Zwischenmahlzeiten"
+    }
+  },
+  "progress": {
+    "valueOfMax": "{{value}} sur {{max}}"
+  },
+  "dialog": {
+    "close": "Fermer"
+  },
+  "toast": {
+    "region": "Notifications"
+  },
+  "offline": {
+    "banner": "Hors ligne — dernières données connues"
+  },
+  "errorBoundary": {
+    "title": "Oups, un problème est survenu",
+    "chunk": "Cette page n’a pas pu être chargée. Vérifiez votre connexion puis rechargez l’application.",
+    "generic": "Une erreur inattendue est survenue. Rechargez l’application ; vos données enregistrées ne sont pas perdues."
+  },
+  "errorState": {
+    "title": "Impossible de charger les données"
+  },
+  "confirm": {
+    "delete": "Supprimer"
+  },
+  "pwa": {
+    "updated": "Nouvelle version disponible : l’application a été mise à jour."
+  },
+  "legal": {
+    "nav": "Informations légales",
+    "conditions": "Conditions",
+    "confidentialite": "Confidentialité",
+    "mentions": "Mentions légales",
+    "avertissement-medical": "Avertissement médical"
+  },
+  "ai": {
+    "supporterHint": "Les personnes qui soutiennent l’app ont plus d’analyses.",
+    "othersWork": "Tout le reste fonctionne normalement :",
+    "resendVerification": "Renvoyer l’e-mail de vérification"
+  },
+  "theme": {
+    "auto": "Automatique",
+    "light": "Clair",
+    "dark": "Sombre"
+  },
+  "targets": {
+    "pctOfEnergy": "{{pct}} % des {{unit}}"
+  }
+}

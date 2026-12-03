@@ -209,7 +209,7 @@ export function ManualTargets({ targets, computed, errors, onChange, onReset }: 
               <span className={f.color}>
                 {f.label}
                 {pctOf[f.key] !== undefined && (
-                  <span className="ml-1 tabular-nums text-muted" data-testid={`manual-pct-${f.key}`}>
+                  <span className="ms-1 tabular-nums text-muted" data-testid={`manual-pct-${f.key}`}>
                     {pctOf[f.key]}&nbsp;%
                   </span>
                 )}

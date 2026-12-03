@@ -473,8 +473,14 @@ describe('Phase 5 — relecture : sécurité et robustesse', () => {
   it('startScheduler : une exception n’arrête pas le planificateur ; arrêt propre', async () => {
     await setup();
     const log = vi.fn();
-    // Fuseau invalide → chaque passage lève une RangeError (attrapée et journalisée).
-    const stop = startScheduler({ db: ctx.db, push: mock.push, tz: 'Fuseau/Inexistant', log }, () => new Date(), 5);
+    // Base défaillante → chaque passage lève une exception (attrapée et journalisée). Un fuseau invalide ne
+    // suffit plus : il est remplacé par le fuseau par défaut (phase 12).
+    const broken = {
+      prepare: () => {
+        throw new Error('base indisponible');
+      },
+    } as unknown as typeof ctx.db;
+    const stop = startScheduler({ db: broken, push: mock.push, tz: 'Fuseau/Inexistant', log }, () => new Date(), 5);
     await vi.waitFor(() => expect(log.mock.calls.length).toBeGreaterThanOrEqual(3));
     expect(log.mock.calls[0]![0]).toBe('Erreur du planificateur de notifications');
     stop();

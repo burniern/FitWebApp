@@ -58,7 +58,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
   return (
     <section data-testid="session-exercise" className="rounded-2xl bg-surface p-1.5 pt-2" aria-label={name}>
       <div className="flex items-center gap-2 px-1.5">
-        <button type="button" onClick={p.onShowInfo} className="flex min-h-[56px] min-w-0 flex-1 items-center gap-3 text-left" aria-label={`${name} : consignes et images`}>
+        <button type="button" onClick={p.onShowInfo} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 text-start" aria-label={`${name} : consignes et images`}>
           <ExerciseThumb src={info?.images[0]} name={name} size={52} />
           <span className="min-w-0 flex-1">
             <span className="block truncate text-lg font-semibold leading-tight">{name}</span>
@@ -74,7 +74,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
           onClick={() => setMenu(true)}
           aria-label={`Options de l’exercice ${name}`}
           data-testid="exercise-menu"
-          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
+          className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
         >
           <MoreIcon />
         </button>

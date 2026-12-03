@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { DiaryDay, DiaryEntry, Meal } from '@shared/types';
-import { MEALS } from '@shared/types';
+import { useMealLabel } from '../lib/meals';
 import { isPendingWater, useAddWater, useDeleteWater, useDiaryDay } from '../api/diary';
 import { errorMessage } from '../api/client';
 import { Card, ErrorState, MacroBar, PageSpinner, useToast } from '../components';
@@ -29,6 +29,7 @@ export function useJournalDate(): [string, (d: string) => void] {
 }
 
 export function JournalPage() {
+  const mealName = useMealLabel();
   const [date, setDate] = useJournalDate();
   const day = useDiaryDay(date);
   const { planned, titleOf } = usePlannedSlots(date);
@@ -52,7 +53,7 @@ export function JournalPage() {
       ) : (
         <>
           <DaySummary day={day.data} />
-          {MEALS.map((m) => (
+          {mealName.standard().map((m) => (
             <MealSection
               key={m.key}
               meal={m.key}
@@ -69,7 +70,7 @@ export function JournalPage() {
           <WaterSection day={day.data} />
           <Link
             to={`/journal/${date}/details`}
-            className="flex min-h-[56px] items-center justify-between rounded-2xl border border-border/60 bg-surface px-4 font-semibold active:bg-surface2"
+            className="flex min-h-touch-lg items-center justify-between rounded-2xl border border-divider bg-surface px-4 font-semibold active:bg-surface2"
             data-testid="journal-details-link"
           >
             Détails nutritionnels
@@ -114,13 +115,13 @@ function DaySummary({ day }: { day: DiaryDay }) {
           <p className="text-sm text-muted">Consommé</p>
           <p className="text-4xl font-bold tabular-nums" data-testid="journal-day-kcal">
             {formatNumber(eaten, 0)}
-            <span className="ml-1 text-base font-medium text-muted">
+            <span className="ms-1 text-base font-medium text-muted">
               {t ? `/ ${formatNumber(t.kcal, 0)} kcal` : 'kcal'}
             </span>
           </p>
         </div>
         {remaining !== null && (
-          <p className={cn('text-right text-sm', remaining < 0 ? 'text-danger' : 'text-muted')}>
+          <p className={cn('text-end text-sm', remaining < 0 ? 'text-danger' : 'text-muted')}>
             <span className="block text-lg font-semibold tabular-nums">{formatKcal(Math.abs(remaining))}</span>
             {remaining < 0 ? 'de dépassement' : 'restantes'}
           </p>
@@ -140,9 +141,9 @@ function DaySummary({ day }: { day: DiaryDay }) {
         />
       </div>
       <div className="mt-4 flex flex-col gap-3">
-        <MacroBar label="Protéines" value={day.totals.protein_g} target={t?.protein_g ?? null} color="#4FC3F7" />
-        <MacroBar label="Glucides" value={day.totals.carbs_g} target={t?.carbs_g ?? null} color="#FFB74D" />
-        <MacroBar label="Lipides" value={day.totals.fat_g} target={t?.fat_g ?? null} color="#F06292" />
+        <MacroBar label="Protéines" value={day.totals.protein_g} target={t?.protein_g ?? null} tone="protein" />
+        <MacroBar label="Glucides" value={day.totals.carbs_g} target={t?.carbs_g ?? null} tone="carbs" />
+        <MacroBar label="Lipides" value={day.totals.fat_g} target={t?.fat_g ?? null} tone="fat" />
       </div>
       {!t && (
         <p className="mt-3 text-sm text-muted">
@@ -172,11 +173,11 @@ interface MealSectionProps {
 function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEdit, onMenu }: MealSectionProps) {
   return (
     <section
-      className="rounded-2xl border border-border/60 bg-surface"
+      className="rounded-2xl border border-divider bg-surface"
       aria-labelledby={`meal-${meal}`}
       data-testid={`journal-meal-${meal}`}
     >
-      <header className="flex items-center gap-2 py-2 pl-4 pr-1">
+      <header className="flex items-center gap-2 py-2 ps-4 pe-1">
         <h2 id={`meal-${meal}`} className="flex-1 text-base font-semibold">
           {label}
         </h2>
@@ -188,20 +189,20 @@ function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEd
           onClick={onMenu}
           aria-label={`Options : ${label.toLowerCase()}`}
           data-testid={`journal-menu-${meal}`}
-          className="flex h-12 w-12 items-center justify-center rounded-full text-muted active:bg-surface2"
+          className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted active:bg-surface2"
         >
           <IconMore />
         </button>
       </header>
       {entries.length > 0 && (
-        <ul className="border-t border-border/40">
+        <ul className="border-t border-divider">
           {entries.map((e) => (
             <li key={e.id}>
               <button
                 type="button"
                 data-testid="journal-entry"
                 onClick={() => onEdit(e)}
-                className="flex min-h-[56px] w-full items-center gap-3 px-4 py-2 text-left active:bg-surface2"
+                className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-start active:bg-surface2"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
                   <span className="truncate">{e.name}</span>
@@ -221,7 +222,7 @@ function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEd
         onClick={onAdd}
         data-testid={`journal-add-${meal}`}
         aria-label={`Ajouter : ${label.toLowerCase()}`}
-        className="flex min-h-[48px] w-full items-center gap-2 rounded-b-2xl border-t border-border/40 px-4 font-semibold text-accent active:bg-surface2"
+        className="flex min-h-touch w-full items-center gap-2 rounded-b-2xl border-t border-divider px-4 font-semibold text-accent active:bg-surface2"
       >
         <IconPlus size={20} /> Ajouter
       </button>
@@ -237,7 +238,7 @@ function WaterSection({ day }: { day: DiaryDay }) {
   const onError = (e: unknown) => toast.show(errorMessage(e), { variant: 'error' });
 
   return (
-    <section className="rounded-2xl border border-border/60 bg-surface p-4" aria-labelledby="water-title">
+    <section className="rounded-2xl border border-divider bg-surface p-4" aria-labelledby="water-title">
       <header className="flex items-center gap-2">
         <IconDrop className="text-water" />
         <h2 id="water-title" className="flex-1 text-base font-semibold">
@@ -258,7 +259,7 @@ function WaterSection({ day }: { day: DiaryDay }) {
             type="button"
             onClick={() => add.mutate({ date: day.date, ml }, { onError })}
             aria-label={`Ajouter ${ml} ml d’eau`}
-            className="min-h-[48px] flex-1 rounded-xl border border-water/40 bg-water/10 font-semibold text-water active:bg-water/20 disabled:opacity-60"
+            className="min-h-touch flex-1 rounded-xl border border-water/40 bg-water/10 font-semibold text-water active:bg-water/20 disabled:opacity-60"
           >
             +{ml}&nbsp;ml
           </button>
@@ -267,7 +268,7 @@ function WaterSection({ day }: { day: DiaryDay }) {
       {day.water.length > 0 && (
         <ul className="mt-2">
           {day.water.map((w) => (
-            <li key={w.id} className="flex items-center gap-2 border-t border-border/40 pl-1">
+            <li key={w.id} className="flex items-center gap-2 border-t border-divider ps-1">
               <span className="flex-1 tabular-nums">{formatMl(w.ml)}</span>
               <span className="text-sm text-muted">{formatTime(w.created_at)}</span>
               <button
@@ -275,7 +276,7 @@ function WaterSection({ day }: { day: DiaryDay }) {
                 disabled={isPendingWater(w)}
                 onClick={() => del.mutate({ id: w.id, date: day.date, ml: w.ml }, { onError })}
                 aria-label={`Supprimer ${formatMl(w.ml)} d’eau`}
-                className="flex h-12 w-12 items-center justify-center rounded-full text-muted active:bg-surface2 disabled:opacity-40"
+                className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted active:bg-surface2 disabled:opacity-40"
               >
                 <IconTrash size={20} />
               </button>

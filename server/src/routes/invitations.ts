@@ -23,6 +23,7 @@ import {
   type InvitationRow,
 } from '../services/invitations';
 import { passwordPolicyError } from '../services/passwords';
+import { fromLocaleTag, signupTimeZone } from '../services/preferences';
 import {
   activateIfReady,
   activeSuperadminCount,
@@ -31,6 +32,7 @@ import {
   displayNameSchema,
   getUserByUsername,
   getUserRow,
+  type NewUser,
   needsSecondFactorSetup,
   usernameSchema,
 } from '../services/users';
@@ -41,7 +43,18 @@ const tokenParams = z.object({ token: z.string().max(100) }).strict();
 const passwordField = z.string().max(1024).optional();
 
 const acceptInvitationSchema = z
-  .object({ token: tokenSchema, username: usernameSchema, display_name: displayNameSchema, password: passwordField })
+  .object({
+    token: tokenSchema,
+    username: usernameSchema,
+    display_name: displayNameSchema,
+    password: passwordField,
+    // Préférences initiales (phase 12), comme à l'inscription : langue + pays, fuseau du navigateur (inconnu → défaut).
+    locale: z
+      .string()
+      .regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Langue invalide (ex. fr-CH).')
+      .optional(),
+    timezone: z.string({ error: 'Fuseau horaire : texte attendu.' }).max(64, 'Fuseau horaire invalide.').optional(),
+  })
   .strict();
 const acceptResetSchema = z.object({ token: tokenSchema, password: passwordField }).strict();
 
@@ -92,7 +105,8 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
     const iso = app.deps.now().toISOString();
     let userId: number;
     try {
-      userId = transaction(db, () => acceptInvitation(inv, body.username, body.display_name, passwordHash, iso));
+      const preferences = { ...fromLocaleTag(body.locale), timezone: signupTimeZone(body.timezone) ?? app.deps.config.tz };
+      userId = transaction(db, () => acceptInvitation(inv, body.username, body.display_name, passwordHash, iso, preferences));
     } catch (err) {
       if (err instanceof AppError) throw err;
       if (err instanceof Error && /UNIQUE/.test(err.message)) throw usernameTaken();
@@ -111,7 +125,14 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
   });
 
   /** Consomme l'invitation et crée (ou réclame) le compte, dans une transaction. */
-  function acceptInvitation(inv: InvitationRow, username: string, displayName: string, passwordHash: string | null, iso: string): number {
+  function acceptInvitation(
+    inv: InvitationRow,
+    username: string,
+    displayName: string,
+    passwordHash: string | null,
+    iso: string,
+    preferences: NonNullable<NewUser['preferences']>,
+  ): number {
     const used = run(
       db,
       'UPDATE invitations SET used_at = ? WHERE id = ? AND used_at IS NULL AND revoked_at IS NULL AND expires_at > ?',
@@ -150,6 +171,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
           status: 'pending',
           password_hash: passwordHash,
           access_email: inv.access_email,
+          preferences,
         },
         iso,
       );

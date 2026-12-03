@@ -39,6 +39,7 @@ import { attemptsSince, dispatch, recipientFor, recordAttempt } from '../service
 import { emailsEnabled } from '../services/mailer';
 import { passwordPolicyError } from '../services/passwords';
 import { getSettings } from '../services/platformSettings';
+import { fromLocaleTag, signupTimeZone } from '../services/preferences';
 import { verifyTurnstile } from '../services/turnstile';
 import {
   activateIfReady,
@@ -86,6 +87,8 @@ const signupSchema = z
       .string()
       .regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Langue invalide (ex. fr-CH).')
       .optional(),
+    // Fuseau IANA détecté par le navigateur (phase 12) ; inconnu → fuseau par défaut (jamais bloquant).
+    timezone: z.string({ error: 'Fuseau horaire : texte attendu.' }).max(64, 'Fuseau horaire invalide.').optional(),
   })
   .strict();
 const verifySchema = z.object({ token: tokenSchema }).strict();
@@ -195,6 +198,8 @@ export async function signupRoutes(app: FastifyInstance): Promise<void> {
             locale: body.locale ?? 'fr-CH',
             consent_version: app.deps.config.legalVersion,
             health_consent: true,
+            // Préférences initiales : langue et pays déduits de `locale` (ex. fr-CH), fuseau du navigateur.
+            preferences: { ...fromLocaleTag(body.locale), timezone: signupTimeZone(body.timezone) ?? app.deps.config.tz },
           },
           iso,
         );

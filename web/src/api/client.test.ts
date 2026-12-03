@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  ACCESS_DENIED_MESSAGE,
+  accessDeniedMessage,
   api,
   ApiErrorClass,
   CSRF_HEADER,
-  CSRF_MESSAGE,
+  csrfMessage,
   parseRetryAfter,
   rateLimitMessage,
-  REAUTH_CANCELLED_MESSAGE,
+  reauthCancelledMessage,
   setReauthHandler,
   setUnauthorizedHandler,
 } from './client';
@@ -115,9 +115,9 @@ describe('api() — sécurité (phase 7)', () => {
 
   it('403 CSRF et ACCESS_DENIED → messages clairs', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(403, { error: { code: 'CSRF', message: 'x' } })));
-    await expect(api('POST', '/api/weights', {})).rejects.toMatchObject({ code: 'CSRF', message: CSRF_MESSAGE });
+    await expect(api('POST', '/api/weights', {})).rejects.toMatchObject({ code: 'CSRF', message: csrfMessage() });
     vi.stubGlobal('fetch', vi.fn().mockResolvedValueOnce(jsonResponse(403, { error: { code: 'ACCESS_DENIED', message: 'x' } })));
-    await expect(api('GET', '/api/profile')).rejects.toMatchObject({ code: 'ACCESS_DENIED', message: ACCESS_DENIED_MESSAGE });
+    await expect(api('GET', '/api/profile')).rejects.toMatchObject({ code: 'ACCESS_DENIED', message: accessDeniedMessage() });
   });
 
   it('429 avec Retry-After → « réessayez dans X min »', async () => {
@@ -161,7 +161,7 @@ describe('api() — sécurité (phase 7)', () => {
     vi.stubGlobal('fetch', fetchMock);
     const handler = vi.fn(async () => false);
     setReauthHandler(handler);
-    await expect(api('DELETE', '/api/account')).rejects.toMatchObject({ code: 'REAUTH_REQUIRED', message: REAUTH_CANCELLED_MESSAGE });
+    await expect(api('DELETE', '/api/account')).rejects.toMatchObject({ code: 'REAUTH_REQUIRED', message: reauthCancelledMessage() });
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await expect(api('POST', '/api/auth/reauth', {})).rejects.toMatchObject({ code: 'REAUTH_REQUIRED' });
     expect(handler).toHaveBeenCalledTimes(1);

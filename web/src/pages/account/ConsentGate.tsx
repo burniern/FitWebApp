@@ -56,7 +56,7 @@ export function ConsentGate() {
   return (
     <PublicShell title={TEXTS.title} subtitle={TEXTS.intro}>
       <div className="flex flex-col gap-4 pb-8" data-testid="consent-gate">
-        <ul className="flex list-disc flex-col gap-1.5 rounded-2xl bg-surface p-4 pl-8 text-sm leading-relaxed">
+        <ul className="flex list-disc flex-col gap-1.5 rounded-2xl bg-surface p-4 ps-8 text-sm leading-relaxed">
           {TEXTS.summary.map((s) => (
             <li key={s}>{s}</li>
           ))}

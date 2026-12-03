@@ -1,0 +1,32 @@
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "weightSheet": {
+    "title": "Ajouter une pesée",
+    "weight": "Poids",
+    "date": "Date",
+    "note": "Note (facultatif)",
+    "notePlaceholder": "Ex. après le sport",
+    "weightPlaceholder": "72,5",
+    "errors": {
+      "date": "Choisissez une date.",
+      "future": "La date ne peut pas être dans le futur.",
+      "weight": "Indiquez votre poids.",
+      "range": "Le poids doit être compris entre {{min}} et {{max}}."
+    },
+    "saved": "Pesée enregistrée : {{weight}}",
+    "replaces": "Remplacera la pesée du {{date}} ({{weight}})."
+  },
+  "measureSheet": {
+    "title": "Mensurations",
+    "date": "Date",
+    "errors": {
+      "date": "Choisissez une date.",
+      "future": "La date ne peut pas être dans le futur.",
+      "pct": "Entre 2 et 70 %.",
+      "cm": "Entre {{min}} et {{max}}.",
+      "form": "Saisissez au moins une mesure."
+    },
+    "saved": "Mensurations enregistrées.",
+    "tip": "Mesurez le matin, à jeun, toujours au même endroit pour comparer."
+  }
+}

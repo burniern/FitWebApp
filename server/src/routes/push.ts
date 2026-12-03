@@ -2,6 +2,8 @@ import type { FastifyInstance } from 'fastify';
 import { getMeta, run, transaction } from '../db/index';
 import { AppError } from '../errors';
 import { userIdOf } from '../plugins/auth';
+import { t } from '../services/i18n';
+import { getPreferences } from '../services/preferences';
 import {
   countSubscriptions,
   deleteSubscription,
@@ -24,6 +26,7 @@ const pushDisabled = (message: string) => new AppError(503, 'PUSH_DISABLED', mes
  */
 export async function pushRoutes(app: FastifyInstance): Promise<void> {
   const { db } = app.deps;
+  const langOf = (userId: number) => getPreferences(db, userId, app.deps.config.tz).locale;
 
   app.get('/api/push/vapid-key', async (): Promise<{ publicKey: string }> => {
     const publicKey = app.deps.config.vapidPublicKey ?? getMeta(db, 'vapid_public_key');
@@ -49,16 +52,18 @@ export async function pushRoutes(app: FastifyInstance): Promise<void> {
     if (!push) throw pushDisabled('Notifications non configurées sur le serveur.');
     const userId = userIdOf(request);
     if (countSubscriptions(db, userId) === 0) throw pushDisabled('Aucun appareil abonné aux notifications');
-    const payload: PushPayload = { title: 'FitWebApp', body: 'Notifications activées ✅', tag: 'test', url: '/' };
+    const lang = langOf(userId);
+    const payload: PushPayload = { title: t(lang, 'push.test.title'), body: t(lang, 'push.test.body'), tag: 'test', url: '/' };
     return sendToUser(db, push, userId, payload, REMINDER_OPTIONS, (msg, extra) => request.log.warn(extra ?? {}, msg));
   });
 
   app.post('/api/push/rest-timer', async (request): Promise<{ fire_at: string }> => {
     const input = restTimerSchema.parse(request.body);
     const fireAt = new Date(app.deps.now().getTime() + input.seconds * 1000).toISOString();
+    const lang = langOf(userIdOf(request));
     const payload: PushPayload & { exercise_name: string | null } = {
-      title: 'Repos terminé 💪',
-      body: input.exercise_name ? `Place à la série suivante : ${input.exercise_name}` : 'Place à la série suivante !',
+      title: t(lang, 'push.rest.title'),
+      body: input.exercise_name ? t(lang, 'push.rest.body_exercise', { exercise: input.exercise_name }) : t(lang, 'push.rest.body'),
       tag: 'rest-timer',
       url: '/entrainement/seance',
       exercise_name: input.exercise_name ?? null,

@@ -128,7 +128,8 @@ export function completeLogin(
   if (emailsEnabled(app.deps.config) && !knownIp && user.last_login_at !== null && user.email !== null && user.email_verified_at !== null) {
     const r = recipientFor(app, user.id);
     if (r) {
-      const when = new Intl.DateTimeFormat('fr-CH', { timeZone: app.deps.config.tz, dateStyle: 'long', timeStyle: 'short' }).format(now());
+      // Date dans la langue et le fuseau de l'utilisateur (préférences).
+      const when = new Intl.DateTimeFormat(r.ctx.locale ?? 'fr-CH', { timeZone: r.timeZone, dateStyle: 'long', timeStyle: 'short' }).format(now());
       dispatch(app, r.to, 'login_alert', loginAlertMail(r.ctx, when, request.clientIp || 'inconnue'));
     }
   }

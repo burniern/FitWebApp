@@ -20,7 +20,7 @@ export function Chip({ selected, onToggle, children, disabled, 'data-testid': te
       disabled={disabled}
       data-testid={testId}
       className={cn(
-        'inline-flex min-h-[48px] items-center gap-1.5 rounded-full border px-4 text-base font-medium transition-colors disabled:opacity-50',
+        'inline-flex min-h-touch items-center gap-1.5 rounded-full border px-4 text-base font-medium transition-colors disabled:opacity-50',
         selected ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2 text-text active:bg-border',
       )}
     >
@@ -33,13 +33,13 @@ export function Chip({ selected, onToggle, children, disabled, 'data-testid': te
 /** Mot-clé saisi (exclusion, envie) avec bouton de suppression. */
 export function TagChip({ label, onRemove }: { label: string; onRemove: () => void }) {
   return (
-    <span className="inline-flex min-h-[40px] items-center gap-1 rounded-full bg-surface2 pl-4 text-base">
+    <span className="inline-flex min-h-[40px] items-center gap-1 rounded-full bg-surface2 ps-4 text-base">
       <span className="max-w-[14rem] truncate">{label}</span>
       <button
         type="button"
         onClick={onRemove}
         aria-label={`Retirer « ${label} »`}
-        className="flex h-12 w-12 items-center justify-center rounded-full text-muted active:bg-border"
+        className="flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted active:bg-border"
       >
         <IconClose size={18} />
       </button>

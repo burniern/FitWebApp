@@ -97,7 +97,7 @@ function WeightContent({ weights }: { weights: WeightEntry[] }) {
               ariaLabel="Graphique de l’évolution du poids"
               series={[
                 { key: 'weight', name: 'Poids', dots: true },
-                { key: 'trend', name: 'Tendance (7 j)', color: '#F3F5F7', dashed: true },
+                { key: 'trend', name: 'Tendance (7 j)', color: 'text', dashed: true },
               ]}
             />
             <p className="mt-2 flex items-center gap-4 text-xs text-muted">
@@ -145,9 +145,9 @@ function WeightHistory({ weights }: { weights: WeightEntry[] }) {
 
   return (
     <Card title="Pesées récentes" padded={false} className="pt-4">
-      <ul className="divide-y divide-border/60" data-testid="weight-list">
+      <ul className="divide-y divide-divider" data-testid="weight-list">
         {weights.slice(0, limit).map((w) => (
-          <li key={w.id} className="flex min-h-[56px] items-center gap-3 pl-4 pr-1">
+          <li key={w.id} className="flex min-h-touch-lg items-center gap-3 ps-4 pe-1">
             <div className="min-w-0 flex-1">
               <p className="font-medium">{formatRelativeDay(w.date)}</p>
               {w.note && <p className="truncate text-sm text-muted">{w.note}</p>}

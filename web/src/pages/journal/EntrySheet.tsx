@@ -1,6 +1,6 @@
+import { useMealLabel } from '../../lib/meals';
 import { useState } from 'react';
 import type { DiaryEntry, DiaryEntryUpdate, Meal } from '@shared/types';
-import { MEALS } from '@shared/types';
 import { useDeleteEntry, useUpdateEntry } from '../../api/diary';
 import { errorMessage } from '../../api/client';
 import { BottomSheet, Button, NumberField, useToast } from '../../components';
@@ -24,9 +24,10 @@ export function EntrySheet({ entry, onClose }: EntrySheetProps) {
 }
 
 export function MealPicker({ value, onChange, label = 'Repas' }: { value: Meal; onChange: (m: Meal) => void; label?: string }) {
+  const mealName = useMealLabel();
   return (
     <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2">
-      {MEALS.map((m) => (
+      {mealName.standard().map((m) => (
         <button
           key={m.key}
           type="button"
@@ -35,7 +36,7 @@ export function MealPicker({ value, onChange, label = 'Repas' }: { value: Meal; 
           onClick={() => onChange(m.key)}
           data-testid={`meal-choice-${m.key}`}
           className={cn(
-            'min-h-[48px] rounded-xl border px-3 text-sm font-semibold',
+            'min-h-touch rounded-xl border px-3 text-sm font-semibold',
             value === m.key ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text',
           )}
         >

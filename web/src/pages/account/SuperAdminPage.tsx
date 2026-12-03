@@ -61,7 +61,7 @@ const TABS: ReadonlyArray<{ value: Tab; label: string }> = [
   { value: 'audit', label: 'Journal d’audit' },
 ];
 const SELECT =
-  'min-h-[48px] w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
+  'min-h-touch w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
 
 /** `/superadmin` : plateforme (statistiques agrégées, réglages, comptes, codes, audit). Aucune donnée de santé. */
 export function SuperAdminPage() {
@@ -81,7 +81,7 @@ export function SuperAdminPage() {
             onClick={() => setTab(t.value)}
             data-testid={`sa-tab-${t.value}`}
             className={cn(
-              'min-h-[48px] shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold',
+              'min-h-touch shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-semibold',
               tab === t.value ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2 text-muted active:text-text',
             )}
           >
@@ -110,7 +110,7 @@ function Loading() {
 
 function Stat({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
-    <div className="rounded-2xl border border-border/60 bg-surface p-3">
+    <div className="rounded-2xl border border-divider bg-surface p-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 text-2xl font-bold tabular-nums" data-testid={testId}>
         {value}
@@ -155,7 +155,7 @@ function ConfigurationCard() {
       ) : health.isError ? (
         <AdminError error={health.error} onRetry={() => void health.refetch()} />
       ) : (
-        <ul className="flex flex-col divide-y divide-border/60">
+        <ul className="flex flex-col divide-y divide-divider">
           {healthEntries(health.data).map((e) => (
             <li key={e.key} className="flex items-start justify-between gap-3 py-2" data-testid={`sa-health-${e.key}`}>
               <span className="min-w-0">
@@ -538,7 +538,7 @@ function UsersTab() {
                 type="button"
                 onClick={() => setSelected(u.id)}
                 data-testid="sa-user-item"
-                className="flex w-full flex-col gap-1 rounded-2xl border border-border/60 bg-surface p-4 text-left active:bg-surface2"
+                className="flex w-full flex-col gap-1 rounded-2xl border border-divider bg-surface p-4 text-start active:bg-surface2"
               >
                 <span className="flex flex-wrap items-center gap-2">
                   <span className="truncate font-semibold">{u.display_name}</span>

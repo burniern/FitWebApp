@@ -17,7 +17,7 @@ export function BatchHomePage() {
         <Link
           to="/nutrition/batch/bibliotheque"
           data-testid="batch-library-link"
-          className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-border/60 bg-surface px-4 active:bg-surface2"
+          className="flex min-h-touch-lg items-center gap-3 rounded-2xl border border-divider bg-surface px-4 active:bg-surface2"
         >
           <IconJournal className="text-accent" />
           <span className="flex-1 font-semibold">Ma bibliothèque</span>
@@ -52,7 +52,7 @@ export function BatchHomePage() {
             <h2 id="plans-title" className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">
               Mes plans
             </h2>
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+            <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
               {plans.data.map((p) => (
                 <PlanRow key={p.id} plan={p} />
               ))}
@@ -63,7 +63,7 @@ export function BatchHomePage() {
         <Link
           to="/nutrition/batch/nouveau"
           data-testid="batch-new"
-          className="sticky z-10 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-6 text-lg font-semibold text-bg shadow-lg shadow-black/40 active:bg-accent/80"
+          className="sticky z-10 inline-flex min-h-touch-lg w-full items-center justify-center gap-2 rounded-xl bg-accent-fill px-6 text-lg font-semibold text-on-accent shadow-lg shadow-black/40 active:bg-accent-fill/80"
           style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 12px)' }}
         >
           <IconPlus size={22} />

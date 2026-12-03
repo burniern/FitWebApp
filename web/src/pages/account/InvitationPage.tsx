@@ -20,6 +20,7 @@ import {
 import { ROLE_LABELS } from '../../lib/audit';
 import { formatDateTime } from '../../lib/datetime';
 import { passkeysSupported } from '../../lib/passkey';
+import { detectTimeZone, getPreferences, intlLocale } from '../../lib/preferences';
 
 export const INVITE_TOKEN_KEY = 'fw-invite-token';
 
@@ -103,7 +104,14 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
     };
     setErrors(next);
     if (next.username || next.display || next.password) return;
-    const body: AcceptInvitationRequest = { token, username: u, display_name: displayName.trim() };
+    // Langue choisie (ou détectée) avant la connexion et fuseau de l'appareil : préférences initiales du compte.
+    const body: AcceptInvitationRequest = {
+      token,
+      username: u,
+      display_name: displayName.trim(),
+      locale: intlLocale(getPreferences()),
+      timezone: detectTimeZone(),
+    };
     if (method === 'password') body.password = password;
     accept.mutate(body, {
       onSuccess: async (me) => {
