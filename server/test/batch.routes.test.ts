@@ -310,6 +310,31 @@ describe('remplacement, courses, journal', () => {
     expect((await s.api('POST', `/api/batch/slots/${slot.id}/log`)).statusCode).toBe(201);
   });
 
+  it('noter un repas prévu dans une prise supplémentaire des préférences (custom_<n>) ; clé inconnue → 400', async () => {
+    const s = await setup();
+    await withProfile(s);
+    const plan = await generate(s);
+    const slot = plan.slots[0]!;
+    const unknown = await s.api('POST', `/api/batch/slots/${slot.id}/log`, { meal: 'custom_1' });
+    expect(unknown.statusCode, unknown.body).toBe(400);
+    expect((await s.api('POST', `/api/batch/slots/${slot.id}/log`, { meal: 'brunch' })).statusCode).toBe(400);
+    const prefs = await s.api('PUT', '/api/account/preferences', {
+      meals: [
+        { key: 'breakfast', label: null, enabled: true, share: 0.2 },
+        { key: 'lunch', label: null, enabled: true, share: 0.3 },
+        { key: 'dinner', label: null, enabled: true, share: 0.3 },
+        { key: 'snack', label: null, enabled: true, share: 0.1 },
+        { key: 'custom_1', label: 'Goûter', enabled: true, share: 0.1 },
+      ],
+    });
+    expect(prefs.statusCode, prefs.body).toBe(200);
+    const res = await s.api('POST', `/api/batch/slots/${slot.id}/log`, { meal: 'custom_1' });
+    expect(res.statusCode, res.body).toBe(201);
+    expect(res.json<DiaryEntry>()).toMatchObject({ meal: 'custom_1', date: slot.date, origin: 'recipe' });
+    const day = (await s.api('GET', `/api/diary/${slot.date}`)).json<DiaryDay>();
+    expect(day.byMeal.custom_1?.kcal).toBeCloseTo(res.json<DiaryEntry>().kcal, 1);
+  });
+
   it('deux plans sur les mêmes jours : le journal ne propose que le créneau du plan le plus récent (notés conservés)', async () => {
     const s = await setup();
     await withProfile(s);

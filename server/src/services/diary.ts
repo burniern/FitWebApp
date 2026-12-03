@@ -6,6 +6,8 @@ import type {
   Macros,
   Meal,
   MealItem,
+  MealKey,
+  MealTotals,
   Micros,
   WaterEntry,
 } from '../../../shared/types';
@@ -13,6 +15,7 @@ import { scaleMacros, sumMacros } from '../../../shared/nutrition';
 import { all, get, run, type Db } from '../db/index';
 import { notFound } from '../errors';
 import { foodPer100, getFood, markFoodUsed, parseMicros } from './foods';
+import { userMeals } from './preferences';
 
 export const MEAL_ORDER: readonly Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -21,7 +24,7 @@ export type Per100 = Macros & { micros?: Micros };
 interface EntryRow {
   id: number;
   date: string;
-  meal: Meal;
+  meal: MealKey;
   food_id: number | null;
   name: string;
   quantity_g: number;
@@ -83,7 +86,8 @@ function rowToEntry(r: EntryRow): DiaryEntry {
   };
 }
 
-const MEAL_SQL_ORDER = `CASE meal WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 WHEN 'dinner' THEN 2 ELSE 3 END`;
+// Repas standard dans l'ordre de la journée, puis prises supplémentaires (custom_<n>) par clé.
+const MEAL_SQL_ORDER = `CASE meal WHEN 'breakfast' THEN 0 WHEN 'lunch' THEN 1 WHEN 'dinner' THEN 2 WHEN 'snack' THEN 3 ELSE 4 END, meal`;
 
 export function getEntry(db: Db, userId: number, id: number): DiaryEntry | undefined {
   const r = get<EntryRow>(db, 'SELECT * FROM diary_entries WHERE id = ? AND user_id = ?', id, userId);
@@ -127,13 +131,24 @@ export function dayTotals(entries: DiaryEntry[], water: WaterEntry[]): DayTotals
   return { ...s, water_ml: Math.round(water.reduce((acc, w) => acc + w.ml, 0) * 100) / 100 };
 }
 
+/**
+ * Totaux par repas : les 4 repas standard (toujours), chaque prise supplémentaire des préférences de
+ * l'utilisateur, et toute autre clé présente dans les entrées (prise retirée des préférences depuis).
+ */
+export function mealTotals(db: Db, userId: number, entries: ReadonlyArray<DiaryEntry>): MealTotals {
+  const keys: MealKey[] = [...MEAL_ORDER];
+  for (const m of userMeals(db, userId)) if (!keys.includes(m.key)) keys.push(m.key);
+  for (const e of entries) if (!keys.includes(e.meal)) keys.push(e.meal);
+  return Object.fromEntries(keys.map((k) => [k, macrosOnly(sumMacros(entries.filter((e) => e.meal === k)))])) as MealTotals;
+}
+
 export function totalsForDate(db: Db, userId: number, date: string): DayTotals {
   return dayTotals(listEntries(db, userId, date), listWater(db, userId, date));
 }
 
 export interface EntryValues {
   date: string;
-  meal: Meal;
+  meal: MealKey;
   food_id: number | null;
   name: string;
   quantity_g: number;
@@ -219,7 +234,7 @@ export function updateEntry(
   db: Db,
   userId: number,
   id: number,
-  patch: { meal?: Meal; quantity_g?: number; date?: string },
+  patch: { meal?: MealKey; quantity_g?: number; date?: string },
 ): DiaryEntry {
   const cur = getEntry(db, userId, id);
   if (!cur) throw notFound('Entrée du journal introuvable.');

@@ -6,21 +6,28 @@ import { useDashboard } from '../api/dashboard';
 import { Button, Card, ErrorState, PageHeader, Spinner, useWideLayout } from '../components';
 import { WeightSheet } from '../components/body/WeightSheet';
 import { CaloriesCard } from '../components/dashboard/CaloriesCard';
+import { MealsCard } from '../components/dashboard/MealsCard';
+import { MoreOptions } from '../components/food';
 import { mealForTime } from '../components/dashboard/logic';
 import { WaterCard } from '../components/dashboard/WaterCard';
 import { WorkoutCard } from '../components/dashboard/WorkoutCard';
 import { PlannedTodayCard } from '../components/batch/PlannedSlots';
 import { IconPlus } from '../components/icons';
 import { formatDate, formatQuantityValue, formatRelativeDay, todayISO } from '../lib/format';
+import { useComfort } from '../lib/preferences';
 import { displayUnit } from '../lib/units';
 
-/** Écran pilote de l'i18n (phase 12) : toutes les chaînes viennent de `locales/<langue>/today.json`. */
+/**
+ * Aujourd'hui : énergie et macros, eau, poids ; énergie par repas (prises supplémentaires comprises), repas prévus,
+ * séance. Mode « grand confort » : énergie, eau et poids d'abord, le reste derrière « Plus d'options ».
+ */
 export function TodayPage() {
   const { t } = useTranslation('today');
   const date = todayISO();
   const dashboard = useDashboard(date);
   const [addingWeight, setAddingWeight] = useState(false);
   const addMealHref = `/journal/ajouter?date=${date}&repas=${mealForTime()}`;
+  const comfort = useComfort();
   // Tablette / PC : deux colonnes (énergie à gauche, eau / séance / poids à droite).
   useWideLayout();
 
@@ -35,19 +42,40 @@ export function TodayPage() {
         <ErrorState error={dashboard.error} onRetry={() => void dashboard.refetch()} />
       ) : (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
-          <div className="flex flex-col gap-4">
-            {dashboard.data.targets ? (
-              <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
-            ) : (
-              <NoTargetsCard kcal={dashboard.data.totals.kcal} />
-            )}
-            <PlannedTodayCard date={date} />
-          </div>
-          <div className="flex flex-col gap-4">
-            <WaterCard date={date} totalMl={dashboard.data.totals.water_ml} targetMl={dashboard.data.targets?.water_ml ?? null} />
-            <WorkoutCard dashboard={dashboard.data} />
-            <WeightCard dashboard={dashboard.data} onAdd={() => setAddingWeight(true)} />
-          </div>
+          {comfort ? (
+            // Grand confort : l'essentiel en grand, le reste derrière un seul « Plus d'options ».
+            <div className="flex flex-col gap-4 lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-2xl">
+              {dashboard.data.targets ? (
+                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+              ) : (
+                <NoTargetsCard kcal={dashboard.data.totals.kcal} />
+              )}
+              <WaterCard date={date} totalMl={dashboard.data.totals.water_ml} targetMl={dashboard.data.targets?.water_ml ?? null} />
+              <WeightCard dashboard={dashboard.data} onAdd={() => setAddingWeight(true)} />
+              <MoreOptions testId="today-more">
+                {dashboard.data.by_meal && <MealsCard date={date} byMeal={dashboard.data.by_meal} />}
+                <PlannedTodayCard date={date} />
+                <WorkoutCard dashboard={dashboard.data} />
+              </MoreOptions>
+            </div>
+          ) : (
+            <>
+              <div className="flex flex-col gap-4">
+                {dashboard.data.targets ? (
+                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                ) : (
+                  <NoTargetsCard kcal={dashboard.data.totals.kcal} />
+                )}
+                {dashboard.data.by_meal && <MealsCard date={date} byMeal={dashboard.data.by_meal} />}
+                <PlannedTodayCard date={date} />
+              </div>
+              <div className="flex flex-col gap-4">
+                <WaterCard date={date} totalMl={dashboard.data.totals.water_ml} targetMl={dashboard.data.targets?.water_ml ?? null} />
+                <WorkoutCard dashboard={dashboard.data} />
+                <WeightCard dashboard={dashboard.data} onAdd={() => setAddingWeight(true)} />
+              </div>
+            </>
+          )}
           <Link
             to={addMealHref}
             data-testid="dash-add-meal"

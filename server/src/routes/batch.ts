@@ -17,6 +17,7 @@ import { getKitchen, getPlan, getPlanRow, getSlot, listPlans, saveKitchen, slotP
 import { idParamSchema, isoDateSchema } from '../services/dates';
 import { getEntry, insertEntry } from '../services/diary';
 import { getFoodRow } from '../services/foods';
+import { assertUserMeals, mealSchema } from './diary';
 
 const MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const DIET_KEYS = ['vegetarian', 'vegan', 'gluten_free', 'lactose_free', 'pork_free'] as const;
@@ -112,6 +113,8 @@ const shoppingParamSchema = z.object({
   key: z.string().regex(/^[a-z0-9-]{1,80}$/, 'Article invalide.'),
 });
 const slotParamSchema = z.object({ slotId: idParamSchema.shape.id });
+/** Corps facultatif : noter le repas prévu dans un autre repas (dont une prise supplémentaire des préférences). */
+const slotLogSchema = z.object({ meal: mealSchema.optional() }).strict();
 const checkedSchema = z.object({ checked: z.boolean({ error: 'Coche : booléen attendu.' }) }).strict();
 const slotsQuerySchema = z.object({ date: isoDateSchema });
 
@@ -178,6 +181,8 @@ export async function batchRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     const slot = getSlot(db, userId, slotId);
     if (!slot) throw notFound('Repas prévu introuvable.');
+    const { meal: targetMeal } = slotLogSchema.parse(request.body ?? {});
+    assertUserMeals(db, userId, [targetMeal]);
     // Idempotent : un repas déjà noté renvoie l'entrée existante.
     if (slot.status === 'logged' && slot.logged_entry_id !== null) {
       const existing = getEntry(db, userId, slot.logged_entry_id);
@@ -202,7 +207,7 @@ export async function batchRoutes(app: FastifyInstance): Promise<void> {
         userId,
         {
           date: slot.date,
-          meal: slot.meal,
+          meal: targetMeal ?? slot.meal,
           food_id: foodId,
           name: slot.recipe_title.slice(0, 200),
           quantity_g: slot.portion_g,

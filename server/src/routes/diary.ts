@@ -1,26 +1,36 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { DiaryDay, DiaryEntry, DiarySummaryDay, Macros, Meal, WaterEntry } from '../../../shared/types';
-import { sumMacros } from '../../../shared/nutrition';
-import { all, get, run, transaction } from '../db/index';
+import type { MealKey } from '../../../shared/types';
+import type { DiaryDay, DiaryEntry, DiarySummaryDay, WaterEntry } from '../../../shared/types';
+import { all, get, run, transaction, type Db } from '../db/index';
 import { badRequest, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
 import { idParamSchema, isoDateSchema } from '../services/dates';
-import {
-  createEntry,
-  dayTotals,
-  listEntries,
-  listWater,
-  macrosOnly,
-  MEAL_ORDER,
-  updateEntry,
-} from '../services/diary';
+import { createEntry, dayTotals, listEntries, listWater, mealTotals, updateEntry } from '../services/diary';
 import { nameSchema, per100Schema, quantitySchema } from '../services/foods';
+import { CUSTOM_KEY_RE, isUserMealKey } from '../services/preferences';
 import { effectiveTargets } from '../services/profile';
 
-export const mealSchema = z.enum(['breakfast', 'lunch', 'dinner', 'snack'], {
-  error: 'Repas invalide (petit-déjeuner, dîner, souper ou collations).',
-});
+const STANDARD_MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
+const MEAL_ERROR = 'Repas invalide (petit-déjeuner, dîner, souper, collations ou prise ajoutée dans vos préférences).';
+
+/**
+ * Forme d'une clé de repas : repas standard ou prise supplémentaire `custom_<n>`. La présence d'une prise
+ * supplémentaire dans les préférences de l'utilisateur est vérifiée ensuite (`assertUserMeals`).
+ */
+export const mealSchema = z
+  .string({ error: MEAL_ERROR })
+  .refine((k) => (STANDARD_MEAL_KEYS as readonly string[]).includes(k) || CUSTOM_KEY_RE.test(k), MEAL_ERROR)
+  .transform((k) => k as MealKey);
+
+/** 400 si une clé `custom_<n>` ne figure pas dans les préférences de l'utilisateur (jamais lue d'un autre compte). */
+export function assertUserMeals(db: Db, userId: number, meals: ReadonlyArray<string | null | undefined>): void {
+  for (const m of meals) {
+    if (m !== null && m !== undefined && !isUserMealKey(db, userId, m)) {
+      throw badRequest('Ce repas n’existe pas dans vos préférences : ajoutez-le d’abord dans Profil › Préférences.');
+    }
+  }
+}
 const originSchema = z.enum(['search', 'barcode', 'photo', 'manual', 'favorite', 'recipe', 'quick'], {
   error: 'Origine de l’entrée invalide.',
 });
@@ -85,6 +95,12 @@ const summarySchema = z
     message: `Période trop longue (${MAX_SUMMARY_DAYS} jours au maximum).`,
   });
 
+function assertEntryExists(db: Db, userId: number, id: number): void {
+  if (!get(db, 'SELECT id FROM diary_entries WHERE id = ? AND user_id = ?', id, userId)) {
+    throw notFound('Entrée du journal introuvable.');
+  }
+}
+
 export async function diaryRoutes(app: FastifyInstance): Promise<void> {
   const nowIso = () => app.deps.now().toISOString();
 
@@ -137,9 +153,7 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     const entries = listEntries(db, userId, date);
     const water = listWater(db, userId, date);
-    const byMeal = Object.fromEntries(
-      MEAL_ORDER.map((m) => [m, macrosOnly(sumMacros(entries.filter((e) => e.meal === m)))]),
-    ) as Record<Meal, Macros>;
+    const byMeal = mealTotals(db, userId, entries);
     return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets: effectiveTargets(db, userId, date) };
   });
 
@@ -147,6 +161,7 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     const input = entryInputSchema.parse(request.body ?? {});
     const { db } = app.deps;
     const userId = userIdOf(request);
+    assertUserMeals(db, userId, [input.meal]);
     const entry = transaction(db, () => createEntry(db, userId, input, nowIso()));
     return reply.status(201).send(entry);
   });
@@ -156,6 +171,7 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     const { db } = app.deps;
     const now = nowIso();
     const userId = userIdOf(request);
+    assertUserMeals(db, userId, entries.map((e) => e.meal));
     const created = transaction(db, () => entries.map((e) => createEntry(db, userId, e, now)));
     return reply.status(201).send(created);
   });
@@ -163,7 +179,11 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
   app.put('/api/diary/entries/:id', async (request): Promise<DiaryEntry> => {
     const { id } = idParamSchema.parse(request.params);
     const patch = entryUpdateSchema.parse(request.body ?? {});
-    return updateEntry(app.deps.db, userIdOf(request), id, patch);
+    const userId = userIdOf(request);
+    // Ressource d'autrui : 404 avant toute validation du repas (pas de fuite d'information).
+    assertEntryExists(app.deps.db, userId, id);
+    assertUserMeals(app.deps.db, userId, [patch.meal]);
+    return updateEntry(app.deps.db, userId, id, patch);
   });
 
   app.delete('/api/diary/entries/:id', async (request, reply) => {

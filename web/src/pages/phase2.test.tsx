@@ -247,7 +247,7 @@ describe('Objectifs manuels', () => {
     expect(screen.getByTestId('manual-pct-protein_g')).toHaveTextContent('30');
     expect(screen.getByTestId('manual-pct-carbs_g')).toHaveTextContent('40');
     expect(screen.getByTestId('manual-pct-fat_g')).toHaveTextContent('27');
-    expect(screen.getByTestId('manual-split')).toHaveTextContent(`Macros : ${formatNumber(1940, 0)}`);
+    expect(screen.getByTestId('manual-split')).toHaveTextContent(`Les macros font ${formatNumber(1940, 0)}`);
     expect(screen.getByTestId('manual-diff')).toHaveTextContent('60 kcal de moins');
 
     await user.click(screen.getByTestId('profile-save'));

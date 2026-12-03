@@ -1,35 +1,34 @@
 import { useSearchParams } from 'react-router-dom';
-import { PageHeader, SegmentedControl } from '../components';
+import { useTranslation } from 'react-i18next';
+import { PageHeader, SegmentedControl, useWideLayout } from '../components';
 import { MeasurementsTab } from './progress/MeasurementsTab';
 import { NutritionTab } from './progress/NutritionTab';
 import { RecordsTab } from './progress/RecordsTab';
 import { WeightTab } from './progress/WeightTab';
 
 type Tab = 'poids' | 'mensurations' | 'nutrition' | 'records';
-const TABS: ReadonlyArray<{ value: Tab; label: string }> = [
-  { value: 'poids', label: 'Poids' },
-  { value: 'mensurations', label: 'Mensurations' },
-  { value: 'nutrition', label: 'Nutrition' },
-  { value: 'records', label: 'Records' },
-];
+const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'records'];
 
+/** Progrès : poids, mensurations, nutrition (moyennes et graphique), records. Grilles sur tablette et PC. */
 export function ProgressPage() {
+  const { t } = useTranslation('progress');
   const [params, setParams] = useSearchParams();
   const requested = params.get('onglet');
   const tab: Tab = requested === 'mensurations' || requested === 'nutrition' || requested === 'records' ? requested : 'poids';
+  useWideLayout();
   return (
     <>
-      <PageHeader title="Progrès" />
+      <PageHeader title={t('title')} />
       <SegmentedControl
-        ariaLabel="Sections des progrès"
-        options={TABS}
+        ariaLabel={t('tabsLabel')}
+        options={TABS.map((value) => ({ value, label: t(`tabs.${value}`) }))}
         value={tab}
-        onChange={(t) => setParams(t === 'poids' ? {} : { onglet: t }, { replace: true })}
+        onChange={(v) => setParams(v === 'poids' ? {} : { onglet: v }, { replace: true })}
         testIdPrefix="progress-tab"
         size="sm"
-        className="mb-4"
+        className="mb-4 lg:max-w-2xl"
       />
-      <div role="tabpanel">
+      <div role="tabpanel" aria-label={t(`tabs.${tab}`)}>
         {tab === 'poids' ? (
           <WeightTab />
         ) : tab === 'mensurations' ? (

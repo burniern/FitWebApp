@@ -1,22 +1,23 @@
 import { useThemeColors } from '../../theme/useThemeColors';
 import { useMemo, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DiarySummaryDay } from '@shared/types';
 import { useDiarySummary } from '../../api/diary';
 import { useProfile } from '../../api/hooks';
 import { Card, EmptyState, ErrorState, SegmentedControl, Spinner } from '../../components';
+import { MoreOptions } from '../../components/food';
 import { IconJournal } from '../../components/icons';
-import { addDaysISO, formatDateWithYear, formatNumber, formatShortDate, todayISO } from '../../lib/format';
+import { addDaysISO, formatDateWithYear, formatKcal, formatNumber, formatQuantity, formatShortDate, todayISO } from '../../lib/format';
+import { usePreferences } from '../../lib/preferences';
+import { displayUnit, toDisplay } from '../../lib/units';
 import { fillDays, isOnTarget, kcalTicks, nutritionStats } from '../nutrition/summaryStats';
 
 type Range = '7' | '30';
-const RANGES: ReadonlyArray<{ value: Range; label: string }> = [
-  { value: '7', label: '7 jours' },
-  { value: '30', label: '30 jours' },
-];
-
+const RANGES: readonly Range[] = ['7', '30'];
 
 export function NutritionTab() {
+  const { t } = useTranslation('progress');
   const [range, setRange] = useState<Range>('7');
   const to = todayISO();
   const from = addDaysISO(to, -(Number(range) - 1));
@@ -27,13 +28,14 @@ export function NutritionTab() {
   return (
     <div className="flex flex-col gap-4">
       <SegmentedControl
-        ariaLabel="Période"
-        options={RANGES}
+        ariaLabel={t('nutrition.rangeLabel')}
+        options={RANGES.map((value) => ({ value, label: t('nutrition.range', { count: Number(value) }) }))}
         value={range}
         onChange={setRange}
         testIdPrefix="nutrition-range"
         size="sm"
         kind="radio"
+        className="lg:max-w-md"
       />
       {summary.isPending ? (
         <div className="flex justify-center py-16 text-accent">
@@ -61,28 +63,34 @@ function NutritionContent({
   target: number | null;
   days: number;
 }) {
+  const { t } = useTranslation(['progress', 'common']);
+  usePreferences(); // unités à jour
   const c = useThemeColors();
   const COLORS = { muted: c['text-muted'], border: c.divider, surface: c['surface-2'], text: c.text, accent: c['accent-text'], danger: c.danger };
   const stats = useMemo(() => nutritionStats(summary, target), [summary, target]);
-  const data = useMemo(() => fillDays(summary, from, to), [summary, from, to]);
+  const raw = useMemo(() => fillDays(summary, from, to), [summary, from, to]);
+  const unit = displayUnit('energy');
+  const e = (kcal: number) => toDisplay('energy', kcal);
+  const data = raw.map((d) => ({ ...d, energy: e(d.kcal) }));
 
   if (!stats.avg) {
-    return (
-      <EmptyState
-        icon={<IconJournal />}
-        title="Pas encore de données"
-        description={`Aucun repas ni eau saisi sur les ${days} derniers jours.`}
-      />
-    );
+    return <EmptyState icon={<IconJournal />} title={t('nutrition.emptyTitle')} description={t('nutrition.emptyText', { count: days })} />;
   }
 
-  const maxY = Math.max(target ?? 0, ...data.map((d) => d.kcal));
+  const targetD = target ? e(target) : null;
+  const maxY = Math.max(targetD ?? 0, ...data.map((d) => d.energy));
   const yTicks = kcalTicks(maxY);
+  const g = t('common:units.g');
 
   return (
-    <>
-      <Card title="Calories par jour">
-        <div role="img" aria-label={`Calories par jour sur ${days} jours`} style={{ height: 220 }} className="-ms-2">
+    <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+      <Card title={t('nutrition.chartTitle')} className="lg:col-span-2">
+        <div
+          role="img"
+          aria-label={t('nutrition.chartAria', { count: days, avg: formatKcal(stats.avg.kcal) })}
+          style={{ height: 220 }}
+          className="-ms-2"
+        >
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke={COLORS.border} strokeDasharray="3 3" vertical={false} />
@@ -105,7 +113,7 @@ function NutritionContent({
                 tick={{ fill: COLORS.muted, fontSize: 12 }}
                 tickLine={false}
                 axisLine={false}
-                width={44}
+                width={52}
               />
               <Tooltip
                 cursor={{ fill: COLORS.text, fillOpacity: 0.06 }}
@@ -113,17 +121,17 @@ function NutritionContent({
                 labelStyle={{ color: COLORS.muted }}
                 itemStyle={{ color: COLORS.text }}
                 labelFormatter={(d: string) => formatDateWithYear(d)}
-                formatter={(v: number) => [`${formatNumber(v, 0)} kcal`, 'Énergie']}
+                formatter={(v: number) => [`${formatNumber(v, 0)} ${unit}`, t('nutrition.energy')]}
               />
-              {target && (
+              {targetD && (
                 <ReferenceLine
-                  y={target}
+                  y={targetD}
                   stroke={COLORS.text}
                   strokeDasharray="6 4"
-                  label={{ value: 'Objectif', position: 'insideTopRight', fill: COLORS.muted, fontSize: 12 }}
+                  label={{ value: t('nutrition.target'), position: 'insideTopRight', fill: COLORS.muted, fontSize: 12 }}
                 />
               )}
-              <Bar dataKey="kcal" radius={[4, 4, 0, 0]} isAnimationActive={false}>
+              <Bar dataKey="energy" radius={[4, 4, 0, 0]} isAnimationActive={false}>
                 {data.map((d) => (
                   <Cell
                     key={d.date}
@@ -135,41 +143,41 @@ function NutritionContent({
             </BarChart>
           </ResponsiveContainer>
         </div>
-        {target && (
-          <p className="mt-2 text-xs text-muted">
-            Ligne pointillée : objectif de {formatNumber(target, 0)} kcal. En rouge : plus de 10 % au-dessus.
-          </p>
-        )}
+        {target && <p className="mt-2 text-xs text-muted">{t('nutrition.legend', { target: formatKcal(target) })}</p>}
       </Card>
 
-      <Card title="Moyennes par jour">
+      <Card title={t('nutrition.averages')}>
         <p className="-mt-2 mb-3 text-sm text-muted">
-          Sur <span data-testid="nutrition-logged-days">{stats.loggedDays}</span> jour{stats.loggedDays > 1 ? 's' : ''} saisi
-          {stats.loggedDays > 1 ? 's' : ''} ({days} derniers jours)
+          {t('nutrition.loggedDays', { count: stats.loggedDays, days })}
+          <span className="sr-only" data-testid="nutrition-logged-days">
+            {stats.loggedDays}
+          </span>
         </p>
         <dl className="grid grid-cols-2 gap-2">
-          <Stat label="Énergie" value={`${formatNumber(stats.avg.kcal, 0)} kcal`} testId="nutrition-avg-kcal" wide />
-          <Stat label="Protéines" value={`${formatNumber(stats.avg.protein_g, 0)} g`} testId="nutrition-avg-protein" color="text-protein" />
-          <Stat label="Glucides" value={`${formatNumber(stats.avg.carbs_g, 0)} g`} testId="nutrition-avg-carbs" color="text-carbs" />
-          <Stat label="Lipides" value={`${formatNumber(stats.avg.fat_g, 0)} g`} testId="nutrition-avg-fat" color="text-fat" />
-          <Stat label="Eau" value={`${formatNumber(stats.avg.water_ml, 0)} ml`} testId="nutrition-avg-water" color="text-water" />
+          <Stat label={t('nutrition.energy')} value={formatKcal(stats.avg.kcal)} testId="nutrition-avg-kcal" wide />
+          <MoreOptions testId="nutrition-macros-more" className="col-span-2">
+            <div className="col-span-2 grid grid-cols-2 gap-2">
+              <Stat label={t('common:macros.protein')} value={`${formatNumber(stats.avg.protein_g, 0)} ${g}`} testId="nutrition-avg-protein" color="text-protein" />
+              <Stat label={t('common:macros.carbs')} value={`${formatNumber(stats.avg.carbs_g, 0)} ${g}`} testId="nutrition-avg-carbs" color="text-carbs" />
+              <Stat label={t('common:macros.fat')} value={`${formatNumber(stats.avg.fat_g, 0)} ${g}`} testId="nutrition-avg-fat" color="text-fat" />
+            </div>
+          </MoreOptions>
+          <Stat label={t('common:macros.water')} value={formatQuantity('volume', stats.avg.water_ml)} testId="nutrition-avg-water" color="text-water" />
         </dl>
       </Card>
 
       {stats.onTargetDays !== null && (
-        <Card title="Objectif respecté">
-          <p className="flex items-baseline gap-2">
+        <Card title={t('nutrition.onTargetTitle')}>
+          <p className="flex flex-wrap items-baseline gap-2">
             <span className="text-4xl font-bold tabular-nums text-accent" data-testid="nutrition-on-target">
               {stats.onTargetDays}
             </span>
-            <span className="text-muted">
-              / {stats.loggedDays} jour{stats.loggedDays > 1 ? 's' : ''} saisi{stats.loggedDays > 1 ? 's' : ''}
-            </span>
+            <span className="text-muted">{t('nutrition.onTargetOf', { count: stats.loggedDays })}</span>
           </p>
-          <p className="mt-1 text-sm text-muted">Calories à ±10 % de l’objectif ({formatNumber(target!, 0)} kcal).</p>
+          <p className="mt-1 text-sm text-muted">{t('nutrition.onTargetText', { target: formatKcal(target!) })}</p>
         </Card>
       )}
-    </>
+    </div>
   );
 }
 
@@ -183,4 +191,3 @@ function Stat({ label, value, testId, color, wide }: { label: string; value: str
     </div>
   );
 }
-

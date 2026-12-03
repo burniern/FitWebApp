@@ -2,7 +2,9 @@
  * Calculs d'affichage pour le poids et les mensurations (tendance, variations, périodes).
  */
 import type { Measurement, WeightEntry } from '@shared/types';
-import { addDaysISO, formatNumber, parseISODate, todayISO } from './format';
+import i18n from '../i18n';
+import { addDaysISO, formatNumber, formatQuantityValue, parseISODate, todayISO } from './format';
+import { displayUnit, type Quantity } from './units';
 
 const DAY_MS = 86_400_000;
 
@@ -56,12 +58,11 @@ export function weightChange(entries: ReadonlyArray<WeightEntry>, days: number):
 }
 
 export type Period = '1m' | '3m' | '1y' | 'all';
-export const PERIODS: ReadonlyArray<{ value: Period; label: string }> = [
-  { value: '1m', label: '1 mois' },
-  { value: '3m', label: '3 mois' },
-  { value: '1y', label: '1 an' },
-  { value: 'all', label: 'Tout' },
-];
+export const PERIOD_VALUES: readonly Period[] = ['1m', '3m', '1y', 'all'];
+/** Périodes du graphique avec leur libellé dans la langue courante. */
+export function periodOptions(): Array<{ value: Period; label: string }> {
+  return PERIOD_VALUES.map((value) => ({ value, label: i18n.t(`progress:periods.${value}`) }));
+}
 const PERIOD_DAYS: Record<Exclude<Period, 'all'>, number> = { '1m': 30, '3m': 91, '1y': 365 };
 
 /** Date de début (incluse) d'une période, ou null pour « Tout ». */
@@ -90,15 +91,27 @@ export function weightChartData(
 }
 
 export type MeasurementKey = Exclude<keyof Measurement, 'id' | 'date'>;
-export const MEASUREMENT_FIELDS: ReadonlyArray<{ key: MeasurementKey; label: string; unit: 'cm' | '%' }> = [
-  { key: 'waist_cm', label: 'Tour de taille', unit: 'cm' },
-  { key: 'hips_cm', label: 'Hanches', unit: 'cm' },
-  { key: 'chest_cm', label: 'Poitrine', unit: 'cm' },
-  { key: 'arm_cm', label: 'Bras', unit: 'cm' },
-  { key: 'thigh_cm', label: 'Cuisse', unit: 'cm' },
-  { key: 'neck_cm', label: 'Cou', unit: 'cm' },
-  { key: 'body_fat_pct', label: 'Masse grasse', unit: '%' },
+/** Mensurations : longueurs (cm, affichées en cm ou en pouces selon les préférences) et masse grasse (%). */
+export const MEASUREMENT_FIELDS: ReadonlyArray<{ key: MeasurementKey; unit: 'cm' | '%' }> = [
+  { key: 'waist_cm', unit: 'cm' },
+  { key: 'hips_cm', unit: 'cm' },
+  { key: 'chest_cm', unit: 'cm' },
+  { key: 'arm_cm', unit: 'cm' },
+  { key: 'thigh_cm', unit: 'cm' },
+  { key: 'neck_cm', unit: 'cm' },
+  { key: 'body_fat_pct', unit: '%' },
 ];
+
+/** Nom d'une mensuration dans la langue courante (« Tour de taille »…). */
+export function measurementLabel(key: MeasurementKey): string {
+  return i18n.t(`progress:measureNames.${key}`);
+}
+
+/** Valeur métrique d'une mensuration → valeur d'affichage (cm ou pouces ; % inchangé). */
+export function measurementDisplay(unit: 'cm' | '%', metric: number): { value: string; unit: string } {
+  if (unit === '%') return { value: formatNumber(metric, 1), unit: '%' };
+  return { value: formatQuantityValue('length', metric, 1), unit: displayUnit('length') };
+}
 
 /** Points d'une mensuration donnée (valeurs nulles ignorées), triés par date. */
 export function measurementSeries(
@@ -110,10 +123,11 @@ export function measurementSeries(
     .map((m) => ({ date: m.date, t: parseISODate(m.date).getTime(), value: m[key] as number }));
 }
 
-/** « +0,4 kg » / « −1,2 kg » / « 0 kg ». */
-export function formatDelta(v: number | null): string {
+/** « +0,4 kg » / « −1,2 kg » / « 0 kg » (ou lb, in selon les préférences ; `v` est métrique). */
+export function formatDelta(v: number | null, quantity: Quantity = 'weight'): string {
   if (v === null) return '–';
-  const abs = formatNumber(Math.abs(v), 1);
-  if (abs === '0') return '0 kg';
-  return `${v > 0 ? '+' : '−'}${abs} kg`;
+  const unit = displayUnit(quantity);
+  const abs = formatQuantityValue(quantity, Math.abs(v), 1);
+  if (/^0([.,]0)?$/.test(abs)) return `0 ${unit}`;
+  return `${v > 0 ? '+' : '−'}${abs} ${unit}`;
 }

@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { DiaryEntry, Macros, Meal, MealFavorite, MealItem, Recipe } from '../../../shared/types';
+import type { DiaryEntry, Macros, MealFavorite, MealKey, MealItem, Recipe } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import { notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
@@ -8,7 +8,7 @@ import { idParamSchema, isoDateSchema } from '../services/dates';
 import { insertEntry, itemsTotals, macrosOnly } from '../services/diary';
 import { getFoodRow, nameSchema, per100Schema, quantitySchema } from '../services/foods';
 import { insertRecipe, recipeNutrition, syncRecipeFood } from '../services/recipes';
-import { mealSchema } from './diary';
+import { assertUserMeals, mealSchema } from './diary';
 
 const mealItemSchema = z.object({
   food_id: z
@@ -83,7 +83,7 @@ interface FavoriteRow {
   id: number;
   user_id: number;
   name: string;
-  meal: Meal | null;
+  meal: MealKey | null;
   items: string;
   created_at: string;
 }
@@ -153,6 +153,7 @@ export async function mealRoutes(app: FastifyInstance): Promise<void> {
     const input = favoriteInputSchema.parse(request.body ?? {});
     const { db } = app.deps;
     const userId = userIdOf(request);
+    assertUserMeals(db, userId, [input.meal]);
     const { lastInsertRowid } = run(
       db,
       'INSERT INTO meal_favorites (user_id, name, meal, items, created_at) VALUES (?, ?, ?, ?, ?)',
@@ -171,6 +172,7 @@ export async function mealRoutes(app: FastifyInstance): Promise<void> {
     requireFavorite(userId, id);
     const input = favoriteInputSchema.parse(request.body ?? {});
     const { db } = app.deps;
+    assertUserMeals(db, userId, [input.meal]);
     run(
       db,
       'UPDATE meal_favorites SET name = ?, meal = ?, items = ? WHERE id = ? AND user_id = ?',
@@ -196,6 +198,7 @@ export async function mealRoutes(app: FastifyInstance): Promise<void> {
     const fav = rowToFavorite(requireFavorite(userId, id));
     const { date, meal } = logSchema.parse(request.body ?? {});
     const { db } = app.deps;
+    assertUserMeals(db, userId, [meal]);
     const now = nowIso();
     const entries = transaction(db, () =>
       fav.items.map((it) =>

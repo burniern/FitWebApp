@@ -1,12 +1,13 @@
-import { useMealLabel } from '../../lib/meals';
 import { useState } from 'react';
-import type { DiaryEntry, DiaryEntryUpdate, Meal } from '@shared/types';
+import { useTranslation } from 'react-i18next';
+import type { DiaryEntry, DiaryEntryUpdate, MealKey } from '@shared/types';
 import { useDeleteEntry, useUpdateEntry } from '../../api/diary';
 import { errorMessage } from '../../api/client';
-import { BottomSheet, Button, NumberField, useToast } from '../../components';
+import { BottomSheet, Button, UnitInput, useToast } from '../../components';
 import { MacroLine } from '../../components/food';
 import { cn } from '../../lib/cn';
 import { formatKcal } from '../../lib/format';
+import { useMealLabel } from '../../lib/meals';
 import { previewFor, quantityError } from '../../lib/nutrition';
 
 interface EntrySheetProps {
@@ -23,43 +24,52 @@ export function EntrySheet({ entry, onClose }: EntrySheetProps) {
   );
 }
 
-export function MealPicker({ value, onChange, label = 'Repas' }: { value: Meal; onChange: (m: Meal) => void; label?: string }) {
+/**
+ * Choix du repas : repas activés dans les préférences (prises supplémentaires comprises), plus le repas courant
+ * s'il a été désactivé depuis.
+ */
+export function MealPicker({ value, onChange, label }: { value: MealKey; onChange: (m: MealKey) => void; label?: string }) {
+  const { t } = useTranslation('journal');
   const mealName = useMealLabel();
   return (
-    <div role="radiogroup" aria-label={label} className="grid grid-cols-2 gap-2">
-      {mealName.standard().map((m) => (
-        <button
-          key={m.key}
-          type="button"
-          role="radio"
-          aria-checked={value === m.key}
-          onClick={() => onChange(m.key)}
-          data-testid={`meal-choice-${m.key}`}
-          className={cn(
-            'min-h-touch rounded-xl border px-3 text-sm font-semibold',
-            value === m.key ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text',
-          )}
-        >
-          {m.label}
-        </button>
-      ))}
-    </div>
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium text-muted">{label ?? t('entry.meal')}</legend>
+      <div role="radiogroup" aria-label={label ?? t('entry.meal')} className="grid grid-cols-2 gap-2">
+        {mealName.journal([value]).map((m) => (
+          <button
+            key={m.key}
+            type="button"
+            role="radio"
+            aria-checked={value === m.key}
+            onClick={() => onChange(m.key)}
+            data-testid={`meal-choice-${m.key}`}
+            className={cn(
+              'min-h-touch break-words rounded-xl border px-3 py-1 text-sm font-semibold',
+              value === m.key ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text hover:bg-border/40',
+            )}
+          >
+            {m.label}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
 function EntryForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void }) {
+  const { t } = useTranslation('journal');
   const toast = useToast();
   const quick = entry.origin === 'quick';
   const [qty, setQty] = useState<number | null>(entry.quantity_g);
-  const [meal, setMeal] = useState<Meal>(entry.meal);
+  const [meal, setMeal] = useState<MealKey>(entry.meal);
   const update = useUpdateEntry();
   const del = useDeleteEntry();
 
   const preview = previewFor(entry.per100, qty);
-  const qtyErr = quickErr(quick, qty);
+  const qtyErr = quick ? null : quantityError(qty);
   const patch: DiaryEntryUpdate = {};
   if (meal !== entry.meal) patch.meal = meal;
-  if (!quick && qty !== null && qty !== entry.quantity_g) patch.quantity_g = qty;
+  if (!quick && qty !== null && Math.abs(qty - entry.quantity_g) > 1e-6) patch.quantity_g = Math.round(qty * 100) / 100;
   const changed = Object.keys(patch).length > 0;
 
   const save = () => {
@@ -72,7 +82,7 @@ function EntryForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
       { id: entry.id, patch },
       {
         onSuccess: () => {
-          toast.show('Entrée modifiée.', { variant: 'success' });
+          toast.show(t('entry.updated'), { variant: 'success' });
           onClose();
         },
       },
@@ -82,7 +92,7 @@ function EntryForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
   const remove = () => {
     del.mutate(entry.id, {
       onSuccess: () => {
-        toast.show(`« ${entry.name} » supprimé du journal.`, { variant: 'success' });
+        toast.show(t('entry.deleted', { name: entry.name }), { variant: 'success' });
         onClose();
       },
     });
@@ -93,12 +103,11 @@ function EntryForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
   return (
     <div className="flex flex-col gap-4 pb-3">
       {!quick && (
-        <NumberField
-          label="Quantité"
+        <UnitInput
+          quantity="mass"
+          label={t('entry.quantity')}
           value={qty}
           onChange={setQty}
-          unit="g"
-          decimals={1}
           data-testid="entry-qty"
           error={qtyErr}
           onFocus={(e) => e.currentTarget.select()}
@@ -119,15 +128,11 @@ function EntryForm({ entry, onClose }: { entry: DiaryEntry; onClose: () => void 
         </p>
       )}
       <Button size="lg" block onClick={save} loading={update.isPending} disabled={!!qtyErr} data-testid="entry-save">
-        Enregistrer
+        {t('entry.save')}
       </Button>
       <Button variant="danger" block onClick={remove} loading={del.isPending} data-testid="entry-delete">
-        Supprimer du journal
+        {t('entry.delete')}
       </Button>
     </div>
   );
-}
-
-function quickErr(quick: boolean, qty: number | null): string | null {
-  return quick ? null : quantityError(qty);
 }

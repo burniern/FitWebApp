@@ -65,9 +65,15 @@ describe('quantités', () => {
   it('raccourcis : portion en premier puis 50/100/150/200 g sans doublon', () => {
     expect(quantityShortcuts(food()).map((s) => s.grams)).toEqual([50, 100, 150, 200]);
     const s = quantityShortcuts(food({ serving_g: 30, serving_label: '1 tranche (30 g)' }));
-    expect(s[0]).toEqual({ label: '1 tranche (30 g)', grams: 30 });
+    expect(s[0]).toEqual({ serving: '1 tranche (30 g)', grams: 30 });
+    expect(s[1]).toEqual({ serving: null, grams: 50 });
     expect(quantityShortcuts(food({ serving_g: 100 })).map((x) => x.grams)).toEqual([100, 50, 150, 200]);
-    expect(quantityShortcuts(food({ source: 'recipe', serving_g: 350, serving_label: 'x' }))[0]?.label).toBe('1 portion');
+    expect(quantityShortcuts(food({ source: 'recipe', serving_g: 350, serving_label: 'x' }))[0]?.serving).toBe('1 portion');
+  });
+
+  it('raccourcis en impérial : 1, 2, 4 et 8 oz convertis en grammes', () => {
+    const imperial = { system: 'imperial', energy: 'kcal' } as const;
+    expect(quantityShortcuts(food(), imperial).map((s) => Math.round(s.grams * 10) / 10)).toEqual([28.3, 56.7, 113.4, 226.8]);
   });
 
   it('aperçu recalculé pour la quantité, micros compris', () => {
@@ -84,7 +90,7 @@ describe('quantités', () => {
   it('messages d’erreur de quantité', () => {
     expect(quantityError(null)).toMatch(/quantité/);
     expect(quantityError(0)).toMatch(/supérieure à 0/);
-    expect(quantityError(5001)).toMatch(/5000/);
+    expect(quantityError(5001)).toMatch(/5.000\sg/);
     expect(quantityError(120)).toBeNull();
   });
 
@@ -111,7 +117,7 @@ describe('saisie manuelle', () => {
   });
 
   it('signale des valeurs incohérentes (petite quantité)', () => {
-    expect(manualPer100(values, 20, 'portion').error).toMatch(/1000 kcal/);
+    expect(manualPer100(values, 20, 'portion').error).toMatch(/1.000\skcal/);
     expect(per100Error({ ...per100, protein_g: 120 })).toMatch(/100 g de nutriment/);
     expect(per100Error({ ...per100, fat_g: -1 })).toMatch(/négatives/);
   });
