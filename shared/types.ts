@@ -86,6 +86,8 @@ export interface MeResponse {
   needs_email_verification: boolean;
   /** Consentements requis manquants (version des documents acceptés). */
   needs_consent: boolean;
+  /** Préférences d'affichage (phase 12). */
+  preferences: UserPreferences;
 }
 
 /** POST /api/auth/login */
@@ -1393,3 +1395,36 @@ export interface CoachSessionResponse {
  * GET /api/exercises/:id/last?equipment_id= et /progress?equipment_id= : historique par équipement.
  * GET /api/exercises/:id/history?equipment_id=&limit=&before= → ExerciseHistoryPage (série par série).
  */
+
+// ───────────────────────── Préférences (phase 12, voir docs/LANCEMENT_PUBLIC.md) ─────────────────────────
+
+export type AppLocale = 'fr' | 'de' | 'it' | 'en';
+export const APP_LOCALES: ReadonlyArray<{ key: AppLocale; label: string }> = [
+  { key: 'fr', label: 'Français' },
+  { key: 'de', label: 'Deutsch' },
+  { key: 'it', label: 'Italiano' },
+  { key: 'en', label: 'English' },
+];
+export type UnitSystem = 'metric' | 'imperial';
+export type ThemePreference = 'auto' | 'light' | 'dark';
+
+/** Noms des repas : par défaut selon le pays, personnalisables. */
+export interface MealSlotPreference {
+  key: Meal | `custom_${number}`; // repas standard ou prise supplémentaire
+  label: string | null; // null = libellé par défaut selon langue + pays
+  enabled: boolean;
+  share: number; // part de l'objectif calorique (0..1), somme ≈ 1
+}
+
+/** GET/PUT /api/account/preferences */
+export interface UserPreferences {
+  locale: AppLocale;
+  region: string; // code pays ISO 3166-1 alpha-2 (CH, FR, BE, CA, DE, AT, IT, GB, US…)
+  timezone: string; // IANA (Europe/Zurich…)
+  unit_system: UnitSystem;
+  energy_unit: 'kcal' | 'kj';
+  theme: ThemePreference;
+  comfort: boolean; // mode « grand confort »
+  meals: MealSlotPreference[];
+  donation_prompts: boolean; // carte de remerciement occasionnelle
+}
