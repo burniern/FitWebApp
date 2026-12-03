@@ -1,32 +1,30 @@
 import type { Reminder, ReminderInput, ReminderKind } from '@shared/types';
+import i18n, { lazyTexts } from '../i18n';
+
+const KINDS = ['meal', 'water', 'workout', 'custom'] as const;
+const DAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const;
 
 /** Ordre d'affichage des groupes. */
-export const REMINDER_GROUPS: ReadonlyArray<{ kind: ReminderKind; label: string }> = [
-  { kind: 'meal', label: 'Repas' },
-  { kind: 'water', label: 'Eau' },
-  { kind: 'workout', label: 'Séances' },
-  { kind: 'custom', label: 'Personnalisés' },
-];
+export const REMINDER_GROUPS: ReadonlyArray<{ kind: ReminderKind; label: string }> = lazyTexts(() =>
+  KINDS.map((kind) => ({ kind, label: i18n.t(`profile:reminders.groups.${kind}`) })),
+);
 
 /** Libellés du sélecteur de type (singulier). */
-export const REMINDER_KIND_OPTIONS: ReadonlyArray<{ value: ReminderKind; label: string }> = [
-  { value: 'meal', label: 'Repas' },
-  { value: 'water', label: 'Eau' },
-  { value: 'workout', label: 'Séance' },
-  { value: 'custom', label: 'Autre' },
-];
+export const REMINDER_KIND_OPTIONS: ReadonlyArray<{ value: ReminderKind; label: string }> = lazyTexts(() =>
+  KINDS.map((value) => ({ value, label: i18n.t(`profile:reminders.kinds.${value}`) })),
+);
 
-export const REMINDER_LABEL_PLACEHOLDERS: Record<ReminderKind, string> = {
-  meal: 'Ex. Dîner',
-  water: 'Ex. Boire un verre d’eau',
-  workout: 'Ex. Séance du jour',
-  custom: 'Ex. Peser',
-};
+export const REMINDER_LABEL_PLACEHOLDERS: Record<ReminderKind, string> = lazyTexts(() => ({
+  meal: i18n.t('profile:reminders.placeholders.meal'),
+  water: i18n.t('profile:reminders.placeholders.water'),
+  workout: i18n.t('profile:reminders.placeholders.workout'),
+  custom: i18n.t('profile:reminders.placeholders.custom'),
+}));
 
-/** Jours ISO 1 = lundi … 7 = dimanche. */
-export const DAY_INITIALS = ['L', 'M', 'M', 'J', 'V', 'S', 'D'] as const;
-export const DAY_SHORT = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim'] as const;
-export const DAY_LONG = ['lundi', 'mardi', 'mercredi', 'jeudi', 'vendredi', 'samedi', 'dimanche'] as const;
+/** Jours ISO 1 = lundi … 7 = dimanche (libellés dans la langue de l'interface). */
+export const DAY_INITIALS: readonly string[] = lazyTexts(() => DAY_KEYS.map((d) => i18n.t(`profile:reminders.days.${d}.initial`)));
+export const DAY_SHORT: readonly string[] = lazyTexts(() => DAY_KEYS.map((d) => i18n.t(`profile:reminders.days.${d}.short`)));
+export const DAY_LONG: readonly string[] = lazyTexts(() => DAY_KEYS.map((d) => i18n.t(`profile:reminders.days.${d}.long`)));
 
 export const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7] as const;
 
@@ -37,19 +35,19 @@ export function normalizeDays(days: readonly number[]): number[] {
 /** « Tous les jours », « En semaine », « Le week-end », « Lun, Mer, Ven »… */
 export function formatDays(days: readonly number[]): string {
   const d = normalizeDays(days);
-  if (d.length === 0) return 'Aucun jour';
-  if (d.length === 7) return 'Tous les jours';
+  if (d.length === 0) return i18n.t('profile:reminders.noDay');
+  if (d.length === 7) return i18n.t('profile:reminders.everyDay');
   const key = d.join(',');
-  if (key === '1,2,3,4,5') return 'En semaine';
-  if (key === '6,7') return 'Le week-end';
+  if (key === '1,2,3,4,5') return i18n.t('profile:reminders.weekdays');
+  if (key === '6,7') return i18n.t('profile:reminders.weekend');
   return d.map((n) => DAY_SHORT[n - 1]).join(', ');
 }
 
-/** « 07:30 » → « 7 h 30 » (format suisse romand lisible). */
+/** « 07:30 » → « 7 h 30 » en français (format lisible propre à chaque langue). */
 export function formatTime(time: string): string {
   const m = /^(\d{2}):(\d{2})$/.exec(time);
   if (!m) return time;
-  return `${Number(m[1])} h ${m[2]}`;
+  return i18n.t('profile:reminders.time', { h: Number(m[1]), m: m[2] });
 }
 
 export function toggleDay(days: readonly number[], day: number): number[] {
@@ -65,13 +63,13 @@ export function groupReminders(reminders: readonly Reminder[]): Array<{ kind: Re
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-/** Validation locale (mêmes règles que le serveur) : message français ou null. */
+/** Validation locale (mêmes règles que le serveur) : message traduit ou null. */
 export function validateReminder(input: ReminderInput): string | null {
   const label = input.label.trim();
-  if (!label) return 'Libellé obligatoire.';
-  if (label.length > 60) return 'Libellé : 60 caractères au maximum.';
-  if (!TIME_RE.test(input.time)) return 'Heure invalide.';
-  if (normalizeDays(input.days).length === 0) return 'Choisissez au moins un jour.';
+  if (!label) return i18n.t('profile:reminders.errors.labelRequired');
+  if (label.length > 60) return i18n.t('profile:reminders.errors.labelTooLong', { max: 60 });
+  if (!TIME_RE.test(input.time)) return i18n.t('profile:reminders.errors.time');
+  if (normalizeDays(input.days).length === 0) return i18n.t('profile:reminders.errors.days');
   return null;
 }
 

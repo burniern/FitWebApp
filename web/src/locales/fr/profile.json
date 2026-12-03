@@ -273,5 +273,119 @@
       }
     },
     "disclaimer": "Les valeurs calculées (métabolisme, objectifs) sont des estimations et ne remplacent pas l’avis d’un professionnel de santé."
+  },
+  "reminders": {
+    "groups": {
+      "meal": "Repas",
+      "water": "Eau",
+      "workout": "Séances",
+      "custom": "Personnalisés"
+    },
+    "kinds": {
+      "meal": "Repas",
+      "water": "Eau",
+      "workout": "Séance",
+      "custom": "Autre"
+    },
+    "placeholders": {
+      "meal": "Ex. Dîner",
+      "water": "Ex. Boire un verre d’eau",
+      "workout": "Ex. Séance du jour",
+      "custom": "Ex. Peser"
+    },
+    "days": {
+      "mon": {
+        "initial": "L",
+        "short": "Lun",
+        "long": "lundi"
+      },
+      "tue": {
+        "initial": "M",
+        "short": "Mar",
+        "long": "mardi"
+      },
+      "wed": {
+        "initial": "M",
+        "short": "Mer",
+        "long": "mercredi"
+      },
+      "thu": {
+        "initial": "J",
+        "short": "Jeu",
+        "long": "jeudi"
+      },
+      "fri": {
+        "initial": "V",
+        "short": "Ven",
+        "long": "vendredi"
+      },
+      "sat": {
+        "initial": "S",
+        "short": "Sam",
+        "long": "samedi"
+      },
+      "sun": {
+        "initial": "D",
+        "short": "Dim",
+        "long": "dimanche"
+      }
+    },
+    "noDay": "Aucun jour",
+    "everyDay": "Tous les jours",
+    "weekdays": "En semaine",
+    "weekend": "Le week-end",
+    "time": "{{h}} h {{m}}",
+    "errors": {
+      "labelRequired": "Libellé obligatoire.",
+      "labelTooLong": "Libellé : {{max}} caractères au maximum.",
+      "time": "Heure invalide.",
+      "days": "Choisissez au moins un jour."
+    }
+  },
+  "notif": {
+    "title": "Notifications",
+    "statusText": {
+      "subscribed": "Activées sur cet appareil",
+      "notSubscribed": "Désactivées sur cet appareil",
+      "denied": "Refusées dans les réglages",
+      "iosNotInstalled": "Application non installée",
+      "unsupported": "Non prises en charge par ce navigateur"
+    },
+    "restTimer": "<strong>Minuteur de repos.</strong> La fin du repos est signalée par une notification (l’iPhone ne vibre pas depuis une web app).",
+    "enabled": "Notifications activées.",
+    "disabled": "Notifications désactivées sur cet appareil.",
+    "testSent": "Notification de test envoyée.",
+    "testFailed": "La notification n’a pas pu être envoyée. Désactivez puis réactivez les notifications.",
+    "thisDevice": "Sur cet appareil",
+    "installIntro": "Pour recevoir des notifications sur iPhone, installez d’abord l’application :",
+    "install1": "dans Safari, touchez le bouton <strong>Partager</strong> ;",
+    "install2": "choisissez <strong>Sur l’écran d’accueil</strong> ;",
+    "install3": "ouvrez FitWebApp depuis l’écran d’accueil, puis revenez ici (Profil › Notifications).",
+    "iosVersion": "iOS 16.4 ou plus récent est nécessaire.",
+    "deniedText": "Les notifications ont été refusées. Pour les réactiver, ouvrez <strong>Réglages › Notifications › FitWebApp</strong> et autorisez les notifications, puis revenez ici.",
+    "unsupportedText": "Ce navigateur ne permet pas les notifications Web Push. Elles nécessitent une connexion HTTPS et, sur iPhone, l’application installée sur l’écran d’accueil (iOS 16.4 ou plus récent).",
+    "enableText": "Activez les notifications pour recevoir la fin du repos pendant vos séances et vos rappels.",
+    "enable": "Activer les notifications",
+    "test": "Envoyer une notification de test",
+    "disable": "Désactiver",
+    "reminders": "Rappels",
+    "warning": "Les notifications ne sont pas activées sur cet appareil : les rappels ne seront pas reçus. Activez-les ci-dessus.",
+    "empty": "Aucun rappel",
+    "emptyText": "Ajoutez des rappels pour vos repas, l’hydratation ou vos séances.",
+    "edit": "Modifier le rappel {{label}} de {{time}}",
+    "toggle": "Rappel {{label}} de {{time}}",
+    "add": "Ajouter un rappel",
+    "added": "Rappel ajouté.",
+    "saved": "Rappel enregistré.",
+    "deleted": "Rappel supprimé.",
+    "new": "Nouveau rappel",
+    "editTitle": "Modifier le rappel",
+    "type": "Type",
+    "typeAria": "Type de rappel",
+    "label": "Libellé",
+    "time": "Heure",
+    "days": "Jours · {{days}}",
+    "deleteTitle": "Supprimer ce rappel ?",
+    "deleteText": "« {{label}} » ne sera plus envoyé."
   }
 }
