@@ -89,6 +89,9 @@ const signupSchema = z
       .optional(),
     // Fuseau IANA détecté par le navigateur (phase 12) ; inconnu → fuseau par défaut (jamais bloquant).
     timezone: z.string({ error: 'Fuseau horaire : texte attendu.' }).max(64, 'Fuseau horaire invalide.').optional(),
+    // Thème et confort choisis avant la création du compte (phase 13), comme la langue.
+    theme: z.enum(['auto', 'light', 'dark'], { error: 'Thème invalide.' }).optional(),
+    comfort: z.boolean({ error: 'Mode « grand confort » : booléen attendu.' }).optional(),
   })
   .strict();
 const verifySchema = z.object({ token: tokenSchema }).strict();
@@ -199,7 +202,12 @@ export async function signupRoutes(app: FastifyInstance): Promise<void> {
             consent_version: app.deps.config.legalVersion,
             health_consent: true,
             // Préférences initiales : langue et pays déduits de `locale` (ex. fr-CH), fuseau du navigateur.
-            preferences: { ...fromLocaleTag(body.locale), timezone: signupTimeZone(body.timezone) ?? app.deps.config.tz },
+            preferences: {
+              ...fromLocaleTag(body.locale),
+              timezone: signupTimeZone(body.timezone) ?? app.deps.config.tz,
+              theme: body.theme,
+              comfort: body.comfort,
+            },
           },
           iso,
         );

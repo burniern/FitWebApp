@@ -103,7 +103,8 @@
     "close": "Fermer"
   },
   "toast": {
-    "region": "Notifications"
+    "region": "Notifications",
+    "dismiss": "Fermer la notification"
   },
   "offline": {
     "banner": "Hors ligne — dernières données connues"

@@ -111,6 +111,8 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
       display_name: displayName.trim(),
       locale: intlLocale(getPreferences()),
       timezone: detectTimeZone(),
+      theme: getPreferences().theme,
+      comfort: getPreferences().comfort,
     };
     if (method === 'password') body.password = password;
     accept.mutate(body, {

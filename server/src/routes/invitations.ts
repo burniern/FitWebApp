@@ -54,6 +54,9 @@ const acceptInvitationSchema = z
       .regex(/^[a-z]{2}(-[A-Z]{2})?$/, 'Langue invalide (ex. fr-CH).')
       .optional(),
     timezone: z.string({ error: 'Fuseau horaire : texte attendu.' }).max(64, 'Fuseau horaire invalide.').optional(),
+    // Thème et confort choisis avant la création du compte (phase 13), comme la langue.
+    theme: z.enum(['auto', 'light', 'dark'], { error: 'Thème invalide.' }).optional(),
+    comfort: z.boolean({ error: 'Mode « grand confort » : booléen attendu.' }).optional(),
   })
   .strict();
 const acceptResetSchema = z.object({ token: tokenSchema, password: passwordField }).strict();
@@ -105,7 +108,12 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
     const iso = app.deps.now().toISOString();
     let userId: number;
     try {
-      const preferences = { ...fromLocaleTag(body.locale), timezone: signupTimeZone(body.timezone) ?? app.deps.config.tz };
+      const preferences = {
+        ...fromLocaleTag(body.locale),
+        timezone: signupTimeZone(body.timezone) ?? app.deps.config.tz,
+        theme: body.theme,
+        comfort: body.comfort,
+      };
       userId = transaction(db, () => acceptInvitation(inv, body.username, body.display_name, passwordHash, iso, preferences));
     } catch (err) {
       if (err instanceof AppError) throw err;

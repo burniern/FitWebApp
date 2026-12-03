@@ -97,9 +97,11 @@ export function buildSignupRequest(f: SignupForm, turnstileToken: string | null)
     birth_year: Number(f.birthYear.trim()),
     accept_terms: f.acceptTerms,
     consent_health_data: f.consentHealth,
-    // Langue choisie sur l'écran d'inscription (ou détectée) et fuseau de l'appareil (phase 12).
+    // Langue, thème et confort choisis sur l'écran d'inscription (ou détectés) et fuseau de l'appareil.
     locale: intlLocale(getPreferences()),
     timezone: detectTimeZone(),
+    theme: getPreferences().theme,
+    comfort: getPreferences().comfort,
   };
   if (f.method === 'password') body.password = f.password;
   const code = normalizeInviteCode(f.inviteCode);

@@ -1,6 +1,6 @@
 /** Comptes utilisateurs : création, lecture, validation des noms, construction de `MeResponse`. */
 import { z } from 'zod';
-import type { AdminUser, AppLocale, AuthUser, MeResponse, UserRole, UserStatus } from '../../../shared/types';
+import type { AdminUser, AppLocale, AuthUser, MeResponse, ThemePreference, UserRole, UserStatus } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import type { AppDeps } from '../types';
 import { aiDailyLimitFor, aiFeatures, aiUsedToday } from './aiQuota';
@@ -146,8 +146,8 @@ export interface NewUser {
   /** Consentements donnés à la création (inscription) : version des CGU + horodatages. */
   consent_version?: string | null;
   health_consent?: boolean;
-  /** Préférences initiales (langue, pays, fuseau) ; le reste prend les valeurs par défaut. */
-  preferences?: { locale?: AppLocale; region?: string; timezone: string };
+  /** Préférences initiales (langue, pays, fuseau, thème, confort) ; le reste prend les valeurs par défaut. */
+  preferences?: { locale?: AppLocale; region?: string; timezone: string; theme?: ThemePreference; comfort?: boolean };
 }
 
 /**
@@ -182,7 +182,13 @@ export function createUser(db: Db, u: NewUser, nowIso: string, opts: { withDefau
     savePreferences(
       db,
       lastInsertRowid,
-      { ...prefs, locale: u.preferences?.locale ?? prefs.locale, region: u.preferences?.region ?? prefs.region },
+      {
+        ...prefs,
+        locale: u.preferences?.locale ?? prefs.locale,
+        region: u.preferences?.region ?? prefs.region,
+        theme: u.preferences?.theme ?? prefs.theme,
+        comfort: u.preferences?.comfort ?? prefs.comfort,
+      },
       nowIso,
     );
     if (opts.withDefaultReminders ?? true) seedDefaultReminders(db, lastInsertRowid);
