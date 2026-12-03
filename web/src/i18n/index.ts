@@ -57,7 +57,6 @@ void i18n
     partialBundledLanguages: true,
     initAsync: false,
     returnNull: false,
-    showSupportNotice: false,
     interpolation: { escapeValue: false }, // React échappe déjà
     react: { useSuspense: false, bindI18n: 'languageChanged loaded' },
   });
