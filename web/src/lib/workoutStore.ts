@@ -6,7 +6,7 @@
  */
 import { useSyncExternalStore } from 'react';
 import { del as idbDel, get as idbGet, set as idbSet } from 'idb-keyval';
-import type { ExerciseSummary, FinishWorkoutResponse, Workout, WorkoutUpsert } from '@shared/types';
+import type { CoachSuggestion, ExerciseSummary, FinishWorkoutResponse, GymEquipment, Workout, WorkoutUpsert } from '@shared/types';
 import { api, errorMessage, isApiError } from '../api/client';
 import { normalizeSets, toUpsert, type LastMap, type PlanEntry } from './workoutLogic';
 
@@ -65,6 +65,10 @@ export interface ActiveSession {
   last: LastMap;
   /** Consignes du modèle / programme par exercice. */
   plan: Record<string, PlanEntry>;
+  /** Phase 11 : suggestion du coach par exercice (badge, explication, stagnation). */
+  coach?: Record<string, CoachSuggestion>;
+  /** Phase 11 : équipements du lieu de la séance (copie pour le calcul hors ligne des charges disponibles). */
+  gear?: GymEquipment[];
   /** `updated_at` local de la dernière version acceptée par le serveur (null : jamais synchronisée). */
   synced_at: string | null;
 }
@@ -78,6 +82,10 @@ export interface CompletedSummary {
   workout: Workout;
   exercises: Record<string, ExerciseInfo>;
   plan: Record<string, PlanEntry>;
+  /** Phase 11 : suggestions utilisées, matériel et dernières performances (prochaines cibles du récapitulatif). */
+  coach?: Record<string, CoachSuggestion>;
+  gear?: GymEquipment[];
+  last?: LastMap;
   /** Réponse du serveur (records battus…), null tant que la finalisation n'est pas rejouée. */
   response: FinishWorkoutResponse | null;
   pending: boolean;
@@ -310,6 +318,8 @@ export class WorkoutStore {
       exercises: keep?.exercises ?? {},
       last: keep?.last ?? {},
       plan: keep?.plan ?? {},
+      ...(keep?.coach ? { coach: keep.coach } : {}),
+      ...(keep?.gear ? { gear: keep.gear } : {}),
       synced_at: server.updated_at,
     };
     void this.persistActive();
@@ -487,7 +497,16 @@ export class WorkoutStore {
     const endedAt = this.now().toISOString();
     const sets = normalizeSets(dropUndone ? s.workout.sets.filter((x) => x.done) : s.workout.sets);
     const workout: Workout = { ...s.workout, sets, status: 'done', ended_at: endedAt, updated_at: endedAt };
-    this.summary = { workout, exercises: s.exercises, plan: s.plan, response: null, pending: true };
+    this.summary = {
+      workout,
+      exercises: s.exercises,
+      plan: s.plan,
+      ...(s.coach ? { coach: s.coach } : {}),
+      ...(s.gear ? { gear: s.gear } : {}),
+      last: s.last,
+      response: null,
+      pending: true,
+    };
     this.active = null;
     void this.persistSummary();
     void this.persistActive();

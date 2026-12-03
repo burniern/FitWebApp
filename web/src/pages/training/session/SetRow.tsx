@@ -1,6 +1,8 @@
 import type { WorkoutSet } from '@shared/types';
+import type { LoadSource } from '@shared/coach';
 import { cn } from '../../../lib/cn';
-import { formatSetValue, stepReps, stepWeight, WEIGHT_STEP_KG } from '../../../lib/workoutLogic';
+import { kgText, num, stepDown, stepUp } from '../../../lib/coach';
+import { formatSetValue, stepReps } from '../../../lib/workoutLogic';
 import { IconTrash } from '../../../components/icons';
 import { NumInput } from './NumInput';
 
@@ -10,6 +12,8 @@ interface SetRowProps {
   label: string;
   previous: { reps: number | null; weight_kg: number | null } | null;
   targetReps: number | null;
+  /** Charges réellement disponibles (équipement de l'exercice, sinon pas standard). */
+  src: LoadSource;
   onChange: (patch: Partial<WorkoutSet>) => void;
   onToggleDone: () => void;
   onToggleWarmup: () => void;
@@ -28,7 +32,13 @@ function CheckIcon() {
 }
 
 /** Ligne de série : numéro (tap = échauffement), précédent, charge / reps avec ±, validation. */
-export function SetRow({ set, label, previous, targetReps, onChange, onToggleDone, onToggleWarmup, onRemove }: SetRowProps) {
+export function SetRow({ set, label, previous, targetReps, src, onChange, onToggleDone, onToggleWarmup, onRemove }: SetRowProps) {
+  const up = stepUp(set.weight_kg, src);
+  const down = stepDown(set.weight_kg, src);
+  const upLabel = up === null ? 'Augmenter la charge (aucune charge supérieure disponible)' : set.weight_kg === null ? `Charge : ${kgText(up)}` : `Augmenter la charge de ${num(up - set.weight_kg)} kg`;
+  const downLabel =
+    down === null ? 'Diminuer la charge (aucune charge inférieure disponible)' : `Diminuer la charge de ${num((set.weight_kg ?? 0) - down)} kg`;
+  const hasTarget = set.target_reps != null || set.target_weight_kg != null;
   return (
     <li
       data-testid="set-row"
@@ -54,6 +64,11 @@ export function SetRow({ set, label, previous, targetReps, onChange, onToggleDon
           <span className="block truncate tabular-nums text-muted" data-testid="set-previous">
             {formatSetValue(previous)}
           </span>
+          {hasTarget && (
+            <span className="block truncate tabular-nums text-accent" data-testid="set-target">
+              Cible : {formatSetValue({ reps: set.target_reps ?? null, weight_kg: set.target_weight_kg ?? null })}
+            </span>
+          )}
         </div>
         <button type="button" onClick={onRemove} aria-label="Supprimer la série" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg text-muted active:bg-surface2">
           <IconTrash size={20} />
@@ -76,7 +91,14 @@ export function SetRow({ set, label, previous, targetReps, onChange, onToggleDon
         <div className="flex flex-col gap-1">
           <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">Charge (kg)</span>
           <div className="flex items-center gap-0.5">
-            <button type="button" className={step} aria-label="Diminuer la charge de 2,5 kg" onClick={() => onChange({ weight_kg: stepWeight(set.weight_kg, -WEIGHT_STEP_KG) })}>
+            <button
+              type="button"
+              className={cn(step, 'disabled:opacity-40')}
+              aria-label={downLabel}
+              disabled={down === null}
+              data-testid="set-weight-down"
+              onClick={() => down !== null && onChange({ weight_kg: down })}
+            >
               −
             </button>
             <NumInput
@@ -88,7 +110,14 @@ export function SetRow({ set, label, previous, targetReps, onChange, onToggleDon
               placeholder={previous?.weight_kg != null ? String(previous.weight_kg).replace('.', ',') : '0'}
               data-testid="set-weight"
             />
-            <button type="button" className={step} aria-label="Augmenter la charge de 2,5 kg" onClick={() => onChange({ weight_kg: stepWeight(set.weight_kg, WEIGHT_STEP_KG) })}>
+            <button
+              type="button"
+              className={cn(step, 'disabled:opacity-40')}
+              aria-label={upLabel}
+              disabled={up === null}
+              data-testid="set-weight-up"
+              onClick={() => up !== null && onChange({ weight_kg: up })}
+            >
               +
             </button>
           </div>
@@ -96,7 +125,7 @@ export function SetRow({ set, label, previous, targetReps, onChange, onToggleDon
         <div className="flex flex-col gap-1">
           <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">Répétitions</span>
           <div className="flex items-center gap-0.5">
-            <button type="button" className={step} aria-label="Retirer une répétition" onClick={() => onChange({ reps: stepReps(set.reps, -1) })}>
+            <button type="button" className={step} aria-label="Retirer une répétition" data-testid="set-reps-down" onClick={() => onChange({ reps: stepReps(set.reps, -1) })}>
               −
             </button>
             <NumInput
@@ -108,7 +137,7 @@ export function SetRow({ set, label, previous, targetReps, onChange, onToggleDon
               placeholder={targetReps !== null ? String(targetReps) : '0'}
               data-testid="set-reps"
             />
-            <button type="button" className={step} aria-label="Ajouter une répétition" onClick={() => onChange({ reps: stepReps(set.reps, 1) })}>
+            <button type="button" className={step} aria-label="Ajouter une répétition" data-testid="set-reps-up" onClick={() => onChange({ reps: stepReps(set.reps, 1) })}>
               +
             </button>
           </div>

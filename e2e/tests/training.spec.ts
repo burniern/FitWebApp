@@ -137,6 +137,8 @@ test.describe('Entraînement', () => {
 
   test('seconde séance avec une charge supérieure → record dans le récapitulatif et dans Progrès › Records', async ({ page }) => {
     await page.goto('/entrainement');
+    // Phase 11 : « Je fais ma séance » → séance libre.
+    await page.getByTestId('coach-own-session').click();
     await page.getByTestId('training-start-empty').click();
     await expect(page).toHaveURL(/\/entrainement\/seance$/);
     await page.getByTestId('session-add-exercise').click();
@@ -196,6 +198,7 @@ test.describe('Entraînement', () => {
     // Démarrer depuis le hub alors qu'une séance est en cours → proposition de reprise.
     await page.goto('/entrainement');
     await expect(page.getByTestId('training-resume')).toBeVisible();
+    await page.getByTestId('coach-own-session').click();
     await page.getByTestId('training-start-template').click();
     await page.getByTestId('training-template-option').filter({ hasText: 'Haut du corps E2E' }).click();
     await page.getByTestId('resume-workout').click();

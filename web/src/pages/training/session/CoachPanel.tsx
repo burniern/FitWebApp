@@ -1,0 +1,142 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import type { CoachSuggestion, GymEquipment, WorkoutSet } from '@shared/types';
+import { plateLoading, type LoadSource } from '@shared/coach';
+import { BottomSheet, Button } from '../../../components';
+import { cn } from '../../../lib/cn';
+import { badgeFor, KIND_LABELS, KIND_ORDER, kgText, plateText, reasonText, type BadgeTone } from '../../../lib/coach';
+
+const TONES: Record<BadgeTone, string> = {
+  up: 'border-accent/60 bg-accent/15 text-accent',
+  reps: 'border-protein/60 bg-protein/15 text-protein',
+  same: 'border-border bg-surface2 text-text',
+  first: 'border-carbs/60 bg-carbs/15 text-carbs',
+};
+
+/** Valeur du sélecteur d'équipement : identifiant, ou « none » (pas par défaut, matériel non configuré). */
+export const NO_EQUIPMENT = 'none';
+
+interface CoachPanelProps {
+  exerciseName: string;
+  suggestion?: CoachSuggestion;
+  block: WorkoutSet[];
+  equipment: GymEquipment[];
+  equipmentId: number | null;
+  src: LoadSource;
+  onChangeEquipment: (equipmentId: number | null) => void;
+}
+
+/** Badge du coach (avec explication au toucher), stagnation, sélecteur d'équipement et chargement de barre. */
+export function CoachPanel({ exerciseName, suggestion, block, equipment, equipmentId, src, onChangeEquipment }: CoachPanelProps) {
+  const [explain, setExplain] = useState(false);
+  const [stagnation, setStagnation] = useState(false);
+  const badge = suggestion ? badgeFor(suggestion) : null;
+  const sorted = [...equipment].sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, 'fr'));
+  const current = block.find((s) => !s.done && !s.is_warmup) ?? block.find((s) => !s.is_warmup);
+  const barWeight = current?.weight_kg ?? suggestion?.weight_kg ?? null;
+  const loading = src.kind === 'barbell' && barWeight !== null ? plateLoading(barWeight, src.bar_kg, src.plates_kg) : null;
+
+  return (
+    <div className="flex flex-col gap-2 px-1.5 pb-2">
+      {(badge || suggestion?.stagnation) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {badge && suggestion && (
+            <button
+              type="button"
+              data-testid="coach-badge"
+              aria-expanded={explain}
+              aria-label={`Conseil du coach : ${badge.label}. Toucher pour ${explain ? 'masquer' : 'voir'} l’explication`}
+              onClick={() => setExplain((v) => !v)}
+              className={cn('min-h-[48px] rounded-xl border px-3 text-base font-semibold tabular-nums', TONES[badge.tone])}
+            >
+              {badge.label}
+            </button>
+          )}
+          {suggestion?.stagnation && (
+            <button
+              type="button"
+              data-testid="stagnation-badge"
+              onClick={() => setStagnation(true)}
+              className="min-h-[48px] rounded-xl border border-danger/50 bg-danger/10 px-3 text-base font-semibold text-danger"
+              aria-label="Stagnation : voir les conseils"
+            >
+              Stagnation
+            </button>
+          )}
+        </div>
+      )}
+      {explain && suggestion && (
+        <p data-testid="coach-explain" className="rounded-xl bg-surface2 p-3 text-sm leading-relaxed">
+          {reasonText(suggestion)}
+          {suggestion.default_steps && (
+            <>
+              {' '}
+              <Link to="/profil/materiel" className="font-semibold text-accent underline">
+                Configurez votre matériel
+              </Link>{' '}
+              pour des charges exactes.
+            </>
+          )}
+        </p>
+      )}
+
+      <label className="flex flex-col gap-1">
+        <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">Équipement</span>
+        <select
+          data-testid="equipment-select"
+          aria-label={`Équipement utilisé pour ${exerciseName}`}
+          value={equipmentId !== null ? String(equipmentId) : NO_EQUIPMENT}
+          onChange={(e) => onChangeEquipment(e.target.value === NO_EQUIPMENT ? null : Number(e.target.value))}
+          className="min-h-[48px] w-full min-w-0 truncate rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+        >
+          <option value={NO_EQUIPMENT}>Non configuré (pas standard)</option>
+          {sorted.map((e) => (
+            <option key={e.id} value={String(e.id)}>
+              {KIND_LABELS[e.kind]} — {e.name}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {loading && (
+        <p data-testid="plate-loading" className="rounded-xl bg-surface2 px-3 py-2 text-sm tabular-nums">
+          <span className="text-muted">Chargement pour {kgText(barWeight!)} : </span>
+          <span className="font-semibold">{plateText(loading)}</span>
+          {!loading.exact && <span className="block text-carbs">Charge non réalisable exactement : {kgText(loading.total_kg)} avec vos disques.</span>}
+        </p>
+      )}
+
+      <BottomSheet
+        open={stagnation}
+        onClose={() => setStagnation(false)}
+        title="Stagnation"
+        footer={
+          <div className="pb-3">
+            <Button block onClick={() => setStagnation(false)}>
+              Compris
+            </Button>
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3 text-base" data-testid="stagnation-tips">
+          <p className="text-muted">
+            Ni la charge ni le total de répétitions n’ont progressé sur vos 3 dernières séances de {exerciseName.toLowerCase()}. Rien n’est modifié
+            automatiquement : voici quelques pistes.
+          </p>
+          <ul className="flex list-disc flex-col gap-2 pl-5">
+            <li>Sommeil : visez 7 à 9 h ; la récupération fait la progression.</li>
+            <li>
+              Nutrition : assez de protéines et de calories ?{' '}
+              <Link to="/profil/objectifs" className="font-semibold text-accent underline">
+                Vérifier mes objectifs
+              </Link>
+            </li>
+            <li>Technique : amplitude complète, tempo contrôlé, filmez une série.</li>
+            <li>Variante : changez d’exercice pour le même muscle pendant quelques semaines.</li>
+            <li>Décharge : une semaine à environ −10 % de charge, puis reprenez la progression (à faire vous-même).</li>
+          </ul>
+        </div>
+      </BottomSheet>
+    </div>
+  );
+}

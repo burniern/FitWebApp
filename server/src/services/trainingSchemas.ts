@@ -101,7 +101,7 @@ export const uuidSchema = z.string({ error: 'Identifiant obligatoire.' }).regex(
 export const uuidParamSchema = z.object({ id: uuidSchema.transform((v) => v.toLowerCase()) });
 
 /** Horodatage ISO 8601 (avec Z ou décalage), normalisé en UTC (`…Z`) pour un tri textuel fiable. */
-const dateTimeSchema = z.iso
+export const dateTimeSchema = z.iso
   .datetime({ offset: true, error: 'Horodatage invalide (ISO 8601 attendu).' })
   .transform((v) => new Date(v).toISOString());
 
@@ -116,6 +116,10 @@ export const workoutSetSchema = z.object({
   done: z.boolean({ error: 'Série faite : booléen attendu.' }),
   is_warmup: z.boolean({ error: 'Échauffement : booléen attendu.' }).optional().default(false),
   completed_at: dateTimeSchema.nullable().optional().default(null),
+  // Phase 11 (coach) : équipement utilisé (à l'utilisateur, sinon 404) et cible proposée.
+  equipment_id: z.number({ error: 'Équipement invalide.' }).int('Équipement invalide.').positive('Équipement invalide.').nullable().optional().default(null),
+  target_reps: z.number({ error: 'Cible de répétitions invalide.' }).int('Cible de répétitions : nombre entier attendu.').min(0, 'Cible de répétitions invalide.').max(1000, 'Cible de répétitions : 1000 au maximum.').nullable().optional().default(null),
+  target_weight_kg: z.number({ error: 'Charge cible invalide.' }).min(0, 'Charge cible : minimum 0 kg.').max(1000, 'Charge cible : 1000 kg au maximum.').nullable().optional().default(null),
 });
 
 export const workoutUpsertSchema = z
@@ -128,6 +132,7 @@ export const workoutUpsertSchema = z
     template_id: z.number().int().positive().nullable().optional().default(null),
     program_id: z.number().int().positive().nullable().optional().default(null),
     program_day_index: z.number().int().min(0).max(50).nullable().optional().default(null),
+    location_id: z.number({ error: 'Lieu invalide.' }).int('Lieu invalide.').positive('Lieu invalide.').nullable().optional().default(null),
     notes: z
       .string()
       .trim()

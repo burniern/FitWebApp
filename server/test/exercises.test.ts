@@ -245,10 +245,10 @@ describe('dernière performance et progression', () => {
       workout_id: '00000000-0000-4000-8000-000000000002',
       date: '2026-11-10T08:00:00.000Z',
       sets: [
-        { reps: 10, weight_kg: 40, is_warmup: true },
-        { reps: 5, weight_kg: 75, is_warmup: false },
-        { reps: 5, weight_kg: 75, is_warmup: false },
-        { reps: 10, weight_kg: 60, is_warmup: false },
+        { reps: 10, weight_kg: 40, is_warmup: true, equipment_id: null },
+        { reps: 5, weight_kg: 75, is_warmup: false, equipment_id: null },
+        { reps: 5, weight_kg: 75, is_warmup: false, equipment_id: null },
+        { reps: 10, weight_kg: 60, is_warmup: false, equipment_id: null },
       ],
     });
     expect((await ctx.api('GET', '/api/exercises/Nope/last')).statusCode).toBe(404);

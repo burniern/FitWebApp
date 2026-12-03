@@ -153,8 +153,11 @@ describe('Programmes', () => {
     expect(startBtn).toHaveTextContent('Démarrer cette séance');
     expect(startBtn).toHaveAccessibleName('Démarrer Jour A');
     expect(within(screen.getByTestId('training-active-program')).getByText('Développé couché')).toBeInTheDocument();
-    expect(screen.getByTestId('training-start-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('coach-propose')).toHaveAttribute('href', '/entrainement/coach');
+    await user.click(screen.getByTestId('coach-own-session'));
+    expect(await screen.findByTestId('training-start-empty')).toBeInTheDocument();
     expect(screen.getByTestId('training-start-template')).toBeInTheDocument();
+    expect(screen.getByTestId('own-start-program-day')).toHaveTextContent('Jour A');
   });
 
   it('génère un programme par IA, permet de le modifier puis l’enregistre et l’active', async () => {

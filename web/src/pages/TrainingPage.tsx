@@ -3,8 +3,10 @@ import { Link } from 'react-router-dom';
 import type { Program } from '@shared/types';
 import { SESSION_PATH } from '../api/workouts';
 import { useExerciseMap, usePrograms, useTemplates } from '../api/training';
+import { useGymLocations } from '../api/coach';
+import { defaultLocation } from '../lib/coach';
 import { BottomSheet, Button, Card, EmptyState, ErrorState, PageHeader } from '../components';
-import { IconChevronRight, IconPlus, IconProgress, IconTraining } from '../components/icons';
+import { IconChevronRight, IconPlus, IconProgress, IconSparkle, IconTraining } from '../components/icons';
 import { formatTime } from '../lib/format';
 import { useWorkoutStore } from '../lib/workoutStore';
 import { PrescriptionList } from './training/hub/ProgramDayList';
@@ -162,6 +164,86 @@ function TemplatePickerSheet({ open, onClose }: { open: boolean; onClose: () => 
   );
 }
 
+/** Carte « Mon matériel » : lieu par défaut, nombre d'équipements, lien de configuration. */
+function GearCard() {
+  const locations = useGymLocations();
+  const loc = defaultLocation(locations.data);
+  const count = loc?.equipment.length ?? 0;
+  return (
+    <Link
+      to="/profil/materiel"
+      data-testid="training-gear"
+      className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-border/60 bg-surface px-4 py-3 active:bg-surface2"
+    >
+      <span className="min-w-0 flex-1">
+        <span className="block font-semibold">Mon matériel</span>
+        <span className="block truncate text-sm text-muted">
+          {locations.isPending
+            ? 'Chargement…'
+            : locations.isError
+              ? 'Indisponible pour le moment'
+              : loc
+                ? count > 0
+                  ? `${loc.name} · ${count} équipement${count > 1 ? 's' : ''}`
+                  : `${loc.name} · non configuré : charges standard`
+                : 'À configurer'}
+        </span>
+      </span>
+      <span className="text-sm font-semibold text-accent">{count > 0 ? 'Modifier' : 'Configurer'}</span>
+      <IconChevronRight size={20} className="shrink-0 text-muted" />
+    </Link>
+  );
+}
+
+/** « Je fais ma séance » : séance libre, depuis un modèle, ou jour du programme actif. */
+function OwnSessionSheet({ open, onClose, onTemplates, program }: { open: boolean; onClose: () => void; onTemplates: () => void; program: Program | null }) {
+  const { start, pendingKey } = useHubStart();
+  const index = program && program.days.length ? program.next_day_index % program.days.length : 0;
+  const day = program?.days[index];
+  return (
+    <BottomSheet open={open} onClose={onClose} title="Je fais ma séance">
+      <div className="flex flex-col gap-2 pb-2">
+        <p className="text-sm text-muted">Le coach suggère la charge et les répétitions de chaque exercice ajouté.</p>
+        <Button
+          variant="secondary"
+          size="lg"
+          block
+          icon={<IconPlus size={20} />}
+          loading={pendingKey === 'empty'}
+          onClick={() => start({ kind: 'empty' })}
+          data-testid="training-start-empty"
+        >
+          Séance libre
+        </Button>
+        <Button
+          variant="secondary"
+          size="lg"
+          block
+          onClick={() => {
+            onClose();
+            onTemplates();
+          }}
+          data-testid="training-start-template"
+        >
+          Depuis un modèle
+        </Button>
+        {program && day && (
+          <Button
+            variant="secondary"
+            size="lg"
+            block
+            loading={pendingKey !== null && pendingKey.startsWith('program')}
+            onClick={() => start({ kind: 'program', program, dayIndex: index })}
+            data-testid="own-start-program-day"
+          >
+            {day.name}
+          </Button>
+        )}
+      </div>
+    </BottomSheet>
+  );
+}
+
 function NavRow({ to, title, description, icon, testId }: { to: string; title: string; description: string; icon: ReactNode; testId: string }) {
   return (
     <li>
@@ -181,14 +263,26 @@ function NavRow({ to, title, description, icon, testId }: { to: string; title: s
 export function TrainingPage() {
   const programs = usePrograms();
   const active = programs.data?.find((p) => p.active) ?? null;
-  const { start, pendingKey } = useHubStart();
   const [templatesOpen, setTemplatesOpen] = useState(false);
+  const [ownOpen, setOwnOpen] = useState(false);
 
   return (
     <>
       <PageHeader title="Entraînement" />
       <div className="flex flex-col gap-4 pb-4">
         <ActiveWorkoutCard />
+
+        <div className="flex flex-col gap-3">
+          <LinkButton to="/entrainement/coach" variant="primary" className="min-h-[72px] w-full text-lg" data-testid="coach-propose">
+            <IconSparkle size={24} />
+            Le coach me propose une séance
+          </LinkButton>
+          <Button variant="secondary" size="lg" block className="min-h-[72px]" icon={<IconTraining size={24} />} onClick={() => setOwnOpen(true)} data-testid="coach-own-session">
+            Je fais ma séance
+          </Button>
+        </div>
+
+        <GearCard />
 
         {programs.isPending ? (
           <LoadingBlock />
@@ -207,23 +301,6 @@ export function TrainingPage() {
             </LinkButton>
           </Card>
         )}
-
-        <div className="grid grid-cols-2 gap-3">
-          <Button
-            variant="secondary"
-            size="lg"
-            className="!px-3 !text-base"
-            icon={<IconPlus size={20} />}
-            loading={pendingKey === 'empty'}
-            onClick={() => start({ kind: 'empty' })}
-            data-testid="training-start-empty"
-          >
-            Séance libre
-          </Button>
-          <Button variant="secondary" size="lg" className="!px-3 !text-base" onClick={() => setTemplatesOpen(true)} data-testid="training-start-template">
-            Depuis un modèle
-          </Button>
-        </div>
 
         <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
           <NavRow
@@ -256,6 +333,7 @@ export function TrainingPage() {
           />
         </ul>
       </div>
+      <OwnSessionSheet open={ownOpen} onClose={() => setOwnOpen(false)} onTemplates={() => setTemplatesOpen(true)} program={active} />
       <TemplatePickerSheet open={templatesOpen} onClose={() => setTemplatesOpen(false)} />
     </>
   );

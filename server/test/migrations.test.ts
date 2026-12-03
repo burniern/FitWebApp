@@ -80,7 +80,7 @@ function legacyDb() {
 describe('migration 006 (multi-utilisateur) sur une base existante', () => {
   it('rattache toutes les données à l’utilisateur n° 1, catalogue partagé, intégrité des clés étrangères', () => {
     const { db, ids } = legacyDb();
-    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql']);
+    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql', '010_coach.sql']);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
@@ -297,7 +297,7 @@ describe('migration 009 (lancement public)', () => {
     run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at) VALUES (2, 'chef', 'Chef', 'admin', 'active', 'h', 'x', 'x'), (3, 'bob', 'Bob', 'user', 'pending', 'h', 'x', 'x'), (4, 'adj', 'Adj', 'admin', 'active', NULL, 'x', 'x')");
     run(db, "INSERT INTO ai_usage (user_id, kind, model, input_tokens, output_tokens, created_at) VALUES (3, 'photo', 'm', 1, 2, 'x')");
     run(db, "INSERT INTO auth_sessions (id, public_id, user_id, created_at, last_seen_at, expires_at, idle_expires_at, auth_method, restricted) VALUES ('s', 'p', 3, 'x', 'x', 'z', 'z', 'password_totp', 1)");
-    expect(migrate(db)).toEqual(['009_public_launch.sql']);
+    expect(migrate(db)).toEqual(['009_public_launch.sql', '010_coach.sql']);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'SELECT id, role, status FROM users ORDER BY id')).toEqual([

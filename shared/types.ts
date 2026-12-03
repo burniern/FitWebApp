@@ -651,11 +651,18 @@ export interface ExerciseMeta {
 export interface LastPerformance {
   workout_id: string;
   date: ISODateTime;
-  sets: Array<{ reps: number | null; weight_kg: number | null; is_warmup: boolean }>;
+  sets: Array<{ reps: number | null; weight_kg: number | null; is_warmup: boolean; equipment_id?: number | null }>;
+  /**
+   * Phase 11 — présent si `?equipment_id=` est fourni : true si la séance renvoyée a été faite avec cet équipement,
+   * false si repli sur la dernière séance de l'exercice (tout équipement).
+   */
+  equipment_match?: boolean;
 }
 
 export interface ExerciseProgress {
   exercise_id: string;
+  /** Phase 11 — présent si `?equipment_id=` est fourni : historique limité aux séries faites avec cet équipement. */
+  equipment_id?: number | null;
   sessions: Array<{
     workout_id: string;
     date: ISODateTime;
@@ -746,6 +753,10 @@ export interface WorkoutSet {
   done: boolean;
   is_warmup: boolean;
   completed_at: ISODateTime | null;
+  /** Phase 11 (facultatifs, rétrocompatibles) : équipement utilisé (GymEquipment.id de l'utilisateur) et cible du coach. */
+  equipment_id?: number | null;
+  target_reps?: number | null;
+  target_weight_kg?: number | null;
 }
 
 export interface Workout {
@@ -758,6 +769,8 @@ export interface Workout {
   program_id: number | null;
   program_day_index: number | null;
   notes: string | null;
+  /** Phase 11 (facultatif) : lieu de la séance (GymLocation.id de l'utilisateur). */
+  location_id?: number | null;
   sets: WorkoutSet[];
   updated_at: ISODateTime;
 }
@@ -1129,4 +1142,254 @@ export type PlatformHealth = Record<PlatformHealthKey, { ok: boolean; message: s
  * POST /api/superadmin/users/:id/reset-email → 204 (envoie un lien de réinitialisation par e-mail)
  * POST /api/superadmin/invite-codes { uses, expires_in_days } → { code } ; GET /api/superadmin/invite-codes ; DELETE …/:id
  * Les routes /api/admin/* existantes restent accessibles au superadmin.
+ */
+
+// ───────────────────────── Coach (phase 11, voir docs/COACH.md — 100 % gratuit, sans IA) ─────────────────────────
+
+/* Matériel réellement disponible (profils de salle). Toutes les charges en kg ; haltères : charge PAR haltère. */
+
+/** Disques disponibles : poids × nombre de paires (une paire = un disque de chaque côté). */
+export interface PlatePair {
+  kg: number;
+  pairs: number;
+}
+
+export type GymEquipmentKind = 'dumbbells' | 'barbell' | 'machine' | 'kettlebells' | 'bands' | 'bodyweight';
+
+/** Réglages d'un équipement, discriminés par `kind` (et `mode` pour les haltères). */
+export type GymEquipmentConfig =
+  /** Haltères fixes : liste des poids (générateur côté client : 2 à 30 kg par 2 kg, plus ajouts manuels). */
+  | { kind: 'dumbbells'; mode: 'fixed'; weights_kg: number[] }
+  /** Haltère réglable : poignée + disques pour UN haltère (paires = un disque de chaque côté). */
+  | { kind: 'dumbbells'; mode: 'adjustable'; handle_kg: number; plates_kg: PlatePair[] }
+  /** Barre (olympique 20, femme 15, EZ 10…) + disques (chargement symétrique par côté). */
+  | { kind: 'barbell'; bar_kg: number; plates_kg: PlatePair[] }
+  /** Machine / poulie : charges min, min + pas, … ≤ max ; micro-plaque d'appoint facultative (+micro_kg). */
+  | { kind: 'machine'; step_kg: number; min_kg: number; max_kg: number; micro_kg?: number | null }
+  | { kind: 'kettlebells'; weights_kg: number[] }
+  /** Élastiques : niveaux du plus léger au plus résistant (libellés saisis par l'utilisateur). */
+  | { kind: 'bands'; levels: string[] }
+  /** Poids du corps : lests disponibles (ceinture, gilet…) ; liste vide = sans lest. */
+  | { kind: 'bodyweight'; added_weights_kg: number[] };
+
+export type GymEquipment = GymEquipmentConfig & {
+  id: number;
+  location_id: number;
+  name: string; // « Presse à cuisses Technogym », « Haltères », « Barre olympique »
+  exercise_ids: string[]; // exercices associés (liens) dans ce lieu
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+};
+/** POST /api/coach/equipment, PUT /api/coach/equipment/:id (le `kind` peut changer ; le lieu doit être à l'utilisateur). */
+export type GymEquipmentInput = GymEquipmentConfig & { location_id: number; name: string };
+
+export interface GymLocation {
+  id: number;
+  name: string; // « Salle » (créé automatiquement à la première utilisation), « Maison », « Hôtel »…
+  is_default: boolean; // exactement un lieu par défaut
+  equipment: GymEquipment[]; // vide → pas par défaut (barre 2,5 kg, haltères 2 kg, machines 5 kg)
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+/** POST /api/coach/locations, PUT /api/coach/locations/:id. `is_default: true` retire le défaut des autres lieux. */
+export interface GymLocationInput {
+  name: string;
+  is_default?: boolean;
+}
+
+/** Lien exercice ↔ équipement d'un lieu (un équipement par exercice et par lieu). */
+export interface ExerciseEquipmentLink {
+  id: number;
+  exercise_id: string;
+  equipment_id: number;
+  location_id: number; // lieu de l'équipement
+  created_at: ISODateTime;
+}
+/** POST /api/coach/links : crée ou remplace le lien de l'exercice dans le lieu de l'équipement → 201 ExerciseEquipmentLink. */
+export interface ExerciseEquipmentLinkInput {
+  exercise_id: string;
+  equipment_id: number;
+}
+
+/* Fourchettes et méthode de progression. */
+
+export type ProgressionMethod = 'double_progression';
+/** Origine de la fourchette : réglage de l'exercice, modèle, programme, objectif du profil (ou du programme actif). */
+export type ExerciseTargetSource = 'custom' | 'template' | 'program' | 'goal';
+
+export interface ExerciseTarget {
+  exercise_id: string;
+  rep_min: number;
+  rep_max: number;
+  work_sets: number; // séries de travail
+  method: ProgressionMethod;
+  source: ExerciseTargetSource;
+  /** Dernière cible enregistrée (séance sauvegardée avec des cibles du coach), null si aucune. */
+  last_target: { weight_kg: number | null; reps: number[]; workout_id: string; at: ISODateTime } | null;
+  updated_at: ISODateTime | null;
+}
+/** PUT /api/coach/targets/:exerciseId → ExerciseTarget (source 'custom') ; DELETE → 204 (retour au défaut). */
+export interface ExerciseTargetInput {
+  rep_min: number; // 1..100
+  rep_max: number; // rep_min..100
+  work_sets: number; // 1..10
+  method?: ProgressionMethod; // défaut 'double_progression'
+}
+
+/* Suggestions (double progression, docs/COACH.md §2). */
+
+export type CoachChange = 'increase' | 'reps' | 'same' | 'first_time';
+
+/** Clé de l'explication (traduction côté client) ; `explanation` en est la version française. */
+export type CoachReasonKey =
+  | 'first_time_loaded' // première fois : série test, charge à choisir
+  | 'first_time_bodyweight' // première fois au poids du corps : série test
+  | 'increase' // toutes les séries au max → palier suivant
+  | 'add_rep' // même charge, +1 rép. sur la première série sous le max
+  | 'big_jump' // saut de charge trop grand → +1/+2 rép. au-delà du max avant de monter
+  | 'max_load' // aucune charge supérieure disponible sur cet équipement
+  | 'hard_session' // une série sous le min : même charge (séance difficile)
+  | 'bodyweight_variant' // poids du corps au max sans lest disponible → variante plus difficile
+  | 'band_next_level' // élastique au max → niveau suivant
+  | 'adjusted'; // charge précédente indisponible sur cet équipement → charge réalisable la plus proche
+
+/** Chargement d'une barre : disques par côté (du plus lourd au plus léger). */
+export interface PlateLoading {
+  bar_kg: number;
+  per_side_kg: number[]; // ex. [15, 2.5] → « 20 kg + de chaque côté : 15 + 2,5 »
+  total_kg: number; // charge réalisée (≤ charge demandée si inexacte)
+  exact: boolean;
+}
+
+export interface CoachSuggestion {
+  exercise_id: string;
+  equipment_id: number | null; // équipement retenu (lien, dernier utilisé, unique du type) ; null = pas par défaut
+  equipment_kind: GymEquipmentKind | null;
+  default_steps: boolean; // true : aucun équipement configuré → pas par défaut (inviter à configurer son matériel)
+  target: Pick<ExerciseTarget, 'rep_min' | 'rep_max' | 'work_sets' | 'method' | 'source'>;
+  weight_kg: number | null; // charge cible (null : à choisir — première fois — ou élastique)
+  previous_weight_kg: number | null; // charge de travail de la dernière séance comparable
+  delta_kg: number | null; // écart avec la dernière fois (ex. 2.5), null si sans objet
+  reps: number[]; // cible de répétitions par série de travail (longueur = work_sets)
+  change: CoachChange;
+  reason: CoachReasonKey;
+  reason_params: Record<string, string | number>;
+  explanation: string; // français, court (« Vous avez fait 3×12 la dernière fois → on monte à 62,5 kg. »)
+  test_set: boolean; // première fois : faire une série test puis calibrer
+  hard_session: boolean; // une série est tombée sous le min la dernière fois
+  big_jump: boolean; // palier suivant trop grand (> 10 % ou > 5 kg)
+  stagnation: boolean; // 3 séances comparables sans hausse de charge ni du total de répétitions (signal seulement)
+  /** Historique utilisé : même exercice et même équipement, repli même exercice, ou aucun. */
+  history_match: 'equipment' | 'exercise' | 'none';
+  last: { workout_id: string; date: ISODateTime; sets: Array<{ reps: number; weight_kg: number | null }> } | null;
+  plate_loading: PlateLoading | null; // barre configurée uniquement
+  next_weight_kg: number | null; // palier suivant réellement disponible au-dessus de la charge cible
+}
+
+/**
+ * GET /api/coach/suggestions?exercise_ids=a,b,c&location_id=&equipment_ids=&template_id=&program_id=&day_index=
+ * → CoachSuggestion[] (même ordre). `exercise_ids` : 1 à 40 ; `location_id` : défaut = lieu par défaut ;
+ * `equipment_ids` (facultatif) : liste parallèle, `0` = choix automatique, `-1` = aucun équipement (pas par défaut,
+ * historique de l'exercice tout équipement), `n > 0` = équipement de l'utilisateur (sinon 404) ;
+ * `template_id` / `program_id`+`day_index` : fourchettes du modèle / programme (sinon réglage de l'exercice,
+ * programme actif, objectif du profil).
+ */
+export type CoachSuggestionsResponse = CoachSuggestion[];
+
+/** Valeurs spéciales de `equipment_ids` (GET /api/coach/suggestions). */
+export const COACH_EQUIPMENT_AUTO = 0;
+export const COACH_EQUIPMENT_NONE = -1;
+
+/* Historique série par série d'un exercice (docs/COACH.md §1 : « 60 kg × 12, 12, 10 » par séance). */
+
+export interface ExerciseHistorySet {
+  set_index: number; // ordre dans l'exercice (échauffements compris)
+  reps: number | null;
+  weight_kg: number | null; // null : poids du corps / non saisie
+  is_warmup: boolean;
+  equipment_id: number | null;
+  target_reps: number | null; // cible du coach, si la séance en avait une
+  target_weight_kg: number | null;
+}
+
+export interface ExerciseHistorySession {
+  workout_id: string;
+  workout_name: string;
+  date: ISODateTime; // début de la séance
+  location: { id: number; name: string } | null; // null : séance sans lieu ou lieu supprimé
+  /** Équipements utilisés pour cet exercice dans la séance (supprimés : absents ; leurs séries gardent equipment_id null). */
+  equipment: Array<{ id: number; name: string; kind: GymEquipmentKind }>;
+  sets: ExerciseHistorySet[]; // séries faites uniquement, dans l'ordre
+}
+
+/**
+ * GET /api/exercises/:id/history?equipment_id=&limit=&before= → ExerciseHistoryPage
+ * Séances terminées de l'utilisateur contenant l'exercice, de la plus récente à la plus ancienne.
+ * `equipment_id` : séries faites avec cet équipement uniquement (équipement d'autrui → 404) ; `limit` : 1..50 (défaut 10) ;
+ * `before` : date ISO exclusive (curseur `next_before` de la page précédente).
+ */
+export interface ExerciseHistoryPage {
+  exercise_id: string;
+  equipment_id: number | null;
+  sessions: ExerciseHistorySession[];
+  next_before: ISODateTime | null; // null : plus rien
+}
+
+/* « Le coach me propose une séance » (docs/COACH.md §4). */
+
+export type CoachFocus = 'full' | 'upper' | 'lower' | 'push' | 'pull' | 'legs';
+export type MovementPattern = 'push' | 'pull' | 'legs' | 'core' | 'other';
+
+/** POST /api/coach/session */
+export interface CoachSessionRequest {
+  minutes: number; // 20..120
+  location_id?: number | null; // défaut : lieu par défaut
+  avoid_muscles: string[]; // clés de muscles (douleur) ; exercices touchant ces muscles exclus
+  focus?: CoachFocus | null; // absent : jour suivant du programme actif, sinon corps entier équilibré
+  comfort?: boolean; // mode senior / grand confort (séance plus courte, machines, fourchettes plus hautes)
+  use_program?: boolean; // défaut true : suivre le programme actif s'il existe (ignoré si `focus` est fourni)
+  seed?: number; // graine (« proposer une autre séance ») ; défaut : stable pour la journée
+}
+
+export type CoachWhyKey = 'program' | 'compound' | 'isolation' | 'practiced' | 'balance' | 'stable' | 'replaced';
+
+export interface CoachSessionExercise {
+  exercise: ExerciseSummary;
+  pattern: MovementPattern;
+  compound: boolean;
+  sets: number; // séries de travail
+  rest_s: number;
+  warmup: Array<{ weight_kg: number; reps: number }>; // échauffement proposé (premier exercice lourd)
+  suggestion: CoachSuggestion;
+  why: string; // « pourquoi » court en français
+  why_keys: CoachWhyKey[];
+  why_params: Record<string, string | number>;
+}
+
+export interface CoachSessionResponse {
+  /** Séance prête (non enregistrée) : à envoyer telle quelle (ou modifiée) à PUT /api/workouts/:id pour démarrer. */
+  workout: WorkoutUpsert;
+  exercises: CoachSessionExercise[];
+  source: 'program' | 'goal';
+  program: { program_id: number; program_name: string; day_index: number; day_name: string } | null;
+  goal: TrainingGoal;
+  level: ExerciseLevel;
+  comfort: boolean;
+  location_id: number;
+  estimated_minutes: number;
+  recovering_muscles: string[]; // muscles travaillés lourdement il y a moins de 48 h (évités)
+  default_steps: boolean; // au moins un exercice sans matériel configuré
+  seed: number;
+}
+
+/** Routes du coach (toutes filtrées par utilisateur ; ressource d'autrui → 404) :
+ * GET /api/coach/locations → GymLocation[] (crée « Salle » par défaut à la première utilisation)
+ * POST /api/coach/locations → 201 GymLocation ; PUT/DELETE /api/coach/locations/:id (→ GymLocation / 204)
+ * GET /api/coach/equipment?location_id= → GymEquipment[] ; POST → 201 ; PUT/DELETE /api/coach/equipment/:id
+ * GET /api/coach/links?location_id=&exercise_id= → ExerciseEquipmentLink[] ; POST → 201 ; DELETE /api/coach/links/:id → 204
+ * GET /api/coach/targets → ExerciseTarget[] (réglages personnalisés) ;
+ * GET/PUT/DELETE /api/coach/targets/:exerciseId → ExerciseTarget effectif / ExerciseTarget / 204
+ * GET /api/coach/suggestions → CoachSuggestion[] ; POST /api/coach/session → CoachSessionResponse
+ * GET /api/exercises/:id/last?equipment_id= et /progress?equipment_id= : historique par équipement.
+ * GET /api/exercises/:id/history?equipment_id=&limit=&before= → ExerciseHistoryPage (série par série).
  */

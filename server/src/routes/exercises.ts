@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Exercise, ExerciseMeta, ExerciseProgress, ExerciseSummary, LastPerformance } from '../../../shared/types';
+import type { Exercise, ExerciseHistoryPage, ExerciseMeta, ExerciseProgress, ExerciseSummary, LastPerformance } from '../../../shared/types';
 import { run } from '../db/index';
 import { notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
+import { requireEquipment } from '../services/coach';
 import { exerciseLabels, exerciseMeta } from '../services/exerciseLabels';
 import {
   displayName,
@@ -16,8 +17,8 @@ import {
   sortName,
   type ExerciseRow,
 } from '../services/exercises';
-import { exerciseIdSchema } from '../services/trainingSchemas';
-import { exerciseProgress, lastPerformance } from '../services/workouts';
+import { dateTimeSchema, exerciseIdSchema } from '../services/trainingSchemas';
+import { exerciseHistory, exerciseProgress, lastPerformance } from '../services/workouts';
 
 const keyOf = (dict: () => Record<string, string>, what: string) =>
   z
@@ -41,6 +42,23 @@ const listQuerySchema = z.object({
 });
 
 const idParam = z.object({ id: exerciseIdSchema });
+/** ?equipment_id= (phase 11) : équipement de l'utilisateur (sinon 404). */
+const equipmentQuery = z.object({
+  equipment_id: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number({ error: 'Équipement invalide.' }).int('Équipement invalide.').positive('Équipement invalide.').optional(),
+  ),
+});
+
+/** ?equipment_id=&limit=&before= (historique série par série, phase 11). */
+const historyQuery = z.strictObject({
+  equipment_id: equipmentQuery.shape.equipment_id,
+  limit: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z.coerce.number({ error: 'Limite invalide.' }).int('Limite invalide.').min(1, 'Limite : minimum 1.').max(50, 'Limite : maximum 50.').optional().default(10),
+  ),
+  before: z.preprocess((v) => (v === '' ? undefined : v), dateTimeSchema.optional()),
+});
 
 const exerciseInputSchema = z.object({
   name: z.string({ error: 'Nom obligatoire.' }).trim().min(1, 'Nom obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
@@ -113,7 +131,9 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     const { id } = idParam.parse(request.params);
     const userId = userIdOf(request);
     requireExercise(userId, id);
-    const last: LastPerformance | null = lastPerformance(app.deps.db, userId, id);
+    const { equipment_id } = equipmentQuery.parse(request.query ?? {});
+    if (equipment_id !== undefined) requireEquipment(app.deps.db, userId, equipment_id);
+    const last: LastPerformance | null = lastPerformance(app.deps.db, userId, id, equipment_id);
     return reply.type('application/json; charset=utf-8').send(JSON.stringify(last));
   });
 
@@ -121,6 +141,17 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     const { id } = idParam.parse(request.params);
     const userId = userIdOf(request);
     const row = requireExercise(userId, id);
-    return exerciseProgress(app.deps.db, userId, id, displayName(row));
+    const { equipment_id } = equipmentQuery.parse(request.query ?? {});
+    if (equipment_id !== undefined) requireEquipment(app.deps.db, userId, equipment_id);
+    return exerciseProgress(app.deps.db, userId, id, displayName(row), equipment_id);
+  });
+
+  app.get('/api/exercises/:id/history', async (request): Promise<ExerciseHistoryPage> => {
+    const { id } = idParam.parse(request.params);
+    const userId = userIdOf(request);
+    requireExercise(userId, id);
+    const q = historyQuery.parse(request.query ?? {});
+    if (q.equipment_id !== undefined) requireEquipment(app.deps.db, userId, q.equipment_id);
+    return exerciseHistory(app.deps.db, userId, id, { equipmentId: q.equipment_id, limit: q.limit, before: q.before });
   });
 }

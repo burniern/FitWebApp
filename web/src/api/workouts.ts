@@ -21,9 +21,20 @@
  */
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import type { Exercise, ExerciseSummary, LastPerformance, TemplateExercise, Workout } from '@shared/types';
+import type {
+  CoachSuggestion,
+  Exercise,
+  ExerciseSummary,
+  GymLocation,
+  LastPerformance,
+  TemplateExercise,
+  Workout,
+  WorkoutUpsert,
+} from '@shared/types';
 import { api } from './client';
-import { buildSetsFromTemplate, newId, type LastMap, type PlanEntry } from '../lib/workoutLogic';
+import { fetchGearSafe, fetchLastCached, fetchSuggestions } from './coach';
+import { applySuggestion, defaultLocation } from '../lib/coach';
+import { buildSetsFromTemplate, newId, normalizeSets, type LastMap, type PlanEntry } from '../lib/workoutLogic';
 import { workoutStore, type ActiveSession, type ExerciseInfo } from '../lib/workoutStore';
 
 export const SESSION_PATH = '/entrainement/seance';
@@ -38,6 +49,19 @@ export interface StartWorkoutOptions {
   template_id?: number | null;
   program_id?: number | null;
   program_day_index?: number | null;
+  /** Phase 11 : lieu de la séance (défaut : lieu par défaut). */
+  location_id?: number | null;
+  /**
+   * Phase 11 : séance déjà préparée (« Le coach me propose une séance ») envoyée telle quelle (identifiant, séries
+   * cibles, lieu) ; `template` est alors ignoré.
+   */
+  workout?: WorkoutUpsert;
+  /** Suggestions déjà connues (séance proposée). */
+  coach?: Record<string, CoachSuggestion>;
+  /** Consignes par exercice (séance proposée : fourchette et repos). */
+  plan?: Record<string, PlanEntry>;
+  /** false : pas de suggestions du coach (défaut : true). */
+  suggestions?: boolean;
 }
 
 export type StartWorkoutResult = 'started' | 'resumed' | 'cancelled';
@@ -52,11 +76,7 @@ export const toExerciseInfo = (e: ExerciseSummary | Exercise): ExerciseInfo => (
 
 /** Dernière performance d'un exercice (null si jamais fait ou hors ligne). */
 export async function fetchLast(exerciseId: string): Promise<LastPerformance | null> {
-  try {
-    return await api<LastPerformance | null>('GET', `/api/exercises/${encodeURIComponent(exerciseId)}/last`);
-  } catch {
-    return null;
-  }
+  return fetchLastCached(exerciseId);
 }
 
 async function fetchInfo(exerciseId: string): Promise<ExerciseInfo | null> {
@@ -67,41 +87,86 @@ async function fetchInfo(exerciseId: string): Promise<ExerciseInfo | null> {
   }
 }
 
-/** Construit la séance locale (pré-remplissage modèle + dernière fois). Fonctionne hors ligne (sans pré-remplissage de charge). */
+/**
+ * Construit la séance locale (pré-remplissage modèle + dernière fois + suggestions du coach). Fonctionne hors ligne :
+ * matériel et dernières performances en cache, suggestions calculées localement.
+ */
 export async function prepareSession(
   opts: StartWorkoutOptions,
   now: Date = new Date(),
 ): Promise<Omit<ActiveSession, 'synced_at'>> {
-  const template = (opts.template ?? []).filter((e) => e.exercise_id);
-  const ids = [...new Set(template.map((e) => e.exercise_id))];
+  const template = opts.workout ? [] : (opts.template ?? []).filter((e) => e.exercise_id);
+  const ids = opts.workout
+    ? [...new Set(opts.workout.sets.map((s) => s.exercise_id))]
+    : [...new Set(template.map((e) => e.exercise_id))];
   const exercises: Record<string, ExerciseInfo> = {};
   for (const e of opts.exercises ?? []) exercises[e.id] = toExerciseInfo(e);
   const missing = ids.filter((id) => !exercises[id]);
-  const [lasts, infos] = await Promise.all([Promise.all(ids.map(fetchLast)), Promise.all(missing.map(fetchInfo))]);
+  const wantCoach = opts.suggestions !== false;
+  const [lasts, infos, gear] = await Promise.all([
+    Promise.all(ids.map(fetchLast)),
+    Promise.all(missing.map(fetchInfo)),
+    wantCoach ? fetchGearSafe() : Promise.resolve<GymLocation[] | null>(null),
+  ]);
   const last: LastMap = {};
   ids.forEach((id, i) => (last[id] = lasts[i] ?? null));
   infos.forEach((info) => {
     if (info) exercises[info.id] = info;
   });
-  const plan: Record<string, PlanEntry> = {};
+  const plan: Record<string, PlanEntry> = { ...(opts.plan ?? {}) };
   for (const e of template) {
     if (!plan[e.exercise_id]) plan[e.exercise_id] = { reps: e.reps, rest_s: e.rest_s, ...(e.notes ? { notes: e.notes } : {}) };
   }
+  const wantedLocation = opts.workout?.location_id ?? opts.location_id ?? null;
+  const location = wantedLocation !== null ? (gear?.find((l) => l.id === wantedLocation) ?? null) : defaultLocation(gear);
+  const locationId = wantedLocation ?? location?.id ?? null;
   const iso = now.toISOString();
+  let sets = opts.workout ? normalizeSets(opts.workout.sets) : buildSetsFromTemplate(template, last);
+  const coach: Record<string, CoachSuggestion> = { ...(opts.coach ?? {}) };
+
+  if (wantCoach && !opts.workout && template.length > 0) {
+    const { suggestions } = await fetchSuggestions({
+      exercises: template.map((e) => ({
+        id: e.exercise_id,
+        catalog_equipment: exercises[e.exercise_id] ? exercises[e.exercise_id]!.equipment : undefined,
+        last: last[e.exercise_id] ?? null,
+        reps_text: e.reps,
+        work_sets: e.sets,
+      })),
+      location_id: locationId,
+      template_id: opts.template_id ?? null,
+      program_id: opts.program_id ?? null,
+      day_index: opts.program_day_index ?? null,
+      gear,
+    });
+    suggestions.forEach((sg, order) => {
+      sets = applySuggestion(sets, order, sg);
+      if (!coach[sg.exercise_id]) coach[sg.exercise_id] = sg;
+    });
+  }
+
   const workout: Workout = {
-    id: newId(),
-    name: opts.name.trim() || 'Séance',
+    id: opts.workout?.id ?? newId(),
+    name: (opts.workout?.name ?? opts.name).trim() || 'Séance',
     status: 'active',
     started_at: iso,
     ended_at: null,
-    template_id: opts.template_id ?? null,
-    program_id: opts.program_id ?? null,
-    program_day_index: opts.program_day_index ?? null,
-    notes: null,
-    sets: buildSetsFromTemplate(template, last),
+    template_id: opts.workout?.template_id ?? opts.template_id ?? null,
+    program_id: opts.workout?.program_id ?? opts.program_id ?? null,
+    program_day_index: opts.workout?.program_day_index ?? opts.program_day_index ?? null,
+    notes: opts.workout?.notes ?? null,
+    location_id: locationId,
+    sets,
     updated_at: iso,
   };
-  return { workout, exercises, last, plan };
+  return {
+    workout,
+    exercises,
+    last,
+    plan,
+    ...(Object.keys(coach).length ? { coach } : {}),
+    ...(location ? { gear: location.equipment } : {}),
+  };
 }
 
 // ───────────── Feuille « séance déjà en cours » ─────────────
