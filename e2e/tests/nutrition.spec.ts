@@ -206,9 +206,16 @@ test.describe('Nutrition', () => {
     // L'aliment personnel est désormais reconnu par son code-barres, même sans Open Food Facts.
     await page.goto(`/journal/ajouter?date=${date}&repas=breakfast`);
     await page.getByTestId('add-tab-scan').click();
-    await page.getByTestId('barcode-manual-input').fill('7610000000001');
+    // WebKit (CI) : l'initialisation de la caméra (absente) peut se terminer après la saisie ;
+    // on attend que le champ soit stable et que le serveur ait répondu avant de vérifier la fenêtre.
+    const input = page.getByTestId('barcode-manual-input');
+    await expect(input).toBeEditable();
+    await input.fill('7610000000001');
+    await expect(input).toHaveValue('7610000000001');
+    const lookup = page.waitForResponse((r) => r.url().includes('/api/foods/barcode/7610000000001'));
     await page.getByTestId('barcode-manual-submit').click();
-    await expect(page.getByRole('dialog')).toContainText('Barre céréales E2E');
+    expect((await lookup).status()).toBe(200);
+    await expect(page.getByRole('dialog')).toContainText('Barre céréales E2E', { timeout: 15_000 });
     await expect(page.getByTestId('qty-input')).toBeVisible();
   });
 
