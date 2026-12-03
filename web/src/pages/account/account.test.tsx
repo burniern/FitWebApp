@@ -214,7 +214,14 @@ describe('Invitation', () => {
     await userEvent.click(screen.getByTestId('inv-submit'));
 
     const acceptBody = bodyOf(calls(fetchMock, 'POST /api/invitations/accept')[0]?.[1] as RequestInit);
-    expect(acceptBody).toEqual({ token: 'tok-123', username: 'lea.m', display_name: 'Léa' });
+    // Phase 12 : langue + pays choisis avant la connexion et fuseau de l'appareil (préférences initiales du compte).
+    expect(acceptBody).toEqual({
+      token: 'tok-123',
+      username: 'lea.m',
+      display_name: 'Léa',
+      locale: 'fr-CH',
+      timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    });
 
     await userEvent.click(await screen.findByTestId('setup-passkey'));
     expect(webauthn.register).toHaveBeenCalledWith({ challenge: 'r' });

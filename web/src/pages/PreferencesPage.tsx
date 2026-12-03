@@ -7,6 +7,7 @@ import { Button, Card, Input, NumberField, PageHeader, SegmentedControl, Switch,
 import { IconPlus, IconTrash } from '../components/icons';
 import { EssentialDisplayFields, SELECT_CLASS } from '../components/profile/DisplayPreferences';
 import { getFormatLocale } from '../lib/format';
+import { UNIT_CHOICE_ENABLED } from '../lib/units';
 import { defaultMealLabel } from '../lib/meals';
 import { detectTimeZone, MAX_MEALS, MEAL_LABEL_MAX, nextCustomMealKey, usePreferences } from '../lib/preferences';
 
@@ -32,8 +33,6 @@ function timeZones(current: string): string[] {
 }
 
 /** /profil/preferences : langue, pays, fuseau, unités, thème, confort, repas, cartes de remerciement. */
-/** Le choix impérial / kJ sera ouvert quand tous les écrans utiliseront les unités de l'utilisateur (phase 13). */
-const UNIT_CHOICE_ENABLED = false;
 
 export function PreferencesPage() {
   const { t, i18n } = useTranslation(['profile', 'common']);

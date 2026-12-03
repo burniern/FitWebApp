@@ -11,6 +11,7 @@ import { ResponsiveDialog } from '../components/ResponsiveDialog';
 import { UnitInput } from '../components/UnitInput';
 import { toastDuration } from '../components/Toast';
 import { todayISO } from '../lib/format';
+import { setUnitChoiceEnabledForTests } from '../lib/units';
 import { getPreferences, setPreferences } from '../lib/preferences';
 import { meFixture, preferencesFixture } from '../test/accountFixtures';
 import { mockMatchMedia } from '../test/matchMedia';
@@ -277,6 +278,19 @@ describe('Aujourd’hui selon les unités', () => {
     expect(screen.getByTestId('targets-kcal')).toHaveTextContent(/8.368/);
     expect(screen.getByText('kJ restantes')).toBeInTheDocument();
     expect(screen.getByTestId('water-add-250')).toHaveTextContent('+8,5 fl oz');
+  });
+
+  it('choix des unités masqué : un compte en impérial + kJ (créé par l’API) reste affiché en métrique', async () => {
+    setUnitChoiceEnabledForTests(false);
+    setPreferences({ unit_system: 'metric' }); // réapplique les unités avec le choix fermé
+    routes(preferencesFixture({ unit_system: 'imperial', energy_unit: 'kj' }));
+    renderAt('/');
+    expect(await screen.findByTestId('today-weight')).toHaveTextContent('80');
+    expect(screen.queryByText('lb')).not.toBeInTheDocument();
+    expect(screen.getByTestId('targets-kcal')).toHaveTextContent(/2.000/);
+    expect(screen.getByTestId('water-add-250')).toHaveTextContent('+250 ml');
+    // La préférence du serveur est conservée (elle s'appliquera à l'ouverture du choix).
+    expect(getPreferences().unit_system).toBe('imperial');
   });
 
   it('noms de repas et langue venant du serveur (me.preferences) appliqués à la connexion', async () => {

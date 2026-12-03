@@ -119,7 +119,7 @@ export function BarcodeScanner({ onDetected, onProblem }: BarcodeScannerProps) {
     <div className="relative aspect-[3/4] w-full overflow-hidden rounded-2xl bg-black">
       <video ref={videoRef} className="h-full w-full object-cover" muted playsInline autoPlay aria-label={t('food.cameraPreview')} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div className="h-[28%] w-[78%] rounded-xl border-2 border-accent shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
+        <div className="h-[28%] w-[78%] rounded-xl border-2 border-accent-fill shadow-[0_0_0_9999px_rgba(0,0,0,0.45)]" />
       </div>
       {starting && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 text-sm text-muted">

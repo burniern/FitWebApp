@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { Dashboard, MeResponse, Reminder, UserPreferences } from '../../shared/types';
 import { all, get, run } from '../src/db/index';
 import { mealTargets } from '../src/services/batchPlanner';
+import { createInvitation } from '../src/services/invitations';
 import { defaultMealLabel } from '../src/services/i18n';
 import { getPreferences, mealLabel, mealShares, userTimeZone } from '../src/services/preferences';
 import { tick } from '../src/services/scheduler';
@@ -251,6 +252,40 @@ describe('inscription : langue, pays et fuseau initiaux', () => {
     // Champ trop long : refusé (validation).
     const long = await post(ctx, '/api/auth/signup', signupBody(5, { timezone: 'x'.repeat(65) }), { ip: '203.0.113.4' });
     expect(long.statusCode).toBe(400);
+  });
+});
+
+describe('invitation : langue, pays et fuseau initiaux', () => {
+  it('acceptation avec locale + fuseau du navigateur ; fuseau invalide → défaut ; locale invalide → 400', async () => {
+    ctx = await makeApp();
+    const a = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    const res = await post(ctx, '/api/invitations/accept', {
+      token: a.token,
+      username: 'invde',
+      display_name: 'Inès',
+      password: STRONG_PASSWORD,
+      locale: 'de-AT',
+      timezone: 'America/Toronto',
+    });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json<MeResponse>().preferences).toMatchObject({ locale: 'de', region: 'AT', timezone: 'America/Toronto' });
+    const b = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    const sans = await post(
+      ctx,
+      '/api/invitations/accept',
+      { token: b.token, username: 'invfr', display_name: 'Ugo', password: STRONG_PASSWORD, timezone: 'Nulle/Part' },
+      { ip: '203.0.113.9' },
+    );
+    expect(sans.statusCode, sans.body).toBe(200);
+    expect(sans.json<MeResponse>().preferences).toMatchObject({ locale: 'fr', region: 'CH', timezone: 'Europe/Zurich' });
+    const c = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    const bad = await post(
+      ctx,
+      '/api/invitations/accept',
+      { token: c.token, username: 'invbad', display_name: 'Bad', password: STRONG_PASSWORD, locale: 'français' },
+      { ip: '203.0.113.10' },
+    );
+    expect(bad.statusCode).toBe(400);
   });
 });
 

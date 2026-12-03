@@ -7,6 +7,7 @@
  * TOUJOURS métriques (kg, cm, ml, kcal).
  */
 import i18n from '../i18n';
+import { getPreferences } from './preferences';
 import { defaultDecimals, displayUnit, getUnitPreferences, toDisplay, type Quantity } from './units';
 
 const NBSP = '\u00a0';
@@ -118,8 +119,31 @@ export function toISODate(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Date du jour en heure locale, 'YYYY-MM-DD'. */
-export function todayISO(now: Date = new Date()): string {
+const tzDayFormatCache = new Map<string, Intl.DateTimeFormat | null>();
+/** Formateur 'YYYY-MM-DD' (en-CA) dans le fuseau donné ; null si le fuseau est inconnu de `Intl`. */
+function dayFormatIn(timeZone: string): Intl.DateTimeFormat | null {
+  if (!tzDayFormatCache.has(timeZone)) {
+    let f: Intl.DateTimeFormat | null;
+    try {
+      f = new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' });
+    } catch {
+      f = null;
+    }
+    tzDayFormatCache.set(timeZone, f);
+  }
+  return tzDayFormatCache.get(timeZone) ?? null;
+}
+
+/**
+ * Date du jour 'YYYY-MM-DD' dans le fuseau de l'utilisateur (préférences, comme le serveur), à défaut celui de
+ * l'appareil. `timeZone: null` force l'heure de l'appareil.
+ */
+export function todayISO(now: Date = new Date(), timeZone: string | null = getPreferences().timezone): string {
+  const f = timeZone ? dayFormatIn(timeZone) : null;
+  if (f) {
+    const parts = Object.fromEntries(f.formatToParts(now).map((p) => [p.type, p.value]));
+    if (parts.year && parts.month && parts.day) return `${parts.year}-${parts.month}-${parts.day}`;
+  }
   return toISODate(now);
 }
 
@@ -159,9 +183,12 @@ export function formatShortDate(value: string | Date): string {
   return dateFormat({ day: 'numeric', month: 'short' }).format(toDate(value));
 }
 
-/** « 08:05 » (heure locale). */
+/** « 08:05 » : heure d'un horodatage dans le fuseau de l'utilisateur (celui de l'appareil si inconnu). */
 export function formatTime(value: string | Date): string {
-  return dateFormat({ hour: '2-digit', minute: '2-digit' }).format(toDate(value));
+  const timeZone = getPreferences().timezone;
+  const d = toDate(value);
+  if (timeZone && dayFormatIn(timeZone)) return dateFormat({ hour: '2-digit', minute: '2-digit', timeZone }).format(d);
+  return dateFormat({ hour: '2-digit', minute: '2-digit' }).format(d);
 }
 
 /** « Aujourd'hui », « Hier », « Demain » ou « lundi 1 décembre ». */

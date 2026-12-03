@@ -108,7 +108,7 @@ function NutritionContent({
                 width={44}
               />
               <Tooltip
-                cursor={{ fill: 'rgba(255,255,255,0.05)' }}
+                cursor={{ fill: COLORS.text, fillOpacity: 0.06 }}
                 contentStyle={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 12 }}
                 labelStyle={{ color: COLORS.muted }}
                 itemStyle={{ color: COLORS.text }}

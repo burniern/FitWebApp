@@ -209,6 +209,8 @@ export interface AcceptInvitationRequest {
   username: string;
   display_name: string;
   password?: string; // absent si l'utilisateur choisit une passkey seule
+  locale?: string; // ex. 'fr-CH' (phase 12) : langue et pays initiaux du compte créé
+  timezone?: string; // fuseau IANA du navigateur (phase 12), ignoré s'il est inconnu
 }
 
 /* ── Formes complémentaires (figées d'après l'interface, phase 7) ── */

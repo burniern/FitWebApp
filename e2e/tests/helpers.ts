@@ -320,22 +320,27 @@ export async function loginWithPasswordUi(page: Page, account: TestAccount, key?
 const MAIN = 'main';
 
 /** Compte utilisé par les specs fonctionnelles (nutrition, entraînement…), créé à la première utilisation. */
-export async function mainAccount(): Promise<TestAccount> {
-  const existing = loadAccount(MAIN);
+export async function mainAccount(key: string = MAIN): Promise<TestAccount> {
+  const existing = loadAccount(key);
   if (existing) return existing;
-  const account = await createAccountViaApi({ prefix: 'principal', displayName: 'Testeur principal' });
-  saveAccount(MAIN, account, null);
+  const account = await createAccountViaApi({
+    prefix: key === MAIN ? 'principal' : key,
+    displayName: key === MAIN ? 'Testeur principal' : `Testeur ${key}`,
+  });
+  saveAccount(key, account, null);
   return account;
 }
 
 /**
- * Connexion du compte principal. Le cookie de session est réutilisé d'un test à l'autre (une connexion par
+ * Connexion du compte principal (ou du compte `account`, propre à une spec qui modifie des réglages globaux comme
+ * les préférences). Le cookie de session est réutilisé d'un test à l'autre (une connexion par
  * mot de passe + TOTP par test consommerait un pas TOTP de 30 s à chaque fois). Si le profil n'est pas encore
  * configuré, l'onboarding est fait via l'API (sauf `onboard: false` : on s'arrête sur /bienvenue). Termine sur l'accueil.
  */
-export async function login(page: Page, opts: { onboard?: boolean } = {}): Promise<void> {
-  const account = await mainAccount();
-  const cached = loadAccount(MAIN)?.session;
+export async function login(page: Page, opts: { onboard?: boolean; account?: string } = {}): Promise<void> {
+  const key = opts.account ?? MAIN;
+  const account = await mainAccount(key);
+  const cached = loadAccount(key)?.session;
   let ok = false;
   if (cached) {
     await page.context().addCookies([{ name: 'fw_session', value: cached, url: baseUrl(), httpOnly: true, sameSite: 'Lax' }]);
@@ -343,8 +348,8 @@ export async function login(page: Page, opts: { onboard?: boolean } = {}): Promi
   }
   if (!ok) {
     await page.context().clearCookies();
-    await apiLogin(page.request, account, MAIN);
-    saveAccount(MAIN, { ...account, lastStep: loadAccount(MAIN)?.lastStep ?? account.lastStep }, await sessionCookie(page.context()));
+    await apiLogin(page.request, account, key);
+    saveAccount(key, { ...account, lastStep: loadAccount(key)?.lastStep ?? account.lastStep }, await sessionCookie(page.context()));
   }
   const me = (await (await page.request.get('/api/auth/me')).json()) as MeResponse;
   if (!me.onboarded) {

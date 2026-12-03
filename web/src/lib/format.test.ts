@@ -75,9 +75,17 @@ describe('parseDecimal', () => {
 });
 
 describe('dates', () => {
-  it('todayISO utilise l’heure locale', () => {
-    expect(todayISO(new Date(2025, 11, 1, 23, 59))).toBe('2025-12-01');
-    expect(todayISO(new Date(2025, 0, 5, 0, 1))).toBe('2025-01-05');
+  it('todayISO utilise l’heure de l’appareil si on le demande', () => {
+    expect(todayISO(new Date(2025, 11, 1, 23, 59), null)).toBe('2025-12-01');
+    expect(todayISO(new Date(2025, 0, 5, 0, 1), null)).toBe('2025-01-05');
+  });
+  it('todayISO suit le fuseau de l’utilisateur (comme le serveur)', () => {
+    const instant = new Date('2026-03-01T03:30:00Z'); // 04:30 à Zurich, 22:30 la veille à New York
+    expect(todayISO(instant, 'Europe/Zurich')).toBe('2026-03-01');
+    expect(todayISO(instant, 'America/New_York')).toBe('2026-02-28');
+    expect(todayISO(instant, 'Pacific/Auckland')).toBe('2026-03-01');
+    // Fuseau inconnu : heure de l'appareil.
+    expect(todayISO(new Date(2025, 11, 1, 23, 59), 'Mars/Olympus')).toBe('2025-12-01');
   });
   it('parseISODate renvoie minuit local', () => {
     const d = parseISODate('2025-12-01');
@@ -93,7 +101,8 @@ describe('dates', () => {
     expect(formatDateWithYear('2025-12-01')).toBe('lundi 1 décembre 2025');
   });
   it('formatTime : « 08:05 »', () => {
-    expect(formatTime(new Date(2025, 11, 1, 8, 5))).toBe('08:05');
+    // Fuseau de l'utilisateur (Europe/Zurich dans les tests), indépendamment de celui de l'appareil.
+    expect(formatTime('2025-12-01T07:05:00Z')).toBe('08:05');
   });
   it('formatRelativeDay', () => {
     expect(formatRelativeDay('2025-12-01', '2025-12-01')).toBe("Aujourd'hui");

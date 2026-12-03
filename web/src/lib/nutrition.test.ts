@@ -54,10 +54,10 @@ describe('libellés de repas', () => {
     expect(isMeal('brunch')).toBe(false);
     expect(isMeal(null)).toBe(false);
     const at = (h: number) => new Date(2026, 11, 1, h, 0);
-    expect(mealForTime(at(7))).toBe('breakfast');
-    expect(mealForTime(at(12))).toBe('lunch');
-    expect(mealForTime(at(16))).toBe('snack');
-    expect(mealForTime(at(19))).toBe('dinner');
+    expect(mealForTime(at(7), null)).toBe('breakfast');
+    expect(mealForTime(at(12), null)).toBe('lunch');
+    expect(mealForTime(at(16), null)).toBe('snack');
+    expect(mealForTime(at(19), null)).toBe('dinner');
   });
 });
 
