@@ -1,9 +1,9 @@
 /**
- * Modèles d'e-mails (texte + HTML simple), en français (services/i18n.ts). Aucun contenu distant (ni image, ni
+ * Modèles d'e-mails (texte + HTML simple), dans la langue du destinataire (services/i18n.ts, repli français). Aucun contenu distant (ni image, ni
  * police, ni feuille de style externe), aucun pixel ni lien de suivi : uniquement le lien d'action vers PUBLIC_URL.
  * Toutes les valeurs insérées dans le HTML sont échappées.
  */
-import { t, type MessageKey } from './i18n';
+import { languageOf, t, type MessageKey } from './i18n';
 
 export interface MailContent {
   subject: string;
@@ -44,7 +44,7 @@ function render(locale: string | null, publicUrl: string, name: string, subject:
       `<p style="margin:0 0 16px;font-size:13px;color:#555555;word-break:break-all">${escapeHtml(b.action.url)}</p>`
     : '';
   const html =
-    `<!doctype html><html lang="fr"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
+    `<!doctype html><html lang="${languageOf(locale)}"><head><meta charset="utf-8"><title>${escapeHtml(subject)}</title></head>` +
     `<body style="margin:0;padding:24px;background:#ffffff;color:#111111;font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;font-size:16px;line-height:1.5">` +
     `<div style="max-width:560px;margin:0 auto">` +
     p(greeting) +

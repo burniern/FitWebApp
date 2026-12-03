@@ -150,6 +150,7 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
           status: 'pending',
           password_hash: passwordHash,
           access_email: inv.access_email,
+          preferences: { timezone: app.deps.config.tz },
         },
         iso,
       );

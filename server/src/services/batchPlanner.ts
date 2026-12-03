@@ -17,7 +17,7 @@ import { containsTerm, type MealGroup } from './batchData';
 import { foldText } from './htmlText';
 import type { StoredIngredient } from './recipeAnalysis';
 
-/** Part de l'objectif quotidien par repas (docs/BATCH_COOKING.md §2). */
+/** Part par défaut de l'objectif quotidien par repas (docs/BATCH_COOKING.md §2) ; le compte peut les modifier (préférences). */
 export const MEAL_SHARES: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snack: 0.1 };
 export const PORTION_MIN_G = 120;
 export const PORTION_MAX_G = 900;
@@ -119,10 +119,15 @@ export function rejectReason(req: BatchPlanRequest, c: Candidate): string | null
 
 export type MealTargets = Partial<Record<Meal, { kcal: number; protein_g: number }>>;
 
-export function mealTargets(targets: Pick<NutritionTargets, 'kcal' | 'protein_g'> | null, meals: Meal[]): MealTargets {
+/** Objectifs par repas : `shares` = parts de l'objectif quotidien (préférences du compte ; défaut MEAL_SHARES). */
+export function mealTargets(
+  targets: Pick<NutritionTargets, 'kcal' | 'protein_g'> | null,
+  meals: Meal[],
+  shares: Readonly<Record<Meal, number>> = MEAL_SHARES,
+): MealTargets {
   const t = targets ?? DEFAULT_TARGETS;
   const out: MealTargets = {};
-  for (const m of meals) out[m] = { kcal: Math.round(t.kcal * MEAL_SHARES[m]), protein_g: Math.round(t.protein_g * MEAL_SHARES[m]) };
+  for (const m of meals) out[m] = { kcal: Math.round(t.kcal * shares[m]), protein_g: Math.round(t.protein_g * shares[m]) };
   return out;
 }
 

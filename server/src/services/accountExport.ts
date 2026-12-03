@@ -10,6 +10,7 @@ import { getUserRow, toAuthUser } from './users';
 /** Table → colonnes exportées (`*` : toutes). Filtrage systématique par `user_id`. */
 export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   profile: '*',
+  user_preferences: '*',
   weights: '*',
   measurements: '*',
   foods: '*',

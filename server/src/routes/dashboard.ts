@@ -5,6 +5,7 @@ import { all, get, type Db } from '../db/index';
 import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
 import { totalsForDate } from '../services/diary';
+import { userTimeZone } from '../services/preferences';
 import { effectiveTargets, latestWeight } from '../services/profile';
 import { nextProgramDay } from '../services/programs';
 import { workoutSummary, type WorkoutRow } from '../services/workouts';
@@ -40,8 +41,10 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/dashboard', async (request): Promise<Dashboard> => {
     const { date: requested } = querySchema.parse(request.query ?? {});
     const { db, config } = app.deps;
-    const date = requested ?? localDate(app.deps.now(), config.tz);
     const userId = userIdOf(request);
+    // Jour et semaine dans le fuseau de l'utilisateur (préférences).
+    const tz = userTimeZone(db, userId, config.tz);
+    const date = requested ?? localDate(app.deps.now(), tz);
     const latest = latestWeight(db, userId, date);
 
     const active = get<WorkoutRow>(
@@ -63,7 +66,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
     const workoutsThisWeek = candidates.filter((w) => {
       const d = new Date(w.started_at);
       if (Number.isNaN(d.getTime())) return false;
-      const local = localDate(d, config.tz);
+      const local = localDate(d, tz);
       return local >= monday && local <= sunday;
     }).length;
 

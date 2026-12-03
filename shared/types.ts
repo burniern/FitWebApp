@@ -816,7 +816,7 @@ export interface Reminder {
   id: number;
   kind: ReminderKind;
   label: string;
-  time: string; // 'HH:MM' heure locale (TZ du serveur)
+  time: string; // 'HH:MM' heure locale (fuseau de l'utilisateur)
   days: number[]; // 1 = lundi … 7 = dimanche
   enabled: boolean;
 }
@@ -1068,6 +1068,7 @@ export interface SignupRequest {
   consent_health_data: boolean; // consentement exprès au traitement de données de santé
   turnstile_token?: string;
   locale?: string; // ex. 'fr-CH'
+  timezone?: string; // fuseau IANA du navigateur (phase 12), ignoré s'il est inconnu
 }
 /** POST /api/auth/email/verify { token } → MeResponse ; POST /api/auth/email/resend → 204 (limité). */
 export interface EmailVerifyRequest {
@@ -1416,7 +1417,7 @@ export interface MealSlotPreference {
   share: number; // part de l'objectif calorique (0..1), somme ≈ 1
 }
 
-/** GET/PUT /api/account/preferences */
+/** GET /api/account/preferences → UserPreferences ; PUT accepte Partial<UserPreferences> (objet strict) et renvoie les préférences complètes. */
 export interface UserPreferences {
   locale: AppLocale;
   region: string; // code pays ISO 3166-1 alpha-2 (CH, FR, BE, CA, DE, AT, IT, GB, US…)

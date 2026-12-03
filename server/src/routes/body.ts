@@ -1,10 +1,11 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { Measurement, WeightEntry } from '../../../shared/types';
 import { all, get, run } from '../db/index';
 import { badRequest, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
 import { idParamSchema, isoDateSchema, localDate } from '../services/dates';
+import { userTimeZone } from '../services/preferences';
 import { upsertWeight } from '../services/profile';
 
 const MEASURE_KEYS = ['waist_cm', 'hips_cm', 'chest_cm', 'arm_cm', 'thigh_cm', 'neck_cm', 'body_fat_pct'] as const;
@@ -69,7 +70,8 @@ const rangeSchema = z
 const MEASURE_COLUMNS = `id, date, ${MEASURE_KEYS.join(', ')}`;
 
 export async function bodyRoutes(app: FastifyInstance): Promise<void> {
-  const today = () => localDate(app.deps.now(), app.deps.config.tz);
+  /** Date du jour dans le fuseau de l'utilisateur. */
+  const today = (request: FastifyRequest) => localDate(app.deps.now(), userTimeZone(app.deps.db, userIdOf(request), app.deps.config.tz));
 
   /** Clause WHERE : utilisateur courant, puis bornes de dates facultatives. */
   function rangeWhere(userId: number, query: unknown): { where: string; params: Array<string | number> } {
@@ -98,7 +100,7 @@ export async function bodyRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/weights', async (request): Promise<WeightEntry> => {
-    const input = weightSchema(today()).parse(request.body ?? {});
+    const input = weightSchema(today(request)).parse(request.body ?? {});
     return upsertWeight(app.deps.db, userIdOf(request), input.date, input.weight_kg, input.note);
   });
 
@@ -117,7 +119,7 @@ export async function bodyRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/api/measurements', async (request): Promise<Measurement> => {
-    const input = measurementSchema(today()).parse(request.body ?? {});
+    const input = measurementSchema(today(request)).parse(request.body ?? {});
     const values = MEASURE_KEYS.map((k) => input[k] ?? null);
     const userId = userIdOf(request);
     run(

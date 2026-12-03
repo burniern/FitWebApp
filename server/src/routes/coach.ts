@@ -40,6 +40,7 @@ import {
   upsertLink,
 } from '../services/coach';
 import { idParamSchema } from '../services/dates';
+import { userTimeZone } from '../services/preferences';
 import { assertExercisesExist, getExerciseRow } from '../services/exercises';
 import { getProgramRow, parseDays } from '../services/programs';
 import { exerciseIdSchema } from '../services/trainingSchemas';
@@ -467,7 +468,7 @@ export async function coachRoutes(app: FastifyInstance): Promise<void> {
         use_program: input.use_program,
         seed: input.seed,
       },
-      { now: app.deps.now(), tz: app.deps.config.tz, dataDir: app.deps.config.dataDir },
+      { now: app.deps.now(), tz: userTimeZone(db, userId, app.deps.config.tz), dataDir: app.deps.config.dataDir },
     );
   });
 }

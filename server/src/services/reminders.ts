@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import type { Reminder, ReminderInput, ReminderKind } from '../../../shared/types';
+import type { Meal, Reminder, ReminderInput, ReminderKind, UserPreferences } from '../../../shared/types';
 import { all, get, getMeta, run, setMeta, transaction, type Db } from '../db/index';
+import { t } from './i18n';
+import { getPreferences, mealLabel } from './preferences';
 
 export interface ReminderRow {
   id: number;
@@ -11,7 +13,19 @@ export interface ReminderRow {
   days: string;
   enabled: number;
   last_fired_on: string | null;
+  /** Rappel de repas standard : libellé par défaut selon les préférences (noms de repas, langue, pays). */
+  meal_key: Meal | null;
 }
+
+type LabelPrefs = Pick<UserPreferences, 'locale' | 'region' | 'meals'>;
+
+/** Libellé affiché : nom du repas associé (préférences), sinon le libellé saisi. */
+export function reminderLabel(r: Pick<ReminderRow, 'kind' | 'label' | 'meal_key'>, prefs: LabelPrefs): string {
+  return r.kind === 'meal' && r.meal_key ? mealLabel(prefs, r.meal_key) : r.label;
+}
+
+/** Préférences utiles aux libellés (le fuseau n'intervient pas). */
+const labelPrefs = (db: Db, userId: number): LabelPrefs => getPreferences(db, userId, 'UTC');
 
 export function parseReminderDays(json: string): number[] {
   try {
@@ -23,11 +37,11 @@ export function parseReminderDays(json: string): number[] {
   return [];
 }
 
-export function rowToReminder(r: ReminderRow): Reminder {
+export function rowToReminder(r: ReminderRow, prefs: LabelPrefs): Reminder {
   return {
     id: r.id,
     kind: r.kind,
-    label: r.label,
+    label: reminderLabel(r, prefs),
     time: r.time,
     days: parseReminderDays(r.days),
     enabled: r.enabled === 1,
@@ -96,12 +110,13 @@ function initialLastFired(time: string, clock: LocalClock): string | null {
 }
 
 export function listReminders(db: Db, userId: number): Reminder[] {
-  return all<ReminderRow>(db, 'SELECT * FROM reminders WHERE user_id = ? ORDER BY time, id', userId).map(rowToReminder);
+  const prefs = labelPrefs(db, userId);
+  return all<ReminderRow>(db, 'SELECT * FROM reminders WHERE user_id = ? ORDER BY time, id', userId).map((r) => rowToReminder(r, prefs));
 }
 
 export function getReminder(db: Db, userId: number, id: number): Reminder | undefined {
   const r = get<ReminderRow>(db, 'SELECT * FROM reminders WHERE id = ? AND user_id = ?', id, userId);
-  return r ? rowToReminder(r) : undefined;
+  return r ? rowToReminder(r, labelPrefs(db, userId)) : undefined;
 }
 
 export function createReminder(db: Db, userId: number, input: ReminderInput, clock: LocalClock): Reminder {
@@ -126,9 +141,13 @@ export function updateReminder(
   input: ReminderInput,
   clock: LocalClock,
 ): Reminder | undefined {
+  const current = get<ReminderRow>(db, 'SELECT * FROM reminders WHERE id = ? AND user_id = ?', id, userId);
+  if (!current) return undefined;
+  // Le rappel reste associé à son repas tant que le libellé affiché n'est pas modifié.
+  const keepMeal = input.kind === 'meal' && current.meal_key !== null && input.label === reminderLabel(current, labelPrefs(db, userId));
   const { changes } = run(
     db,
-    `UPDATE reminders SET kind = ?, label = ?, time = ?, days = ?, enabled = ?, last_fired_on = ?
+    `UPDATE reminders SET kind = ?, label = ?, time = ?, days = ?, enabled = ?, last_fired_on = ?, meal_key = ?
      WHERE id = ? AND user_id = ?`,
     input.kind,
     input.label,
@@ -136,6 +155,7 @@ export function updateReminder(
     JSON.stringify(input.days),
     input.enabled ? 1 : 0,
     initialLastFired(input.time, clock),
+    keepMeal ? current.meal_key : null,
     id,
     userId,
   );
@@ -148,14 +168,14 @@ export function deleteReminder(db: Db, userId: number, id: number): boolean {
 
 const ALL_DAYS = [1, 2, 3, 4, 5, 6, 7];
 
-export const DEFAULT_REMINDERS: ReadonlyArray<ReminderInput> = [
-  { kind: 'meal', label: 'Petit-déjeuner', time: '08:00', days: ALL_DAYS, enabled: false },
-  // Noms de repas suisses (shared/types.ts MEALS) : dîner = midi, souper = soir.
-  { kind: 'meal', label: 'Dîner', time: '12:30', days: ALL_DAYS, enabled: false },
-  { kind: 'meal', label: 'Souper', time: '19:30', days: ALL_DAYS, enabled: false },
-  { kind: 'water', label: 'Eau', time: '10:00', days: ALL_DAYS, enabled: false },
-  { kind: 'water', label: 'Eau', time: '15:00', days: ALL_DAYS, enabled: false },
-  { kind: 'workout', label: 'Séance d’entraînement', time: '18:00', days: [1, 3, 5], enabled: false },
+/** Rappels par défaut (désactivés). Libellés : nom du repas (préférences) ou texte traduit dans la langue du compte. */
+export const DEFAULT_REMINDERS: ReadonlyArray<Omit<ReminderInput, 'label' | 'enabled'> & { meal?: Meal; text?: 'reminder.water' | 'reminder.workout' }> = [
+  { kind: 'meal', meal: 'breakfast', time: '08:00', days: ALL_DAYS },
+  { kind: 'meal', meal: 'lunch', time: '12:30', days: ALL_DAYS },
+  { kind: 'meal', meal: 'dinner', time: '19:30', days: ALL_DAYS },
+  { kind: 'water', text: 'reminder.water', time: '10:00', days: ALL_DAYS },
+  { kind: 'water', text: 'reminder.water', time: '15:00', days: ALL_DAYS },
+  { kind: 'workout', text: 'reminder.workout', time: '18:00', days: [1, 3, 5] },
 ];
 
 const defaultsFlag = (userId: number) => `reminders_defaults_seeded:${userId}`;
@@ -170,15 +190,17 @@ export function seedDefaultReminders(db: Db, userId: number): number {
     setMeta(db, defaultsFlag(userId), '1');
     const count = get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM reminders WHERE user_id = ?', userId)?.n ?? 0;
     if (count > 0) return 0;
+    const prefs = labelPrefs(db, userId);
     for (const r of DEFAULT_REMINDERS) {
       run(
         db,
-        'INSERT INTO reminders (user_id, kind, label, time, days, enabled) VALUES (?, ?, ?, ?, ?, 0)',
+        'INSERT INTO reminders (user_id, kind, label, time, days, enabled, meal_key) VALUES (?, ?, ?, ?, ?, 0, ?)',
         userId,
         r.kind,
-        r.label,
+        r.meal ? mealLabel(prefs, r.meal) : t(prefs.locale, r.text!),
         r.time,
         JSON.stringify(r.days),
+        r.meal ?? null,
       );
     }
     return DEFAULT_REMINDERS.length;

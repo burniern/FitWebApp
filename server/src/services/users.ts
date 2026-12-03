@@ -1,12 +1,13 @@
 /** Comptes utilisateurs : création, lecture, validation des noms, construction de `MeResponse`. */
 import { z } from 'zod';
-import type { AdminUser, AuthUser, MeResponse, UserRole, UserStatus } from '../../../shared/types';
+import type { AdminUser, AppLocale, AuthUser, MeResponse, UserRole, UserStatus } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import type { AppDeps } from '../types';
 import { aiDailyLimitFor, aiFeatures, aiUsedToday } from './aiQuota';
 import { canonicalEmail } from './emailAddress';
 import { emailsEnabled } from './mailer';
 import { getSettings } from './platformSettings';
+import { defaultPreferences, getPreferences, savePreferences, userTimeZone } from './preferences';
 import { recoveryCodesLeft } from './recoveryCodes';
 import { seedDefaultReminders } from './reminders';
 
@@ -145,11 +146,13 @@ export interface NewUser {
   /** Consentements donnés à la création (inscription) : version des CGU + horodatages. */
   consent_version?: string | null;
   health_consent?: boolean;
+  /** Préférences initiales (langue, pays, fuseau) ; le reste prend les valeurs par défaut. */
+  preferences?: { locale?: AppLocale; region?: string; timezone: string };
 }
 
 /**
- * Crée un utilisateur (validation des formats à la charge de l'appelant) et, sauf `withDefaultReminders: false`,
- * ses rappels par défaut (désactivés). Le nom d'utilisateur est unique sans tenir compte de la casse (contrainte SQL).
+ * Crée un utilisateur (validation des formats à la charge de l'appelant), ses préférences (défauts, fuseau
+ * `preferences.timezone` ou Europe/Zurich) et, sauf `withDefaultReminders: false`, ses rappels par défaut (désactivés). Le nom d'utilisateur est unique sans tenir compte de la casse (contrainte SQL).
  */
 export function createUser(db: Db, u: NewUser, nowIso: string, opts: { withDefaultReminders?: boolean } = {}): number {
   return transaction(db, () => {
@@ -174,6 +177,13 @@ export function createUser(db: Db, u: NewUser, nowIso: string, opts: { withDefau
       u.consent_version ?? null,
       u.consent_version ? nowIso : null,
       u.health_consent ? nowIso : null,
+    );
+    const prefs = defaultPreferences(u.preferences?.timezone ?? 'Europe/Zurich');
+    savePreferences(
+      db,
+      lastInsertRowid,
+      { ...prefs, locale: u.preferences?.locale ?? prefs.locale, region: u.preferences?.region ?? prefs.region },
+      nowIso,
     );
     if (opts.withDefaultReminders ?? true) seedDefaultReminders(db, lastInsertRowid);
     return lastInsertRowid;
@@ -214,7 +224,7 @@ export function toAdminUser(deps: AppDeps, u: UserRow): AdminUser {
     status: u.status,
     last_login_at: u.last_login_at,
     ai_daily_limit: u.ai_daily_limit,
-    ai_used_today: aiUsedToday(deps.db, u.id, deps.now(), deps.config.tz),
+    ai_used_today: aiUsedToday(deps.db, u.id, deps.now(), userTimeZone(deps.db, u.id, deps.config.tz)),
     access_email: u.access_email,
   };
 }
@@ -250,12 +260,13 @@ export function buildMe(deps: AppDeps, userId: number, sessionId: string | null)
     reauth_until: Number.isFinite(reauthUntil) && reauthUntil > now.getTime() ? new Date(reauthUntil).toISOString() : null,
     ai: {
       daily_limit: aiDailyLimitFor(db, userId, deps.config.aiDailyLimit),
-      used_today: aiUsedToday(db, userId, now, deps.config.tz),
+      used_today: aiUsedToday(db, userId, now, userTimeZone(db, userId, deps.config.tz)),
       enabled: deps.claude !== null && getSettings(db, deps.config).ai_enabled,
     },
     ai_features: aiFeatures(deps, userId),
     // Mode « e-mails désactivés » (sans RESEND_API_KEY) : aucune vérification exigée.
     needs_email_verification: emailsEnabled(deps.config) && user.email !== null && user.email_verified_at === null,
     needs_consent: needsConsent(user, deps.config.legalVersion),
+    preferences: getPreferences(db, userId, deps.config.tz),
   };
 }

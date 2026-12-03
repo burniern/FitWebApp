@@ -1,8 +1,11 @@
 /**
- * Traductions des textes produits par le serveur (e-mails). Phase 10 : français uniquement ; les autres langues
- * (de, it, en) viendront en phase 13 (docs/LANCEMENT_PUBLIC.md) — toute locale inconnue retombe sur le français.
- * Paramètres : `{nom}` remplacé par `params.nom` (texte brut ; l'échappement HTML est fait par les modèles).
+ * Traductions des textes produits par le serveur (e-mails, notifications push, libellés par défaut).
+ * Le français est la langue de référence (catalogue complet) ; les catalogues de, it et en sont en place et seront
+ * remplis en phase 14 (docs/LANCEMENT_PUBLIC.md) : toute clé absente, et toute locale inconnue, retombe sur le
+ * français. Paramètres : `{nom}` remplacé par `params.nom` (texte brut ; l'échappement HTML est fait par les modèles).
+ * Les noms de repas par défaut (selon la langue et le pays) sont fournis pour les quatre langues (`defaultMealLabel`).
  */
+import type { AppLocale, Meal } from '../../../shared/types';
 
 const FR = {
   'mail.greeting': 'Bonjour {name},',
@@ -37,19 +40,81 @@ const FR = {
   'mail.exists.subject': 'Tentative d’inscription avec votre adresse',
   'mail.exists.intro': 'Quelqu’un a tenté de créer un compte FitWebApp avec votre adresse e-mail, qui est déjà associée à un compte.',
   'mail.exists.after': 'Si c’était vous, connectez-vous avec votre compte existant ou utilisez « Mot de passe oublié ». Sinon, ignorez ce message : aucun compte n’a été créé.',
+
+  'push.test.title': 'FitWebApp',
+  'push.test.body': 'Notifications activées ✅',
+  'push.rest.title': 'Repos terminé 💪',
+  'push.rest.body': 'Place à la série suivante !',
+  'push.rest.body_exercise': 'Place à la série suivante : {exercise}',
+  'push.meal.body': 'Pensez à noter votre repas.',
+  'push.meal.remaining': 'Il vous reste {energy} aujourd’hui.',
+  'push.meal.over': 'Objectif dépassé de {energy} aujourd’hui.',
+  'push.water.title': 'Hydratation 💧',
+  'push.water.progress': 'Vous avez bu {drunk} ml sur {target} ml.',
+  'push.water.today': 'Vous avez bu {drunk} ml aujourd’hui. Pensez à boire.',
+  'push.workout.next': 'Au programme : {day} ({program}).',
+  'push.workout.default': 'C’est l’heure de votre séance d’entraînement !',
+  'push.batch.ready.title': 'Batch cooking prêt',
+  'push.batch.ready.body': 'Votre plan de {count} recette(s) est prêt : {titles}.',
+  'push.batch.failed.title': 'Batch cooking',
+  'push.batch.failed.body': 'La génération du plan n’a pas abouti. Ouvrez le plan pour en savoir plus.',
+
+  'reminder.water': 'Eau',
+  'reminder.workout': 'Séance d’entraînement',
+  'meal.custom': 'Repas {n}',
 } as const;
 
 export type MessageKey = keyof typeof FR;
 
-const CATALOGS: Record<string, Readonly<Record<MessageKey, string>>> = { fr: FR };
+type Catalog = Readonly<Partial<Record<MessageKey, string>>>;
+
+/** Catalogues DE/IT/EN : à compléter en phase 14 (repli sur le français pour toute clé absente). */
+const DE: Catalog = {};
+const IT: Catalog = {};
+const EN: Catalog = {};
+
+const CATALOGS: Readonly<Record<AppLocale, Catalog>> = { fr: FR, de: DE, it: IT, en: EN };
 
 /** Langue prise en charge pour une locale (« fr-CH » → « fr »), français par défaut. */
-export function languageOf(locale: string | null | undefined): string {
+export function languageOf(locale: string | null | undefined): AppLocale {
   const lang = (locale ?? 'fr').slice(0, 2).toLowerCase();
-  return lang in CATALOGS ? lang : 'fr';
+  return lang in CATALOGS ? (lang as AppLocale) : 'fr';
 }
 
 export function t(locale: string | null | undefined, key: MessageKey, params: Record<string, string | number> = {}): string {
-  const text = CATALOGS[languageOf(locale)]![key] ?? FR[key];
+  const text = CATALOGS[languageOf(locale)][key] ?? FR[key];
   return text.replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
+}
+
+// ───────────── Noms de repas par défaut (langue + pays) ─────────────
+
+type StandardMealLabels = Readonly<Record<Meal, string>>;
+
+const MEAL_LABELS: Readonly<Record<AppLocale, StandardMealLabels>> = {
+  // France (et défaut francophone hors CH/BE/CA) : déjeuner = midi, dîner = soir.
+  fr: { breakfast: 'Petit-déjeuner', lunch: 'Déjeuner', dinner: 'Dîner', snack: 'Collations' },
+  de: { breakfast: 'Frühstück', lunch: 'Mittagessen', dinner: 'Abendessen', snack: 'Zwischenmahlzeiten' },
+  it: { breakfast: 'Colazione', lunch: 'Pranzo', dinner: 'Cena', snack: 'Spuntini' },
+  en: { breakfast: 'Breakfast', lunch: 'Lunch', dinner: 'Dinner', snack: 'Snacks' },
+};
+/** Suisse, Belgique, Canada (français) : dîner = midi, souper = soir. */
+const FR_CH_BE_CA: StandardMealLabels = { breakfast: 'Petit-déjeuner', lunch: 'Dîner', dinner: 'Souper', snack: 'Collations' };
+const FR_SOUPER_REGIONS = new Set(['CH', 'BE', 'CA']);
+
+/** Nom par défaut d'un repas standard selon la langue et le pays (CH/BE/CA : petit-déjeuner/dîner/souper). */
+export function defaultMealLabel(meal: Meal, locale: string | null | undefined, region: string | null | undefined): string {
+  const lang = languageOf(locale);
+  if (lang === 'fr' && FR_SOUPER_REGIONS.has((region ?? '').toUpperCase())) return FR_CH_BE_CA[meal];
+  return MEAL_LABELS[lang][meal];
+}
+
+/** Étiquette de langue BCP 47 pour `Intl` (« fr » + « CH » → « fr-CH ») ; repli « fr-CH » si invalide. */
+export function intlLocale(locale: string | null | undefined, region?: string | null): string {
+  const lang = languageOf(locale);
+  const tag = region ? `${lang}-${region.toUpperCase()}` : lang;
+  try {
+    return Intl.getCanonicalLocales(tag)[0] ?? 'fr-CH';
+  } catch {
+    return 'fr-CH';
+  }
 }
