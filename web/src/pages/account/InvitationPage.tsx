@@ -18,6 +18,7 @@ import {
 } from '../../lib/accountRules';
 import { ROLE_LABELS } from '../../lib/audit';
 import { formatDateTime } from '../../lib/datetime';
+import { Trans, useTranslation } from 'react-i18next';
 import { passkeysSupported } from '../../lib/passkey';
 import { detectTimeZone, getPreferences, intlLocale } from '../../lib/preferences';
 
@@ -26,16 +27,15 @@ export const INVITE_TOKEN_KEY = 'fw-invite-token';
 export { PublicShell };
 
 export function InvalidLink({ kind }: { kind: 'invitation' | 'reset' }) {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   return (
-    <PublicShell title={kind === 'invitation' ? 'Invitation non valable' : 'Lien non valable'}>
+    <PublicShell title={kind === 'invitation' ? t('invitation.invalidTitle') : t('invitation.invalidLinkTitle')}>
       <p className="text-center text-muted" role="alert">
-        {kind === 'invitation'
-          ? 'Ce lien d’invitation a expiré, a déjà été utilisé ou a été révoqué. Demandez un nouveau lien à l’administrateur.'
-          : 'Ce lien de réinitialisation a expiré, a déjà été utilisé ou a été révoqué. Demandez un nouveau lien à l’administrateur.'}
+        {kind === 'invitation' ? t('invitation.invalidText') : t('invitation.invalidResetText')}
       </p>
       <Button variant="secondary" block onClick={() => navigate('/connexion')}>
-        Aller à la connexion
+        {t('invitation.goToLogin')}
       </Button>
     </PublicShell>
   );
@@ -43,6 +43,7 @@ export function InvalidLink({ kind }: { kind: 'invitation' | 'reset' }) {
 
 /** `/invitation#<jeton>` : création de compte sur invitation, puis assistant 2FA obligatoire. */
 export function InvitationPage() {
+  const { t } = useTranslation(['auth', 'common']);
   const [token] = useState(() => takeTokenFromHash('/invitation', INVITE_TOKEN_KEY));
   const preview = useQuery<InvitationPreview | null>({
     queryKey: ['invitation-preview', token],
@@ -63,12 +64,12 @@ export function InvitationPage() {
   if (preview.isPending) return <PageSpinner />;
   if (preview.isError) {
     return (
-      <PublicShell title="Invitation">
+      <PublicShell title={t('invitation.title')}>
         <p role="alert" className="text-center text-danger">
           {errorMessage(preview.error)}
         </p>
         <Button variant="secondary" block onClick={() => void preview.refetch()}>
-          Réessayer
+          {t('common:actions.retry')}
         </Button>
       </PublicShell>
     );
@@ -80,6 +81,7 @@ export function InvitationPage() {
 }
 
 function InvitationForm({ token, preview }: { token: string; preview: InvitationPreview }) {
+  const { t } = useTranslation('auth');
   const navigate = useNavigate();
   const startSession = useStartSession();
   const [username, setUsername] = useState('');
@@ -127,7 +129,7 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
         }
       },
       onError: (err) => {
-        if (isApiError(err) && err.code === 'CONFLICT') setErrors({ username: 'Ce nom d’utilisateur est déjà pris.' });
+        if (isApiError(err) && err.code === 'CONFLICT') setErrors({ username: t('invitation.usernameTaken') });
         else if (isApiError(err) && err.code === 'VALIDATION' && /mot de passe/i.test(err.message)) setErrors({ password: err.message });
         else setErrors({ form: errorMessage(err) });
       },
@@ -136,23 +138,29 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
 
   return (
     <PublicShell
-      title="Bienvenue sur FitWebApp"
+      title={t('invitation.welcome')}
+      display
       subtitle={
         <>
-          Vous êtes invité en tant que <strong className="text-text">{ROLE_LABELS[preview.role].toLowerCase()}</strong>.
+          <Trans
+            t={t}
+            i18nKey="invitation.invitedAs"
+            values={{ role: ROLE_LABELS[preview.role].toLowerCase() }}
+            components={{ strong: <strong className="text-text" /> }}
+          />
           <br />
-          <span className="text-sm">Lien valable jusqu’au {formatDateTime(preview.expires_at)}.</span>
+          <span className="text-sm">{t('invitation.validUntil', { date: formatDateTime(preview.expires_at) })}</span>
         </>
       }
     >
       {preview.claims_existing_data && (
         <p className="rounded-xl border border-accent/40 bg-accent/10 p-3 text-sm" data-testid="inv-claims-data">
-          Vos données existantes seront rattachées à ce compte.
+          {t('invitation.claims')}
         </p>
       )}
       <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-8" noValidate>
         <Input
-          label="Nom d’utilisateur"
+          label={t('account.username')}
           name="username"
           autoComplete="username"
           autoCapitalize="none"
@@ -165,7 +173,7 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
           data-testid="inv-username"
         />
         <Input
-          label="Nom affiché"
+          label={t('account.displayName')}
           name="display-name"
           autoComplete="nickname"
           maxLength={40}
@@ -189,12 +197,9 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
           </p>
         )}
         <Button type="submit" size="lg" block loading={accept.isPending} data-testid="inv-submit">
-          Créer mon compte
+          {t('signup.submit')}
         </Button>
-        <p className="text-center text-xs text-muted">
-          Étape suivante : {method === 'passkey' ? 'création de votre passkey' : 'configuration du code à 6 chiffres'}, puis
-          codes de secours.
-        </p>
+        {method === 'passkey' && <p className="text-center text-xs text-muted">{t('signup.nextPasskey')}</p>}
       </form>
     </PublicShell>
   );

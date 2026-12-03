@@ -147,5 +147,46 @@
     "yes": "oui",
     "no": "non",
     "detail": "{{label}} : {{value}}"
+  },
+  "super": {
+    "tiers": {
+      "free": "Gratuit",
+      "supporter": "Soutien"
+    },
+    "features": {
+      "photo": "Analyse photo",
+      "program": "Programme IA"
+    },
+    "periods": {
+      "day": "par jour",
+      "week": "par semaine",
+      "month": "par mois"
+    },
+    "validation": {
+      "budget": "Budget IA mensuel : entre 0 et {{max}} CHF.",
+      "quota": "Quota {{tier}} › {{feature}} : nombre entier entre 0 et 1000.",
+      "linkLabel": "Chaque lien de don doit avoir un libellé.",
+      "linkUrl": "Lien de don « {{label}} » : adresse https:// valide requise."
+    },
+    "codeStatus": {
+      "active": "Actif",
+      "used_up": "Épuisé",
+      "expired": "Expiré",
+      "revoked": "Supprimé"
+    },
+    "health": {
+      "emails": "E-mails",
+      "turnstile": "Anti-robots (Turnstile)",
+      "donations": "Dons",
+      "ai": "IA",
+      "backups": "Sauvegardes",
+      "cloudflare_access": "Cloudflare Access"
+    },
+    "badge": {
+      "removed": "Retiré",
+      "toRemove": "À retirer",
+      "active": "Actif",
+      "toConfigure": "À configurer"
+    }
   }
 }

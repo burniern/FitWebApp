@@ -75,5 +75,204 @@
   "onboardingDisplay": {
     "title": "Affichage",
     "hint": "Modifiable à tout moment dans Profil → Préférences."
+  },
+  "options": {
+    "sex": {
+      "male": "Homme",
+      "female": "Femme"
+    },
+    "activity": {
+      "sedentary": {
+        "label": "Sédentaire",
+        "description": "Travail de bureau, peu de marche, pas de sport."
+      },
+      "light": {
+        "label": "Légèrement actif",
+        "description": "Marche quotidienne ou 1 à 3 séances de sport par semaine."
+      },
+      "moderate": {
+        "label": "Modérément actif",
+        "description": "3 à 5 séances par semaine ou travail debout."
+      },
+      "active": {
+        "label": "Actif",
+        "description": "6 à 7 séances par semaine ou travail physique."
+      },
+      "very_active": {
+        "label": "Très actif",
+        "description": "Entraînement intense quotidien, travail très physique ou sport de haut niveau."
+      }
+    },
+    "goal": {
+      "lose": {
+        "label": "Perdre du poids",
+        "description": "Déficit calorique, protéines élevées pour garder le muscle."
+      },
+      "maintain": {
+        "label": "Maintenir mon poids",
+        "description": "Manger autant que je dépense."
+      },
+      "gain": {
+        "label": "Prendre du muscle",
+        "description": "Léger surplus calorique pour progresser."
+      }
+    },
+    "perWeek": "{{value}} / semaine"
+  },
+  "validation": {
+    "sex": "Choisissez votre sexe (utilisé pour le calcul du métabolisme).",
+    "birthDate": "Indiquez votre date de naissance.",
+    "birthFuture": "La date de naissance ne peut pas être dans le futur.",
+    "ageMin": "Âge minimum : {{n}} ans.",
+    "ageMax": "Âge maximum : {{n}} ans.",
+    "height": "Indiquez votre taille.",
+    "heightRange": "La taille doit être comprise entre {{min}} et {{max}}.",
+    "weight": "Indiquez votre poids.",
+    "weightRange": "Le poids doit être compris entre {{min}} et {{max}}.",
+    "activity": "Choisissez votre niveau d’activité.",
+    "goal": "Choisissez votre objectif.",
+    "rateLose": "Choisissez un rythme de perte.",
+    "rateGain": "Choisissez un rythme de prise.",
+    "kcal": "Indiquez un objectif calorique.",
+    "required": "Valeur requise.",
+    "between": "Entre {{min}} et {{max}}."
+  },
+  "support": {
+    "kinds": {
+      "twint": "TWINT",
+      "paypal": "PayPal",
+      "stripe": "Carte bancaire (Stripe)"
+    },
+    "title": "Soutenir l’app",
+    "headline": "Gratuit pour tous, sans publicité, grâce aux dons.",
+    "intro": "FitWebApp est portée par une association. Vos dons paient l’hébergement, les e-mails et l’assistant IA, pour que l’app reste gratuite pour tout le monde.",
+    "thanks": "Remerciement discrétionnaire : les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie.",
+    "noLinks": "Les dons seront bientôt possibles. Merci de votre patience !",
+    "status": "Soutien jusqu’au {{date}}",
+    "statusThanks": "Merci pour votre soutien !",
+    "external": "S’ouvre sur le site du prestataire de paiement.",
+    "profileCardTitle": "Merci pour votre soutien !",
+    "profileCardText": "Votre statut « Soutien » est actif jusqu’au {{date}}.",
+    "profileCardClose": "Fermer le message de remerciement",
+    "manual": "Votre statut est mis à jour à la main après réception du don : cela peut prendre quelques jours."
+  },
+  "notifications": {
+    "status": {
+      "unsupported": "Non disponible",
+      "iosNotInstalled": "Installer l’app d’abord",
+      "denied": "Refusées",
+      "off": "Désactivées",
+      "on": "Activées"
+    },
+    "errors": {
+      "incomplete": "Abonnement aux notifications incomplet, réessayez.",
+      "noServiceWorker": "Le service worker n’est pas disponible. Rechargez l’application et réessayez.",
+      "unsupported": "Les notifications ne sont pas prises en charge sur cet appareil.",
+      "denied": "Notifications refusées. Réactivez-les dans les réglages de l’appareil.",
+      "notGranted": "Autorisation non accordée : les notifications restent désactivées.",
+      "subscribeFailed": "Impossible de s’abonner aux notifications sur cet appareil."
+    }
+  },
+  "page": {
+    "myProfile": "Mon profil",
+    "notConfigured": "Votre profil n’est pas encore configuré.",
+    "configure": "Configurer mon profil",
+    "accountNav": "Compte",
+    "settingsNav": "Réglages",
+    "supportNav": "Soutenir",
+    "security": "Sécurité et connexion",
+    "platform": "Plateforme",
+    "goals": "Profil et objectifs",
+    "notifications": "Notifications et rappels",
+    "kitchen": "Ma cuisine",
+    "kitchenDetail": "Appareils, rayons",
+    "gearDetail": "Salles, haltères, barres, machines",
+    "favorites": "Mes repas favoris",
+    "about": "À propos et sources",
+    "donations": "Dons",
+    "version": "FitWebApp — version",
+    "logout": "Se déconnecter",
+    "age": "Âge",
+    "years_one": "{{count}} an",
+    "years_other": "{{count}} ans",
+    "weight": "Poids",
+    "activity": "Activité",
+    "targetsManual": "Objectifs manuels",
+    "targetsAuto": "Objectifs automatiques"
+  },
+  "goals": {
+    "modeAuto": "Automatiques",
+    "modeManual": "Manuels",
+    "mode": "Mode des objectifs",
+    "invalid": "Certains champs sont incomplets ou invalides.",
+    "saved": "Profil et objectifs enregistrés.",
+    "you": "Vous",
+    "body": "Gabarit",
+    "targets": "Objectifs nutritionnels",
+    "previewError": "Calcul impossible",
+    "recomputing": "Recalcul…",
+    "completeProfile": "Complétez votre profil pour calculer vos objectifs.",
+    "energy": "Calories",
+    "computed": "Calculé : {{value}}",
+    "split": "Répartition des calories",
+    "macroEnergy": "Macros : {{value}} (4 kcal/g protéines et glucides, 9 kcal/g lipides)",
+    "macrosBelow": "Les macros totalisent {{value}} de moins que l’objectif.",
+    "macrosAbove": "Les macros dépassent l’objectif de {{value}}.",
+    "reset": "Reprendre les valeurs calculées"
+  },
+  "welcome": {
+    "steps": {
+      "about": {
+        "title": "Faisons connaissance",
+        "subtitle": "Pour estimer votre métabolisme."
+      },
+      "body": {
+        "title": "Votre gabarit",
+        "subtitle": "Taille et poids actuels."
+      },
+      "activity": {
+        "title": "Votre activité",
+        "subtitle": "En dehors des séances, comment bougez-vous ?"
+      },
+      "goal": {
+        "title": "Votre objectif",
+        "subtitle": "Que souhaitez-vous atteindre ?"
+      }
+    },
+    "summaryTitle": "Vos objectifs",
+    "summarySubtitle": "Calculés à partir de vos réponses. Modifiables à tout moment dans Profil.",
+    "step": "Étape {{n}} sur {{total}}",
+    "summary": "Récapitulatif",
+    "badge": "Bienvenue",
+    "progress": "Progression de la configuration",
+    "finish": "C’est parti",
+    "saved": "Profil enregistré. Bienvenue !",
+    "computing": "Calcul de vos objectifs…",
+    "daily": "Objectif quotidien"
+  },
+  "about": {
+    "title": "À propos",
+    "tagline": "Suivi nutrition et entraînement, gratuit pour tous et sans publicité grâce aux dons.",
+    "version": "Version",
+    "sources": "Sources des données",
+    "items": {
+      "foods": {
+        "title": "Aliments",
+        "text": "Source : Base de données suisse des valeurs nutritives, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), naehrwertdaten.ch"
+      },
+      "products": {
+        "title": "Produits emballés",
+        "text": "Données produits : Open Food Facts, licence ODbL"
+      },
+      "exercises": {
+        "title": "Exercices",
+        "text": "Exercices : free-exercise-db (domaine public, Unlicense)"
+      },
+      "ai": {
+        "title": "Intelligence artificielle",
+        "text": "Assistant facultatif : analyse des photos de repas et proposition de programmes par Claude (Anthropic). Les résultats sont des estimations à vérifier."
+      }
+    },
+    "disclaimer": "Les valeurs calculées (métabolisme, objectifs) sont des estimations et ne remplacent pas l’avis d’un professionnel de santé."
   }
 }

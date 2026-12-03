@@ -142,5 +142,6 @@
   },
   "targets": {
     "pctOfEnergy": "{{pct}} % des {{unit}}"
-  }
+  },
+  "soon": "Bientôt disponible"
 }

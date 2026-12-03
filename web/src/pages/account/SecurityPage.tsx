@@ -1,3 +1,4 @@
+import i18n, { lazyTexts } from '../../i18n';
 import { useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import type { AuditEntry, AuthUser, PasskeyInfo, SessionInfo } from '@shared/types';
@@ -93,15 +94,13 @@ export function SecurityPage() {
   );
 }
 
-const TWO_FA_TEXTS = {
-  recommendTitle: 'Renforcer la sécurité (recommandé)',
-  recommendText:
-    'Ajoutez une passkey (Face ID) ou un code à 6 chiffres : même si quelqu’un découvre votre mot de passe, il ne pourra pas entrer.',
-  recommendPasskey: 'Ajouter une passkey ci-dessous',
-  adminTitle: 'Double authentification obligatoire',
-  adminText:
-    'Votre compte a des droits d’administration : la double authentification (passkey ou code à 6 chiffres) est obligatoire et vous ne pouvez pas retirer votre dernière méthode.',
-} as const;
+const TWO_FA_TEXTS = lazyTexts(() => ({
+  recommendTitle: i18n.t('auth:twoFa.recommendTitle'),
+  recommendText: i18n.t('auth:twoFa.recommendText'),
+  recommendPasskey: i18n.t('auth:twoFa.recommendPasskey'),
+  adminTitle: i18n.t('auth:twoFa.adminTitle'),
+  adminText: i18n.t('auth:twoFa.adminText'),
+}));
 
 /** 2FA facultative pour les utilisateurs (recommandée), obligatoire pour admin et super admin. */
 function TwoFactorIntro({ user }: { user: AuthUser }) {

@@ -1,9 +1,11 @@
+import i18n, { lazyTexts } from '../../i18n';
 /**
  * Phase 10 : « Vérifiez votre e-mail » (après inscription), vérification par lien (`/verifier-email#jeton`),
  * mot de passe oublié (`/mot-de-passe-oublie`) et nouveau mot de passe par lien (`/reinitialiser#jeton`).
  */
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { errorMessage, isApiError } from '../../api/client';
 import { useMe } from '../../api/hooks';
 import { useEmailPasswordReset, useForgotPassword, usePublicConfig, useResendVerification, useVerifyEmail } from '../../api/public';
@@ -20,56 +22,57 @@ import { PublicShell } from '../../components/account/PublicShell';
 export const VERIFY_TOKEN_KEY = 'fw-verify-token';
 export const EMAIL_RESET_TOKEN_KEY = 'fw-email-reset-token';
 
-const TEXTS = {
+const TEXTS = lazyTexts(() => ({
   check: {
-    title: 'Vérifiez votre e-mail',
-    sent: 'Nous avons envoyé un lien de confirmation à',
-    sentNoEmail: 'Nous avons envoyé un lien de confirmation à votre adresse.',
-    open: 'Ouvrez-le pour confirmer votre adresse. Pensez à regarder dans les indésirables.',
-    meanwhile: 'Vous pouvez déjà utiliser l’app. L’assistant IA sera disponible une fois l’adresse vérifiée.',
-    verified: 'Votre adresse est vérifiée. Tout est prêt.',
-    resend: 'Renvoyer l’e-mail',
-    resent: 'E-mail renvoyé. Il peut mettre quelques minutes à arriver.',
-    change: 'Changer d’adresse',
-    changeTitle: 'Changer d’adresse e-mail',
-    changed: (email: string) => `Lien de vérification envoyé à ${email}.`,
-    continue: 'Continuer vers l’app',
+    title: i18n.t('auth:email.check.title'),
+    sent: i18n.t('auth:email.check.sent'),
+    sentNoEmail: i18n.t('auth:email.check.sentNoEmail'),
+    open: i18n.t('auth:email.check.open'),
+    meanwhile: i18n.t('auth:email.check.meanwhile'),
+    verified: i18n.t('auth:email.check.verified'),
+    resend: i18n.t('auth:email.check.resend'),
+    resent: i18n.t('auth:email.check.resent'),
+    change: i18n.t('auth:email.check.change'),
+    changeTitle: i18n.t('auth:email.check.changeTitle'),
+    changed: (email: string) => i18n.t('auth:email.check.changed', { email }),
+    continue: i18n.t('auth:email.check.continue'),
   },
   verify: {
-    title: 'Vérification de l’adresse',
-    progress: 'Vérification en cours…',
-    ok: 'Adresse e-mail vérifiée. Merci !',
-    invalid: 'Ce lien de vérification a expiré ou a déjà été utilisé. Connectez-vous puis demandez un nouvel e-mail.',
-    missing: 'Lien incomplet. Ouvrez à nouveau le lien reçu par e-mail.',
-    continue: 'Continuer',
-    retry: 'Réessayer',
+    title: i18n.t('auth:email.verify.title'),
+    progress: i18n.t('auth:email.verify.progress'),
+    ok: i18n.t('auth:email.verify.ok'),
+    invalid: i18n.t('auth:email.verify.invalid'),
+    missing: i18n.t('auth:email.verify.missing'),
+    continue: i18n.t('auth:email.verify.continue'),
+    retry: i18n.t('auth:email.verify.retry'),
   },
   forgot: {
-    title: 'Mot de passe oublié',
-    intro: 'Saisissez l’adresse e-mail de votre compte. Nous vous enverrons un lien pour choisir un nouveau mot de passe.',
-    email: 'Adresse e-mail',
-    submit: 'Envoyer le lien',
-    done: 'Si un compte correspond à cette adresse, un e-mail vient d’être envoyé. Le lien est valable peu de temps : pensez à regarder dans les indésirables.',
-    back: 'Retour à la connexion',
-    noEmail: 'Votre compte n’a pas d’adresse e-mail ? Demandez un lien de réinitialisation à l’administrateur.',
-    disabled: 'En cas d’oubli, contactez l’administrateur : il pourra vous envoyer un lien de réinitialisation.',
+    title: i18n.t('auth:email.forgot.title'),
+    intro: i18n.t('auth:email.forgot.intro'),
+    email: i18n.t('auth:email.forgot.email'),
+    submit: i18n.t('auth:email.forgot.submit'),
+    done: i18n.t('auth:email.forgot.done'),
+    back: i18n.t('auth:email.forgot.back'),
+    noEmail: i18n.t('auth:email.forgot.noEmail'),
+    disabled: i18n.t('auth:email.forgot.disabled'),
   },
   reset: {
-    title: 'Nouveau mot de passe',
-    intro: 'Choisissez un nouveau mot de passe pour votre compte.',
-    label: 'Nouveau mot de passe',
-    submit: 'Enregistrer le mot de passe',
-    done: 'Mot de passe modifié. Connectez-vous avec votre nouveau mot de passe.',
-    login: 'Se connecter',
-    invalid: 'Ce lien a expiré ou a déjà été utilisé. Demandez un nouveau lien.',
-    again: 'Demander un nouveau lien',
+    title: i18n.t('auth:email.reset.title'),
+    intro: i18n.t('auth:email.reset.intro'),
+    label: i18n.t('auth:email.reset.label'),
+    submit: i18n.t('auth:email.reset.submit'),
+    done: i18n.t('auth:email.reset.done'),
+    login: i18n.t('auth:email.reset.login'),
+    invalid: i18n.t('auth:email.reset.invalid'),
+    again: i18n.t('auth:email.reset.again'),
   },
-} as const;
+}));
 
 // ───────────── Vérifiez votre e-mail ─────────────
 
 /** `/inscription/e-mail` (connecté) : après l'inscription. L'app reste utilisable sans vérification. */
 export function CheckEmailPage() {
+  useTranslation('auth');
   const me = useMe();
   const config = usePublicConfig();
   const navigate = useNavigate();
@@ -151,6 +154,7 @@ export function CheckEmailPage() {
 
 /** `/verifier-email#<jeton>` (public) : le jeton est lu dans le fragment puis retiré de l'URL. */
 export function VerifyEmailPage() {
+  useTranslation('auth');
   const navigate = useNavigate();
   const [token] = useState(() => takeTokenFromHash('/verifier-email', VERIFY_TOKEN_KEY));
   const verify = useVerifyEmail();
@@ -231,6 +235,7 @@ export function VerifyEmailPage() {
 
 /** `/mot-de-passe-oublie` (public) : même message quelle que soit l'adresse (anti-énumération). */
 export function ForgotPasswordPage() {
+  useTranslation('auth');
   const config = usePublicConfig();
   const forgot = useForgotPassword();
   const [email, setEmail] = useState('');
@@ -318,6 +323,7 @@ export function ForgotPasswordPage() {
 
 /** `/reinitialiser#<jeton>` (public) → nouveau mot de passe → « Connectez-vous ». */
 export function EmailResetPage() {
+  useTranslation('auth');
   const navigate = useNavigate();
   const [token] = useState(() => takeTokenFromHash('/reinitialiser', EMAIL_RESET_TOKEN_KEY));
   const resetPw = useEmailPasswordReset();
