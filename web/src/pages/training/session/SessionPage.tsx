@@ -289,7 +289,7 @@ function ActiveSessionView({
   }
 
   return (
-    <div className={cn('mx-auto min-h-[100dvh] max-w-lg lg:max-w-5xl', timer ? 'pb-40' : 'pb-safe')}>
+    <div className={cn('mx-auto min-h-[100dvh] max-w-lg lg:max-w-5xl', timer ? (comfort ? 'pb-60' : 'pb-40') : 'pb-safe')}>
       <header className="sticky top-safe z-30 border-b border-divider bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
         <div className="flex items-center gap-1">
           <button
@@ -306,21 +306,12 @@ function ActiveSessionView({
             </span>
             <SyncStatusBadge status={status} title={lastError ?? undefined} />
           </div>
-          <Button
-            variant="secondary"
-            size="md"
-            onClick={() => gymMode.set(true)}
-            data-testid="gym-mode-toggle"
-            aria-label={t('gym.enterAria')}
-            icon={<GymModeIcon />}
-            className="me-1"
-          >
-            <span className="hidden sm:inline">{t('gym.toggle')}</span>
-          </Button>
           <Button size="md" onClick={() => setFinishOpen(true)} data-testid="session-finish">
             {t('session.finish')}
           </Button>
         </div>
+        {/* Nom de la séance et bouton « Mode salle » sur une 2e ligne : le chrono et l'état de synchro gardent leur place. */}
+        <div className="mt-1 flex items-center gap-2">
         <input
           type="text"
           value={workout.name}
@@ -331,8 +322,20 @@ function ActiveSessionView({
           }}
           aria-label={t('session.nameAria')}
           data-testid="session-name"
-          className="mt-1 h-12 w-full text-ellipsis rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
+          className="h-12 min-w-0 flex-1 text-ellipsis rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
         />
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => gymMode.set(true)}
+            data-testid="gym-mode-toggle"
+            aria-label={t('gym.enterAria')}
+            icon={<GymModeIcon />}
+            className="shrink-0"
+          >
+            <span className="hidden min-[400px]:inline">{t('gym.toggle')}</span>
+          </Button>
+        </div>
       </header>
 
       <main className="flex flex-col gap-3 px-3 pt-3">
