@@ -54,8 +54,8 @@ export function ProfilePage() {
         </Card>
 
         {user && (
-          <nav aria-label="Compte" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
-            <ul className="divide-y divide-border/60">
+          <nav aria-label="Compte" className="overflow-hidden rounded-2xl border border-divider bg-surface">
+            <ul className="divide-y divide-divider">
               <li>
                 <RowLink
                   to="/profil/compte"
@@ -87,8 +87,8 @@ export function ProfilePage() {
           </nav>
         )}
 
-        <nav aria-label="Réglages" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
-          <ul className="divide-y divide-border/60">
+        <nav aria-label="Réglages" className="overflow-hidden rounded-2xl border border-divider bg-surface">
+          <ul className="divide-y divide-divider">
             <li>
               <RowLink to="/profil/objectifs" icon={<IconProfile size={22} />} label="Profil et objectifs" testId="profile-edit" />
             </li>
@@ -122,7 +122,7 @@ export function ProfilePage() {
           </ul>
         </nav>
 
-        <nav aria-label="Soutenir" className="overflow-hidden rounded-2xl border border-border/60 bg-surface">
+        <nav aria-label="Soutenir" className="overflow-hidden rounded-2xl border border-divider bg-surface">
           <RowLink to="/soutenir" icon={<IconHeart size={22} />} label="Soutenir l’app" detail="Dons" testId="support-link" />
         </nav>
 
@@ -161,7 +161,7 @@ function SupporterThanks({ until }: { until: string }) {
           dismissThanks(until);
           setHidden(true);
         }}
-        className="-mr-2 -mt-2 flex h-12 w-12 shrink-0 items-center justify-center rounded-full active:bg-surface2"
+        className="-me-2 -mt-2 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full active:bg-surface2"
         data-testid="supporter-thanks-close"
       >
         <IconClose size={20} />
@@ -184,7 +184,7 @@ function RowLink({
   testId: string;
 }) {
   return (
-    <Link to={to} data-testid={testId} className="flex min-h-[56px] items-center gap-3 px-4 active:bg-surface2">
+    <Link to={to} data-testid={testId} className="flex min-h-touch-lg items-center gap-3 px-4 active:bg-surface2">
       <span className="text-accent">{icon}</span>
       <span className="flex-1 font-medium">{label}</span>
       {detail && <span className="text-sm text-muted">{detail}</span>}

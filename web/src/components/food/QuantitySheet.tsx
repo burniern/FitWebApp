@@ -88,7 +88,7 @@ function QuantityForm({
           aria-pressed={favorite}
           data-testid="qty-favorite"
           className={cn(
-            'flex h-12 w-12 items-center justify-center rounded-full active:bg-surface2',
+            'flex min-h-touch min-w-touch items-center justify-center rounded-full active:bg-surface2',
             favorite ? 'text-accent' : 'text-muted',
           )}
         >
@@ -114,7 +114,7 @@ function QuantityForm({
             type="button"
             onClick={() => setQty(s.grams)}
             className={cn(
-              'min-h-[48px] rounded-full border px-4 text-sm font-medium',
+              'min-h-touch rounded-full border px-4 text-sm font-medium',
               qty === s.grams ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text',
             )}
           >

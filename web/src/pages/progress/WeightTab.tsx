@@ -102,7 +102,7 @@ function WeightContent({ weights }: { weights: WeightEntry[] }) {
             />
             <p className="mt-2 flex items-center gap-4 text-xs text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded bg-accent" aria-hidden="true" /> Poids
+                <span className="h-0.5 w-4 rounded bg-accent-fill" aria-hidden="true" /> Poids
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-0 w-4 border-t-2 border-dashed border-text" aria-hidden="true" /> Tendance (moyenne 7 jours)
@@ -145,9 +145,9 @@ function WeightHistory({ weights }: { weights: WeightEntry[] }) {
 
   return (
     <Card title="Pesées récentes" padded={false} className="pt-4">
-      <ul className="divide-y divide-border/60" data-testid="weight-list">
+      <ul className="divide-y divide-divider" data-testid="weight-list">
         {weights.slice(0, limit).map((w) => (
-          <li key={w.id} className="flex min-h-[56px] items-center gap-3 pl-4 pr-1">
+          <li key={w.id} className="flex min-h-touch-lg items-center gap-3 ps-4 pe-1">
             <div className="min-w-0 flex-1">
               <p className="font-medium">{formatRelativeDay(w.date)}</p>
               {w.note && <p className="truncate text-sm text-muted">{w.note}</p>}

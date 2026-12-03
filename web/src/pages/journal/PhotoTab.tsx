@@ -240,7 +240,7 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
               const err = submitted ? itemError(it) : null;
               const p = previewFor(it.per100, it.quantity_g);
               return (
-                <li key={it.key} data-testid="photo-item" className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3">
+                <li key={it.key} data-testid="photo-item" className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-3">
                   <div className="flex items-start gap-2">
                     <Input
                       className="flex-1"
@@ -255,7 +255,7 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
                       onClick={() => setItems((cur) => cur.filter((x) => x.key !== it.key))}
                       aria-label={`Retirer ${it.name || 'cet aliment'}`}
                       data-testid="photo-item-remove"
-                      className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
+                      className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
                     >
                       <IconTrash size={20} />
                     </button>
@@ -266,7 +266,7 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
                         {CONFIDENCE[it.confidence].label}
                       </span>
                     )}
-                    <span className="ml-auto text-sm tabular-nums" data-testid="photo-item-kcal">
+                    <span className="ms-auto text-sm tabular-nums" data-testid="photo-item-kcal">
                       {p ? formatKcal(p.kcal) : '–'}
                     </span>
                   </div>

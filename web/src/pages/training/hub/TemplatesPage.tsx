@@ -27,11 +27,11 @@ export function TemplatesPage() {
         ) : (
           <ul className="flex flex-col gap-3">
             {templates.data.map((t) => (
-              <li key={t.id} className="flex items-center gap-2 rounded-2xl border border-border/60 bg-surface p-2 pl-0">
+              <li key={t.id} className="flex items-center gap-2 rounded-2xl border border-divider bg-surface p-2 ps-0">
                 <Link
                   to={`/entrainement/modeles/${t.id}`}
                   data-testid="template-item"
-                  className="flex min-h-[56px] min-w-0 flex-1 flex-col justify-center rounded-xl px-4 active:bg-surface2"
+                  className="flex min-h-touch-lg min-w-0 flex-1 flex-col justify-center rounded-xl px-4 active:bg-surface2"
                 >
                   <span className="truncate font-medium">{t.name}</span>
                   <span className="text-sm text-muted">
@@ -56,7 +56,7 @@ export function TemplatesPage() {
           to="/entrainement/modeles/nouveau"
           variant="primary"
           data-testid="template-new"
-          className="sticky z-10 min-h-[56px] text-lg shadow-lg shadow-black/40"
+          className="sticky z-10 min-h-touch-lg text-lg shadow-lg shadow-black/40"
           style={STICKY_BOTTOM}
         >
           <IconPlus size={22} />

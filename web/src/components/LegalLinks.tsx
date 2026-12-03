@@ -18,7 +18,7 @@ export function LegalLinks({ className }: { className?: string }) {
           key={l.slug}
           to={`/legal/${l.slug}`}
           data-testid={`legal-link-${l.slug}`}
-          className="inline-flex min-h-[48px] items-center text-muted underline-offset-2 active:text-text"
+          className="inline-flex min-h-touch items-center text-muted underline-offset-2 active:text-text"
         >
           {l.label}
         </Link>

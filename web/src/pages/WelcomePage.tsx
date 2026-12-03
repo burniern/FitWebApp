@@ -118,7 +118,7 @@ export function WelcomePage() {
           aria-valuemax={100}
           aria-valuenow={Math.round(progress)}
         >
-          <div className="h-full rounded-full bg-accent transition-[width] duration-300" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-accent-fill transition-[width] duration-300" style={{ width: `${progress}%` }} />
         </div>
         <h1 className="mt-6 text-3xl font-bold tracking-tight">{title}</h1>
         <p className="mt-1 text-muted">{subtitle}</p>
@@ -126,7 +126,7 @@ export function WelcomePage() {
 
       <div className="flex-1 py-6">{body}</div>
 
-      <footer className="sticky bottom-0 -mx-4 flex gap-3 border-t border-border/60 bg-bg/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
+      <footer className="sticky bottom-0 -mx-4 flex gap-3 border-t border-divider bg-bg/95 px-4 pt-3 backdrop-blur" style={{ paddingBottom: 'calc(var(--safe-bottom) + 12px)' }}>
         {step > 0 && (
           <Button variant="secondary" size="lg" onClick={back} icon={<IconBack size={20} />} data-testid="onb-back">
             Retour

@@ -83,13 +83,13 @@ export function AddFoodPage() {
   return (
     <div className="mx-auto flex min-h-[100dvh] max-w-lg flex-col">
       <header className="pt-safe sticky top-0 z-20 bg-bg/95 backdrop-blur">
-        <div className="flex min-h-[56px] items-center gap-1 px-2">
+        <div className="flex min-h-touch-lg items-center gap-1 px-2">
           <button
             type="button"
             onClick={close}
             aria-label="Fermer"
             data-testid="add-close"
-            className="flex h-12 w-12 items-center justify-center rounded-full active:bg-surface2"
+            className="flex min-h-touch min-w-touch items-center justify-center rounded-full active:bg-surface2"
           >
             <IconClose />
           </button>
@@ -100,7 +100,7 @@ export function AddFoodPage() {
             </p>
           </div>
         </div>
-        <div role="tablist" aria-label="Mode d’ajout" className="flex border-b border-border/60 px-1">
+        <div role="tablist" aria-label="Mode d’ajout" className="flex border-b border-divider px-1">
           {tabs.map((t) => (
             <button
               key={t.id}
@@ -112,7 +112,7 @@ export function AddFoodPage() {
               data-disabled={t.id === 'photo' && photoDisabled ? 'true' : undefined}
               onClick={() => setTab(t.id)}
               className={cn(
-                'flex min-h-[56px] flex-1 flex-col items-center justify-center gap-0.5 border-b-2 text-xs font-semibold',
+                'flex min-h-touch-lg flex-1 flex-col items-center justify-center gap-0.5 border-b-2 text-xs font-semibold',
                 activeTab === t.id ? 'border-accent text-accent' : 'border-transparent text-muted active:text-text',
                 t.id === 'photo' && photoDisabled && 'opacity-50',
               )}

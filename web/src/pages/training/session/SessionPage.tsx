@@ -227,13 +227,13 @@ function ActiveSessionView({
 
   return (
     <div className={cn('mx-auto min-h-[100dvh] max-w-lg', timer ? 'pb-40' : 'pb-safe')}>
-      <header className="sticky top-safe z-30 border-b border-border/60 bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
+      <header className="sticky top-safe z-30 border-b border-divider bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => navigate('/entrainement')}
             aria-label="Retour à l’entraînement (la séance continue)"
-            className="-ml-2 flex h-12 w-12 items-center justify-center rounded-full active:bg-surface2"
+            className="-ms-2 flex min-h-touch min-w-touch items-center justify-center rounded-full active:bg-surface2"
           >
             <IconBack />
           </button>
@@ -271,7 +271,7 @@ function ActiveSessionView({
             onClick={() => setLocationOpen(true)}
             disabled={(locations.data?.length ?? 0) < 2}
             data-testid="session-location"
-            className="flex min-h-[48px] items-center justify-between rounded-xl border border-border bg-surface px-4 text-left disabled:opacity-100"
+            className="flex min-h-touch items-center justify-between rounded-xl border border-border bg-surface px-4 text-start disabled:opacity-100"
             aria-label={`Lieu de la séance : ${location?.name ?? '—'}${(locations.data?.length ?? 0) > 1 ? ' (toucher pour changer)' : ''}`}
           >
             <span className="text-sm text-muted">Lieu</span>
@@ -347,7 +347,7 @@ function ActiveSessionView({
                 data-testid="session-location-option"
                 onClick={() => void onChangeLocation(l.id)}
                 className={cn(
-                  'flex min-h-[56px] w-full items-center justify-between rounded-xl border px-4 text-left',
+                  'flex min-h-touch-lg w-full items-center justify-between rounded-xl border px-4 text-start',
                   l.id === location?.id ? 'border-accent bg-accent/10' : 'border-border bg-surface2',
                 )}
               >
@@ -445,7 +445,7 @@ function FinishSheet({
                   data-testid={o.value ? 'finish-keep-undone' : 'finish-drop-undone'}
                   onClick={() => setKeep(o.value)}
                   className={cn(
-                    'flex min-h-[56px] flex-col items-start justify-center rounded-xl border px-4 py-2 text-left',
+                    'flex min-h-touch-lg flex-col items-start justify-center rounded-xl border px-4 py-2 text-start',
                     keep === o.value ? 'border-accent bg-accent/10' : 'border-border bg-surface2',
                   )}
                 >

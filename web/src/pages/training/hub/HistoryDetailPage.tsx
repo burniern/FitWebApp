@@ -88,7 +88,7 @@ export function HistoryDetailPage() {
           let n = 0;
           return (
             <Card key={g.order} data-testid="history-exercise">
-              <Link to={`/entrainement/exercices/${encodeURIComponent(g.exercise_id)}`} className="mb-2 flex min-h-[48px] items-center gap-3">
+              <Link to={`/entrainement/exercices/${encodeURIComponent(g.exercise_id)}`} className="mb-2 flex min-h-touch items-center gap-3">
                 <ExerciseThumb src={ex?.images[0]} name={name} size={40} />
                 <span className="font-semibold">{name}</span>
               </Link>

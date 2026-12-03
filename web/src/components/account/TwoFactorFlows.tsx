@@ -126,7 +126,7 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
 
   return (
     <div className="flex flex-col gap-4">
-      <ol className="list-decimal space-y-1 pl-5 text-sm text-muted">
+      <ol className="list-decimal space-y-1 ps-5 text-sm text-muted">
         <li>Ouvrez votre application d’authentification (Mots de passe d’iOS, Google Authenticator, 1Password…).</li>
         <li>Scannez ce QR code, ou saisissez la clé ci-dessous.</li>
         <li>Saisissez le code à 6 chiffres affiché.</li>
@@ -141,7 +141,7 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
       </div>
       <a
         href={data.otpauth_uri}
-        className="flex min-h-[48px] items-center justify-center rounded-xl border border-border px-4 py-2 text-center text-sm font-semibold text-accent"
+        className="flex min-h-touch items-center justify-center rounded-xl border border-border px-4 py-2 text-center text-sm font-semibold text-accent"
       >
         Ouvrir dans l’application d’authentification de cet appareil
       </a>

@@ -15,7 +15,7 @@ interface PasswordFieldProps extends Omit<InputProps, 'type' | 'suffix' | 'onCha
 export function PasswordField({ value, onChange, showStrength, username, hint, ...rest }: PasswordFieldProps) {
   const [visible, setVisible] = useState(false);
   const a = assessPassword(value, username);
-  const colors = ['bg-danger', 'bg-carbs', 'bg-protein', 'bg-accent'];
+  const colors = ['bg-danger', 'bg-carbs', 'bg-protein', 'bg-accent-fill'];
   return (
     <div className="flex flex-col gap-2">
       <Input
@@ -33,7 +33,7 @@ export function PasswordField({ value, onChange, showStrength, username, hint, .
             onClick={() => setVisible((v) => !v)}
             aria-label={visible ? 'Masquer le mot de passe' : 'Afficher le mot de passe'}
             aria-pressed={visible}
-            className="-mr-3 min-h-[44px] min-w-[48px] px-2 text-sm font-semibold text-accent"
+            className="-me-3 min-h-[44px] min-w-touch px-2 text-sm font-semibold text-accent"
           >
             {visible ? 'Masquer' : 'Afficher'}
           </button>

@@ -1,11 +1,13 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { cn } from '../lib/cn';
+import { getPreferences } from '../lib/preferences';
 
 export type ToastVariant = 'info' | 'success' | 'error';
 
 export interface ToastOptions {
   variant?: ToastVariant;
-  /** Durée d'affichage en ms (défaut 3500). */
+  /** Durée d'affichage en ms (défaut 3500 ; au moins 6 s en mode « grand confort »). */
   duration?: number;
   action?: { label: string; onClick: () => void };
 }
@@ -31,7 +33,18 @@ const VARIANT_CLASSES: Record<ToastVariant, string> = {
 
 const DOT: Record<ToastVariant, string> = { info: 'bg-muted', success: 'bg-accent', error: 'bg-danger' };
 
+/** Toasts visibles en même temps (les plus anciens disparaissent). */
+export const MAX_TOASTS = 2;
+const COMFORT_MIN_DURATION = 6000;
+
+/** Durée effective : en mode « grand confort », jamais moins de 6 s. */
+export function toastDuration(requested: number | undefined, comfort: boolean): number {
+  const d = requested ?? 3500;
+  return comfort ? Math.max(COMFORT_MIN_DURATION, d) : d;
+}
+
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t: translate } = useTranslation();
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const nextId = useRef(1);
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>());
@@ -50,10 +63,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         id,
         message,
         variant: options.variant ?? 'info',
-        duration: options.duration ?? 3500,
+        duration: toastDuration(options.duration, getPreferences().comfort),
         action: options.action,
       };
-      setToasts((t) => [...t.slice(-2), item]);
+      setToasts((t) => [...t.slice(-(MAX_TOASTS - 1)), item]);
       timers.current.set(
         id,
         setTimeout(() => dismiss(id), item.duration),
@@ -73,9 +86,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastContext.Provider value={value}>
       {children}
+      {/* Mobile : au-dessus de la barre d'onglets ; tablette/PC : coin inférieur (fin de ligne). */}
       <div
-        className="bottom-nav-offset pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4"
+        className="pointer-events-none fixed inset-x-0 z-[60] flex flex-col items-center gap-2 px-4 sm:inset-x-auto sm:end-6 sm:w-[24rem] sm:items-stretch sm:px-0"
+        style={{ bottom: 'var(--toast-offset)' }}
         aria-live="polite"
+        aria-label={translate('toast.region')}
         role="status"
       >
         {toasts.map((t) => (
@@ -91,7 +107,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             {t.action && (
               <button
                 type="button"
-                className="-my-3 min-h-[48px] min-w-[48px] shrink-0 px-2 text-sm font-semibold text-accent"
+                className="-my-3 min-h-touch min-w-touch shrink-0 px-2 text-sm font-semibold text-accent"
                 onClick={() => {
                   t.action?.onClick();
                   dismiss(t.id);

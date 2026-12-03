@@ -21,7 +21,7 @@ export function ConsentCheckbox({
     <div className="flex flex-col gap-1">
       <div
         className={cn(
-          'flex min-h-[48px] items-start gap-3 rounded-xl border bg-surface2 p-3',
+          'flex min-h-touch items-start gap-3 rounded-xl border bg-surface2 p-3',
           error ? 'border-danger' : 'border-transparent',
         )}
       >

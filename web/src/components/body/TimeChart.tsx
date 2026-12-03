@@ -31,7 +31,7 @@ export function TimeChart<T extends { t: number }>({
 }: TimeChartProps<T>) {
   const fmt = (v: number) => `${formatNumber(v, decimals)} ${unit}`;
   return (
-    <div role="img" aria-label={ariaLabel} style={{ height }} className="-ml-2">
+    <div role="img" aria-label={ariaLabel} style={{ height }} className="-ms-2">
       <ResponsiveContainer width="100%" height="100%">
         <LineChart data={data as T[]} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke={COLORS.border} strokeDasharray="3 3" vertical={false} />

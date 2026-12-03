@@ -56,7 +56,7 @@ export function AboutPage() {
                     href={s.href}
                     target="_blank"
                     rel="noreferrer noopener"
-                    className="inline-flex min-h-[48px] items-center text-sm font-medium text-accent"
+                    className="inline-flex min-h-touch items-center text-sm font-medium text-accent"
                   >
                     {s.href.replace(/^https:\/\/(www\.)?/, '')}
                   </a>
@@ -68,7 +68,7 @@ export function AboutPage() {
         <Link
           to="/soutenir"
           data-testid="about-support-link"
-          className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-border/60 bg-surface px-4 active:bg-surface2"
+          className="flex min-h-touch-lg items-center gap-3 rounded-2xl border border-divider bg-surface px-4 active:bg-surface2"
         >
           <IconHeart className="text-accent" />
           <span className="flex-1 font-medium">Soutenir l’app</span>

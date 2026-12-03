@@ -94,7 +94,7 @@ export function ProgramEditor<T extends ProgramForm>({ value, onChange }: Progra
               type="button"
               aria-label={`Supprimer ${day.name || `le jour ${i + 1}`}`}
               onClick={() => set({ days: value.days.filter((_, j) => j !== i) })}
-              className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-danger active:bg-surface2"
+              className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-xl text-danger active:bg-surface2"
             >
               <IconTrash size={20} />
             </button>

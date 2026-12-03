@@ -37,7 +37,7 @@ export function IngredientSearch({ onPick }: { onPick: (food: Food) => void }) {
           {search.data.items.length === 0 ? (
             <p className="py-2 text-sm text-muted">Aucun aliment trouvé pour « {debounced} ».</p>
           ) : (
-            <ul className="max-h-80 divide-y divide-border/60 overflow-y-auto rounded-xl border border-border/60 bg-surface2">
+            <ul className="max-h-80 divide-y divide-divider overflow-y-auto rounded-xl border border-divider bg-surface2">
               {search.data.items.map((food) => (
                 <li key={food.id}>
                   <button
@@ -47,7 +47,7 @@ export function IngredientSearch({ onPick }: { onPick: (food: Food) => void }) {
                       onPick(food);
                       setQ('');
                     }}
-                    className="flex min-h-[56px] w-full items-center gap-3 px-3 py-2 text-left active:bg-border"
+                    className="flex min-h-touch-lg w-full items-center gap-3 px-3 py-2 text-start active:bg-border"
                   >
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{food.name}</span>

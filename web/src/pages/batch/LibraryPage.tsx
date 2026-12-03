@@ -88,7 +88,7 @@ export function LibraryPage() {
               aria-invalid={error ? true : undefined}
               aria-describedby="library-url-help"
               data-testid="library-url"
-              className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
+              className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
             />
             {error ? (
               <p role="alert" className="text-sm text-danger" data-testid="library-error">
@@ -117,12 +117,12 @@ export function LibraryPage() {
             description="Collez ci-dessus le lien d’une recette trouvée sur l’un des sites acceptés : elle s’ajoute ici et sert à composer vos plans."
           />
         ) : (
-          <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+          <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
             {library.data.map((r) => (
               <li key={r.id} className="flex items-center" data-testid="library-item">
                 <Link
                   to={`/nutrition/batch/bibliotheque/${r.id}`}
-                  className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-2 pl-3 pr-1 active:bg-surface2"
+                  className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-2 ps-3 pe-1 active:bg-surface2"
                 >
                   <RecipeImage src={r.image_url} title={r.title} className="!aspect-square h-14 !w-14 shrink-0 rounded-xl" />
                   <span className="min-w-0 flex-1">
@@ -138,7 +138,7 @@ export function LibraryPage() {
                   onClick={() => setDeleting(r)}
                   aria-label={`Supprimer « ${r.title} »`}
                   data-testid="library-delete"
-                  className="mr-1 flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
+                  className="me-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
                 >
                   <IconTrash size={20} />
                 </button>

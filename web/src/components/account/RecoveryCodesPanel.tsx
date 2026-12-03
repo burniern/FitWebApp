@@ -47,7 +47,7 @@ export function RecoveryCodesPanel({ codes, username, onContinue, continueLabel 
           Télécharger
         </Button>
       </div>
-      <label htmlFor={ackId} className="flex min-h-[48px] cursor-pointer items-center gap-3 rounded-xl bg-surface p-3">
+      <label htmlFor={ackId} className="flex min-h-touch cursor-pointer items-center gap-3 rounded-xl bg-surface p-3">
         <input
           id={ackId}
           type="checkbox"

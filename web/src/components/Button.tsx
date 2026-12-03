@@ -14,16 +14,16 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const VARIANTS: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-bg active:bg-accent/80 disabled:bg-accent/40',
+  primary: 'bg-accent-fill text-on-accent active:bg-accent-fill/80 disabled:bg-accent-fill/40',
   secondary: 'bg-surface2 text-text border border-border active:bg-border',
   ghost: 'bg-transparent text-text active:bg-surface2',
   danger: 'bg-danger/15 text-danger border border-danger/40 active:bg-danger/25',
 };
 
 const SIZES: Record<ButtonSize, string> = {
-  md: 'min-h-[48px] px-5 text-base',
-  lg: 'min-h-[56px] px-6 text-lg',
-  icon: 'h-12 w-12 min-h-[48px] min-w-[48px] p-0',
+  md: 'min-h-touch px-5 text-base',
+  lg: 'min-h-touch-lg px-6 text-lg',
+  icon: 'min-h-touch min-w-touch min-h-touch min-w-touch p-0',
 };
 
 /** Bouton tactile (hauteur ≥ 48 px). Les boutons-icônes doivent recevoir un `aria-label`. */

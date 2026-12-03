@@ -48,7 +48,7 @@ function WeightChips({ weights, onRemove, label }: { weights: number[]; onRemove
             onClick={() => onRemove(w)}
             aria-label={`Retirer ${kgText(w)}`}
             data-testid="gear-weight-chip"
-            className="flex min-h-[48px] items-center gap-1.5 rounded-xl border border-border bg-surface2 px-3 font-semibold tabular-nums active:bg-border"
+            className="flex min-h-touch items-center gap-1.5 rounded-xl border border-border bg-surface2 px-3 font-semibold tabular-nums active:bg-border"
           >
             {num(w)} <span aria-hidden="true" className="text-muted">×</span>
           </button>
@@ -137,7 +137,7 @@ function MachineExercises({ ids, onChange }: { ids: string[]; onChange: (ids: st
       {ids.length === 0 && <p className="text-sm text-muted">Aucun : le coach l’utilisera pour les exercices « machine » si c’est la seule.</p>}
       <ul className="flex flex-col gap-1">
         {ids.map((id) => (
-          <li key={id} className="flex min-h-[48px] items-center gap-2 rounded-xl bg-surface2 pl-3" data-testid="gear-machine-exercise">
+          <li key={id} className="flex min-h-touch items-center gap-2 rounded-xl bg-surface2 ps-3" data-testid="gear-machine-exercise">
             <span className="min-w-0 flex-1 truncate">{map.get(id)?.name ?? id}</span>
             <Button variant="ghost" size="icon" aria-label={`Dissocier ${map.get(id)?.name ?? id}`} onClick={() => onChange(ids.filter((x) => x !== id))}>
               <IconTrash size={20} />
@@ -284,7 +284,7 @@ function EquipmentSheet({
                   aria-pressed={d.bar === b.kg}
                   onClick={() => patch({ bar: b.kg })}
                   data-testid={`gear-bar-preset-${b.kg}`}
-                  className={cn('min-h-[48px] rounded-xl border px-3 font-medium', d.bar === b.kg ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2')}
+                  className={cn('min-h-touch rounded-xl border px-3 font-medium', d.bar === b.kg ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2')}
                 >
                   {b.label}
                 </button>
@@ -400,7 +400,7 @@ function EquipmentRow({ e, onEdit }: { e: GymEquipment; onEdit: () => void }) {
   const cfg = configOf(e);
   return (
     <li>
-      <button type="button" onClick={onEdit} data-testid="gear-equipment-item" className="flex min-h-[64px] w-full flex-col items-start rounded-xl bg-surface2 px-4 py-3 text-left active:bg-border">
+      <button type="button" onClick={onEdit} data-testid="gear-equipment-item" className="flex min-h-[64px] w-full flex-col items-start rounded-xl bg-surface2 px-4 py-3 text-start active:bg-border">
         <span className="flex w-full items-start justify-between gap-2">
           <span className="min-w-0 break-words font-semibold">{e.name}</span>
           <Badge>{KIND_LABELS[e.kind]}</Badge>
@@ -454,7 +454,7 @@ export function GearPage() {
                     onClick={() => setSelected(l.id)}
                     data-testid="gear-location-item"
                     className={cn(
-                      'flex min-h-[56px] w-full items-center gap-3 rounded-xl border px-4 text-left',
+                      'flex min-h-touch-lg w-full items-center gap-3 rounded-xl border px-4 text-start',
                       l.id === selected ? 'border-accent bg-accent/10' : 'border-border bg-surface',
                     )}
                   >

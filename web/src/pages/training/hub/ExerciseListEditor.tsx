@@ -16,7 +16,7 @@ interface ExerciseListEditorProps {
 }
 
 const ICON_BTN =
-  'flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-muted active:bg-surface2 disabled:opacity-30';
+  'flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-xl text-muted active:bg-surface2 disabled:opacity-30';
 
 function move<T>(list: T[], from: number, to: number): T[] {
   if (to < 0 || to >= list.length) return list;
@@ -48,7 +48,7 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
           return (
             <li
               key={`${e.exercise_id}-${i}`}
-              className="rounded-2xl border border-border/60 bg-surface2/40 p-3"
+              className="rounded-2xl border border-divider bg-surface2/40 p-3"
               data-testid="editor-exercise"
             >
               <div className="flex items-center gap-2">

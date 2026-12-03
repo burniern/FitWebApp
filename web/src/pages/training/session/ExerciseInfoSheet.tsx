@@ -58,7 +58,7 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
           ) : ex && ex.instructions.length > 0 ? (
             <>
             {ex.instructions_lang === 'en' && <p className="mb-2 text-xs text-muted">Consignes d’origine en anglais.</p>}
-            <ol className="flex list-decimal flex-col gap-2 pl-5 text-[15px] leading-relaxed" lang={ex.instructions_lang}>
+            <ol className="flex list-decimal flex-col gap-2 ps-5 text-[15px] leading-relaxed" lang={ex.instructions_lang}>
               {ex.instructions.map((line, i) => (
                 <li key={i}>{line}</li>
               ))}

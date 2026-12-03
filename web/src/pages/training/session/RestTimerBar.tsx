@@ -17,7 +17,7 @@ export function RestTimerBar() {
     >
       <div className="mx-auto max-w-lg">
         <div className="h-1 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
-          <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-accent-fill transition-[width] duration-200" style={{ width: `${pct}%` }} />
         </div>
         <div className="flex items-center gap-2 py-2">
           <button
@@ -48,7 +48,7 @@ export function RestTimerBar() {
             type="button"
             onClick={() => restTimer.skip()}
             data-testid="rest-timer-skip"
-            className="flex h-12 items-center justify-center rounded-xl bg-accent px-4 font-semibold text-bg active:bg-accent/80"
+            className="flex h-12 items-center justify-center rounded-xl bg-accent-fill px-4 font-semibold text-on-accent active:bg-accent-fill/80"
           >
             Passer
           </button>

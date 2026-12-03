@@ -71,7 +71,7 @@ function PlannedRow({
           disabled={busy}
           onClick={() => actions.log(slot, title)}
           aria-label={`J’ai mangé ça : ${title}`}
-          className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3 font-semibold text-bg active:bg-accent/80 disabled:opacity-60"
+          className="inline-flex min-h-touch flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent-fill px-3 font-semibold text-on-accent active:bg-accent-fill/80 disabled:opacity-60"
         >
           <IconCheck size={20} /> J’ai mangé ça
         </button>
@@ -81,7 +81,7 @@ function PlannedRow({
           disabled={busy}
           onClick={() => actions.skip(slot)}
           aria-label={`Ignorer : ${title}`}
-          className="min-h-[48px] rounded-xl border border-border px-4 font-semibold text-muted active:bg-surface2 disabled:opacity-60"
+          className="min-h-touch rounded-xl border border-border px-4 font-semibold text-muted active:bg-surface2 disabled:opacity-60"
         >
           Ignorer
         </button>
@@ -95,7 +95,7 @@ export function PlannedMealSlots({ slots, titleOf }: { slots: PlannedSlot[]; tit
   const actions = useSlotActions();
   if (slots.length === 0) return null;
   return (
-    <ul className="border-t border-border/40" aria-label="Repas prévus">
+    <ul className="border-t border-divider" aria-label="Repas prévus">
       {slots.map((s) => (
         <PlannedRow key={s.id} slot={s} title={titleOf(s)} actions={actions} />
       ))}
@@ -112,7 +112,7 @@ export function PlannedTodayCard({ date }: { date: ISODate }) {
     <Card
       title="Prévu aujourd’hui"
       action={
-        <Link to="/nutrition/batch" className="-my-2 inline-flex min-h-[48px] items-center text-sm font-semibold text-accent">
+        <Link to="/nutrition/batch" className="-my-2 inline-flex min-h-touch items-center text-sm font-semibold text-accent">
           Batch cooking
         </Link>
       }

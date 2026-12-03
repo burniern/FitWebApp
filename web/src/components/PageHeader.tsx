@@ -13,13 +13,13 @@ interface PageHeaderProps {
 export function PageHeader({ title, subtitle, back, action }: PageHeaderProps) {
   const navigate = useNavigate();
   return (
-    <header className="sticky top-safe z-20 -mx-4 mb-2 flex min-h-[56px] items-center gap-1 bg-bg/90 px-4 py-2 backdrop-blur">
+    <header className="sticky top-safe z-20 -mx-4 mb-2 flex min-h-touch-lg items-center gap-1 bg-bg/90 px-4 py-2 backdrop-blur sm:-mx-6 sm:px-6">
       {back && (
         <button
           type="button"
           onClick={() => navigate(-1)}
           aria-label="Retour"
-          className="-ml-3 flex h-12 w-12 items-center justify-center rounded-full active:bg-surface2"
+          className="-ms-3 flex min-h-touch min-w-touch items-center justify-center rounded-full active:bg-surface2"
         >
           <IconBack />
         </button>

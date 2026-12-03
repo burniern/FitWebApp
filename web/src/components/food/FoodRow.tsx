@@ -36,7 +36,7 @@ export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps
         type="button"
         data-testid={testId}
         onClick={() => onSelect(food)}
-        className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-3 py-2 text-left active:bg-surface2"
+        className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start active:bg-surface2"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5">
@@ -48,7 +48,7 @@ export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps
             {food.brand && <span className="truncate">{food.brand}</span>}
           </span>
         </span>
-        <span className="shrink-0 text-right text-sm tabular-nums text-muted">
+        <span className="shrink-0 text-end text-sm tabular-nums text-muted">
           <span className="font-semibold text-text">{formatKcal(food.kcal)}</span>
           <br />
           pour 100&nbsp;g

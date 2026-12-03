@@ -5,6 +5,7 @@
 import type { EntryOrigin, Food, FoodSource, Macros, Meal, Micros } from '@shared/types';
 import { MEALS } from '@shared/types';
 import { scaleMacros, sumMacros, type MacrosWithMicros } from '@shared/nutrition';
+import { mealDestinationLabel, mealLabel as mealLabelFromPrefs } from './meals';
 
 export const MAX_QUANTITY_G = 5000;
 export const MAX_KCAL_PER100 = 1000;
@@ -16,13 +17,14 @@ export function isMeal(v: unknown): v is Meal {
   return typeof v === 'string' && MEAL_KEYS.has(v);
 }
 
+/** Nom du repas selon les préférences (personnalisé, sinon langue + pays : voir `lib/meals.ts`). */
 export function mealLabel(meal: Meal): string {
-  return MEALS.find((m) => m.key === meal)?.label ?? meal;
+  return mealLabelFromPrefs(meal);
 }
 
-/** Noms suisses : « au petit-déjeuner », « au dîner » (midi), « au souper » (soir), « aux collations ». */
+/** « au petit-déjeuner », « au dîner » (midi, CH), « au souper » (soir, CH), « aux collations ». */
 export function toMealLabel(meal: Meal): string {
-  return meal === 'snack' ? 'aux collations' : `au ${mealLabel(meal).toLowerCase()}`;
+  return mealDestinationLabel(meal);
 }
 
 /** Repas proposé selon l'heure locale : < 10 h 30 petit-déjeuner, < 14 h 30 dîner (midi), < 17 h 30 collation, sinon souper (soir). */

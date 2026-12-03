@@ -109,7 +109,7 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
         />
         <div className="mt-2 flex gap-4 text-xs text-muted">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-4 rounded bg-accent" aria-hidden="true" /> 1RM estimé
+            <span className="h-2 w-4 rounded bg-accent-fill" aria-hidden="true" /> 1RM estimé
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-4 rounded bg-protein" aria-hidden="true" /> Charge max
@@ -179,7 +179,7 @@ function HistoryList({ exerciseId, equipmentId }: { exerciseId: string; equipmen
   if (sessions.length === 0) return null;
   return (
     <Card title="Historique série par série" data-testid="exercise-history">
-      <ol className="flex flex-col divide-y divide-border/60">
+      <ol className="flex flex-col divide-y divide-divider">
         {sessions.map((s) => {
           const working = s.sets.filter((x) => !x.is_warmup);
           const warm = s.sets.filter((x) => x.is_warmup);
@@ -393,7 +393,7 @@ export function ExerciseDetailPage() {
               data-testid="exercise-equipment-filter"
               value={equipmentId ?? ''}
               onChange={(e) => setEquipmentId(e.target.value ? Number(e.target.value) : null)}
-              className="min-h-[48px] rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
+              className="min-h-touch rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
             >
               <option value="">Tous les équipements</option>
               {gear.map(({ e, label }) => (
@@ -427,7 +427,7 @@ export function ExerciseDetailPage() {
                   Consignes d’origine en anglais.
                 </p>
               )}
-              <ol className="flex list-decimal flex-col gap-2 pl-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
+              <ol className="flex list-decimal flex-col gap-2 ps-5 text-sm leading-relaxed" lang={ex.instructions_lang}>
                 {ex.instructions.map((s, i) => (
                   <li key={i}>{s}</li>
                 ))}

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { MEALS, type MealFavorite } from '@shared/types';
+import type { MealFavorite } from '@shared/types';
+import { mealLabel as mealName } from '../../lib/meals';
 import { scaleMacros, sumMacros } from '@shared/nutrition';
 import { errorMessage } from '../../api/client';
 import { useDeleteMealFavorite, useMealFavorites, useUpdateMealFavorite } from '../../api/diary';
@@ -18,7 +19,7 @@ import {
 import { IconChevronRight, IconJournal, IconTrash } from '../../components/icons';
 import { formatNumber } from '../../lib/format';
 
-const mealLabel = (m: MealFavorite['meal']) => MEALS.find((x) => x.key === m)?.label ?? null;
+const mealLabel = (m: MealFavorite['meal']) => (m ? mealName(m) : null);
 
 /** `/profil/favoris` : repas favoris (renommer, ajuster les quantités, supprimer). */
 export function MealFavoritesPage() {
@@ -41,14 +42,14 @@ export function MealFavoritesPage() {
           description="Depuis le journal, enregistrez un repas complet en favori pour le rajouter en un tap."
         />
       ) : (
-        <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+        <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
           {favorites.data.map((f) => (
             <li key={f.id}>
               <button
                 type="button"
                 onClick={() => setEditing(f)}
                 data-testid="favorite-item"
-                className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-left active:bg-surface2"
+                className="flex min-h-[64px] w-full items-center gap-3 px-4 py-3 text-start active:bg-surface2"
               >
                 <span className="min-w-0 flex-1">
                   <span className="block truncate font-medium">{f.name}</span>

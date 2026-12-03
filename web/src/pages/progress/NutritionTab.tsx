@@ -80,7 +80,7 @@ function NutritionContent({
   return (
     <>
       <Card title="Calories par jour">
-        <div role="img" aria-label={`Calories par jour sur ${days} jours`} style={{ height: 220 }} className="-ml-2">
+        <div role="img" aria-label={`Calories par jour sur ${days} jours`} style={{ height: 220 }} className="-ms-2">
           <ResponsiveContainer width="100%" height="100%">
             <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke={COLORS.border} strokeDasharray="3 3" vertical={false} />

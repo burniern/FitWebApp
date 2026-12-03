@@ -21,7 +21,7 @@ export function VerifyBanner() {
   if (!me.data?.needs_email_verification || config.data?.emails_enabled !== true) return null;
   return (
     <div
-      className="mt-2 flex items-center gap-2 rounded-xl border border-border/60 bg-surface px-3 py-1 text-sm"
+      className="mt-2 flex items-center gap-2 rounded-xl border border-divider bg-surface px-3 py-1 text-sm"
       role="status"
       data-testid="verify-banner"
     >
@@ -38,7 +38,7 @@ export function VerifyBanner() {
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
           })
         }
-        className="min-h-[48px] shrink-0 px-2 font-semibold text-accent disabled:opacity-50"
+        className="min-h-touch shrink-0 px-2 font-semibold text-accent disabled:opacity-50"
         data-testid="verify-resend"
       >
         {TEXTS.resend}

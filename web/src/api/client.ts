@@ -1,4 +1,5 @@
 import type { ApiError, ErrorCode } from '@shared/types';
+import i18n from '../i18n';
 
 /** Codes d'erreur côté client : ceux du contrat (`ErrorCode`) + erreurs locales (réseau, HTTP sans corps JSON). */
 export type ClientErrorCode = ErrorCode | 'NETWORK' | 'HTTP';
@@ -25,38 +26,31 @@ export const isApiError = (e: unknown): e is ApiErrorClass => e instanceof ApiEr
 
 export type HttpMethod = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
-export const SESSION_EXPIRED_MESSAGE = 'Session expirée, veuillez vous reconnecter.';
+/** Messages d'erreur côté client, traduits dans la langue courante (espace `errors`). */
+export const sessionExpiredMessage = (): string => i18n.t('errors:sessionExpired');
 
 /** En-tête anti-CSRF exigé par le serveur sur toute méthode non sûre (docs/SECURITE.md §4). */
 export const CSRF_HEADER = 'X-FW-Requested-With';
 export const CSRF_VALUE = 'fitwebapp';
 
-export const CSRF_MESSAGE =
-  'Requête refusée par la protection de sécurité. Rechargez la page puis réessayez.';
-export const ACCESS_DENIED_MESSAGE =
-  'Accès refusé par la protection d’accès (Cloudflare Access). Rechargez la page pour vous identifier à nouveau.';
-export const REAUTH_CANCELLED_MESSAGE = 'Cette action nécessite de confirmer votre identité.';
+export const csrfMessage = (): string => i18n.t('errors:csrf');
+export const accessDeniedMessage = (): string => i18n.t('errors:accessDenied');
+export const reauthCancelledMessage = (): string => i18n.t('errors:reauthCancelled');
 
-const FALLBACK_MESSAGES: Record<number, string> = {
-  400: 'Requête invalide.',
-  401: SESSION_EXPIRED_MESSAGE,
-  403: 'Accès refusé.',
-  404: 'Élément introuvable.',
-  409: 'Conflit avec des données existantes.',
-  413: 'Fichier trop volumineux.',
-  429: 'Trop de tentatives, réessayez dans un moment.',
-  503: 'Service momentanément indisponible.',
-};
-
-const NETWORK_MESSAGE = 'Pas de connexion réseau';
+const HTTP_MESSAGES = new Set([400, 403, 404, 409, 413, 429, 503]);
+function fallbackMessage(status: number): string {
+  if (status === 401) return sessionExpiredMessage();
+  if (HTTP_MESSAGES.has(status)) return i18n.t(`errors:http.${status as 400}`);
+  return i18n.t('errors:http.other', { status });
+}
 
 /** « Trop de tentatives, réessayez dans 3 min » (arrondi à la minute supérieure, au moins 1). */
 export function rateLimitMessage(retryAfterSeconds: number | null): string {
   if (retryAfterSeconds === null || !Number.isFinite(retryAfterSeconds) || retryAfterSeconds <= 0) {
-    return FALLBACK_MESSAGES[429] as string;
+    return fallbackMessage(429);
   }
   const minutes = Math.max(1, Math.ceil(retryAfterSeconds / 60));
-  return `Trop de tentatives, réessayez dans ${minutes} min.`;
+  return i18n.t('errors:rateLimitedIn', { minutes });
 }
 
 /** `Retry-After` : nombre de secondes ou date HTTP. */
@@ -167,7 +161,7 @@ export async function api<T>(
       reauthHandler !== null
     ) {
       const ok = await requestReauth();
-      if (!ok) throw new ApiErrorClass('REAUTH_REQUIRED', REAUTH_CANCELLED_MESSAGE, 403);
+      if (!ok) throw new ApiErrorClass('REAUTH_REQUIRED', reauthCancelledMessage(), 403);
       // Rejoue une seule fois (FormData et JSON sont réutilisables).
       return rawApi<T>(method, path, body, init);
     }
@@ -192,7 +186,7 @@ async function rawApi<T>(method: HttpMethod, path: string, body?: unknown, init?
     res = await fetch(path, { ...init, method, headers, body: payload, credentials: 'include' });
   } catch (e) {
     if (e instanceof DOMException && e.name === 'AbortError') throw e;
-    throw new ApiErrorClass('NETWORK', NETWORK_MESSAGE);
+    throw new ApiErrorClass('NETWORK', i18n.t('errors:network'));
   }
 
   if (res.status === 204) return undefined as T;
@@ -216,23 +210,23 @@ async function rawApi<T>(method: HttpMethod, path: string, body?: unknown, init?
       const code = data.error.code as ClientErrorCode;
       if (code === 'CONSENT_REQUIRED') consentRequiredHandler();
       let message = data.error.message;
-      if (code === 'CSRF') message = CSRF_MESSAGE;
-      else if (code === 'ACCESS_DENIED') message = ACCESS_DENIED_MESSAGE;
+      if (code === 'CSRF') message = csrfMessage();
+      else if (code === 'ACCESS_DENIED') message = accessDeniedMessage();
       else if (code === 'RATE_LIMITED' && retryAfter !== null) message = rateLimitMessage(retryAfter);
       throw new ApiErrorClass(code, message, res.status, data.error.details, retryAfter);
     }
     const code: ClientErrorCode =
       res.status === 401 ? 'UNAUTHORIZED' : res.status === 429 ? 'RATE_LIMITED' : res.status >= 500 ? 'INTERNAL' : 'HTTP';
     const message =
-      res.status === 429 ? rateLimitMessage(retryAfter) : (FALLBACK_MESSAGES[res.status] ?? `Erreur du serveur (${res.status}).`);
+      res.status === 429 ? rateLimitMessage(retryAfter) : fallbackMessage(res.status);
     throw new ApiErrorClass(code, message, res.status, undefined, retryAfter);
   }
 
   return data as T;
 }
 
-/** Message français à afficher pour n'importe quelle erreur. */
+/** Message à afficher pour n'importe quelle erreur (langue courante pour les messages du client). */
 export function errorMessage(e: unknown): string {
   if (isApiError(e)) return e.message;
-  return 'Une erreur inattendue est survenue.';
+  return i18n.t('errors:unexpected');
 }

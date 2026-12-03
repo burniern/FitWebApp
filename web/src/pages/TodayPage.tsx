@@ -42,7 +42,7 @@ export function TodayPage() {
           <Link
             to={addMealHref}
             data-testid="dash-add-meal"
-            className="sticky z-10 inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-6 text-lg font-semibold text-bg shadow-lg shadow-black/40 active:bg-accent/80"
+            className="sticky z-10 inline-flex min-h-touch-lg w-full items-center justify-center gap-2 rounded-xl bg-accent-fill px-6 text-lg font-semibold text-on-accent shadow-lg shadow-black/40 active:bg-accent-fill/80"
             style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 12px)' }}
           >
             <IconPlus size={22} />
@@ -75,7 +75,7 @@ function NoTargetsCard({ kcal }: { kcal: number }) {
         </p>
         <Link
           to="/bienvenue"
-          className="inline-flex min-h-[48px] items-center justify-center rounded-xl bg-accent px-5 font-semibold text-bg"
+          className="inline-flex min-h-touch items-center justify-center rounded-xl bg-accent-fill px-5 font-semibold text-on-accent"
           data-testid="dash-setup-profile"
         >
           Configurer mon profil
@@ -109,7 +109,7 @@ function WeightCard({ dashboard, onAdd }: { dashboard: Dashboard; onAdd: () => v
             <p className="text-sm text-muted">{formatRelativeDay(latest.date)}</p>
           </div>
           {d7 !== null && (
-            <p className="text-right text-sm text-muted">
+            <p className="text-end text-sm text-muted">
               <span className="block text-base font-semibold tabular-nums text-text">{formatDelta(d7)}</span>
               sur 7 jours
             </p>

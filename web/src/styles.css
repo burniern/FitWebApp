@@ -2,14 +2,48 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Variables de couleur : générées depuis src/theme/tokens.ts par le plugin de tailwind.config.ts.
+ * Attributs posés sur <html> par src/theme/apply.ts :
+ *   data-theme="light|dark"   thème résolu (auto → prefers-color-scheme)
+ *   data-contrast="more"      contraste élevé (grand confort ou préférence système)
+ *   data-comfort="true"       mode « grand confort » (texte ×1,25, cibles 56–64 px, bordures épaisses, sans animation)
+ */
+
 @layer base {
   :root {
-    color-scheme: dark;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
+    /* Hauteur de la barre de navigation basse (0 sur tablette/PC : rail ou barre latérale). */
     --nav-height: 64px;
+    --text-scale: 1;
+    --touch-min: 48px;
+    --touch-lg: 56px;
+    --toast-offset: calc(var(--nav-height) + var(--safe-bottom) + 12px);
+    /* Corps ≥ 17 px partout (la racine sert d'unité à toute l'échelle en rem). */
+    font-size: 106.25%;
+  }
+
+  /* iOS : respecte la taille de texte du système (Dynamic Type), 17 px par défaut. */
+  @supports (-webkit-touch-callout: none) {
+    :root {
+      font: -apple-system-body;
+    }
+  }
+
+  @media (min-width: 640px) {
+    :root {
+      --nav-height: 0px;
+      --toast-offset: calc(var(--safe-bottom) + 24px);
+    }
+  }
+
+  :root[data-comfort='true'] {
+    --text-scale: 1.25;
+    --touch-min: 3.5rem;
+    --touch-lg: 3.75rem;
   }
 
   html,
@@ -26,9 +60,8 @@
     margin: 0;
     min-height: 100dvh;
     padding: var(--safe-top) var(--safe-right) 0 var(--safe-left);
-    background-color: #0b0d10;
-    font-size: 16px;
-    line-height: 1.4;
+    font-size: calc(1rem * var(--text-scale));
+    line-height: 1.45;
     touch-action: manipulation;
   }
 
@@ -54,7 +87,7 @@
   input,
   select,
   textarea {
-    font-size: max(16px, 1rem);
+    font-size: max(16px, calc(1rem * var(--text-scale)));
   }
 
   input[type='number']::-webkit-inner-spin-button,
@@ -63,9 +96,46 @@
     margin: 0;
   }
 
+  /* Focus visible : double anneau (fond + couleur de focus), lisible sur tous les fonds. */
   :focus-visible {
-    outline: 2px solid #c6ff3d;
+    outline: 2px solid transparent; /* conservé en mode couleurs forcées */
     outline-offset: 2px;
+    box-shadow:
+      0 0 0 2px rgb(var(--bg)),
+      0 0 0 4px rgb(var(--focus));
+  }
+
+  /* Mode « grand confort » : cibles 56–64 px, bordures épaisses. */
+  :root[data-comfort='true'] :is(button, [role='button'], [role='tab'], [role='radio'], select, a[class*='flex'], a[class*='inline-flex']) {
+    min-height: var(--touch-min);
+  }
+  :root[data-comfort='true'] .border {
+    border-width: 2px;
+  }
+  :root[data-comfort='true'] .border-t {
+    border-top-width: 2px;
+  }
+  :root[data-comfort='true'] .border-b {
+    border-bottom-width: 2px;
+  }
+
+  /* Animations coupées : préférence du système ou mode confort. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+  :root[data-comfort='true'] *,
+  :root[data-comfort='true'] ::before,
+  :root[data-comfort='true'] ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }
 

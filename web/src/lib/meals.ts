@@ -1,0 +1,61 @@
+/**
+ * Noms des repas : libellé personnalisé de l'utilisateur, sinon nom par défaut selon la langue ET le pays
+ * (fr-CH/BE/CA : petit-déjeuner, dîner = midi, souper = soir ; fr-FR : déjeuner = midi, dîner = soir…).
+ * Les clés techniques (`breakfast`, `lunch`, `dinner`, `snack`, `custom_<n>`) ne changent jamais.
+ */
+import type { Meal, MealSlotPreference, UserPreferences } from '@shared/types';
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
+import { getPreferences, STANDARD_MEALS, usePreferences } from './preferences';
+
+export type MealKey = MealSlotPreference['key'];
+type MealPrefs = Pick<UserPreferences, 'region' | 'meals'> & { locale?: UserPreferences['locale'] };
+
+const isStandard = (key: string): key is Meal => (STANDARD_MEALS as readonly string[]).includes(key);
+
+/**
+ * Nom affiché d'un repas. `prefs.locale` force une langue (sinon langue courante de l'interface) ;
+ * sans `prefs`, utilise les préférences courantes.
+ */
+export function mealLabel(key: MealKey | string, prefs: MealPrefs = getPreferences()): string {
+  const custom = prefs.meals.find((m) => m.key === key)?.label?.trim();
+  if (custom) return custom;
+  return defaultMealLabel(key, prefs);
+}
+
+/** Nom par défaut (sans personnalisation) selon la langue et le pays. */
+export function defaultMealLabel(key: MealKey | string, prefs: Pick<MealPrefs, 'region' | 'locale'> = getPreferences()): string {
+  const lng = prefs.locale;
+  if (isStandard(key)) return i18n.t(`common:meals.${key}`, { context: prefs.region.toUpperCase(), lng });
+  const n = /^custom_(\d+)$/.exec(key)?.[1] ?? '?';
+  return i18n.t('common:meals.custom', { n, lng });
+}
+
+/** « au petit-déjeuner », « au dîner », « aux collations », « dans « Goûter » » (message après un ajout). */
+export function mealDestinationLabel(key: MealKey | string, prefs: MealPrefs = getPreferences()): string {
+  const custom = prefs.meals.find((m) => m.key === key)?.label?.trim();
+  if (custom || !isStandard(key)) return i18n.t('common:meals.intoCustom', { meal: mealLabel(key, prefs), lng: prefs.locale });
+  return i18n.t(`common:meals.into.${key}`, { context: prefs.region.toUpperCase(), lng: prefs.locale });
+}
+
+/** Repas standards affichés dans l'ordre, avec leur nom (remplace `MEALS` de `@shared/types` à l'affichage). */
+export function standardMeals(prefs: MealPrefs = getPreferences()): Array<{ key: Meal; label: string }> {
+  return STANDARD_MEALS.map((key) => ({ key, label: mealLabel(key, prefs) }));
+}
+
+/**
+ * Hook : fonction de nommage des repas, re-rendue quand la langue ou les préférences changent.
+ * `const mealName = useMealLabel(); mealName('lunch')` ; `useMealLabel().standard()` pour la liste.
+ */
+export function useMealLabel(): ((key: MealKey | string) => string) & { standard: () => Array<{ key: Meal; label: string }> } {
+  const prefs = usePreferences();
+  const { i18n: instance } = useTranslation();
+  const lng = instance.language;
+  return useMemo(() => {
+    const p = { ...prefs, locale: undefined };
+    const fn = (key: MealKey | string) => mealLabel(key, p);
+    return Object.assign(fn, { standard: () => standardMeals(p) });
+    // `lng` : recalcul au changement de langue.
+  }, [prefs, lng]);
+}

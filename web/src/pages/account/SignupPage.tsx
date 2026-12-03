@@ -232,7 +232,7 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
           {TEXTS.submit}
         </Button>
         {form.method === 'passkey' && <p className="text-center text-xs text-muted">{TEXTS.nextPasskey}</p>}
-        <Link to="/connexion" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+        <Link to="/connexion" className="inline-flex min-h-touch items-center justify-center font-semibold text-accent">
           {TEXTS.haveAccount}
         </Link>
       </form>

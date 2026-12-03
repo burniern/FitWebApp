@@ -119,7 +119,7 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
               aria-hidden="true"
               className={cn(
                 'h-2.5 w-2.5 shrink-0 rounded-full',
-                status === 'subscribed' ? 'bg-accent' : status === 'denied' ? 'bg-danger' : 'bg-muted',
+                status === 'subscribed' ? 'bg-accent-fill' : status === 'denied' ? 'bg-danger' : 'bg-muted',
               )}
             />
             {STATUS_TEXT[status]}
@@ -128,7 +128,7 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
           {status === 'ios-not-installed' && (
             <div className="flex flex-col gap-2 text-sm text-muted">
               <p>Pour recevoir des notifications sur iPhone, installez d’abord l’application :</p>
-              <ol className="list-decimal space-y-1 pl-5">
+              <ol className="list-decimal space-y-1 ps-5">
                 <li>
                   dans Safari, touchez le bouton <span className="font-semibold text-text">Partager</span> ;
                 </li>
@@ -239,14 +239,14 @@ function RemindersSection({ subscribed, statusKnown }: { subscribed: boolean; st
         groupReminders(reminders.data).map((g) => (
           <div key={g.kind} className="flex flex-col gap-1.5">
             <h3 className="px-1 text-xs font-semibold uppercase tracking-wide text-muted">{g.label}</h3>
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+            <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
               {g.items.map((r) => (
-                <li key={r.id} data-testid="reminder-item" className="flex items-center gap-1 pr-2">
+                <li key={r.id} data-testid="reminder-item" className="flex items-center gap-1 pe-2">
                   <button
                     type="button"
                     onClick={() => open({ id: r.id, input: toReminderInput(r) })}
                     aria-label={`Modifier le rappel ${r.label} de ${formatTime(r.time)}`}
-                    className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 px-4 text-left active:bg-surface2"
+                    className="flex min-h-[64px] min-w-0 flex-1 items-center gap-3 px-4 text-start active:bg-surface2"
                   >
                     <span
                       className={cn(
@@ -407,8 +407,8 @@ function ReminderEditor({ editing, onClose }: { editing: Editing; onClose: () =>
                     onClick={() => update({ days: toggleDay(draft.days, d) })}
                     data-testid={`reminder-day-${d}`}
                     className={cn(
-                      'flex h-12 w-12 items-center justify-center rounded-full text-base font-semibold transition-colors',
-                      on ? 'bg-accent text-bg' : 'border border-border bg-surface2 text-muted',
+                      'flex min-h-touch min-w-touch items-center justify-center rounded-full text-base font-semibold transition-colors',
+                      on ? 'bg-accent-fill text-on-accent' : 'border border-border bg-surface2 text-muted',
                     )}
                   >
                     {DAY_INITIALS[d - 1]}

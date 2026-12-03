@@ -17,7 +17,7 @@ export function detailDecimals(value: number, unit: string): number {
 function Row({ label, value, unit }: { label: string; value: number | null | undefined; unit: string }) {
   const known = typeof value === 'number' && Number.isFinite(value);
   return (
-    <li className="flex min-h-[44px] items-center justify-between gap-3 border-t border-border/40 first:border-t-0">
+    <li className="flex min-h-[44px] items-center justify-between gap-3 border-t border-divider first:border-t-0">
       <span>{label}</span>
       <span className={known ? 'tabular-nums font-semibold' : 'text-muted'}>
         {known ? `${formatNumber(value, detailDecimals(value, unit))} ${unit}` : '–'}

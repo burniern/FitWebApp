@@ -1,7 +1,8 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Appliance, BatchPlanRequest, DietTag, Meal } from '@shared/types';
-import { APPLIANCES, MEALS } from '@shared/types';
+import { APPLIANCES } from '@shared/types';
+import { useMealLabel } from '../../lib/meals';
 import { useBatchLibrary, useCreatePlan, useKitchen } from '../../api/batch';
 import { errorMessage } from '../../api/client';
 import { useProfile } from '../../api/hooks';
@@ -26,6 +27,7 @@ const range = (min: number, max: number) => Array.from({ length: max - min + 1 }
 
 /** `/nutrition/batch/nouveau` : paramètres de génération (tous modifiables à chaque plan). */
 export function BatchNewPage() {
+  const mealName = useMealLabel();
   const navigate = useNavigate();
   const online = useOnlineStatus();
   const kitchen = useKitchen();
@@ -110,7 +112,7 @@ export function BatchNewPage() {
                   value={req.start_date}
                   onChange={(e) => set('start_date', e.target.value)}
                   data-testid="batch-start-date"
-                  className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-3 text-base text-text"
+                  className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-3 text-base text-text"
                 />
               )}
             </Field>
@@ -124,11 +126,11 @@ export function BatchNewPage() {
 
         <Card title="Repas couverts">
           <div className="flex flex-wrap gap-2" role="group" aria-label="Repas couverts">
-            {MEALS.map((m) => (
+            {mealName.standard().map((m) => (
               <Chip
                 key={m.key}
                 selected={req.meals.includes(m.key)}
-                onToggle={() => set('meals', MEALS.map((x) => x.key).filter((k) => (k === m.key ? !req.meals.includes(k) : req.meals.includes(k))))}
+                onToggle={() => set('meals', mealName.standard().map((x) => x.key).filter((k) => (k === m.key ? !req.meals.includes(k) : req.meals.includes(k))))}
                 data-testid={`batch-meal-${m.key}`}
               >
                 {m.label}
@@ -141,7 +143,7 @@ export function BatchNewPage() {
                 <>
                   <p className="mb-1 font-semibold text-muted">Objectif par repas (profil)</p>
                   <ul className="flex flex-col gap-0.5">
-                    {MEALS.filter((m) => req.meals.includes(m.key)).map((m) => {
+                    {mealName.standard().filter((m) => req.meals.includes(m.key)).map((m) => {
                       const t = mealTarget(targets, m.key as Meal);
                       return (
                         <li key={m.key} className="flex justify-between tabular-nums">
@@ -317,7 +319,7 @@ function LibraryNotice({ count, wanted }: { count: number | null; wanted: number
   const short = count < wanted;
   return (
     <div
-      className={short ? 'rounded-2xl border border-carbs/40 bg-carbs/10 p-4' : 'rounded-2xl border border-border/60 bg-surface p-4'}
+      className={short ? 'rounded-2xl border border-carbs/40 bg-carbs/10 p-4' : 'rounded-2xl border border-divider bg-surface p-4'}
       data-testid="batch-library-notice"
     >
       <p className="text-sm">
@@ -331,7 +333,7 @@ function LibraryNotice({ count, wanted }: { count: number | null; wanted: number
         <Link
           to="/nutrition/batch/bibliotheque"
           data-testid="batch-import-link"
-          className="mt-1 inline-flex min-h-[48px] items-center font-semibold text-accent"
+          className="mt-1 inline-flex min-h-touch items-center font-semibold text-accent"
         >
           Importer des recettes
         </Link>
@@ -373,7 +375,7 @@ function Select({
       value={value}
       onChange={(e) => onChange(Number(e.target.value))}
       data-testid={testId}
-      className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-3 text-base tabular-nums text-text"
+      className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-3 text-base tabular-nums text-text"
     >
       {options.map((n) => (
         <option key={n} value={n}>
@@ -476,7 +478,7 @@ function TagInput({
           }}
           aria-invalid={error ? true : undefined}
           data-testid={testId}
-          className="min-h-[48px] min-w-0 flex-1 rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="min-h-touch min-w-0 flex-1 rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
         <Button variant="secondary" onClick={onAdd} disabled={!value.trim()} aria-label={`Ajouter aux ${label.toLowerCase()}`}>
           Ajouter

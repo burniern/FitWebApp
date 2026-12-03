@@ -22,7 +22,7 @@ export function Switch({ checked, onChange, label, disabled, className, 'data-te
       data-testid={testId}
       onClick={() => onChange(!checked)}
       className={cn(
-        'inline-flex min-h-[48px] min-w-[56px] shrink-0 items-center justify-center rounded-full disabled:opacity-50',
+        'inline-flex min-h-touch min-w-[56px] shrink-0 items-center justify-center rounded-full disabled:opacity-50',
         className,
       )}
     >
@@ -30,7 +30,7 @@ export function Switch({ checked, onChange, label, disabled, className, 'data-te
         aria-hidden="true"
         className={cn(
           'relative inline-block h-[31px] w-[51px] rounded-full transition-colors',
-          checked ? 'bg-accent' : 'bg-border',
+          checked ? 'bg-accent-fill' : 'bg-border',
         )}
       >
         <span

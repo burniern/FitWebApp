@@ -184,7 +184,7 @@ function ReauthForm({ onDone }: { onDone: () => void }) {
           {needsCode && hasTotp && (
             <button
               type="button"
-              className="min-h-[48px] self-start text-sm font-semibold text-accent"
+              className="min-h-touch self-start text-sm font-semibold text-accent"
               onClick={() => {
                 setUseRecovery((v) => !v);
                 setError(null);

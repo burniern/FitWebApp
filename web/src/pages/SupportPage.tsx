@@ -18,7 +18,7 @@ export function SupportPage() {
       <div className="flex flex-col gap-4 pb-4" data-testid="support-page">
         <Card>
           <div className="flex items-start gap-3">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
+            <span className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full bg-accent/15 text-accent">
               <IconHeart />
             </span>
             <div>
@@ -52,7 +52,7 @@ export function SupportPage() {
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid={`support-donate-${l.kind}`}
-                className="inline-flex min-h-[56px] w-full items-center justify-center gap-2 rounded-xl bg-accent px-6 text-lg font-semibold text-bg active:bg-accent/80"
+                className="inline-flex min-h-touch-lg w-full items-center justify-center gap-2 rounded-xl bg-accent-fill px-6 text-lg font-semibold text-on-accent active:bg-accent-fill/80"
               >
                 {l.label || DONATION_KIND_LABELS[l.kind]}
                 <IconExternal size={20} />

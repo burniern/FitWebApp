@@ -34,7 +34,7 @@ export function HistoryPage() {
           <EmptyState icon={<IconTraining />} title="Aucune séance terminée" description="Vos séances apparaîtront ici une fois terminées." />
         ) : (
           <>
-            <ul className="divide-y divide-border/60 overflow-hidden rounded-2xl border border-border/60 bg-surface">
+            <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
               {items.map((w) => (
                 <li key={w.id}>
                   <Link

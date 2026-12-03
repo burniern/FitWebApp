@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import type { MeResponse, PasskeyOptionsResponse } from '@shared/types';
-import { errorMessage, isApiError, SESSION_EXPIRED_MESSAGE } from '../api/client';
+import { errorMessage, isApiError, sessionExpiredMessage } from '../api/client';
 import { useMe } from '../api/hooks';
 import { usePublicConfig } from '../api/public';
 import { LegalLinks } from '../components/LegalLinks';
@@ -25,7 +25,7 @@ type Mode = 'passkey' | 'password' | 'totp' | 'recovery';
 /** Message d'échec de connexion (jamais d'indication sur l'existence du compte). */
 export function loginErrorMessage(e: unknown): string {
   if (isApiError(e)) {
-    if (e.status === 401 && (e.message === SESSION_EXPIRED_MESSAGE || e.code === 'UNAUTHORIZED')) return 'Identifiants incorrects.';
+    if (e.status === 401 && (e.message === sessionExpiredMessage() || e.code === 'UNAUTHORIZED')) return 'Identifiants incorrects.';
     if (e.status === 429 || e.code === 'RATE_LIMITED') return e.message;
   }
   return errorMessage(e);
@@ -329,12 +329,12 @@ function SignupLink() {
   if (!config.data) return null;
   const open = config.data.signup_mode === 'open';
   return (
-    <div className="flex flex-col items-center border-t border-border/60 pt-4">
+    <div className="flex flex-col items-center border-t border-divider pt-4">
       <p className="text-sm text-muted">{open ? 'Pas encore de compte ?' : 'Inscriptions sur invitation.'}</p>
       <Link
         to={open ? '/inscription' : '/inscription?invitation=1'}
         data-testid="signup-link"
-        className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent"
+        className="inline-flex min-h-touch items-center justify-center font-semibold text-accent"
       >
         {open ? 'Créer un compte' : 'J’ai un code d’invitation'}
       </Link>
@@ -350,7 +350,7 @@ function ForgotLink() {
     return <p className="text-center text-sm text-muted" data-testid="forgot-contact-admin">En cas d’oubli, contactez l’administrateur.</p>;
   }
   return (
-    <Link to="/mot-de-passe-oublie" data-testid="forgot-link" className="inline-flex min-h-[48px] items-center justify-center font-semibold text-accent">
+    <Link to="/mot-de-passe-oublie" data-testid="forgot-link" className="inline-flex min-h-touch items-center justify-center font-semibold text-accent">
       Mot de passe oublié ?
     </Link>
   );

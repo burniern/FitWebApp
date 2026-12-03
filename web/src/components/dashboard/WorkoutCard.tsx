@@ -5,7 +5,7 @@ import { Card } from '../Card';
 import { IconTraining } from '../icons';
 
 const LINK_BUTTON =
-  'inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors';
+  'inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors';
 
 /** Carte Entraînement : séance en cours, prochain jour du programme actif ou démarrage libre. */
 export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_workout' | 'next_program_day' | 'workouts_this_week'> }) {
@@ -29,7 +29,7 @@ export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_
               {active.duration_s !== null ? ` · ${formatDuration(active.duration_s)}` : ''}
             </span>
           </p>
-          <Link to="/entrainement/seance" className={`${LINK_BUTTON} bg-accent text-bg active:bg-accent/80`} data-testid="dash-workout">
+          <Link to="/entrainement/seance" className={`${LINK_BUTTON} bg-accent-fill text-on-accent active:bg-accent-fill/80`} data-testid="dash-workout">
             <IconTraining size={20} />
             Reprendre la séance
           </Link>
@@ -40,7 +40,7 @@ export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_
             <span className="block text-sm text-muted">{next.program_name}</span>
             <span className="font-semibold">Prochaine séance : {next.day_name}</span>
           </p>
-          <Link to="/entrainement" className={`${LINK_BUTTON} bg-accent text-bg active:bg-accent/80`} data-testid="dash-workout">
+          <Link to="/entrainement" className={`${LINK_BUTTON} bg-accent-fill text-on-accent active:bg-accent-fill/80`} data-testid="dash-workout">
             <IconTraining size={20} />
             Démarrer cette séance
           </Link>

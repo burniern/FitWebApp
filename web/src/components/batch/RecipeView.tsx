@@ -41,7 +41,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
   const equiv = portionG ? formatServingsEquivalent(servingsEquivalent(r, portionG)) : null;
 
   return (
-    <article className="overflow-hidden rounded-2xl border border-border/60 bg-surface" data-testid="batch-recipe">
+    <article className="overflow-hidden rounded-2xl border border-divider bg-surface" data-testid="batch-recipe">
       <RecipeImage src={r.image_url} title={r.title} />
       <div className="flex flex-col gap-4 p-4">
         <header className="flex flex-col gap-1">
@@ -54,7 +54,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
                 target="_blank"
                 rel="noopener noreferrer"
                 data-testid="batch-recipe-source"
-                className="inline-flex min-h-[48px] items-center gap-1 font-semibold text-accent underline-offset-2 active:underline"
+                className="inline-flex min-h-touch items-center gap-1 font-semibold text-accent underline-offset-2 active:underline"
               >
                 Voir la recette originale
                 <IconExternal size={16} />
@@ -113,7 +113,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
 
         <section>
           <h4 className="mb-2 text-base font-semibold">Ingrédients (tels que publiés)</h4>
-          <ul className="flex flex-col divide-y divide-border/50">
+          <ul className="flex flex-col divide-y divide-divider">
             {r.ingredients.map((ing, i) => (
               <IngredientRow key={i} ing={ing} />
             ))}
@@ -123,7 +123,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
         {r.steps.length > 0 && (
           <section>
             <h4 className="mb-2 text-base font-semibold">Étapes</h4>
-            <ol className="flex list-decimal flex-col gap-2 pl-5 marker:font-semibold marker:text-accent">
+            <ol className="flex list-decimal flex-col gap-2 ps-5 marker:font-semibold marker:text-accent">
               {r.steps.map((s, i) => (
                 <li key={i} className="whitespace-pre-line">
                   {s}

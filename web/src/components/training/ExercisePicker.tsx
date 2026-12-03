@@ -16,7 +16,7 @@ export interface ExercisePickerProps {
 }
 
 const selectClass =
-  'min-h-[48px] w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
+  'min-h-touch w-full min-w-0 rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none';
 
 /**
  * Sélecteur d'exercice (feuille basse) : recherche (debounce 300 ms), filtres muscle / matériel,
@@ -54,7 +54,7 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
           data-testid="picker-search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
-          className="min-h-[48px] w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
+          className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
         <div className="grid grid-cols-2 gap-2">
           <select aria-label="Filtrer par muscle" className={selectClass} value={muscle} onChange={(e) => setMuscle(e.target.value)}>
@@ -107,7 +107,7 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
                   onSelect(ex);
                   onClose();
                 }}
-                className="flex min-h-[64px] w-full items-center gap-3 rounded-xl px-2 py-2 text-left active:bg-surface2"
+                className="flex min-h-[64px] w-full items-center gap-3 rounded-xl px-2 py-2 text-start active:bg-surface2"
               >
                 <ExerciseThumb src={ex.images[0]} name={ex.name} size={52} />
                 <span className="min-w-0 flex-1">
