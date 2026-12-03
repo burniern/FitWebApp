@@ -38,7 +38,7 @@ export function CheckIcon({ size = 28 }: { size?: number }) {
 
 /** Libellés accessibles des boutons −/+ de la charge (écart affiché dans l'unité de l'utilisateur). */
 export function useWeightStepLabels(weight: number | null, up: number | null, down: number | null): { up: string; down: string } {
-  const { t } = useTranslation('training');
+  const { t } = useTranslation(['training', 'common']);
   return {
     up: up === null ? t('set.weightUpNone') : weight === null ? t('set.weightSetTo', { weight: kgText(up) }) : t('set.weightUp', { delta: kgText(up - weight) }),
     down: down === null ? t('set.weightDownNone') : t('set.weightDown', { delta: kgText((weight ?? 0) - down) }),
@@ -47,7 +47,7 @@ export function useWeightStepLabels(weight: number | null, up: number | null, do
 
 /** Ligne de série : numéro (tap = échauffement), précédent, cible, charge / répétitions avec −/+, validation. */
 export function SetRow({ set, label, previous, targetReps, src, comfort, onChange, onToggleDone, onToggleWarmup, onRemove }: SetRowProps) {
-  const { t } = useTranslation('training');
+  const { t } = useTranslation(['training', 'common']);
   const up = stepUp(set.weight_kg, src);
   const down = stepDown(set.weight_kg, src);
   const labels = useWeightStepLabels(set.weight_kg, up, down);

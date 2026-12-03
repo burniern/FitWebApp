@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { errorMessage } from '../../../api/client';
 import {
   useActivateProgram,
@@ -9,14 +10,16 @@ import {
   useExerciseMap,
   useProgram,
 } from '../../../api/training';
-import { Button, Card, ConfirmSheet, EmptyState, ErrorState, PageHeader, useToast } from '../../../components';
-import { GOAL_LABELS, LEVEL_LABELS, SOURCE_LABELS } from './labels';
+import { Button, Card, ConfirmSheet, EmptyState, ErrorState, PageHeader, useToast, useWideLayout } from '../../../components';
+import { goalLabel, levelLabel, sourceLabel } from './labels';
 import { PrescriptionList } from './ProgramDayList';
 import { Badge, LinkButton, LoadingBlock } from './ui';
 
 /** `/entrainement/programmes/:id` : détail, activation, duplication, modification, suppression. */
 export function ProgramDetailPage() {
+  const { t } = useTranslation(['training', 'common']);
   const { id: rawId } = useParams();
+  useWideLayout();
   const id = Number(rawId);
   const valid = Number.isInteger(id) && id > 0;
   const program = useProgram(valid ? id : null);
@@ -30,11 +33,11 @@ export function ProgramDetailPage() {
   const navigate = useNavigate();
   const [confirmDelete, setConfirmDelete] = useState(false);
 
-  if (!valid) return <EmptyState title="Programme introuvable" />;
+  if (!valid) return <EmptyState title={t('programs.notFound')} />;
   if (program.isPending) {
     return (
       <>
-        <PageHeader title="Programme" back />
+        <PageHeader title={t('programs.program')} back />
         <LoadingBlock />
       </>
     );
@@ -42,7 +45,7 @@ export function ProgramDetailPage() {
   if (program.isError || !p) {
     return (
       <>
-        <PageHeader title="Programme" back />
+        <PageHeader title={t('programs.program')} back />
         <ErrorState error={program.error} onRetry={() => void program.refetch()} />
       </>
     );
@@ -53,16 +56,14 @@ export function ProgramDetailPage() {
 
   return (
     <>
-      <PageHeader title={p.name} subtitle={SOURCE_LABELS[p.source]} back />
+      <PageHeader title={p.name} subtitle={sourceLabel(p.source)} back />
       <div className="flex flex-col gap-4 pb-4">
         <Card>
           <div className="mb-2 flex flex-wrap gap-2">
-            {p.active && <Badge tone="accent">Programme actif</Badge>}
-            <Badge>
-              {p.days_per_week} séance{p.days_per_week > 1 ? 's' : ''}/sem.
-            </Badge>
-            <Badge>{LEVEL_LABELS[p.level]}</Badge>
-            <Badge>{GOAL_LABELS[p.goal]}</Badge>
+            {p.active && <Badge tone="accent">{t('hub.activeProgram')}</Badge>}
+            <Badge>{t('programs.perWeek', { count: p.days_per_week })}</Badge>
+            <Badge>{levelLabel(p.level)}</Badge>
+            <Badge>{goalLabel(p.goal)}</Badge>
           </div>
           {p.description && <p className="whitespace-pre-line text-sm text-muted">{p.description}</p>}
         </Card>
@@ -76,40 +77,43 @@ export function ProgramDetailPage() {
             data-testid="program-deactivate"
             onClick={() =>
               deactivate.mutate(p.id, {
-                onSuccess: () => toast.show('Programme désactivé.'),
+                onSuccess: () => toast.show(t('programs.deactivated')),
                 onError,
               })
             }
           >
-            Désactiver
+            {t('programs.deactivate')}
           </Button>
         ) : (
           <Button
             size="lg"
             block
+            className="lg:mx-auto lg:max-w-md"
             loading={activate.isPending}
             data-testid="program-activate"
             onClick={() =>
               activate.mutate(p.id, {
-                onSuccess: () => toast.show('Programme activé : il apparaît sur l’écran Entraînement.', { variant: 'success' }),
+                onSuccess: () => toast.show(t('programs.activated'), { variant: 'success' }),
                 onError,
               })
             }
           >
-            Activer ce programme
+            {t('programs.activate')}
           </Button>
         )}
 
-        {p.days.map((d, i) => (
-          <Card
-            key={i}
-            title={d.name}
-            action={p.active && i === p.next_day_index ? <Badge tone="accent">Prochain</Badge> : undefined}
-            data-testid="program-day"
-          >
-            <PrescriptionList exercises={d.exercises} map={map} />
-          </Card>
-        ))}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+          {p.days.map((d, i) => (
+            <Card
+              key={i}
+              title={d.name}
+              action={p.active && i === p.next_day_index ? <Badge tone="accent">{t('programs.next')}</Badge> : undefined}
+              data-testid="program-day"
+            >
+              <PrescriptionList exercises={d.exercises} map={map} />
+            </Card>
+          ))}
+        </div>
 
         <div className="grid grid-cols-2 gap-3">
           <Button
@@ -120,38 +124,39 @@ export function ProgramDetailPage() {
             onClick={() =>
               duplicate.mutate(p.id, {
                 onSuccess: (copy) => {
-                  toast.show('Copie créée : vous pouvez la modifier.', { variant: 'success' });
+                  toast.show(t('programs.duplicated'), { variant: 'success' });
                   navigate(`/entrainement/programmes/${copy.id}`);
                 },
                 onError,
               })
             }
           >
-            Dupliquer
+            {t('programs.duplicate')}
           </Button>
           {editable && (
             <LinkButton to={`/entrainement/programmes/${p.id}/modifier`} data-testid="program-edit">
-              Modifier
+              {t('programs.edit')}
             </LinkButton>
           )}
         </div>
         {editable && (
           <Button variant="danger" block onClick={() => setConfirmDelete(true)} data-testid="program-delete">
-            Supprimer le programme
+            {t('programs.delete')}
           </Button>
         )}
       </div>
       <ConfirmSheet
         open={confirmDelete}
-        title="Supprimer ce programme ?"
-        message="Les séances déjà faites sont conservées dans l’historique."
+        title={t('programs.deleteTitle')}
+        message={t('programs.deleteText')}
         loading={remove.isPending}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() =>
           remove.mutate(p.id, {
             onSuccess: () => {
               setConfirmDelete(false);
-              toast.show('Programme supprimé.');
+              toast.show(t('programs.deleted'));
+
               navigate('/entrainement/programmes', { replace: true });
             },
             onError,

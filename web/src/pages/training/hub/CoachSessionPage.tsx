@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { Trans, useTranslation } from 'react-i18next';
 import type {
   CoachFocus,
   CoachSessionRequest,
@@ -13,31 +14,34 @@ import { errorMessage } from '../../../api/client';
 import { fetchSuggestions, useGymLocations, useProposeSession } from '../../../api/coach';
 import { usePrograms, useSaveTemplate } from '../../../api/training';
 import { useStartWorkout } from '../../../api/workouts';
-import { BottomSheet, Button, Card, Input, PageHeader, Switch, useToast } from '../../../components';
+import { BottomSheet, Button, Card, Input, PageHeader, Switch, useToast, useWideLayout } from '../../../components';
 import { ExercisePicker, ExerciseThumb } from '../../../components/training';
 import { IconPlus, IconTrash } from '../../../components/icons';
 import { cn } from '../../../lib/cn';
 import {
   badgeFor,
   defaultLocation,
-  FOCUS_LABELS,
+  FOCUS_ORDER,
+  focusLabel,
   kgText,
-  MUSCLES,
   muscleLabel,
+  muscleOptions,
   plateText,
   reasonText,
   targetText,
   whyText,
 } from '../../../lib/coach';
+import i18n from '../../../i18n';
+import { useComfort } from '../../../lib/preferences';
 import { formatDuration } from '../../../lib/format';
 import { useOnlineStatus } from '../../../lib/useOnlineStatus';
 import { newId, type PlanEntry } from '../../../lib/workoutLogic';
+import { BADGE_TONES, StagnationSheet } from '../session/CoachPanel';
 import { ChipGroup, STICKY_BOTTOM } from './ui';
 
 export const MIN_MINUTES = 20;
 export const MAX_MINUTES = 120;
 const PRESETS = [30, 45, 60, 90] as const;
-const FOCUS_OPTIONS: Array<CoachFocus | 'auto'> = ['auto', 'full', 'upper', 'lower', 'push', 'pull', 'legs'];
 
 /** Exercice de l'aperçu (modifiable : remplacer, retirer, ajouter). */
 export interface PreviewItem {
@@ -94,16 +98,17 @@ export function workoutSetsFromItems(items: ReadonlyArray<PreviewItem>): Workout
 const rangeText = (s: CoachSuggestion) => `${s.target.rep_min}–${s.target.rep_max}`;
 
 function Stepper({ value, onChange }: { value: number; onChange: (v: number) => void }) {
+  const { t } = useTranslation(['coach', 'common']);
   const btn = 'flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-border bg-surface2 text-2xl font-bold active:bg-border disabled:opacity-40';
   return (
     <div className="flex items-center gap-3">
-      <button type="button" className={btn} aria-label="Retirer 5 minutes" disabled={value <= MIN_MINUTES} onClick={() => onChange(clampMinutes(value - 5))} data-testid="coach-minutes-minus">
+      <button type="button" className={btn} aria-label={t('session.minus5')} disabled={value <= MIN_MINUTES} onClick={() => onChange(clampMinutes(value - 5))} data-testid="coach-minutes-minus">
         −
       </button>
       <output className="flex-1 text-center text-4xl font-bold tabular-nums" aria-live="polite" data-testid="coach-minutes-value">
-        {value} min
+        {t('session.minutes', { n: value })}
       </output>
-      <button type="button" className={btn} aria-label="Ajouter 5 minutes" disabled={value >= MAX_MINUTES} onClick={() => onChange(clampMinutes(value + 5))} data-testid="coach-minutes-plus">
+      <button type="button" className={btn} aria-label={t('session.plus5')} disabled={value >= MAX_MINUTES} onClick={() => onChange(clampMinutes(value + 5))} data-testid="coach-minutes-plus">
         +
       </button>
     </div>
@@ -112,7 +117,10 @@ function Stepper({ value, onChange }: { value: number; onChange: (v: number) => 
 
 /** `/entrainement/coach` : « Le coach me propose une séance » (gratuit, sans IA). */
 export function CoachSessionPage() {
+  const { t } = useTranslation(['coach', 'common']);
+  const appComfort = useComfort();
   const online = useOnlineStatus();
+  useWideLayout();
   const locations = useGymLocations();
   const programs = usePrograms();
   const activeProgram = programs.data?.find((p) => p.active) ?? null;
@@ -125,7 +133,9 @@ export function CoachSessionPage() {
   const [focus, setFocus] = useState<CoachFocus | 'auto'>('auto');
   const [avoid, setAvoid] = useState<string[]>([]);
   const [useProgram, setUseProgram] = useState(true);
-  const [comfort, setComfort] = useState(false);
+  // Mode grand confort de l'application : séance douce proposée par défaut.
+  const [comfort, setComfort] = useState(appComfort);
+  const [stagnationOf, setStagnationOf] = useState<string | null>(null);
   const [response, setResponse] = useState<CoachSessionResponse | null>(null);
   const [items, setItems] = useState<PreviewItem[]>([]);
   const [explain, setExplain] = useState<string | null>(null);
@@ -179,7 +189,7 @@ export function CoachSessionPage() {
         suggestion: sg,
         rest_s: rest,
         warmup: [],
-        why: replaced ? `Remplace « ${replaced.exercise.name} » (votre choix).` : 'Ajouté par vous.',
+        why: replaced ? i18n.t('coach:why.replacedByYou', { name: replaced.exercise.name }) : i18n.t('coach:why.addedByYou'),
       };
       setItems((list) => (replaced ? list.map((i) => (i.key === replaced.key ? item : i)) : [...list, item]));
     } finally {
@@ -207,29 +217,36 @@ export function CoachSessionPage() {
   if (response) {
     return (
       <>
-        <PageHeader title="Séance proposée" subtitle={response.program ? `${response.program.program_name} — ${response.program.day_name}` : response.workout.name} back />
-        <div className="flex flex-col gap-3 pb-40">
+        <PageHeader
+          title={t('session.proposedTitle')}
+          subtitle={response.program ? `${response.program.program_name} — ${response.program.day_name}` : response.workout.name}
+          back
+        />
+        <div className="flex flex-col gap-3 pb-6">
           <Card>
-            <div className="flex items-baseline justify-between gap-2">
-              <p className="text-muted">Durée estimée</p>
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <p className="text-muted">{t('session.estimated')}</p>
               <p className="text-3xl font-bold tabular-nums" data-testid="coach-estimated">
-                ≈ {response.estimated_minutes} min
+                {t('session.approxMinutes', { n: response.estimated_minutes })}
               </p>
             </div>
             <p className="mt-1 text-sm text-muted">
-              {items.length} exercice{items.length > 1 ? 's' : ''} · {response.source === 'program' ? 'jour de votre programme' : 'selon votre objectif'}
+              {t('session.summary', {
+                exercises: t('session.exerciseCount', { count: items.length }),
+                source: response.source === 'program' ? t('session.sourceProgram') : t('session.sourceGoal'),
+              })}
             </p>
             {response.recovering_muscles.length > 0 && (
               <p className="mt-2 text-sm" data-testid="coach-recovering">
-                <span className="font-semibold">En récupération (moins de 48 h) : </span>
-                {response.recovering_muscles.map(muscleLabel).join(', ').toLowerCase()} — volume réduit ou évités.
+                <span className="font-semibold">{t('session.recovering')} </span>
+                {t('session.recoveringList', { list: response.recovering_muscles.map(muscleLabel).join(', ').toLocaleLowerCase() })}
               </p>
             )}
             {response.default_steps && (
               <p className="mt-2 text-sm text-carbs">
-                Matériel non configuré pour certains exercices : charges arrondies aux pas standard.{' '}
+                {t('session.defaultSteps')}{' '}
                 <Link to="/profil/materiel" className="font-semibold text-accent underline">
-                  Configurer mon matériel
+                  {t('session.configureGear')}
                 </Link>
               </p>
             )}
@@ -237,10 +254,10 @@ export function CoachSessionPage() {
 
           {items.length === 0 ? (
             <Card>
-              <p className="text-muted">Aucun exercice. Ajoutez-en un ou proposez une autre séance.</p>
+              <p className="text-muted">{t('session.noExercise')}</p>
             </Card>
           ) : (
-            <ol className="flex flex-col gap-3">
+            <ol className="grid grid-cols-1 gap-3 lg:grid-cols-2">
               {items.map((it) => {
                 const badge = badgeFor(it.suggestion);
                 const open = explain === it.key;
@@ -249,9 +266,9 @@ export function CoachSessionPage() {
                     <div className="flex items-start gap-3">
                       <ExerciseThumb src={it.exercise.images[0]} name={it.exercise.name} size={52} />
                       <div className="min-w-0 flex-1">
-                        <p className="font-semibold leading-tight">{it.exercise.name}</p>
+                        <p className="break-words font-semibold leading-tight">{it.exercise.name}</p>
                         <p className="text-sm tabular-nums text-muted">
-                          {it.suggestion.target.work_sets} séries × {rangeText(it.suggestion)} rép. · repos {formatDuration(it.rest_s)}
+                          {t('session.prescription', { sets: it.suggestion.target.work_sets, range: rangeText(it.suggestion), rest: formatDuration(it.rest_s) })}
                         </p>
                       </div>
                     </div>
@@ -261,7 +278,7 @@ export function CoachSessionPage() {
                     {it.suggestion.plate_loading && <p className="text-sm tabular-nums text-muted">{plateText(it.suggestion.plate_loading)}</p>}
                     {it.warmup.length > 0 && (
                       <p className="text-sm tabular-nums text-muted" data-testid="coach-warmup">
-                        Échauffement : {it.warmup.map((w) => `${kgText(w.weight_kg)} × ${w.reps}`).join(', ')}
+                        {t('session.warmup', { list: it.warmup.map((w) => `${kgText(w.weight_kg)} × ${w.reps}`).join(', ') })}
                       </p>
                     )}
                     {it.why && <p className="mt-1 text-sm">{it.why}</p>}
@@ -271,28 +288,31 @@ export function CoachSessionPage() {
                         data-testid="coach-badge"
                         aria-expanded={open}
                         onClick={() => setExplain(open ? null : it.key)}
-                        className={cn(
-                          'min-h-touch rounded-xl border px-3 font-semibold tabular-nums',
-                          badge.tone === 'up' ? 'border-accent/60 bg-accent/15 text-accent' : 'border-border bg-surface2',
-                        )}
-                        aria-label={`Conseil du coach : ${badge.label}. Toucher pour l’explication`}
+                        className={cn('min-h-touch rounded-xl border px-3 font-semibold tabular-nums', BADGE_TONES[badge.tone])}
+                        aria-label={t(open ? 'panel.badgeHide' : 'panel.badgeShow', { label: badge.label })}
                       >
                         {badge.label}
                       </button>
                       {it.suggestion.stagnation && (
-                        <span data-testid="stagnation-badge" className="rounded-xl border border-danger/50 bg-danger/10 px-3 py-2 font-semibold text-danger">
-                          Stagnation
-                        </span>
+                        <button
+                          type="button"
+                          data-testid="stagnation-badge"
+                          onClick={() => setStagnationOf(it.exercise.name)}
+                          aria-label={t('stagnation.seeTips')}
+                          className="min-h-touch rounded-xl border border-danger/50 bg-danger/10 px-3 font-semibold text-danger"
+                        >
+                          {t('stagnation.title')}
+                        </button>
                       )}
                       <span className="flex-1" />
-                      <Button variant="secondary" onClick={() => setPicker({ mode: 'replace', key: it.key })} data-testid="coach-replace" aria-label={`Remplacer ${it.exercise.name}`}>
-                        Remplacer
+                      <Button variant="secondary" onClick={() => setPicker({ mode: 'replace', key: it.key })} data-testid="coach-replace" aria-label={t('session.replaceNamed', { name: it.exercise.name })}>
+                        {t('session.replace')}
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
                         onClick={() => setItems((l) => l.filter((x) => x.key !== it.key))}
-                        aria-label={`Retirer ${it.exercise.name}`}
+                        aria-label={t('session.removeNamed', { name: it.exercise.name })}
                         data-testid="coach-remove"
                       >
                         <IconTrash size={20} />
@@ -310,31 +330,32 @@ export function CoachSessionPage() {
           )}
 
           <Button variant="secondary" block icon={<IconPlus size={20} />} loading={busy} onClick={() => setPicker({ mode: 'add' })} data-testid="coach-add">
-            Ajouter un exercice
+            {t('session.addExercise')}
           </Button>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
             <Button variant="secondary" onClick={() => setSaveOpen(true)} disabled={items.length === 0} data-testid="coach-save-template">
-              Enregistrer comme modèle
+              {t('session.saveTemplate')}
             </Button>
             <Button variant="secondary" loading={propose.isPending} onClick={() => generate((response.seed + 1) % 4_294_967_295)} data-testid="coach-regenerate">
-              Autre proposition
+              {t('session.another')}
             </Button>
           </div>
           <Button variant="ghost" block onClick={() => setResponse(null)}>
-            Modifier mes réglages
+            {t('session.changeSettings')}
           </Button>
-        </div>
-        <div className="fixed inset-x-0 z-20 mx-auto max-w-lg px-4" style={STICKY_BOTTOM}>
-          <Button size="lg" block loading={starting} disabled={items.length === 0} onClick={onStart} data-testid="coach-start">
-            Démarrer la séance
-          </Button>
+          <div className="sticky z-20 lg:mx-auto lg:w-full lg:max-w-md" style={STICKY_BOTTOM}>
+            <Button size="lg" block loading={starting} disabled={items.length === 0} onClick={onStart} data-testid="coach-start" className="shadow-lg shadow-black/40">
+              {t('session.start')}
+            </Button>
+          </div>
         </div>
         <ExercisePicker
           open={picker !== null}
           onClose={() => setPicker(null)}
           onSelect={(ex) => void onPicked(ex)}
-          title={picker?.mode === 'replace' ? 'Remplacer l’exercice' : 'Ajouter un exercice'}
+          title={picker?.mode === 'replace' ? t('session.replaceTitle') : t('session.addExercise')}
         />
+        <StagnationSheet open={stagnationOf !== null} onClose={() => setStagnationOf(null)} exerciseName={stagnationOf ?? ''} />
         <SaveAsTemplateSheet open={saveOpen} onClose={() => setSaveOpen(false)} name={response.workout.name} items={items} />
       </>
     );
@@ -342,21 +363,18 @@ export function CoachSessionPage() {
 
   return (
     <>
-      <PageHeader title="Le coach me propose" subtitle="Séance sur mesure, gratuite et sans IA" back />
-      <div className="flex flex-col gap-4 pb-40">
+      <PageHeader title={t('session.title')} subtitle={t('session.subtitle')} back />
+      <div className="grid grid-cols-1 gap-4 pb-6 lg:grid-cols-2 lg:items-start">
         {!online && (
-          <Card>
+          <Card className="lg:col-span-2">
             <p role="status" className="text-sm">
-              Hors ligne : le coach a besoin du réseau pour composer une séance.{' '}
-              <Link to="/entrainement" className="font-semibold text-accent underline">
-                Faites votre propre séance
-              </Link>{' '}
-              : les charges restent suggérées hors ligne.
+              <Trans t={t} i18nKey="session.offline" components={{ link: <Link to="/entrainement" className="font-semibold text-accent underline" /> }} />
             </p>
           </Card>
         )}
-        <Card title="Temps disponible">
-          <div className="mb-3 grid grid-cols-4 gap-2" role="radiogroup" aria-label="Durée rapide">
+        <div className="flex min-w-0 flex-col gap-4">
+        <Card title={t('session.time')}>
+          <div className="mb-3 grid grid-cols-4 gap-2" role="radiogroup" aria-label={t('session.quickDuration')}>
             {PRESETS.map((m) => (
               <button
                 key={m}
@@ -380,7 +398,7 @@ export function CoachSessionPage() {
         {(locations.data?.length ?? 0) > 1 ? (
           <Card>
             <ChipGroup
-              label="Lieu"
+              label={t('session.location')}
               options={(locations.data ?? []).map((l) => ({ value: String(l.id), label: l.name }))}
               value={locationId !== null ? String(locationId) : null}
               onToggle={(v) => setLocationId(Number(v))}
@@ -389,17 +407,21 @@ export function CoachSessionPage() {
           </Card>
         ) : locations.data?.[0] ? (
           <p className="px-1 text-sm text-muted">
-            Lieu : <span className="font-semibold text-text">{locations.data[0].name}</span> ·{' '}
-            <Link to="/profil/materiel" className="text-accent underline">
-              mon matériel
-            </Link>
+            <Trans
+              t={t}
+              i18nKey="session.singleLocation"
+              values={{ name: locations.data[0].name }}
+              components={{ b: <span className="font-semibold text-text" />, link: <Link to="/profil/materiel" className="text-accent underline" /> }}
+            />
           </p>
         ) : null}
+        </div>
 
+        <div className="flex min-w-0 flex-col gap-4">
         <Card>
           <ChipGroup
-            label="Orientation (facultatif)"
-            options={FOCUS_OPTIONS.map((f) => ({ value: f, label: FOCUS_LABELS[f] }))}
+            label={t('session.focus')}
+            options={FOCUS_ORDER.map((f) => ({ value: f, label: focusLabel(f) }))}
             value={focus}
             onToggle={setFocus}
             testIdPrefix="coach-focus"
@@ -407,17 +429,17 @@ export function CoachSessionPage() {
           {activeProgram && (
             <div className="mt-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
-                <p className="font-medium">Suivre mon programme</p>
-                <p className="truncate text-sm text-muted">
-                  {focus !== 'auto' ? 'Ignoré : une orientation est choisie.' : `${activeProgram.name} — jour suivant`}
+                <p className="font-medium">{t('session.followProgram')}</p>
+                <p className="text-sm text-muted">
+                  {focus !== 'auto' ? t('session.programIgnored') : t('session.programNext', { name: activeProgram.name })}
                 </p>
               </div>
-              <Switch checked={useProgram && focus === 'auto'} disabled={focus !== 'auto'} onChange={setUseProgram} label="Suivre mon programme" data-testid="coach-use-program" />
+              <Switch checked={useProgram && focus === 'auto'} disabled={focus !== 'auto'} onChange={setUseProgram} label={t('session.followProgram')} data-testid="coach-use-program" />
             </div>
           )}
         </Card>
 
-        <Card title="Muscles à éviter (douleur)">
+        <Card title={t('session.avoid')}>
           {avoid.length > 0 && (
             <ul className="mb-3 flex flex-wrap gap-2">
               {avoid.map((m) => (
@@ -425,7 +447,7 @@ export function CoachSessionPage() {
                   <button
                     type="button"
                     onClick={() => setAvoid((l) => l.filter((x) => x !== m))}
-                    aria-label={`Ne plus éviter : ${muscleLabel(m)}`}
+                    aria-label={t('session.avoidRemove', { name: muscleLabel(m) })}
                     data-testid="coach-avoid-chip"
                     className="flex min-h-touch items-center gap-2 rounded-xl border border-danger/50 bg-danger/10 px-3 font-medium"
                   >
@@ -437,7 +459,7 @@ export function CoachSessionPage() {
           )}
           <select
             data-testid="coach-avoid-input"
-            aria-label="Ajouter un muscle à éviter"
+            aria-label={t('session.avoidAdd')}
             value=""
             onChange={(e) => {
               const v = e.target.value;
@@ -445,8 +467,10 @@ export function CoachSessionPage() {
             }}
             className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-3 text-base text-text focus:border-accent focus:outline-none"
           >
-            <option value="">Ajouter un muscle…</option>
-            {MUSCLES.filter((m) => !avoid.includes(m.key)).map((m) => (
+            <option value="">{t('session.avoidPlaceholder')}</option>
+            {muscleOptions()
+              .filter((m) => !avoid.includes(m.key))
+              .map((m) => (
               <option key={m.key} value={m.key}>
                 {m.label}
               </option>
@@ -457,29 +481,31 @@ export function CoachSessionPage() {
         <Card>
           <div className="flex items-center justify-between gap-3">
             <div>
-              <p className="font-medium">Séance douce (grand confort)</p>
-              <p className="text-sm text-muted">Plus courte, machines et exercices stables, plus de répétitions.</p>
+              <p className="font-medium">{t('session.gentle')}</p>
+              <p className="text-sm text-muted">{t('session.gentleText')}</p>
             </div>
-            <Switch checked={comfort} onChange={setComfort} label="Séance douce (grand confort)" data-testid="coach-comfort" />
+            <Switch checked={comfort} onChange={setComfort} label={t('session.gentle')} data-testid="coach-comfort" />
           </div>
         </Card>
+        </div>
 
         {propose.isError && (
-          <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm" data-testid="coach-error">
+          <p role="alert" className="rounded-xl border border-danger/40 bg-danger/10 p-3 text-sm lg:col-span-2" data-testid="coach-error">
             {errorMessage(propose.error)}
           </p>
         )}
-      </div>
-      <div className="fixed inset-x-0 z-20 mx-auto max-w-lg px-4" style={STICKY_BOTTOM}>
-        <Button size="lg" block loading={propose.isPending} onClick={() => generate()} data-testid="coach-generate">
-          Proposer ma séance
-        </Button>
+        <div className="sticky z-20 lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-md" style={STICKY_BOTTOM}>
+          <Button size="lg" block loading={propose.isPending} onClick={() => generate()} data-testid="coach-generate" className="shadow-lg shadow-black/40">
+            {t('session.propose')}
+          </Button>
+        </div>
       </div>
     </>
   );
 }
 
 function SaveAsTemplateSheet({ open, onClose, name: initial, items }: { open: boolean; onClose: () => void; name: string; items: PreviewItem[] }) {
+  const { t } = useTranslation(['training', 'common']);
   const [name, setName] = useState(initial);
   const save = useSaveTemplate();
   const toast = useToast();
@@ -497,7 +523,7 @@ function SaveAsTemplateSheet({ open, onClose, name: initial, items }: { open: bo
       { input },
       {
         onSuccess: () => {
-          toast.show('Modèle enregistré.', { variant: 'success' });
+          toast.show(t('saveTemplate.saved'), { variant: 'success' });
           onClose();
         },
       },
@@ -507,17 +533,18 @@ function SaveAsTemplateSheet({ open, onClose, name: initial, items }: { open: bo
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Enregistrer comme modèle"
+      title={t('saveTemplate.title')}
       footer={
         <div className="pb-3">
           <Button block loading={save.isPending} disabled={!name.trim()} onClick={submit} data-testid="template-save">
-            Enregistrer
+            {t('common:actions.save')}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-3">
-        <Input label="Nom du modèle" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+        <Input label={t('saveTemplate.name')} value={name}
+ maxLength={100} onChange={(e) => setName(e.target.value)} />
         {save.isError && (
           <p role="alert" className="text-sm text-danger">
             {errorMessage(save.error)}

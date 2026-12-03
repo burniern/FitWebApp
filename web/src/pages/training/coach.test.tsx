@@ -312,7 +312,7 @@ function sessionWith(blocks: Array<{ ex: ExerciseSummary; eq: GymEquipment | nul
 const cardOf = (name: string) => screen.getAllByTestId('session-exercise').find((c) => c.getAttribute('aria-label') === name)!;
 
 describe('séance en cours avec le coach', () => {
-  it('badge et explication, stagnation, chargement de barre, sauts de charge réels (haltères 2 kg, machine 7 kg), saisie rapide des reps', async () => {
+  it('badge et explication, stagnation, chargement de barre, sauts de charge réels (haltères 2 kg, machine 7 kg), saisie rapide des reps', async () => {
     const { fetchMock } = installApi({ 'GET /api/coach/suggestions': () => ({ status: 500, body: { error: { code: 'INTERNAL', message: 'x' } } }) });
     const sg = { ...benchSuggestion(), stagnation: true };
     workoutStore.begin(
@@ -348,20 +348,20 @@ describe('séance en cours avec le coach', () => {
     let benchRow = within(bench).getAllByTestId('set-row')[0]!;
     expect(within(benchRow).getByTestId('set-target')).toHaveTextContent('Cible : 62,5 kg × 8');
     await user.click(within(benchRow).getByTestId('set-weight-up'));
-    // Palier suivant réalisable avec ces disques : 65 kg (20 + 2,5 par côté), pas 63,75.
+    // Palier suivant réalisable avec ces disques : 65 kg (20 + 2,5 par côté), pas 63,75.
     expect(within(benchRow).getByTestId('set-weight')).toHaveValue('65');
     expect(within(bench).getByTestId('plate-loading')).toHaveTextContent('Chargement pour 65 kg : Barre 20 kg + de chaque côté : 20 + 2,5');
 
     // Haltères : 20 → 22 → 20 → 18 (palier de la liste, pas ±2,5).
     const curlRow = within(cardOf('Curl haltères')).getAllByTestId('set-row')[0]!;
-    expect(within(curlRow).getByTestId('set-weight-up')).toHaveAccessibleName('Augmenter la charge de 2 kg');
+    expect(within(curlRow).getByTestId('set-weight-up')).toHaveAccessibleName('Augmenter la charge de 2 kg');
     await user.click(within(curlRow).getByTestId('set-weight-up'));
     expect(within(curlRow).getByTestId('set-weight')).toHaveValue('22');
     await user.click(within(curlRow).getByTestId('set-weight-down'));
     await user.click(within(curlRow).getByTestId('set-weight-down'));
     expect(within(curlRow).getByTestId('set-weight')).toHaveValue('18');
 
-    // Machine au pas de 7 kg.
+    // Machine au pas de 7 kg.
     const pressRow = within(cardOf('Presse à cuisses')).getAllByTestId('set-row')[0]!;
     await user.click(within(pressRow).getByTestId('set-weight-up'));
     expect(within(pressRow).getByTestId('set-weight')).toHaveValue('42');
@@ -442,7 +442,7 @@ describe('suggestions hors ligne', () => {
 describe('récapitulatif de fin', () => {
   it('affiche le progrès et la prochaine cible par exercice', async () => {
     installApi();
-    const sg = benchSuggestion(); // 62,5 kg × 8, 8, 8
+    const sg = benchSuggestion(); // 62,5 kg × 8, 8, 8
     const session = sessionWith([{ ex: BENCH, eq: BAR, weight: 62.5, reps: 8, n: 3 }], { [BENCH.id]: sg });
     session.workout.sets = session.workout.sets.map((s, i) => ({ ...s, reps: [10, 9, 9][i]!, done: true, completed_at: T }));
     workoutStore.begin(session);
@@ -489,7 +489,7 @@ describe('Profil › Mon matériel', () => {
     await user.click(screen.getByTestId('gear-save'));
     await waitFor(() => expect(locations).toEqual([{ name: 'Maison', is_default: false }]));
 
-    // Haltères de 2 à 20 kg par 2 kg.
+    // Haltères de 2 à 20 kg par 2 kg.
     await user.click(await screen.findByTestId('gear-equipment-add-dumbbells'));
     expect(screen.getByTestId('gear-dumbbell-from')).toHaveValue('2');
     await user.clear(screen.getByTestId('gear-dumbbell-to'));
@@ -499,12 +499,12 @@ describe('Profil › Mon matériel', () => {
     expect(screen.getByTestId('gear-preview')).toHaveTextContent('(10 charges)');
     await user.type(screen.getByTestId('gear-weight-add'), '25');
     await user.click(screen.getByRole('button', { name: 'Ajouter un poids : ajouter' }));
-    await user.click(screen.getByRole('button', { name: 'Retirer 4 kg' }));
+    await user.click(screen.getByRole('button', { name: 'Retirer 4 kg' }));
     await user.click(screen.getByTestId('gear-save'));
     await waitFor(() => expect(posted).toHaveLength(1));
     expect(posted[0]).toEqual({ kind: 'dumbbells', mode: 'fixed', weights_kg: [2, 6, 8, 10, 12, 14, 16, 18, 20, 25], location_id: 1, name: 'Haltères' });
 
-    // Barre de 15 kg + disques (ajout de micro-disques de 0,5 kg).
+    // Barre de 15 kg + disques (ajout de micro-disques de 0,5 kg).
     await user.click(await screen.findByTestId('gear-equipment-add-barbell'));
     await user.click(screen.getByTestId('gear-bar-preset-15'));
     expect(screen.getByTestId('gear-bar-weight')).toHaveValue('15');
@@ -523,7 +523,7 @@ describe('Profil › Mon matériel', () => {
       { kg: 0.5, pairs: 1 },
     ]);
 
-    // Machine au pas de 7 kg, associée à la presse.
+    // Machine au pas de 7 kg, associée à la presse.
     await user.click(await screen.findByTestId('gear-equipment-add-machine'));
     const name = screen.getByTestId('gear-equipment-name');
     await user.clear(name);
@@ -589,14 +589,14 @@ describe('fiche exercice', () => {
     renderAt(`/entrainement/exercices/${BENCH.id}`);
     expect(await screen.findByTestId('exercise-next-target')).toHaveTextContent('La prochaine fois : 62,5 kg × 8');
     expect(await screen.findByTestId('exercise-last-series')).toHaveTextContent('60 kg × 12, 12, 12');
-    // Historique série par série : « 60 kg × 12, 12, 10 », lieu, équipement, échauffement, cible ; « Voir plus ».
+    // Historique série par série : « 60 kg × 12, 12, 10 », lieu, équipement, échauffement, cible ; « Voir plus ».
     const history = await screen.findByTestId('exercise-history');
     expect(within(history).getByTestId('exercise-history-series')).toHaveTextContent('60 kg × 12, 12, 10');
     expect(history).toHaveTextContent('Salle · Barre olympique');
     expect(history).toHaveTextContent('Échauffement : 30 kg × 8');
     expect(history).toHaveTextContent('Cible du coach : 60 kg × 12, 12, 12');
     await user.click(screen.getByTestId('exercise-history-more'));
-    await waitFor(() => expect(screen.getAllByTestId('exercise-history-series').map((e) => e.textContent)).toEqual(['60 kg × 12, 12, 10', '57,5 kg × 10, 9, 8']));
+    await waitFor(() => expect(screen.getAllByTestId('exercise-history-series').map((e) => e.textContent)).toEqual(['60 kg × 12, 12, 10', '57,5 kg × 10, 9, 8']));
     expect(screen.queryByTestId('exercise-history-more')).not.toBeInTheDocument();
 
     await waitFor(() => expect(screen.getByTestId('exercise-target-min')).toHaveValue('8'));

@@ -121,7 +121,7 @@ describe('séries', () => {
     expect(addExercise([], 'squat', null, 90, seqId)).toHaveLength(3);
   });
 
-  it('pas de ±2,5 kg arrondi, jamais négatif', () => {
+  it('pas de ±2,5 kg arrondi, jamais négatif', () => {
     expect(stepWeight(60, 2.5)).toBe(62.5);
     expect(stepWeight(1, -2.5)).toBe(0);
     expect(stepWeight(null, 2.5)).toBe(2.5);
@@ -130,8 +130,8 @@ describe('séries', () => {
 
 describe('affichage et récapitulatif', () => {
   it('« Dernière fois »', () => {
-    expect(formatLastPerformance(last([[60, 8], [60, 8], [60, 8]]))).toBe('3 × 8 à 60 kg');
-    expect(formatLastPerformance(last([[60, 8], [62.5, 6]]))).toBe('60 kg × 8, 62,5 kg × 6');
+    expect(formatLastPerformance(last([[60, 8], [60, 8], [60, 8]]))).toBe('3 × 8 à 60 kg');
+    expect(formatLastPerformance(last([[60, 8], [62.5, 6]]))).toBe('60 kg × 8, 62,5 kg × 6');
     expect(formatLastPerformance(null)).toBeNull();
   });
 

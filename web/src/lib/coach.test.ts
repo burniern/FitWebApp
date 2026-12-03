@@ -40,7 +40,7 @@ const last = (sets: Array<[number, number | null]>, equipment_id: number | null 
 });
 
 describe('sauts de charge selon le matériel', () => {
-  it('haltères fixes : palier suivant / précédent de la liste (2 kg)', () => {
+  it('haltères fixes : palier suivant / précédent de la liste (2 kg)', () => {
     const src = loadSourceFor(DUMBBELLS, 'dumbbell');
     expect(stepUp(20, src)).toBe(22);
     expect(stepDown(20, src)).toBe(18);
@@ -50,14 +50,14 @@ describe('sauts de charge selon le matériel', () => {
     expect(stepUp(21, src)).toBe(22); // charge hors liste → palier disponible suivant
   });
 
-  it('machine au pas de 7 kg', () => {
+  it('machine au pas de 7 kg', () => {
     const src = loadSourceFor(MACHINE, 'machine');
     expect(stepUp(35, src)).toBe(42);
     expect(stepDown(35, src)).toBe(28);
     expect(stepUp(98, src)).toBeNull();
   });
 
-  it('sans matériel configuré : pas standard (barre 2,5 kg)', () => {
+  it('sans matériel configuré : pas standard (barre 2,5 kg)', () => {
     const src = loadSourceFor(null, 'barbell');
     expect(stepUp(60, src)).toBe(62.5);
     expect(stepDown(60, src)).toBe(57.5);
@@ -67,13 +67,13 @@ describe('sauts de charge selon le matériel', () => {
   it('barre : plus petite combinaison de disques réalisable', () => {
     const src = loadSourceFor(BAR, 'barbell');
     expect(stepUp(60, src)).toBe(62.5);
-    expect(plateText(plateLoading(62.5, 20, BAR.kind === 'barbell' ? BAR.plates_kg : []))).toBe('Barre 20 kg + de chaque côté : 20 + 1,25');
-    expect(plateText(plateLoading(20, 20, []))).toBe('Barre seule (20 kg)');
+    expect(plateText(plateLoading(62.5, 20, BAR.kind === 'barbell' ? BAR.plates_kg : []))).toBe('Barre 20 kg + de chaque côté : 20 + 1,25');
+    expect(plateText(plateLoading(20, 20, []))).toBe('Barre seule (20 kg)');
   });
 
   it('aperçu des charges disponibles', () => {
-    expect(loadsPreview({ kind: 'machine', step_kg: 7, min_kg: 7, max_kg: 28 })).toBe('7 – 14 – 21 – 28 kg (4 charges)');
-    expect(loadsPreview({ kind: 'dumbbells', mode: 'fixed', weights_kg: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24] }, 5)).toBe('2 – 4 – 6 – 8 – … – 24 kg (12 charges)');
+    expect(loadsPreview({ kind: 'machine', step_kg: 7, min_kg: 7, max_kg: 28 })).toBe('7 – 14 – 21 – 28 kg (4 charges)');
+    expect(loadsPreview({ kind: 'dumbbells', mode: 'fixed', weights_kg: [2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24] }, 5)).toBe('2 – 4 – 6 – 8 – … – 24 kg (12 charges)');
     expect(loadsPreview({ kind: 'bands', levels: ['Légère', 'Forte'] })).toBe('Légère – Forte');
   });
 });
@@ -89,16 +89,16 @@ describe('suggestions locales (hors ligne)', () => {
       work_sets: 3,
     });
     expect(s).toMatchObject({ change: 'increase', weight_kg: 22, reps: [8, 8, 8], equipment_id: 1, delta_kg: 2 });
-    expect(badgeFor(s)).toEqual({ label: '+2 kg', tone: 'up' });
-    expect(reasonText(s)).toBe('Vous avez fait 3×12 à 20 kg la dernière fois → on monte à 22 kg (+2 kg).');
-    expect(targetText(s)).toBe('22 kg × 8, 8, 8');
+    expect(badgeFor(s)).toEqual({ label: '+2 kg', tone: 'up' });
+    expect(reasonText(s)).toBe('Vous avez fait 3×12 à 20 kg la dernière fois → on monte à 22 kg (+2 kg).');
+    expect(targetText(s)).toBe('22 kg × 8, 8, 8');
   });
 
-  it('saut de charge trop grand (12 → 14 kg) : d’abord des répétitions en plus', () => {
+  it('saut de charge trop grand (12 → 14 kg) : d’abord des répétitions en plus', () => {
     const s = localSuggestion({ exercise_id: 'c', catalog_equipment: 'dumbbell', equipment: [DUMBBELLS], last: last([[12, 12], [12, 12], [12, 12]]), reps_text: '8-12' });
     expect(s).toMatchObject({ change: 'reps', reason: 'big_jump', weight_kg: 12, reps: [13, 13, 13], big_jump: true });
     expect(badgeFor(s).label).toBe('+3 rép.');
-    expect(reasonText(s)).toContain('le palier suivant (14 kg) est un gros saut : visez d’abord 14 répétitions à 12 kg');
+    expect(reasonText(s)).toContain('le palier suivant (14 kg) est un gros saut : visez d’abord 14 répétitions à 12 kg');
   });
 
   it('machine liée à l’exercice : même charge, +1 rép.', () => {
@@ -167,13 +167,13 @@ describe('application aux séries', () => {
 });
 
 describe('récapitulatif', () => {
-  it('progrès et prochaine cible : 3 × 12 à 60 kg (fourchette 8-12) → 62,5 kg × 8', () => {
+  it('progrès et prochaine cible : 3 × 12 à 60 kg (fourchette 8-12) → 62,5 kg × 8', () => {
     const suggestion: CoachSuggestion = localSuggestion({ exercise_id: 'bench', catalog_equipment: 'barbell', equipment: [BAR], last: last([[11, 60], [10, 60], [10, 60]], 3), reps_text: '8-12' });
     const sets = [12, 12, 12].map((reps, i) => set({ set_index: i, reps, weight_kg: 60, done: true, equipment_id: 3 }));
     const o = exerciseOutcome({ exercise_id: 'bench', sets, suggestion, equipment: [BAR], catalog_equipment: 'barbell', workout_id: 'w1', date: T });
     expect(o.progress).toBe('+5 rép. à la même charge');
     expect(o.next).toMatchObject({ weight_kg: 62.5, reps: [8, 8, 8] });
-    expect(nextTargetText(o.next!)).toBe('La prochaine fois : 62,5 kg × 8, 8, 8');
+    expect(nextTargetText(o.next!)).toBe('La prochaine fois : 62,5 kg × 8, 8, 8');
   });
 
   it('aucune série faite : pas de cible', () => {
@@ -181,7 +181,7 @@ describe('récapitulatif', () => {
   });
 
   it('historique « charge × répétitions »', () => {
-    expect(seriesText([{ reps: 12, weight_kg: 60 }, { reps: 12, weight_kg: 60 }, { reps: 10, weight_kg: 60 }])).toBe('60 kg × 12, 12, 10');
+    expect(seriesText([{ reps: 12, weight_kg: 60 }, { reps: 12, weight_kg: 60 }, { reps: 10, weight_kg: 60 }])).toBe('60 kg × 12, 12, 10');
     expect(seriesText([{ reps: 10, weight_kg: null }])).toBe('Poids du corps × 10');
   });
 });

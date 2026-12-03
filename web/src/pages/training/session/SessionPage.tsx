@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import { COACH_EQUIPMENT_NONE, type CoachSuggestion, type ExerciseSummary, type GymEquipment, type WorkoutSet } from '@shared/types';
 import { fetchSuggestions, useGymLocations } from '../../../api/coach';
@@ -10,6 +11,8 @@ import { ExercisePicker } from '../../../components/training';
 import { IconBack, IconPlus, IconTraining } from '../../../components/icons';
 import { cn } from '../../../lib/cn';
 import { formatDuration, formatShortDate } from '../../../lib/format';
+import { useGymMode } from '../../../lib/gymMode';
+import { useComfort } from '../../../lib/preferences';
 import { restTimer, useRestTimerState } from '../../../lib/restTimer';
 import {
   addExercise,
@@ -27,6 +30,7 @@ import {
 import { useWorkoutStore, workoutStore, type ActiveSession } from '../../../lib/workoutStore';
 import { ExerciseCard } from './ExerciseCard';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
+import { GymModeView } from './GymModeView';
 import { useElapsed, useWakeLock } from './hooks';
 import { RestTimerBar } from './RestTimerBar';
 import { SyncStatusBadge } from './SyncStatusBadge';
@@ -35,14 +39,15 @@ const setSets = (fn: (sets: WorkoutSet[]) => WorkoutSet[]) =>
   workoutStore.update((s) => ({ ...s, workout: { ...s.workout, sets: fn(s.workout.sets) } }));
 
 function NoActiveSession() {
+  const { t } = useTranslation(['training', 'common']);
   const navigate = useNavigate();
   const { start, starting } = useStartWorkout();
   return (
     <main className="mx-auto flex min-h-[100dvh] max-w-lg flex-col justify-center px-4">
       <EmptyState
         icon={<IconTraining />}
-        title="Aucune séance en cours"
-        description="Démarrez une séance vide ou choisissez un modèle depuis l’onglet Entraînement."
+        title={t('session.noneTitle')}
+        description={t('session.noneText')}
         action={
           <div className="flex flex-col gap-2">
             <Button
@@ -50,12 +55,12 @@ function NoActiveSession() {
               size="lg"
               loading={starting}
               data-testid="start-empty-workout"
-              onClick={() => void start({ name: `Séance du ${formatShortDate(new Date())}` })}
+              onClick={() => void start({ name: t('session.nameOfDay', { date: formatShortDate(new Date()) }) })}
             >
-              Démarrer une séance vide
+              {t('session.startEmpty')}
             </Button>
             <Button variant="secondary" block onClick={() => navigate('/entrainement')}>
-              Retour à l’entraînement
+              {t('session.backToTraining')}
             </Button>
           </div>
         }
@@ -71,6 +76,15 @@ export function SessionPage() {
   return <ActiveSessionView session={active} status={status} lastError={lastError} />;
 }
 
+function GymModeIcon() {
+  return (
+    <svg width={22} height={22} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+      <rect x="2.5" y="5" width="19" height="14" rx="2" />
+      <path d="M7 12h10M7 10v4M17 10v4" />
+    </svg>
+  );
+}
+
 function ActiveSessionView({
   session,
   status,
@@ -80,12 +94,16 @@ function ActiveSessionView({
   status: ReturnType<typeof useWorkoutStore>['status'];
   lastError: string | null;
 }) {
+  const { t } = useTranslation(['training', 'common']);
   const navigate = useNavigate();
   const toast = useToast();
   const qc = useQueryClient();
+  const comfort = useComfort();
+  const gymMode = useGymMode();
   const { workout } = session;
   const elapsed = useElapsed(workout.started_at);
   const timer = useRestTimerState();
+  // Écran gardé allumé pendant toute la séance (mode normal et mode salle).
   useWakeLock(true);
 
   const [picker, setPicker] = useState(false);
@@ -103,6 +121,19 @@ function ActiveSessionView({
     workout.location_id != null ? locations.data?.find((l) => l.id === workout.location_id) : defaultLocation(locations.data);
   // Matériel du lieu : réseau / cache React Query, sinon copie enregistrée avec la séance (hors ligne).
   const gear: GymEquipment[] = location?.equipment ?? session.gear ?? [];
+
+  /** Équipement courant d'un bloc : celui des séries restantes (sinon de la dernière série faite). */
+  const equipmentOf = (order: number): GymEquipment | null => {
+    const b = blocks.find((x) => x.order === order);
+    if (!b) return null;
+    const ref = b.sets.find((x) => !x.done && !x.is_warmup) ?? b.sets.find((x) => !x.done) ?? b.sets[b.sets.length - 1];
+    const id = ref?.equipment_id ?? null;
+    return id !== null ? (gear.find((g) => g.id === id) ?? null) : null;
+  };
+  const srcFor = (order: number) => {
+    const b = blocks.find((x) => x.order === order);
+    return loadSourceFor(equipmentOf(order), b ? session.exercises[b.exercise_id]?.equipment : undefined);
+  };
 
   /** Suggestion pour un exercice : serveur, sinon calcul local (dernier historique connu + matériel en cache). */
   const suggestFor = async (
@@ -209,10 +240,10 @@ function ActiveSessionView({
       restTimer.skip();
       const summary = await workoutStore.finish({ dropUndone });
       void qc.invalidateQueries();
-      if (summary.pending) toast.show('Séance enregistrée sur l’appareil : elle sera envoyée au retour du réseau.');
+      if (summary.pending) toast.show(t('session.savedOffline'));
       navigate(summaryPath(summary.workout.id), { replace: true });
     } catch (e) {
-      toast.show(e instanceof Error ? e.message : 'Impossible de terminer la séance.', { variant: 'error' });
+      toast.show(e instanceof Error ? e.message : t('session.finishError'), { variant: 'error' });
       setFinishing(false);
     }
   };
@@ -221,30 +252,73 @@ function ActiveSessionView({
     restTimer.skip();
     await workoutStore.discard();
     void qc.invalidateQueries();
-    toast.show('Séance abandonnée.');
+    toast.show(t('session.discarded'));
     navigate('/entrainement', { replace: true });
   };
 
+  const sheets = (
+    <>
+      <FinishSheet
+        open={finishOpen}
+        onClose={() => setFinishOpen(false)}
+        pending={stats.pending_sets}
+        doneSets={stats.done_sets}
+        loading={finishing}
+        onConfirm={(drop) => void onFinish(drop)}
+      />
+    </>
+  );
+
+  if (gymMode.on) {
+    return (
+      <>
+        <GymModeView
+          session={session}
+          elapsed={elapsed}
+          status={status}
+          lastError={lastError}
+          srcFor={srcFor}
+          onChangeSet={(id, patch) => setSets((sets) => updateSet(sets, id, patch))}
+          onToggleDone={onToggleDone}
+          onExit={() => gymMode.set(false)}
+          onFinish={() => setFinishOpen(true)}
+        />
+        {sheets}
+      </>
+    );
+  }
+
   return (
-    <div className={cn('mx-auto min-h-[100dvh] max-w-lg', timer ? 'pb-40' : 'pb-safe')}>
+    <div className={cn('mx-auto min-h-[100dvh] max-w-lg lg:max-w-5xl', timer ? 'pb-40' : 'pb-safe')}>
       <header className="sticky top-safe z-30 border-b border-divider bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => navigate('/entrainement')}
-            aria-label="Retour à l’entraînement (la séance continue)"
+            aria-label={t('session.backAria')}
             className="-ms-2 flex min-h-touch min-w-touch items-center justify-center rounded-full active:bg-surface2"
           >
             <IconBack />
           </button>
           <div className="flex min-w-0 flex-1 flex-col">
-            <span className="text-3xl font-bold leading-none tabular-nums" data-testid="session-elapsed" aria-label="Durée écoulée">
+            <span className="text-3xl font-bold leading-none tabular-nums" data-testid="session-elapsed" aria-label={t('session.elapsed')}>
               {formatDuration(elapsed)}
             </span>
             <SyncStatusBadge status={status} title={lastError ?? undefined} />
           </div>
+          <Button
+            variant="secondary"
+            size="md"
+            onClick={() => gymMode.set(true)}
+            data-testid="gym-mode-toggle"
+            aria-label={t('gym.enterAria')}
+            icon={<GymModeIcon />}
+            className="me-1"
+          >
+            <span className="hidden sm:inline">{t('gym.toggle')}</span>
+          </Button>
           <Button size="md" onClick={() => setFinishOpen(true)} data-testid="session-finish">
-            Terminer
+            {t('session.finish')}
           </Button>
         </div>
         <input
@@ -255,89 +329,109 @@ function ActiveSessionView({
             const name = e.target.value;
             workoutStore.update((s) => ({ ...s, workout: { ...s.workout, name } }));
           }}
-          aria-label="Nom de la séance"
+          aria-label={t('session.nameAria')}
           data-testid="session-name"
           className="mt-1 h-12 w-full text-ellipsis rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
         />
       </header>
 
       <main className="flex flex-col gap-3 px-3 pt-3">
-        {blocks.length === 0 && (
-          <EmptyState title="Séance vide" description="Ajoutez un premier exercice pour commencer." className="py-8" />
+        {gymMode.suggest && (
+          <div className="flex flex-col gap-3 rounded-2xl border-2 border-accent/60 bg-accent/10 p-4 sm:flex-row sm:items-center" data-testid="gym-mode-suggest">
+            <div className="min-w-0 flex-1">
+              <p className="text-lg font-semibold">{t('gym.suggestTitle')}</p>
+              <p className="text-sm text-muted">{t('gym.suggestText')}</p>
+            </div>
+            <div className="flex gap-2">
+              <Button variant="secondary" onClick={() => gymMode.set(false)} data-testid="gym-mode-suggest-dismiss">
+                {t('gym.suggestNo')}
+              </Button>
+              <Button onClick={() => gymMode.set(true)} data-testid="gym-mode-suggest-accept" icon={<GymModeIcon />}>
+                {t('gym.suggestYes')}
+              </Button>
+            </div>
+          </div>
         )}
+        {blocks.length === 0 && <EmptyState title={t('session.emptyTitle')} description={t('session.emptyText')} className="py-8" />}
         {(locations.data?.length ?? 0) > 1 || location ? (
           <button
             type="button"
             onClick={() => setLocationOpen(true)}
             disabled={(locations.data?.length ?? 0) < 2}
             data-testid="session-location"
-            className="flex min-h-touch items-center justify-between rounded-xl border border-border bg-surface px-4 text-start disabled:opacity-100"
-            aria-label={`Lieu de la séance : ${location?.name ?? '—'}${(locations.data?.length ?? 0) > 1 ? ' (toucher pour changer)' : ''}`}
+            className="flex min-h-touch items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 text-start disabled:opacity-100"
+            aria-label={
+              (locations.data?.length ?? 0) > 1
+                ? t('session.locationAriaChange', { name: location?.name ?? '—' })
+                : t('session.locationAria', { name: location?.name ?? '—' })
+            }
           >
-            <span className="text-sm text-muted">Lieu</span>
-            <span className="font-semibold">{location?.name ?? '—'}</span>
+            <span className="text-sm text-muted">{t('session.location')}</span>
+            <span className="min-w-0 break-words font-semibold">{location?.name ?? '—'}</span>
           </button>
         ) : null}
-        {blocks.map((b, i) => {
-          // Équipement courant : celui des séries restantes (sinon de la dernière série faite).
-          const ref = b.sets.find((x) => !x.done && !x.is_warmup) ?? b.sets.find((x) => !x.done) ?? b.sets[b.sets.length - 1];
-          const equipmentId = ref?.equipment_id ?? null;
-          const eq = equipmentId !== null ? (gear.find((g) => g.id === equipmentId) ?? null) : null;
-          return (
-          <ExerciseCard
-            key={`${b.order}-${b.exercise_id}`}
-            block={b}
-            info={session.exercises[b.exercise_id]}
-            last={session.last[b.exercise_id]}
-            plan={session.plan[b.exercise_id]}
-            suggestion={session.coach?.[b.exercise_id]}
-            equipment={gear}
-            equipmentId={eq ? eq.id : null}
-            src={loadSourceFor(eq, session.exercises[b.exercise_id]?.equipment)}
-            onChangeEquipment={(id) => void onChangeEquipment(b.order, b.exercise_id, id)}
-            isFirst={i === 0}
-            isLast={i === blocks.length - 1}
-            onShowInfo={() => setInfoId(b.exercise_id)}
-            onChangeSet={(id, patch) => setSets((sets) => updateSet(sets, id, patch))}
-            onToggleDone={onToggleDone}
-            onToggleWarmup={(id) => setSets((sets) => sets.map((x) => (x.id === id ? { ...x, is_warmup: !x.is_warmup } : x)))}
-            onRemoveSet={(id) => setSets((sets) => removeSet(sets, id))}
-            onAddSet={() => setSets((sets) => addSet(sets, b.order))}
-            onMove={(dir) => setSets((sets) => moveExercise(sets, b.order, dir))}
-            onRemove={() => setRemoveOrder(b.order)}
-          />
-          );
-        })}
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
+          {blocks.map((b, i) => {
+            const eq = equipmentOf(b.order);
+            return (
+              <ExerciseCard
+                key={`${b.order}-${b.exercise_id}`}
+                block={b}
+                info={session.exercises[b.exercise_id]}
+                last={session.last[b.exercise_id]}
+                plan={session.plan[b.exercise_id]}
+                suggestion={session.coach?.[b.exercise_id]}
+                equipment={gear}
+                equipmentId={eq ? eq.id : null}
+                src={loadSourceFor(eq, session.exercises[b.exercise_id]?.equipment)}
+                onChangeEquipment={(id) => void onChangeEquipment(b.order, b.exercise_id, id)}
+                comfort={comfort}
+                isFirst={i === 0}
+                isLast={i === blocks.length - 1}
+                onShowInfo={() => setInfoId(b.exercise_id)}
+                onChangeSet={(id, patch) => setSets((sets) => updateSet(sets, id, patch))}
+                onToggleDone={onToggleDone}
+                onToggleWarmup={(id) => setSets((sets) => sets.map((x) => (x.id === id ? { ...x, is_warmup: !x.is_warmup } : x)))}
+                onRemoveSet={(id) => setSets((sets) => removeSet(sets, id))}
+                onAddSet={() => setSets((sets) => addSet(sets, b.order))}
+                onMove={(dir) => setSets((sets) => moveExercise(sets, b.order, dir))}
+                onRemove={() => setRemoveOrder(b.order)}
+              />
+            );
+          })}
+        </div>
 
         <Button variant="secondary" size="lg" block icon={<IconPlus />} onClick={() => setPicker(true)} data-testid="session-add-exercise">
-          Ajouter un exercice
+          {t('session.addExercise')}
         </Button>
 
-        <label className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium text-muted">Notes de séance</span>
-          <textarea
-            value={workout.notes ?? ''}
-            maxLength={2000}
-            rows={3}
-            placeholder="Sensations, réglages machine…"
-            onChange={(e) => {
-              const notes = e.target.value;
-              workoutStore.update((s) => ({ ...s, workout: { ...s.workout, notes } }));
-            }}
-            data-testid="session-notes"
-            className="rounded-xl border border-border bg-surface2 p-3 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
-          />
-        </label>
+        {!comfort && (
+          <label className="flex flex-col gap-1.5">
+            <span className="text-sm font-medium text-muted">{t('session.notes')}</span>
+            <textarea
+              value={workout.notes ?? ''}
+              maxLength={2000}
+              rows={3}
+              placeholder={t('session.notesPlaceholder')}
+              onChange={(e) => {
+                const notes = e.target.value;
+                workoutStore.update((s) => ({ ...s, workout: { ...s.workout, notes } }));
+              }}
+              data-testid="session-notes"
+              className="rounded-xl border border-border bg-surface2 p-3 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
+            />
+          </label>
+        )}
 
         <Button variant="ghost" block className="mb-4 text-danger" onClick={() => setDiscardOpen(true)} data-testid="session-discard">
-          Abandonner la séance
+          {t('session.discard')}
         </Button>
       </main>
 
       <RestTimerBar />
 
-      <BottomSheet open={locationOpen} onClose={() => setLocationOpen(false)} title="Lieu de la séance">
-        <ul className="flex flex-col gap-2 pb-2" role="radiogroup" aria-label="Lieu de la séance">
+      <BottomSheet open={locationOpen} onClose={() => setLocationOpen(false)} title={t('session.locationTitle')}>
+        <ul className="flex flex-col gap-2 pb-2" role="radiogroup" aria-label={t('session.locationTitle')}>
           {(locations.data ?? []).map((l) => (
             <li key={l.id}>
               <button
@@ -347,14 +441,12 @@ function ActiveSessionView({
                 data-testid="session-location-option"
                 onClick={() => void onChangeLocation(l.id)}
                 className={cn(
-                  'flex min-h-touch-lg w-full items-center justify-between rounded-xl border px-4 text-start',
+                  'flex min-h-touch-lg w-full items-center justify-between gap-3 rounded-xl border px-4 text-start',
                   l.id === location?.id ? 'border-accent bg-accent/10' : 'border-border bg-surface2',
                 )}
               >
                 <span className="font-semibold">{l.name}</span>
-                <span className="text-sm text-muted">
-                  {l.equipment.length} équipement{l.equipment.length > 1 ? 's' : ''}
-                </span>
+                <span className="text-sm text-muted">{t('session.equipmentCount', { count: l.equipment.length })}</span>
               </button>
             </li>
           ))}
@@ -362,27 +454,20 @@ function ActiveSessionView({
       </BottomSheet>
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onSelect={(ex) => void onPick(ex)} />
       <ExerciseInfoSheet exerciseId={infoId} local={infoId ? session.exercises[infoId] : undefined} onClose={() => setInfoId(null)} />
-      <FinishSheet
-        open={finishOpen}
-        onClose={() => setFinishOpen(false)}
-        pending={stats.pending_sets}
-        doneSets={stats.done_sets}
-        loading={finishing}
-        onConfirm={(drop) => void onFinish(drop)}
-      />
+      {sheets}
       <ConfirmSheet
         open={discardOpen}
-        title="Abandonner la séance ?"
-        message="La séance et toutes ses séries seront supprimées définitivement."
-        confirmLabel="Abandonner"
+        title={t('session.discardTitle')}
+        message={t('session.discardText')}
+        confirmLabel={t('session.discardConfirm')}
         onClose={() => setDiscardOpen(false)}
         onConfirm={() => void onDiscard()}
       />
       <ConfirmSheet
         open={removeOrder !== null}
-        title="Retirer l’exercice ?"
-        message="Ses séries seront supprimées de la séance."
-        confirmLabel="Retirer"
+        title={t('session.removeExerciseTitle')}
+        message={t('session.removeExerciseText')}
+        confirmLabel={t('session.removeExerciseConfirm')}
         onClose={() => setRemoveOrder(null)}
         onConfirm={() => {
           if (removeOrder !== null) setSets((sets) => removeExercise(sets, removeOrder));
@@ -408,34 +493,33 @@ function FinishSheet({
   loading: boolean;
   onConfirm: (dropUndone: boolean) => void;
 }) {
+  const { t } = useTranslation(['training', 'common']);
   const [keep, setKeep] = useState(false);
   return (
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Terminer la séance ?"
+      title={t('finish.title')}
       footer={
         <div className="flex gap-3 pb-3">
           <Button variant="secondary" block onClick={onClose}>
-            Continuer
+            {t('finish.continue')}
           </Button>
           <Button block loading={loading} onClick={() => onConfirm(!keep)} data-testid="finish-confirm">
-            Terminer
+            {t('session.finish')}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-3">
-        {doneSets === 0 && <p className="text-carbs">Aucune série de travail validée.</p>}
+        {doneSets === 0 && <p className="text-carbs">{t('finish.noneDone')}</p>}
         {pending > 0 ? (
           <>
-            <p className="text-muted">
-              {pending} série{pending > 1 ? 's' : ''} non validée{pending > 1 ? 's' : ''}.
-            </p>
-            <div role="radiogroup" aria-label="Séries non validées" className="flex flex-col gap-2">
+            <p className="text-muted">{t('finish.pending', { count: pending })}</p>
+            <div role="radiogroup" aria-label={t('finish.pendingGroup')} className="flex flex-col gap-2">
               {[
-                { value: false, label: 'Les supprimer', hint: 'Seules les séries validées sont enregistrées.' },
-                { value: true, label: 'Les conserver', hint: 'Elles restent visibles mais ne comptent pas dans le volume.' },
+                { value: false, label: t('finish.drop'), hint: t('finish.dropHint') },
+                { value: true, label: t('finish.keep'), hint: t('finish.keepHint') },
               ].map((o) => (
                 <button
                   key={String(o.value)}
@@ -456,7 +540,7 @@ function FinishSheet({
             </div>
           </>
         ) : (
-          <p className="text-muted">Toutes les séries sont validées. Bravo !</p>
+          <p className="text-muted">{t('finish.allDone')}</p>
         )}
       </div>
     </BottomSheet>

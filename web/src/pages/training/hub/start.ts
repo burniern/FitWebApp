@@ -3,6 +3,7 @@ import type { Exercise, Program, WorkoutTemplate } from '@shared/types';
 import { errorMessage } from '../../../api/client';
 import { useStartWorkout } from '../../../api/workouts';
 import { useToast } from '../../../components';
+import i18n from '../../../i18n';
 
 export type HubStart =
   | { kind: 'empty' }
@@ -24,7 +25,7 @@ export function useHubStart(): { start: (s: HubStart) => void; pendingKey: strin
       setPendingKey(startKey(s));
       const opts =
         s.kind === 'empty'
-          ? { name: 'Séance libre' }
+          ? { name: i18n.t('training:hub.freeSession') }
           : s.kind === 'template'
             ? { name: s.template.name, template: s.template.exercises, template_id: s.template.id, exercises: s.exercises }
             : {

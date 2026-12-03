@@ -44,7 +44,7 @@ export function EquipmentSelect({
   onChange: (equipmentId: number | null) => void;
   className?: string;
 }) {
-  const { t } = useTranslation('coach');
+  const { t } = useTranslation(['coach', 'common']);
   const sorted = [...equipment].sort(
     (a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name, getFormatLocale()),
   );
@@ -71,7 +71,7 @@ export function EquipmentSelect({
 
 /** Feuille « Stagnation » : conseils, rien n'est modifié automatiquement. */
 export function StagnationSheet({ open, onClose, exerciseName }: { open: boolean; onClose: () => void; exerciseName: string }) {
-  const { t } = useTranslation('coach');
+  const { t } = useTranslation(['coach', 'common']);
   return (
     <BottomSheet
       open={open}
@@ -106,7 +106,7 @@ export function StagnationSheet({ open, onClose, exerciseName }: { open: boolean
 
 /** Badge du coach (avec explication au toucher), stagnation, sélecteur d'équipement et chargement de barre. */
 export function CoachPanel({ exerciseName, suggestion, block, equipment, equipmentId, src, onChangeEquipment, comfort }: CoachPanelProps) {
-  const { t } = useTranslation('coach');
+  const { t } = useTranslation(['coach', 'common']);
   const [explain, setExplain] = useState(false);
   const [stagnation, setStagnation] = useState(false);
   const badge = suggestion ? badgeFor(suggestion) : null;
