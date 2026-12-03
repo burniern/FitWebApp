@@ -17,6 +17,7 @@ import {
   Spinner,
   Switch,
   useToast,
+  useWideLayout,
 } from '../components';
 import { IconBell, IconChevronRight, IconPlus } from '../components/icons';
 import { cn } from '../lib/cn';
@@ -49,6 +50,7 @@ const STRONG = { strong: <span className="font-semibold text-text" /> };
 export function NotificationsPage() {
   const { t } = useTranslation('profile');
   const status = usePushStatus();
+  useWideLayout();
   return (
     <>
       <PageHeader title={t('notif.title')} back />

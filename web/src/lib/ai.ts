@@ -1,13 +1,12 @@
 /**
  * Capacité IA par utilisateur (phase 10, docs/LANCEMENT_PUBLIC.md) : l'IA est un bonus, jamais un passage obligé.
  * Fonctions pures : visibilité d'une fonction IA, quota restant, message positif si indisponible.
- * Textes regroupés ici pour faciliter l'extraction i18n (phase 11).
+ * Textes : espace de noms i18n `common:ai.*` (langue courante), nombres et dates selon la locale de l'utilisateur.
  */
 import type { AiFeature, AiFeatureStatus, MeResponse } from '@shared/types';
 import { isApiError } from '../api/client';
-import { formatDate } from './format';
-
-const nf = new Intl.NumberFormat('fr-CH');
+import i18n from '../i18n';
+import { formatDate, formatNumber } from './format';
 
 /**
  * - `loading` : capacité encore inconnue (session en cours de chargement) → rien n'est affiché ;
@@ -31,11 +30,7 @@ export function aiStatusOf(me: MeResponse | null | undefined, feature: AiFeature
 
 export const aiLeft = (s: Pick<AiFeatureStatus, 'used' | 'limit'>): number => Math.max(0, s.limit - s.used);
 
-const PERIOD_TEXT: Record<AiFeatureStatus['period'], string> = {
-  day: 'aujourd’hui',
-  week: 'cette semaine',
-  month: 'ce mois-ci',
-};
+const periodText = (p: AiFeatureStatus['period']): string => i18n.t(`common:ai.period.${p}`);
 
 /** Date de renouvellement : « lundi 7 décembre ». */
 export function formatResetDate(iso: string): string {
@@ -44,29 +39,16 @@ export function formatResetDate(iso: string): string {
   return formatDate(d);
 }
 
-const TEXTS = {
-  photo: {
-    remaining: (n: number, period: string) =>
-      n === 1 ? `1 analyse restante ${period}` : `${nf.format(n)} analyses restantes ${period}`,
-    quota: (period: string, date: string) =>
-      date ? `Plus d’analyses ${period}, renouvelées le ${date}.` : `Plus d’analyses ${period}.`,
-    budget: 'L’assistant photo fait une pause ce mois-ci.',
-  },
-  program: {
-    remaining: (n: number, period: string) =>
-      n === 1 ? `1 programme restant ${period}` : `${nf.format(n)} programmes restants ${period}`,
-    quota: (period: string, date: string) =>
-      date ? `Plus de programmes ${period}, renouvelés le ${date}.` : `Plus de programmes ${period}.`,
-    budget: 'L’assistant programmes fait une pause ce mois-ci.',
-  },
-  emailUnverified: 'Vérifiez votre e-mail pour utiliser l’assistant.',
-  generic: 'L’assistant n’est pas disponible pour le moment.',
-} as const;
+const remainingText = (feature: AiFeature, n: number, period: string): string =>
+  i18n.t(`common:ai.${feature}.remaining`, { count: n, n: formatNumber(n, 0), period });
+const quotaText = (feature: AiFeature, period: string, date: string): string =>
+  date ? i18n.t(`common:ai.${feature}.quota`, { period, date }) : i18n.t(`common:ai.${feature}.quotaNoDate`, { period });
+const genericText = (): string => i18n.t('common:ai.generic');
 
 /** « 2 analyses restantes cette semaine » (null si la fonction n'est pas utilisable). */
 export function aiRemainingText(feature: AiFeature, status: AiFeatureStatus | null | undefined): string | null {
   if (!status || !status.available || !Number.isFinite(status.limit)) return null;
-  return TEXTS[feature].remaining(aiLeft(status), PERIOD_TEXT[status.period]);
+  return remainingText(feature, aiLeft(status), periodText(status.period));
 }
 
 /** Message positif expliquant pourquoi l'assistant n'est pas disponible (null si disponible ou masqué). */
@@ -74,13 +56,13 @@ export function aiUnavailableMessage(feature: AiFeature, status: AiFeatureStatus
   if (aiVisibility(status) !== 'unavailable' || !status) return null;
   switch (status.reason) {
     case 'quota':
-      return TEXTS[feature].quota(PERIOD_TEXT[status.period], formatResetDate(status.resets_at));
+      return quotaText(feature, periodText(status.period), formatResetDate(status.resets_at));
     case 'budget':
-      return TEXTS[feature].budget;
+      return i18n.t(`common:ai.${feature}.budget`);
     case 'email_unverified':
-      return TEXTS.emailUnverified;
+      return i18n.t('common:ai.emailUnverified');
     default:
-      return TEXTS.generic;
+      return genericText();
   }
 }
 
@@ -91,10 +73,12 @@ export function aiUnavailableMessage(feature: AiFeature, status: AiFeatureStatus
 export function aiQuotaErrorMessage(e: unknown, feature: AiFeature, status: AiFeatureStatus | null | undefined): string | null {
   if (!isApiError(e) || e.code !== 'AI_QUOTA' || e.status !== 429) return null;
   if (status && Number.isFinite(status.limit)) {
-    return TEXTS[feature].quota(PERIOD_TEXT[status.period], formatResetDate(status.resets_at));
+    return quotaText(feature, periodText(status.period), formatResetDate(status.resets_at));
   }
-  return TEXTS.generic;
+  return genericText();
 }
 
-/** Ligne discrète pour les non-donateurs. */
-export const SUPPORTER_HINT = 'Les personnes qui soutiennent l’app ont plus d’analyses.';
+/** Ligne discrète pour les non-donateurs (langue courante). */
+export function supporterHint(): string {
+  return i18n.t('common:ai.supporterHint');
+}

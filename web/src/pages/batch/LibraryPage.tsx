@@ -1,17 +1,21 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { BatchRecipe } from '@shared/types';
 import { useBatchLibrary, useDeleteLibraryRecipe, useImportRecipe } from '../../api/batch';
 import { errorMessage, isApiError } from '../../api/client';
-import { Button, Card, ConfirmSheet, EmptyState, ErrorState, PageHeader, PageSpinner, useToast } from '../../components';
+import { Button, Card, ConfirmSheet, EmptyState, ErrorState, PageHeader, PageSpinner, useToast, useWideLayout } from '../../components';
 import { RecipeImage, RecipeView } from '../../components/batch/RecipeView';
 import { IconChevronRight, IconJournal, IconTrash } from '../../components/icons';
 import { checkImportUrl, formatMinutes, SITES_LIST_TEXT } from '../../lib/batch';
 import { formatKcal } from '../../lib/format';
 import { useOnlineStatus } from '../../lib/useOnlineStatus';
 
-export const NO_RECIPE_MESSAGE =
-  'Aucune recette structurée n’a été trouvée sur cette page. Essayez le lien direct d’une recette (pas une liste ni une recherche).';
+/** Message « pas de recette structurée » (langue courante). */
+export function noRecipeMessage(): string {
+  return i18n.t('batch:import.noRecipe');
+}
 
 /** Message d'erreur d'import : 422 → pas de recette structurée ; domaine refusé → liste des sites. */
 export function importErrorMessage(e: unknown): string {
@@ -21,17 +25,19 @@ export function importErrorMessage(e: unknown): string {
       // Le serveur liste déjà les sites (« Sites acceptés : … ») : pas de seconde liste.
       return /Sites (accept|autoris)és\s*:/.test(e.message) || !/autoris/i.test(e.message)
         ? e.message
-        : `${e.message} Sites autorisés : ${SITES_LIST_TEXT}.`;
+        : i18n.t('batch:import.sitesSuffix', { message: e.message, sites: SITES_LIST_TEXT });
     }
-    if (e.status === 422) return fromServer && e.message ? e.message : NO_RECIPE_MESSAGE;
+    if (e.status === 422) return fromServer && e.message ? e.message : noRecipeMessage();
   }
   return errorMessage(e);
 }
 
 /** `/nutrition/batch/bibliotheque` : recettes importées par lien (bibliothèque personnelle). */
 export function LibraryPage() {
+  const { t } = useTranslation('batch');
   const library = useBatchLibrary();
   const importer = useImportRecipe();
+  useWideLayout();
   const del = useDeleteLibraryRecipe();
   const toast = useToast();
   const online = useOnlineStatus();
@@ -49,7 +55,7 @@ export function LibraryPage() {
       {
         onSuccess: (r) => {
           setUrl('');
-          toast.show(`« ${r.title} » ajoutée à votre bibliothèque.`, { variant: 'success' });
+          toast.show(t('library.added', { title: r.title }), { variant: 'success' });
           navigate(`/nutrition/batch/bibliotheque/${r.id}`);
         },
         onError: (e) => setError(importErrorMessage(e)),
@@ -59,9 +65,9 @@ export function LibraryPage() {
 
   return (
     <>
-      <PageHeader title="Ma bibliothèque" back />
-      <div className="flex flex-col gap-4 pb-4">
-        <Card title="Importer une recette par lien">
+      <PageHeader title={t('library.title')} back />
+      <div className="grid grid-cols-1 gap-4 pb-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
+        <Card title={t('library.import')}>
           <form
             className="flex flex-col gap-3"
             onSubmit={(e) => {
@@ -70,7 +76,7 @@ export function LibraryPage() {
             }}
           >
             <label htmlFor="library-url" className="sr-only">
-              Adresse de la recette
+              {t('library.url')}
             </label>
             <input
               id="library-url"
@@ -79,7 +85,7 @@ export function LibraryPage() {
               autoCapitalize="none"
               autoCorrect="off"
               spellCheck={false}
-              placeholder="https://www.marmiton.org/recettes/…"
+              placeholder="https://www.marmiton.org/recettes/…" // i18n-ignore
               value={url}
               onChange={(e) => {
                 setUrl(e.target.value);
@@ -96,13 +102,13 @@ export function LibraryPage() {
               </p>
             ) : (
               <p id="library-url-help" className="text-sm text-muted">
-                Sites acceptés : {SITES_LIST_TEXT}. Vos plans sont composés uniquement à partir des recettes importées.
+                {t('library.help', { sites: SITES_LIST_TEXT })}
               </p>
             )}
             <Button type="submit" block loading={importer.isPending} disabled={!online || !url.trim()} data-testid="library-import">
-              Importer
+              {t('library.importButton')}
             </Button>
-            {!online && <p className="text-sm text-carbs">Hors ligne : l’import nécessite une connexion.</p>}
+            {!online && <p className="text-sm text-carbs">{t('library.offline')}</p>}
           </form>
         </Card>
 
@@ -113,8 +119,8 @@ export function LibraryPage() {
         ) : library.data.length === 0 ? (
           <EmptyState
             icon={<IconJournal />}
-            title="Bibliothèque vide"
-            description="Collez ci-dessus le lien d’une recette trouvée sur l’un des sites acceptés : elle s’ajoute ici et sert à composer vos plans."
+            title={t('library.empty')}
+            description={t('library.emptyText')}
           />
         ) : (
           <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
@@ -122,13 +128,13 @@ export function LibraryPage() {
               <li key={r.id} className="flex items-center" data-testid="library-item">
                 <Link
                   to={`/nutrition/batch/bibliotheque/${r.id}`}
-                  className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-2 ps-3 pe-1 active:bg-surface2"
+                  className="flex min-h-[72px] min-w-0 flex-1 items-center gap-3 py-2 ps-3 pe-1 hover:bg-surface2 active:bg-surface2"
                 >
                   <RecipeImage src={r.image_url} title={r.title} className="!aspect-square h-14 !w-14 shrink-0 rounded-xl" />
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{r.title}</span>
-                    <span className="block truncate text-sm text-muted">
-                      {r.source_site} · {formatMinutes(r.total_minutes)} · {formatKcal(r.per100.kcal)}/100 g
+                    <span className="line-clamp-2 block break-words font-medium">{r.title}</span>
+                    <span className="block break-words text-sm text-muted">
+                      {r.source_site} · {formatMinutes(r.total_minutes)} · {t('library.per100', { kcal: formatKcal(r.per100.kcal) })}
                     </span>
                   </span>
                   <IconChevronRight size={20} className="shrink-0 text-muted" />
@@ -136,9 +142,9 @@ export function LibraryPage() {
                 <button
                   type="button"
                   onClick={() => setDeleting(r)}
-                  aria-label={`Supprimer « ${r.title} »`}
+                  aria-label={t('library.delete', { title: r.title })}
                   data-testid="library-delete"
-                  className="me-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
+                  className="me-1 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted hover:bg-surface2 active:bg-surface2"
                 >
                   <IconTrash size={20} />
                 </button>
@@ -149,8 +155,8 @@ export function LibraryPage() {
       </div>
       <ConfirmSheet
         open={deleting !== null}
-        title="Retirer cette recette ?"
-        message={deleting ? `« ${deleting.title} » ne sera plus proposée par le générateur.` : undefined}
+        title={t('library.removeTitle')}
+        message={deleting ? t('library.removeText', { title: deleting.title }) : undefined}
         loading={del.isPending}
         onClose={() => setDeleting(null)}
         onConfirm={() => {
@@ -158,7 +164,7 @@ export function LibraryPage() {
           del.mutate(deleting.id, {
             onSuccess: () => {
               setDeleting(null);
-              toast.show('Recette retirée de la bibliothèque.', { variant: 'success' });
+              toast.show(t('library.removed'), { variant: 'success' });
             },
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
           });
@@ -170,18 +176,19 @@ export function LibraryPage() {
 
 /** `/nutrition/batch/bibliotheque/:id` : détail d'une recette de la bibliothèque. */
 export function LibraryRecipePage() {
+  const { t } = useTranslation('batch');
   const { id } = useParams();
   const library = useBatchLibrary();
   const recipe = library.data?.find((r) => String(r.id) === id);
   return (
     <>
-      <PageHeader title="Recette" back />
+      <PageHeader title={t('library.recipe')} back />
       {library.isPending ? (
         <PageSpinner />
       ) : library.isError ? (
         <ErrorState error={library.error} onRetry={() => void library.refetch()} />
       ) : !recipe ? (
-        <EmptyState title="Recette introuvable" description="Elle a peut-être été retirée de la bibliothèque." />
+        <EmptyState title={t('library.notFound')} description={t('library.notFoundText')} />
       ) : (
         <div className="pb-4">
           <RecipeView recipe={recipe} headingLevel={2} />

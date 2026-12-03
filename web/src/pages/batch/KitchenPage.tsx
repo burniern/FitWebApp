@@ -1,19 +1,21 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Aisle, Appliance, KitchenSettings } from '@shared/types';
-import { APPLIANCES } from '@shared/types';
 import { useKitchen, useSaveKitchen } from '../../api/batch';
 import { errorMessage } from '../../api/client';
-import { Button, Card, ErrorState, PageHeader, PageSpinner, useToast } from '../../components';
+import { Button, Card, ErrorState, PageHeader, PageSpinner, useToast, useWideLayout } from '../../components';
 import { IconArrowDown, IconArrowUp, IconCheck } from '../../components/icons';
-import { aisleLabel, moveItem, normalizeAisleOrder, toggleIn } from '../../lib/batch';
+import { aisleLabel, APPLIANCE_OPTIONS, moveItem, normalizeAisleOrder, toggleIn } from '../../lib/batch';
 import { cn } from '../../lib/cn';
 
 /** `/profil/cuisine` : appareils disponibles et ordre des rayons (mémorisés pour le batch cooking). */
 export function KitchenPage() {
+  const { t } = useTranslation('batch');
   const kitchen = useKitchen();
+  useWideLayout();
   return (
     <>
-      <PageHeader title="Ma cuisine" back />
+      <PageHeader title={t('kitchen.title')} back />
       {kitchen.isPending ? (
         <PageSpinner />
       ) : kitchen.isError ? (
@@ -26,6 +28,7 @@ export function KitchenPage() {
 }
 
 function KitchenForm({ initial }: { initial: KitchenSettings }) {
+  const { t } = useTranslation(['batch', 'common']);
   const toast = useToast();
   const save = useSaveKitchen();
   const [appliances, setAppliances] = useState<Appliance[]>(initial.appliances);
@@ -36,28 +39,28 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
     const next = moveItem(order, index, delta);
     setOrder(next);
     const a = order[index];
-    if (a) setAnnounce(`${aisleLabel(a)} : position ${next.indexOf(a) + 1} sur ${next.length}`);
+    if (a) setAnnounce(t('kitchen.position', { aisle: aisleLabel(a), pos: next.indexOf(a) + 1, total: next.length }));
   };
 
   const onSave = () =>
     save.mutate(
       { appliances, aisle_order: order },
       {
-        onSuccess: () => toast.show('Ma cuisine est enregistrée.', { variant: 'success' }),
+        onSuccess: () => toast.show(t('kitchen.saved'), { variant: 'success' }),
         onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
       },
     );
 
   return (
-    <div className="flex flex-col gap-4 pb-4">
-      <Card title="Mes appareils">
-        <p className="mb-3 text-sm text-muted">Les recettes demandant un appareil que vous n’avez pas sont écartées.</p>
+    <div className="grid grid-cols-1 gap-4 pb-4 lg:grid-cols-2 lg:items-start">
+      <Card title={t('kitchen.appliances')}>
+        <p className="mb-3 text-sm text-muted">{t('kitchen.appliancesHint')}</p>
         <ul className="flex flex-col">
-          {APPLIANCES.map((a) => {
+          {APPLIANCE_OPTIONS.map((a) => {
             const checked = appliances.includes(a.key);
             return (
               <li key={a.key}>
-                <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl px-1 active:bg-surface2">
+                <label className="flex min-h-[52px] cursor-pointer items-center gap-3 rounded-xl px-1 hover:bg-surface2 active:bg-surface2">
                   <input
                     type="checkbox"
                     className="peer sr-only"
@@ -82,10 +85,8 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
         </ul>
       </Card>
 
-      <Card title="Ordre des rayons">
-        <p className="mb-3 text-sm text-muted">
-          La liste des courses suit l’ordre de votre magasin. Déplacez les rayons avec les flèches.
-        </p>
+      <Card title={t('kitchen.aisles')}>
+        <p className="mb-3 text-sm text-muted">{t('kitchen.aislesHint')}</p>
         <ol className="flex flex-col divide-y divide-divider" data-testid="kitchen-aisles">
           {order.map((a, i) => (
             <li key={a} className="flex min-h-touch-lg items-center gap-2" data-testid="kitchen-aisle">
@@ -95,7 +96,7 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
                 type="button"
                 onClick={() => move(i, -1)}
                 disabled={i === 0}
-                aria-label={`Monter « ${aisleLabel(a)} »`}
+                aria-label={t('kitchen.up', { aisle: aisleLabel(a) })}
                 data-testid={`kitchen-aisle-up-${a}`}
                 className="flex min-h-touch min-w-touch items-center justify-center rounded-xl bg-surface2 active:bg-border disabled:opacity-30"
               >
@@ -105,7 +106,7 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
                 type="button"
                 onClick={() => move(i, 1)}
                 disabled={i === order.length - 1}
-                aria-label={`Descendre « ${aisleLabel(a)} »`}
+                aria-label={t('kitchen.down', { aisle: aisleLabel(a) })}
                 data-testid={`kitchen-aisle-down-${a}`}
                 className="flex min-h-touch min-w-touch items-center justify-center rounded-xl bg-surface2 active:bg-border disabled:opacity-30"
               >
@@ -119,9 +120,9 @@ function KitchenForm({ initial }: { initial: KitchenSettings }) {
         </p>
       </Card>
 
-      <div className="sticky z-10" style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 12px)' }}>
+      <div className="sticky z-10 lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-md" style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom) + 12px)' }}>
         <Button size="lg" block onClick={onSave} loading={save.isPending} data-testid="kitchen-save" className="shadow-lg shadow-black/40">
-          Enregistrer
+          {t('common:actions.save')}
         </Button>
       </div>
     </div>
