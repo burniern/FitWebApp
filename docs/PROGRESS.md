@@ -1,6 +1,6 @@
 # Avancement
 
-État au 2026-12-01 : **les phases 1 à 10 sont terminées et fusionnées sur `main`** ; lancement public en préparation (voir `docs/LANCEMENT_PUBLIC.md`, phases 11 à 17) (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
+État au 2026-12-01 : **les phases 1 à 11 sont terminées et fusionnées sur `main`** ; lancement public en préparation (voir `docs/LANCEMENT_PUBLIC.md`, phases 11 à 17) (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
 
 ## Fait
 
@@ -17,6 +17,8 @@
 - **Phase 9 — Batch cooking (gratuit, sans IA)** : plans paramétrables (jours, repas, nombre de recettes, temps, régime, envies, convives, appareils) à partir de vraies recettes (recherche Marmiton/Swissmilk dans le respect de robots.txt, import par lien depuis 7 sites, lecture JSON-LD/microdonnées), nutrition calculée avec la base suisse, portions ajustées aux objectifs, liste des courses par rayon (ordre personnalisable, partage, hors ligne), ordre de préparation, repas « Prévu » à confirmer d'un tap dans le journal, photos via un proxy sécurisé, noms de repas suisses dans toute l'app.
 
 - **Phase 10 — Ouverture au public** : inscription libre avec interrupteur « sur invitation » (codes à usages), e-mails Resend (vérification, mot de passe oublié) avec mode « e-mails désactivés », Turnstile, 18 ans minimum, consentement aux données de santé, pages légales (modèles), 2FA facultative pour les utilisateurs et obligatoire pour les admins, rôle super admin (statistiques agrégées, réglages, donateurs, codes, configuration), IA par palier (gratuit / Soutien) avec budget mensuel et coupe-circuit, aucune fonction bloquée sans IA, page Soutenir, batch cooking par import de lien uniquement, Cloudflare Access retiré.
+
+- **Phase 11 — Coach de musculation** (gratuit, sans IA) : double progression (fourchettes de répétitions, saut de charge > 10 % → répétitions d'abord), matériel réel par lieu (haltères fixes/réglables, barre + disques avec chargement par côté, machines pas/min/max/micro-plaque, kettlebells, élastiques, lests), séance proposée par le coach (programme ou objectif, temps, matériel, récupération 48 h, équilibre poussée/tirage/jambes, mode confort), suggestions de charge sur toute séance (aussi hors ligne), saisie rapide charge × répétitions, historique série par série par équipement, stagnation signalée avec conseils.
 
 ### Qualité (à la fusion finale)
 - Tests backend (Vitest, intégration via `app.inject`, Claude/OFF/push simulés) : ~255 tests.
