@@ -19,6 +19,12 @@ export const MIGRATED = [
   'pages/TodayPage.tsx',
   'pages/PreferencesPage.tsx',
   'pages/AppLayout.tsx',
+  'pages/JournalPage.tsx',
+  'pages/journal',
+  'pages/nutrition',
+  'pages/ProgressPage.tsx',
+  'pages/progress',
+  'pages/ProfileGoalsPage.tsx',
 ];
 
 const ATTRIBUTES = new Set([

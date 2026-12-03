@@ -41,5 +41,43 @@
     "next": "Prochaine séance : {{day}}",
     "startThis": "Démarrer cette séance",
     "start": "Démarrer une séance"
+  },
+  "meals": {
+    "title": "Par repas",
+    "addAria": "Ajouter un aliment : {{meal}}"
+  },
+  "goals": {
+    "title": "Profil et objectifs",
+    "you": "Vous",
+    "body": "Taille et poids",
+    "activity": "Activité",
+    "goal": "Objectif",
+    "targets": "Objectifs nutritionnels",
+    "mode": "Mode des objectifs",
+    "modes": {
+      "auto": "Calculés pour moi",
+      "manual": "Je les choisis"
+    },
+    "previewError": "Calcul impossible",
+    "recomputing": "Nouveau calcul…",
+    "incomplete": "Complétez votre profil pour calculer vos objectifs.",
+    "invalid": "Certains champs sont incomplets ou incorrects.",
+    "saved": "Profil et objectifs enregistrés.",
+    "save": "Enregistrer",
+    "fields": {
+      "kcal": "Énergie",
+      "protein_g": "Protéines",
+      "carbs_g": "Glucides",
+      "fat_g": "Lipides",
+      "fiber_g": "Fibres",
+      "water_ml": "Eau"
+    },
+    "computed": "Calculé : {{value}}",
+    "split": "Répartition de l’énergie",
+    "pct": "{{name}} {{pct}} %",
+    "macroEnergy": "Les macros font {{energy}} (4 kcal/g pour les protéines et les glucides, 9 kcal/g pour les lipides).",
+    "macrosUnder": "Les macros font {{energy}} de moins que l’objectif.",
+    "macrosOver": "Les macros dépassent l’objectif de {{energy}}.",
+    "reset": "Reprendre les valeurs calculées"
   }
 }
