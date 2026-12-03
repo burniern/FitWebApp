@@ -32,6 +32,9 @@ function timeZones(current: string): string[] {
 }
 
 /** /profil/preferences : langue, pays, fuseau, unités, thème, confort, repas, cartes de remerciement. */
+/** Le choix impérial / kJ sera ouvert quand tous les écrans utiliseront les unités de l'utilisateur (phase 13). */
+const UNIT_CHOICE_ENABLED = false;
+
 export function PreferencesPage() {
   const { t, i18n } = useTranslation(['profile', 'common']);
   const prefs = usePreferences();
@@ -121,6 +124,8 @@ export function PreferencesPage() {
         <div className="flex flex-col gap-4">
           <Card title={t('preferences.sections.units')}>
             <div className="flex flex-col gap-4">
+              {UNIT_CHOICE_ENABLED ? (
+                <>
               <div className="flex flex-col gap-1.5">
                 <p className="text-sm font-medium text-muted">{t('preferences.units')}</p>
                 <SegmentedControl
@@ -149,6 +154,12 @@ export function PreferencesPage() {
                   ]}
                 />
               </div>
+                </>
+              ) : (
+                <p className="text-muted" data-testid="pref-units-soon">
+                  {t('preferences.unitsSoon')}
+                </p>
+              )}
             </div>
           </Card>
 

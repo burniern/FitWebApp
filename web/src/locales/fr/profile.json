@@ -68,7 +68,8 @@
     "default": "Par défaut : {{label}}",
     "donation": "Cartes de remerciement",
     "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
-    "notSaved": "Préférence non enregistrée : {{error}}"
+    "notSaved": "Préférence non enregistrée : {{error}}",
+    "unitsSoon": "Système métrique (kg, cm, ml) et kcal. Le choix des unités impériales et des kilojoules arrivera bientôt."
   },
   "onboardingDisplay": {
     "title": "Affichage",
