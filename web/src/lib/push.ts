@@ -7,6 +7,7 @@
  */
 import type { PushSubscriptionInput } from '@shared/types';
 import { api, ApiErrorClass } from '../api/client';
+import i18n, { lazyTexts } from '../i18n';
 
 export type PushStatus = 'unsupported' | 'ios-not-installed' | 'denied' | 'default' | 'subscribed' | 'not-subscribed';
 
@@ -68,7 +69,7 @@ export function toSubscriptionInput(sub: PushSubscription): PushSubscriptionInpu
   const p256dh = json.keys?.p256dh;
   const auth = json.keys?.auth;
   if (!json.endpoint || !p256dh || !auth) {
-    throw new ApiErrorClass('HTTP', 'Abonnement aux notifications incomplet, réessayez.');
+    throw new ApiErrorClass('HTTP', i18n.t('profile:notifications.errors.incomplete'));
   }
   return { endpoint: json.endpoint, keys: { p256dh, auth } };
 }
@@ -117,7 +118,7 @@ async function existingRegistration(): Promise<ServiceWorkerRegistration | undef
 async function readyRegistration(): Promise<ServiceWorkerRegistration> {
   const timeout = new Promise<never>((_, reject) =>
     setTimeout(
-      () => reject(new ApiErrorClass('HTTP', 'Le service worker n’est pas disponible. Rechargez l’application et réessayez.')),
+      () => reject(new ApiErrorClass('HTTP', i18n.t('profile:notifications.errors.noServiceWorker'))),
       SW_READY_TIMEOUT_MS,
     ),
   );
@@ -149,15 +150,15 @@ export async function getStatus(): Promise<PushStatus> {
 export async function subscribe(): Promise<PushStatus> {
   const caps = detectCapabilities();
   if (!isSupported(caps)) {
-    throw new ApiErrorClass('HTTP', 'Les notifications ne sont pas prises en charge sur cet appareil.');
+    throw new ApiErrorClass('HTTP', i18n.t('profile:notifications.errors.unsupported'));
   }
   // Première instruction asynchrone : la demande de permission reste liée au geste utilisateur (iOS).
   const permission = await window.Notification.requestPermission();
   if (permission === 'denied') {
-    throw new ApiErrorClass('HTTP', 'Notifications refusées. Réactivez-les dans les réglages de l’appareil.');
+    throw new ApiErrorClass('HTTP', i18n.t('profile:notifications.errors.denied'));
   }
   if (permission !== 'granted') {
-    throw new ApiErrorClass('HTTP', 'Autorisation non accordée : les notifications restent désactivées.');
+    throw new ApiErrorClass('HTTP', i18n.t('profile:notifications.errors.notGranted'));
   }
 
   const { publicKey } = await api<{ publicKey: string }>('GET', '/api/push/vapid-key');
@@ -174,7 +175,7 @@ export async function subscribe(): Promise<PushStatus> {
     try {
       sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey });
     } catch {
-      throw new ApiErrorClass('HTTP', 'Impossible de s’abonner aux notifications sur cet appareil.');
+      throw new ApiErrorClass('HTTP', i18n.t('profile:notifications.errors.subscribeFailed'));
     }
   }
   await api<unknown>('POST', '/api/push/subscribe', toSubscriptionInput(sub));
@@ -218,11 +219,11 @@ export function __resetResyncForTests(): void {
 }
 
 /** Libellé court de l'état (lien depuis la page Profil). */
-export const PUSH_STATUS_LABELS: Record<PushStatus, string> = {
-  unsupported: 'Non disponible',
-  'ios-not-installed': 'Installer l’app d’abord',
-  denied: 'Refusées',
-  default: 'Désactivées',
-  'not-subscribed': 'Désactivées',
-  subscribed: 'Activées',
-};
+export const PUSH_STATUS_LABELS: Record<PushStatus, string> = lazyTexts(() => ({
+  unsupported: i18n.t('profile:notifications.status.unsupported'),
+  'ios-not-installed': i18n.t('profile:notifications.status.iosNotInstalled'),
+  denied: i18n.t('profile:notifications.status.denied'),
+  default: i18n.t('profile:notifications.status.off'),
+  'not-subscribed': i18n.t('profile:notifications.status.off'),
+  subscribed: i18n.t('profile:notifications.status.on'),
+}));

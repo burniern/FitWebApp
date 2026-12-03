@@ -3,30 +3,33 @@
  */
 import type { ActivityLevel, Goal, NutritionTargets, ProfileInput, Sex } from '@shared/types';
 import { ageFromBirthDate, MAX_GAIN_RATE_KG, MAX_LOSS_RATE_KG } from '@shared/nutrition';
-import { formatNumber, todayISO } from './format';
+import i18n, { lazyTexts } from '../i18n';
+import { formatQuantity, todayISO } from './format';
 
-export const SEX_OPTIONS: ReadonlyArray<{ value: Sex; label: string }> = [
-  { value: 'male', label: 'Homme' },
-  { value: 'female', label: 'Femme' },
-];
+const SEXES: readonly Sex[] = ['male', 'female'];
+const ACTIVITIES: readonly ActivityLevel[] = ['sedentary', 'light', 'moderate', 'active', 'very_active'];
+const GOALS: readonly Goal[] = ['lose', 'maintain', 'gain'];
 
-export const ACTIVITY_OPTIONS: ReadonlyArray<{ value: ActivityLevel; label: string; description: string }> = [
-  { value: 'sedentary', label: 'Sédentaire', description: 'Travail de bureau, peu de marche, pas de sport.' },
-  { value: 'light', label: 'Légèrement actif', description: 'Marche quotidienne ou 1 à 3 séances de sport par semaine.' },
-  { value: 'moderate', label: 'Modérément actif', description: '3 à 5 séances par semaine ou travail debout.' },
-  { value: 'active', label: 'Actif', description: '6 à 7 séances par semaine ou travail physique.' },
-  {
-    value: 'very_active',
-    label: 'Très actif',
-    description: 'Entraînement intense quotidien, travail très physique ou sport de haut niveau.',
-  },
-];
+/** Options traduites (évaluées à chaque lecture, dans la langue courante). */
+export const SEX_OPTIONS: ReadonlyArray<{ value: Sex; label: string }> = lazyTexts(() =>
+  SEXES.map((value) => ({ value, label: i18n.t(`profile:options.sex.${value}`) })),
+);
 
-export const GOAL_OPTIONS: ReadonlyArray<{ value: Goal; label: string; description: string }> = [
-  { value: 'lose', label: 'Perdre du poids', description: 'Déficit calorique, protéines élevées pour garder le muscle.' },
-  { value: 'maintain', label: 'Maintenir mon poids', description: 'Manger autant que je dépense.' },
-  { value: 'gain', label: 'Prendre du muscle', description: 'Léger surplus calorique pour progresser.' },
-];
+export const ACTIVITY_OPTIONS: ReadonlyArray<{ value: ActivityLevel; label: string; description: string }> = lazyTexts(() =>
+  ACTIVITIES.map((value) => ({
+    value,
+    label: i18n.t(`profile:options.activity.${value}.label`),
+    description: i18n.t(`profile:options.activity.${value}.description`),
+  })),
+);
+
+export const GOAL_OPTIONS: ReadonlyArray<{ value: Goal; label: string; description: string }> = lazyTexts(() =>
+  GOALS.map((value) => ({
+    value,
+    label: i18n.t(`profile:options.goal.${value}.label`),
+    description: i18n.t(`profile:options.goal.${value}.description`),
+  })),
+);
 
 export const RATE_OPTIONS: Readonly<Record<Goal, ReadonlyArray<number>>> = {
   lose: [0.25, 0.5, 0.75, 1],
@@ -39,9 +42,9 @@ export const DEFAULT_RATE: Readonly<Record<Goal, number>> = { lose: 0.5, maintai
 export const labelOf = <T extends string>(options: ReadonlyArray<{ value: T; label: string }>, v: T): string =>
   options.find((o) => o.value === v)?.label ?? v;
 
-/** « 0,5 kg / semaine ». */
+/** « 0,5 kg / semaine » (ou « 1,1 lb / semaine » en impérial). */
 export function formatRate(rate: number): string {
-  return `${formatNumber(rate, 2)} kg / semaine`;
+  return i18n.t('profile:options.perWeek', { value: formatQuantity('weight', rate, 2) });
 }
 
 /** Brouillon de formulaire : champs encore incomplets possibles. */
@@ -72,39 +75,41 @@ export const MAX_AGE = 100;
 
 export function validateSexBirth(d: ProfileDraft, today: string = todayISO()): DraftErrors {
   const e: DraftErrors = {};
-  if (!d.sex) e.sex = 'Choisissez votre sexe (utilisé pour le calcul du métabolisme).';
+  if (!d.sex) e.sex = i18n.t('profile:validation.sex');
   if (!d.birth_date || !/^\d{4}-\d{2}-\d{2}$/.test(d.birth_date)) {
-    e.birth_date = 'Indiquez votre date de naissance.';
+    e.birth_date = i18n.t('profile:validation.birthDate');
   } else if (d.birth_date > today) {
-    e.birth_date = 'La date de naissance ne peut pas être dans le futur.';
+    e.birth_date = i18n.t('profile:validation.birthFuture');
   } else {
     const age = ageFromBirthDate(d.birth_date, today);
-    if (age < MIN_AGE) e.birth_date = `Âge minimum : ${MIN_AGE} ans.`;
-    else if (age > MAX_AGE) e.birth_date = `Âge maximum : ${MAX_AGE} ans.`;
+    if (age < MIN_AGE) e.birth_date = i18n.t('profile:validation.ageMin', { n: MIN_AGE });
+    else if (age > MAX_AGE) e.birth_date = i18n.t('profile:validation.ageMax', { n: MAX_AGE });
   }
   return e;
 }
 
 export function validateBody(d: ProfileDraft): DraftErrors {
   const e: DraftErrors = {};
-  if (d.height_cm === null) e.height_cm = 'Indiquez votre taille.';
-  else if (d.height_cm < 100 || d.height_cm > 250) e.height_cm = 'La taille doit être comprise entre 100 et 250 cm.';
-  if (d.weight_kg === null) e.weight_kg = 'Indiquez votre poids.';
-  else if (d.weight_kg < 30 || d.weight_kg > 300) e.weight_kg = 'Le poids doit être compris entre 30 et 300 kg.';
+  if (d.height_cm === null) e.height_cm = i18n.t('profile:validation.height');
+  else if (d.height_cm < 100 || d.height_cm > 250)
+    e.height_cm = i18n.t('profile:validation.heightRange', { min: formatQuantity('height', 100, 0), max: formatQuantity('height', 250, 0) });
+  if (d.weight_kg === null) e.weight_kg = i18n.t('profile:validation.weight');
+  else if (d.weight_kg < 30 || d.weight_kg > 300)
+    e.weight_kg = i18n.t('profile:validation.weightRange', { min: formatQuantity('weight', 30, 0), max: formatQuantity('weight', 300, 0) });
   return e;
 }
 
 export function validateActivity(d: ProfileDraft): DraftErrors {
-  return d.activity_level ? {} : { activity_level: 'Choisissez votre niveau d’activité.' };
+  return d.activity_level ? {} : { activity_level: i18n.t('profile:validation.activity') };
 }
 
 export function validateGoal(d: ProfileDraft): DraftErrors {
   const e: DraftErrors = {};
-  if (!d.goal) e.goal = 'Choisissez votre objectif.';
+  if (!d.goal) e.goal = i18n.t('profile:validation.goal');
   else if (d.goal === 'lose' && (d.weekly_rate_kg <= 0 || d.weekly_rate_kg > MAX_LOSS_RATE_KG))
-    e.weekly_rate_kg = 'Choisissez un rythme de perte.';
+    e.weekly_rate_kg = i18n.t('profile:validation.rateLose');
   else if (d.goal === 'gain' && (d.weekly_rate_kg <= 0 || d.weekly_rate_kg > MAX_GAIN_RATE_KG))
-    e.weekly_rate_kg = 'Choisissez un rythme de prise.';
+    e.weekly_rate_kg = i18n.t('profile:validation.rateGain');
   return e;
 }
 
@@ -178,8 +183,9 @@ export type TargetsDraft = { [K in keyof NutritionTargets]: number | null };
 
 export function validateTargets(t: TargetsDraft): Partial<Record<keyof NutritionTargets, string>> {
   const e: Partial<Record<keyof NutritionTargets, string>> = {};
-  if (t.kcal === null) e.kcal = 'Indiquez un objectif calorique.';
-  else if (t.kcal < 800 || t.kcal > 6000) e.kcal = 'Entre 800 et 6000 kcal.';
+  if (t.kcal === null) e.kcal = i18n.t('profile:validation.kcal');
+  else if (t.kcal < 800 || t.kcal > 6000)
+    e.kcal = i18n.t('profile:validation.between', { min: formatQuantity('energy', 800), max: formatQuantity('energy', 6000) });
   const grams: Array<[keyof NutritionTargets, number]> = [
     ['protein_g', 500],
     ['carbs_g', 1000],
@@ -188,10 +194,11 @@ export function validateTargets(t: TargetsDraft): Partial<Record<keyof Nutrition
   ];
   for (const [k, max] of grams) {
     const v = t[k];
-    if (v === null) e[k] = 'Valeur requise.';
-    else if (v < 0 || v > max) e[k] = `Entre 0 et ${max} g.`;
+    if (v === null) e[k] = i18n.t('profile:validation.required');
+    else if (v < 0 || v > max) e[k] = i18n.t('profile:validation.between', { min: '0', max: `${max}\u00a0g` });
   }
-  if (t.water_ml === null) e.water_ml = 'Valeur requise.';
-  else if (t.water_ml < 500 || t.water_ml > 8000) e.water_ml = 'Entre 500 et 8000 ml.';
+  if (t.water_ml === null) e.water_ml = i18n.t('profile:validation.required');
+  else if (t.water_ml < 500 || t.water_ml > 8000)
+    e.water_ml = i18n.t('profile:validation.between', { min: formatQuantity('volume', 500), max: formatQuantity('volume', 8000) });
   return e;
 }

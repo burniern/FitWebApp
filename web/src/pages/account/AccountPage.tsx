@@ -6,7 +6,7 @@ import { BottomSheet, Button, Card, ErrorState, Input, PageHeader, PageSpinner, 
 import { EmailChangeForm } from '../../components/account/EmailChangeForm';
 import { usePublicConfig, useResendVerification } from '../../api/public';
 import { cn } from '../../lib/cn';
-import { displayNameError, DISPLAY_NAME_RULES } from '../../lib/accountRules';
+import { displayNameError, RULES } from '../../lib/accountRules';
 import { ROLE_LABELS } from '../../lib/audit';
 import { formatDay } from '../../lib/datetime';
 
@@ -142,7 +142,7 @@ export function AccountPage() {
               maxLength={40}
               autoComplete="nickname"
               onChange={(e) => setName(e.target.value)}
-              hint={DISPLAY_NAME_RULES}
+              hint={RULES.displayName}
               error={error}
               data-testid="account-display-name"
             />

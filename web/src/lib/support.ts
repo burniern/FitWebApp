@@ -2,14 +2,15 @@
 import type { AuthUser, PublicConfig } from '@shared/types';
 import { safeExternalUrl } from './batch';
 import { formatDay } from './datetime';
+import i18n, { lazyTexts } from '../i18n';
 
 export type DonationLink = PublicConfig['donation_links'][number];
 
-export const DONATION_KIND_LABELS: Record<DonationLink['kind'], string> = {
-  twint: 'TWINT',
-  paypal: 'PayPal',
-  stripe: 'Carte bancaire (Stripe)',
-};
+export const DONATION_KIND_LABELS: Record<DonationLink['kind'], string> = lazyTexts(() => ({
+  twint: i18n.t('profile:support.kinds.twint'),
+  paypal: i18n.t('profile:support.kinds.paypal'),
+  stripe: i18n.t('profile:support.kinds.stripe'),
+}));
 
 /** Liens de dons affichables : https uniquement (sinon ignorés). */
 export function safeDonationLinks(links: ReadonlyArray<DonationLink> | null | undefined): Array<DonationLink & { href: string }> {
@@ -28,22 +29,21 @@ export function isSupporter(user: Pick<AuthUser, 'supporter_until'> | null | und
   return Number.isFinite(t) && t > now;
 }
 
-export const SUPPORT_TEXTS = {
-  title: 'Soutenir l’app',
-  headline: 'Gratuit pour tous, sans publicité, grâce aux dons.',
-  intro:
-    'FitWebApp est portée par une association. Vos dons paient l’hébergement, les e-mails et l’assistant IA, pour que l’app reste gratuite pour tout le monde.',
-  thanks:
-    'Remerciement discrétionnaire : les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie.',
-  noLinks: 'Les dons seront bientôt possibles. Merci de votre patience !',
-  status: (until: string) => `Soutien jusqu’au ${formatDay(until)}`,
-  statusThanks: 'Merci pour votre soutien !',
-  external: 'S’ouvre sur le site du prestataire de paiement.',
-  profileCardTitle: 'Merci pour votre soutien !',
-  profileCardText: (until: string) => `Votre statut « Soutien » est actif jusqu’au ${formatDay(until)}.`,
-  profileCardClose: 'Fermer le message de remerciement',
-  manual: 'Votre statut est mis à jour à la main après réception du don : cela peut prendre quelques jours.',
-} as const;
+/** Textes de la page Soutenir (langue courante ; le composant doit appeler `useTranslation`). */
+export const SUPPORT_TEXTS = lazyTexts(() => ({
+  title: i18n.t('profile:support.title'),
+  headline: i18n.t('profile:support.headline'),
+  intro: i18n.t('profile:support.intro'),
+  thanks: i18n.t('profile:support.thanks'),
+  noLinks: i18n.t('profile:support.noLinks'),
+  status: (until: string) => i18n.t('profile:support.status', { date: formatDay(until) }),
+  statusThanks: i18n.t('profile:support.statusThanks'),
+  external: i18n.t('profile:support.external'),
+  profileCardTitle: i18n.t('profile:support.profileCardTitle'),
+  profileCardText: (until: string) => i18n.t('profile:support.profileCardText', { date: formatDay(until) }),
+  profileCardClose: i18n.t('profile:support.profileCardClose'),
+  manual: i18n.t('profile:support.manual'),
+}));
 
 const DISMISS_KEY = 'fw-supporter-thanks-dismissed';
 

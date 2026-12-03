@@ -2,9 +2,23 @@
  * Règles et mises en forme des comptes (docs/SECURITE.md §2–3), côté client.
  * Le serveur reste seul juge : ces fonctions servent à guider la saisie.
  */
+import i18n from '../i18n';
+import { getFormatLocale } from './format';
+import { userTimeZone } from './datetime';
 
-export const USERNAME_RULES = '3 à 32 caractères : lettres minuscules sans accent, chiffres, point, tiret ou tiret bas.';
-export const DISPLAY_NAME_RULES = '1 à 40 caractères : lettres, chiffres, espaces et - _ . \'';
+/** Règles affichées sous les champs (langue courante, relue à chaque accès). */
+export const RULES = {
+  get username(): string {
+    return i18n.t('auth:rules.username');
+  },
+  get displayName(): string {
+    return i18n.t('auth:rules.displayName');
+  },
+};
+/** @deprecated Préférer `RULES.username` (traduit). */
+export const USERNAME_RULES = '3 à 32 caractères : lettres minuscules sans accent, chiffres, point, tiret ou tiret bas.'; // i18n-ignore
+/** @deprecated Préférer `RULES.displayName` (traduit). */
+export const DISPLAY_NAME_RULES = '1 à 40 caractères : lettres, chiffres, espaces et - _ . \''; // i18n-ignore
 export const PASSWORD_MIN = 12;
 export const PASSWORD_MAX = 128;
 
@@ -16,18 +30,18 @@ export const normalizeUsername = (v: string): string => v.trim().toLowerCase().r
 
 export function usernameError(v: string): string | null {
   const u = normalizeUsername(v);
-  if (!u) return 'Choisissez un nom d’utilisateur.';
-  if (u.length < 3) return 'Au moins 3 caractères.';
-  if (u.length > 32) return '32 caractères au maximum.';
-  if (!USERNAME_RE.test(u)) return 'Caractères autorisés : a–z, 0–9, point, tiret et tiret bas.';
+  if (!u) return i18n.t('auth:rules.usernameRequired');
+  if (u.length < 3) return i18n.t('auth:rules.minChars', { n: 3 });
+  if (u.length > 32) return i18n.t('auth:rules.maxChars', { n: 32 });
+  if (!USERNAME_RE.test(u)) return i18n.t('auth:rules.usernameChars');
   return null;
 }
 
 export function displayNameError(v: string): string | null {
   const d = v.trim();
-  if (!d) return 'Indiquez un nom affiché.';
-  if (d.length > 40) return '40 caractères au maximum.';
-  if (!DISPLAY_NAME_RE.test(d)) return 'Caractères autorisés : lettres, chiffres, espaces et - _ . \'';
+  if (!d) return i18n.t('auth:rules.displayNameRequired');
+  if (d.length > 40) return i18n.t('auth:rules.maxChars', { n: 40 });
+  if (!DISPLAY_NAME_RE.test(d)) return i18n.t('auth:rules.displayNameChars');
   return null;
 }
 
@@ -47,24 +61,24 @@ export interface PasswordAssessment {
  */
 export function assessPassword(password: string, username = ''): PasswordAssessment {
   const len = [...password].length;
-  if (len === 0) return { strength: 'empty', score: 0, label: `Au moins ${PASSWORD_MIN} caractères.`, valid: false };
+  if (len === 0) return { strength: 'empty', score: 0, label: i18n.t('auth:rules.minChars', { n: PASSWORD_MIN }), valid: false };
   const u = normalizeUsername(username);
   if (u.length >= 3 && password.toLowerCase().includes(u)) {
-    return { strength: 'contains_username', score: 0, label: 'Ne doit pas contenir votre nom d’utilisateur.', valid: false };
+    return { strength: 'contains_username', score: 0, label: i18n.t('auth:rules.containsUsername'), valid: false };
   }
   if (len < PASSWORD_MIN) {
     const missing = PASSWORD_MIN - len;
     return {
       strength: 'too_short',
       score: 0,
-      label: `Trop court : encore ${missing} caractère${missing > 1 ? 's' : ''}.`,
+      label: i18n.t('auth:rules.tooShort', { count: missing }),
       valid: false,
     };
   }
-  if (len > PASSWORD_MAX) return { strength: 'too_short', score: 0, label: `${PASSWORD_MAX} caractères au maximum.`, valid: false };
-  if (len < 16) return { strength: 'ok', score: 1, label: 'Correct. Une phrase plus longue est encore mieux.', valid: true };
-  if (len < 20) return { strength: 'good', score: 2, label: 'Bon mot de passe.', valid: true };
-  return { strength: 'strong', score: 3, label: 'Excellent mot de passe.', valid: true };
+  if (len > PASSWORD_MAX) return { strength: 'too_short', score: 0, label: i18n.t('auth:rules.maxChars', { n: PASSWORD_MAX }), valid: false };
+  if (len < 16) return { strength: 'ok', score: 1, label: i18n.t('auth:rules.passwordOk'), valid: true };
+  if (len < 20) return { strength: 'good', score: 2, label: i18n.t('auth:rules.passwordGood'), valid: true };
+  return { strength: 'strong', score: 3, label: i18n.t('auth:rules.passwordStrong'), valid: true };
 }
 
 /** Code TOTP : uniquement les chiffres, 6 au maximum (gère le collage « 123 456 »). */
@@ -85,14 +99,14 @@ export function groupSecret(secret: string): string {
 
 /** Contenu du fichier .txt des codes de secours. */
 export function recoveryCodesText(codes: string[], username: string | null, date: Date = new Date()): string {
-  const when = new Intl.DateTimeFormat('fr-CH', { dateStyle: 'long', timeStyle: 'short' }).format(date);
+  const when = new Intl.DateTimeFormat(getFormatLocale(), { dateStyle: 'long', timeStyle: 'short', timeZone: userTimeZone() }).format(date);
   return [
-    'FitWebApp — codes de secours',
-    username ? `Compte : ${username}` : null,
-    `Générés le ${when}`,
+    i18n.t('auth:recoveryFile.title'),
+    username ? i18n.t('auth:recoveryFile.account', { username }) : null,
+    i18n.t('auth:recoveryFile.generated', { date: when }),
     '',
-    'Chaque code ne peut être utilisé qu’une seule fois, à la place du code de',
-    'l’application d’authentification. Conservez-les en lieu sûr.',
+    i18n.t('auth:recoveryFile.line1'),
+    i18n.t('auth:recoveryFile.line2'),
     '',
     ...codes.map((c, i) => `${String(i + 1).padStart(2, ' ')}. ${c}`),
     '',

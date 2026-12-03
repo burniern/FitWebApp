@@ -10,12 +10,11 @@ import { PublicShell } from '../../components/account/PublicShell';
 import {
   assessPassword,
   displayNameError,
-  DISPLAY_NAME_RULES,
+  RULES,
   forgetToken,
   normalizeUsername,
   takeTokenFromHash,
   usernameError,
-  USERNAME_RULES,
 } from '../../lib/accountRules';
 import { ROLE_LABELS } from '../../lib/audit';
 import { formatDateTime } from '../../lib/datetime';
@@ -161,7 +160,7 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
           spellCheck={false}
           value={username}
           onChange={(e) => setUsername(e.target.value.toLowerCase())}
-          hint={USERNAME_RULES}
+          hint={RULES.username}
           error={errors.username}
           data-testid="inv-username"
         />
@@ -172,7 +171,7 @@ function InvitationForm({ token, preview }: { token: string; preview: Invitation
           maxLength={40}
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
-          hint={DISPLAY_NAME_RULES}
+          hint={RULES.displayName}
           error={errors.display}
           data-testid="inv-display-name"
         />

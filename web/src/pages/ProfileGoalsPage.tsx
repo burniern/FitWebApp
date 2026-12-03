@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { NutritionTargets, Profile, TargetsMode } from '@shared/types';
 import { errorMessage } from '../api/client';
 import { useProfile, useProfilePreview, useSaveProfile, type ProfilePreviewInput } from '../api/hooks';
@@ -13,11 +14,12 @@ import {
   SegmentedControl,
   Spinner,
   TargetsSummary,
+  UnitInput,
   useToast,
 } from '../components';
 import { ActivityField, BodyFields, GoalField, SexBirthFields } from '../components/profile/ProfileFields';
 import { PreviewExplain } from '../components/profile/PreviewExplain';
-import { formatNumber } from '../lib/format';
+import { formatKcal, formatNumber, formatQuantity } from '../lib/format';
 import {
   draftToInput,
   hasErrors,
@@ -32,11 +34,12 @@ import { useDebouncedValue } from '../lib/useDebouncedValue';
 
 /** Écran « Profil et objectifs » : modification du profil et objectifs automatiques ou manuels. */
 export function ProfileGoalsPage() {
+  const { t } = useTranslation('profile');
   const profile = useProfile();
   if (profile.isPending) return <PageSpinner />;
   return (
     <>
-      <PageHeader title="Profil et objectifs" back />
+      <PageHeader title={t('page.goals')} back />
       {profile.isError ? (
         <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
       ) : (
@@ -46,14 +49,14 @@ export function ProfileGoalsPage() {
   );
 }
 
-const MODE_OPTIONS: ReadonlyArray<{ value: TargetsMode; label: string }> = [
-  { value: 'auto', label: 'Automatiques' },
-  { value: 'manual', label: 'Manuels' },
-];
-
 const toTargetsDraft = (t: NutritionTargets): TargetsDraft => ({ ...t });
 
 export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
+  const { t } = useTranslation(['profile', 'common']);
+  const modeOptions: ReadonlyArray<{ value: TargetsMode; label: string }> = [
+    { value: 'auto', label: t('goals.modeAuto') },
+    { value: 'manual', label: t('goals.modeManual') },
+  ];
   const navigate = useNavigate();
   const toast = useToast();
   const save = useSaveProfile();
@@ -79,14 +82,14 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
   const draftErrors = showErrors ? validateDraft(draft) : {};
   const targetErrors = showErrors && mode === 'manual' ? validateTargets(targets) : {};
   const onChange = (patch: Partial<ProfileDraft>) => setDraft((d) => ({ ...d, ...patch }));
-  const setTarget = (k: keyof NutritionTargets, v: number | null) => setTargets((t) => ({ ...t, [k]: v }));
+  const setTarget = (k: keyof NutritionTargets, v: number | null) => setTargets((x) => ({ ...x, [k]: v }));
 
   const onSave = () => {
     const base = draftToInput(draft);
     const tErrors = mode === 'manual' ? validateTargets(targets) : {};
     if (!base || hasErrors(tErrors)) {
       setShowErrors(true);
-      toast.show('Certains champs sont incomplets ou invalides.', { variant: 'error' });
+      toast.show(t('goals.invalid'), { variant: 'error' });
       return;
     }
     save.mutate(
@@ -95,7 +98,7 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
         : { ...base, targets_mode: 'auto' },
       {
         onSuccess: () => {
-          toast.show('Profil et objectifs enregistrés.', { variant: 'success' });
+          toast.show(t('goals.saved'), { variant: 'success' });
           navigate('/profil');
         },
         onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
@@ -107,25 +110,25 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
 
   return (
     <div className="flex flex-col gap-4">
-      <Card title="Vous">
+      <Card title={t('goals.you')}>
         <SexBirthFields {...fieldProps} />
       </Card>
-      <Card title="Gabarit">
+      <Card title={t('goals.body')}>
         <BodyFields {...fieldProps} />
       </Card>
-      <Card title="Activité">
+      <Card title={t('page.activity')}>
         <ActivityField {...fieldProps} />
       </Card>
-      <Card title="Objectif">
+      <Card title={t('fields.goal')}>
         <GoalField {...fieldProps} />
       </Card>
 
-      <Card title="Objectifs nutritionnels">
+      <Card title={t('goals.targets')}>
         <div className="flex flex-col gap-4">
           <SegmentedControl
-            ariaLabel="Mode des objectifs"
+            ariaLabel={t('goals.mode')}
             kind="radio"
-            options={MODE_OPTIONS}
+            options={modeOptions}
             value={mode}
             onChange={(m) => {
               setMode(m);
@@ -136,47 +139,55 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
           />
           {mode === 'auto' ? (
             preview.isError && !computed ? (
-              <ErrorState title="Calcul impossible" error={preview.error} onRetry={() => void preview.refetch()} />
+              <ErrorState title={t('goals.previewError')} error={preview.error} onRetry={() => void preview.refetch()} />
             ) : computed ? (
               <>
                 <TargetsSummary targets={computed} kcalTestId="profile-targets-kcal" />
                 {preview.data && <PreviewExplain preview={preview.data} />}
                 {preview.isFetching && (
                   <p className="flex items-center gap-2 text-sm text-muted">
-                    <Spinner size={16} /> Recalcul…
+                    <Spinner size={16} /> {t('goals.recomputing')}
                   </p>
                 )}
               </>
             ) : (
-              <p className="text-sm text-muted">Complétez votre profil pour calculer vos objectifs.</p>
+              <p className="text-sm text-muted">{t('goals.completeProfile')}</p>
             )
           ) : (
-            <ManualTargets targets={targets} computed={computed} errors={targetErrors} onChange={setTarget} onReset={
-              computed ? () => setTargets(toTargetsDraft(computed)) : undefined
-            } />
+            <ManualTargets
+              targets={targets}
+              computed={computed}
+              errors={targetErrors}
+              onChange={setTarget}
+              onReset={computed ? () => setTargets(toTargetsDraft(computed)) : undefined}
+            />
           )}
         </div>
       </Card>
 
       <div
-        className="sticky z-10 -mx-4 bg-bg/95 px-4 py-3 backdrop-blur"
+        className="sticky z-10 -mx-4 bg-bg/95 px-4 py-3 backdrop-blur sm:mx-0 sm:px-0"
         style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom))' }}
       >
         <Button size="lg" block loading={save.isPending} onClick={onSave} data-testid="profile-save">
-          Enregistrer
+          {t('common:actions.save')}
         </Button>
       </div>
     </div>
   );
 }
 
-const MANUAL_FIELDS: ReadonlyArray<{ key: keyof NutritionTargets; label: string; unit: string; color?: string }> = [
-  { key: 'kcal', label: 'Calories', unit: 'kcal' },
-  { key: 'protein_g', label: 'Protéines', unit: 'g', color: 'text-protein' },
-  { key: 'carbs_g', label: 'Glucides', unit: 'g', color: 'text-carbs' },
-  { key: 'fat_g', label: 'Lipides', unit: 'g', color: 'text-fat' },
-  { key: 'fiber_g', label: 'Fibres', unit: 'g' },
-  { key: 'water_ml', label: 'Eau', unit: 'ml', color: 'text-water' },
+type ManualKey = keyof NutritionTargets;
+type ManualLabel = 'protein' | 'carbs' | 'fat' | 'fiber' | 'water';
+
+/** Champs des objectifs manuels : énergie et eau dans l'unité de l'utilisateur, macros en grammes. */
+const MANUAL_FIELDS: ReadonlyArray<{ key: ManualKey; label: ManualLabel | 'energy'; color?: string }> = [
+  { key: 'kcal', label: 'energy' },
+  { key: 'protein_g', label: 'protein', color: 'text-protein' },
+  { key: 'carbs_g', label: 'carbs', color: 'text-carbs' },
+  { key: 'fat_g', label: 'fat', color: 'text-fat' },
+  { key: 'fiber_g', label: 'fiber' },
+  { key: 'water_ml', label: 'water', color: 'text-water' },
 ];
 
 interface ManualTargetsProps {
@@ -187,7 +198,14 @@ interface ManualTargetsProps {
   onReset?: () => void;
 }
 
+function formatTarget(key: ManualKey, v: number): string {
+  if (key === 'kcal') return formatKcal(v);
+  if (key === 'water_ml') return formatQuantity('volume', v);
+  return `${formatNumber(v, 0)} g`;
+}
+
 export function ManualTargets({ targets, computed, errors, onChange, onReset }: ManualTargetsProps) {
+  const { t } = useTranslation(['profile', 'common']);
   const split = macroSplit({
     kcal: targets.kcal ?? 0,
     protein_g: targets.protein_g ?? 0,
@@ -199,62 +217,69 @@ export function ManualTargets({ targets, computed, errors, onChange, onReset }: 
     carbs_g: split.carbs_pct,
     fat_g: split.fat_pct,
   };
+  const pct = (n: number) => `${formatNumber(n, 0)} %`;
   return (
     <div className="flex flex-col gap-4">
-      <div className="grid grid-cols-2 gap-3">
-        {MANUAL_FIELDS.map((f) => (
-          <NumberField
-            key={f.key}
-            label={
-              <span className={f.color}>
-                {f.label}
-                {pctOf[f.key] !== undefined && (
-                  <span className="ms-1 tabular-nums text-muted" data-testid={`manual-pct-${f.key}`}>
-                    {pctOf[f.key]}&nbsp;%
-                  </span>
-                )}
-              </span>
-            }
-            unit={f.unit}
-            integer
-            decimals={0}
-            value={targets[f.key]}
-            onChange={(v) => onChange(f.key, v)}
-            error={errors[f.key]}
-            hint={computed ? `Calculé : ${formatNumber(computed[f.key], 0)} ${f.unit}` : undefined}
-            className={f.key === 'kcal' ? 'col-span-2' : undefined}
-            data-testid={`manual-${f.key}`}
-          />
-        ))}
+      <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+        {MANUAL_FIELDS.map((f) => {
+          const label = (
+            <span className={f.color}>
+              {f.label === 'energy' ? t('goals.energy') : t(`common:macros.${f.label}`)}
+              {pctOf[f.key] !== undefined && (
+                <span className="ms-1 tabular-nums text-muted" data-testid={`manual-pct-${f.key}`}>
+                  {pct(pctOf[f.key] ?? 0)}
+                </span>
+              )}
+            </span>
+          );
+          const shared = {
+            label,
+            value: targets[f.key],
+            onChange: (v: number | null) => onChange(f.key, v === null ? null : Math.round(v)),
+            error: errors[f.key],
+            hint: computed ? t('goals.computed', { value: formatTarget(f.key, computed[f.key]) }) : undefined,
+            className: f.key === 'kcal' ? 'min-[360px]:col-span-2' : undefined,
+            'data-testid': `manual-${f.key}`,
+          };
+          if (f.key === 'kcal') return <UnitInput key={f.key} quantity="energy" integer decimals={0} {...shared} />;
+          if (f.key === 'water_ml') return <UnitInput key={f.key} quantity="volume" {...shared} />;
+          return <NumberField key={f.key} unit={t('common:units.g')} integer decimals={0} {...shared} />;
+        })}
       </div>
 
       <div className="rounded-xl bg-surface2 p-3" data-testid="manual-split">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Répartition des calories</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('goals.split')}</p>
         <div className="mt-2 flex h-2 overflow-hidden rounded-full bg-bg" aria-hidden="true">
           <div className="bg-protein" style={{ width: `${Math.min(100, split.protein_pct)}%` }} />
           <div className="bg-carbs" style={{ width: `${Math.min(100, split.carbs_pct)}%` }} />
           <div className="bg-fat" style={{ width: `${Math.min(100, split.fat_pct)}%` }} />
         </div>
-        <p className="mt-2 text-sm tabular-nums">
-          <span className="text-protein">Protéines {split.protein_pct}&nbsp;%</span> ·{' '}
-          <span className="text-carbs">Glucides {split.carbs_pct}&nbsp;%</span> ·{' '}
-          <span className="text-fat">Lipides {split.fat_pct}&nbsp;%</span>
+        <p className="mt-2 flex flex-wrap gap-x-2 text-sm tabular-nums">
+          <span className="text-protein">
+            {t('common:macros.protein')} {pct(split.protein_pct)}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="text-carbs">
+            {t('common:macros.carbs')} {pct(split.carbs_pct)}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="text-fat">
+            {t('common:macros.fat')} {pct(split.fat_pct)}
+          </span>
         </p>
-        <p className="mt-1 text-xs text-muted">
-          Macros : {formatNumber(split.macroKcal, 0)}&nbsp;kcal (4&nbsp;kcal/g protéines et glucides, 9&nbsp;kcal/g lipides)
-        </p>
+        <p className="mt-1 text-xs text-muted">{t('goals.macroEnergy', { value: formatKcal(split.macroKcal) })}</p>
         {targets.kcal !== null && Math.abs(split.diff_kcal) > 50 && (
           <p className="mt-1 text-sm text-carbs" role="note" data-testid="manual-diff">
             {split.diff_kcal > 0
-              ? `Les macros totalisent ${formatNumber(split.diff_kcal, 0)} kcal de moins que l’objectif.`
-              : `Les macros dépassent l’objectif de ${formatNumber(-split.diff_kcal, 0)} kcal.`}
+              ? t('goals.macrosBelow', { value: formatKcal(split.diff_kcal) })
+              : t('goals.macrosAbove', { value: formatKcal(-split.diff_kcal) })}
           </p>
         )}
       </div>
 
       {onReset && (
         <Button variant="secondary" block onClick={onReset}>
-          Reprendre les valeurs calculées
+          {t('goals.reset')}
         </Button>
       )}
     </div>

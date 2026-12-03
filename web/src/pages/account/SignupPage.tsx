@@ -11,7 +11,7 @@ import { Button, Input, PageSpinner } from '../../components';
 import { CredentialChoice } from '../../components/account/CredentialChoice';
 import { ConsentCheckbox, HealthConsentLabel, TermsLabel } from '../../components/account/ConsentCheckbox';
 import { TurnstileWidget } from '../../components/account/TurnstileWidget';
-import { DISPLAY_NAME_RULES, normalizeUsername, USERNAME_RULES } from '../../lib/accountRules';
+import { normalizeUsername, RULES } from '../../lib/accountRules';
 import { passkeysSupported } from '../../lib/passkey';
 import {
   buildSignupRequest,
@@ -158,7 +158,7 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
           spellCheck={false}
           value={form.username}
           onChange={(e) => set('username', e.target.value.toLowerCase())}
-          hint={USERNAME_RULES}
+          hint={RULES.username}
           error={errors.username}
           data-testid="signup-username"
         />
@@ -169,7 +169,7 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
           maxLength={40}
           value={form.displayName}
           onChange={(e) => set('displayName', e.target.value)}
-          hint={DISPLAY_NAME_RULES}
+          hint={RULES.displayName}
           error={errors.displayName}
           data-testid="signup-display-name"
         />
