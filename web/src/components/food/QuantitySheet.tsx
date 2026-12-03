@@ -1,15 +1,15 @@
 import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
-import type { DiaryEntry, EntryOrigin, Food, Meal } from '@shared/types';
+import type { DiaryEntry, EntryOrigin, Food, MealKey } from '@shared/types';
 import { useAddEntry } from '../../api/diary';
 import { useToggleFoodFavorite } from '../../api/foods';
 import { errorMessage } from '../../api/client';
 import { cn } from '../../lib/cn';
-import { formatGrams, formatKcal } from '../../lib/format';
+import { formatKcal, formatMass } from '../../lib/format';
 import { foodPer100, previewFor, quantityError, quantityShortcuts, toMealLabel } from '../../lib/nutrition';
 import { BottomSheet } from '../BottomSheet';
 import { Button } from '../Button';
-import { NumberField } from '../NumberField';
+import { UnitInput } from '../UnitInput';
 import { useToast } from '../Toast';
 import { SourceBadge } from './FoodRow';
 import { IconStar } from './icons';
@@ -18,7 +18,7 @@ import { MacroLine } from './MacroLine';
 interface QuantitySheetProps {
   food: Food | null;
   date: string;
-  meal: Meal;
+  meal: MealKey;
   origin: EntryOrigin;
   onClose: () => void;
   onAdded: (entry: DiaryEntry) => void;
@@ -98,32 +98,35 @@ function QuantityForm({
         </button>
       </div>
 
-      <NumberField
+      <UnitInput
+        quantity="mass"
         label={t('food.quantity')}
         value={qty}
         onChange={setQty}
-        unit="g"
-        decimals={1}
         data-testid="qty-input"
         error={submitted || (qty !== null && qtyErr) ? qtyErr : null}
         onFocus={(e) => e.currentTarget.select()}
       />
 
       <div className="flex flex-wrap gap-2" role="group" aria-label={t('food.quickQuantities')}>
-        {quantityShortcuts(food).map((s) => (
-          <button
-            key={`${s.label}-${s.grams}`}
-            type="button"
-            onClick={() => setQty(s.grams)}
-            className={cn(
-              'min-h-touch rounded-full border px-4 text-sm font-medium',
-              qty === s.grams ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text',
-            )}
-          >
-            {s.label}
-            {!s.label.endsWith(' g') && <span className="text-muted"> · {formatGrams(s.grams)}</span>}
-          </button>
-        ))}
+        {quantityShortcuts(food).map((s) => {
+          const active = qty !== null && Math.abs(qty - s.grams) < 0.01;
+          return (
+            <button
+              key={`${s.serving ?? ''}-${s.grams}`}
+              type="button"
+              onClick={() => setQty(s.grams)}
+              aria-pressed={active}
+              className={cn(
+                'min-h-touch rounded-full border px-4 text-sm font-medium',
+                active ? 'border-accent bg-accent/10 text-accent' : 'border-border bg-surface2 text-text',
+              )}
+            >
+              {s.serving ?? formatMass(s.grams, 0)}
+              {s.serving && <span className="text-muted"> · {formatMass(s.grams, 0)}</span>}
+            </button>
+          );
+        })}
       </div>
 
       <div className="rounded-xl bg-surface2 p-4" aria-live="polite">

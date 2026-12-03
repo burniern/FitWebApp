@@ -1,11 +1,13 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { Macros } from '@shared/types';
 import { useAddEntry } from '../../api/diary';
 import { useCreateFood } from '../../api/foods';
 import { errorMessage } from '../../api/client';
-import { Button, Input, NumberField, SegmentedControl } from '../../components';
-import { MacroLine } from '../../components/food';
-import { formatGrams, formatKcal } from '../../lib/format';
+import { Button, Input, NumberField, SegmentedControl, UnitInput } from '../../components';
+import { MacroLine, MoreOptions } from '../../components/food';
+import { formatKcal, formatMass } from '../../lib/format';
+import { displayUnit } from '../../lib/units';
 import {
   manualPer100,
   previewFor,
@@ -40,6 +42,7 @@ interface ManualTabProps {
 }
 
 export function ManualTab({ ctx, prefill }: ManualTabProps) {
+  const { t } = useTranslation(['journal', 'common']);
   const barcode = prefill?.barcode ?? null;
   const [name, setName] = useState(prefill?.name ?? '');
   const [brand, setBrand] = useState('');
@@ -57,11 +60,12 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
   const addEntry = useAddEntry();
   const addQuick = useAddEntry();
 
+  const g = t('common:units.g');
   const set = (k: keyof NutrientValues) => (v: number | null) => setValues((cur) => ({ ...cur, [k]: v }));
 
   const qtyErr = quantityError(qty);
-  const nameErr = name.trim() ? null : 'Indiquez le nom de l’aliment.';
-  const kcalErr = values.kcal === null ? 'Indiquez les calories.' : null;
+  const nameErr = name.trim() ? null : t('manual.nameRequired');
+  const kcalErr = values.kcal === null ? t('manual.kcalRequired') : null;
   const computed = qty !== null && !qtyErr ? manualPer100(values, qty, basis) : null;
   const per100Err = !kcalErr && computed ? computed.error : null;
   const preview = computed && !computed.error ? previewFor(computed.per100, qty) : null;
@@ -103,7 +107,7 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
           origin: 'manual',
         });
       }
-      ctx.done(`« ${trimmed} » ajouté ${toMealLabel(ctx.meal)}.`);
+      ctx.done(t('add.added', { name: trimmed, into: toMealLabel(ctx.meal) }));
     } catch {
       // Erreur affichée sous le formulaire.
     }
@@ -111,22 +115,22 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
 
   const submitQuick = () => {
     if (quickKcal === null || !(quickKcal > 0)) {
-      setQuickError('Indiquez un nombre de kcal supérieur à 0.');
+      setQuickError(t('quick.required'));
       return;
     }
     if (quickKcal > 10_000) {
-      setQuickError('Maximum 10 000 kcal.');
+      setQuickError(t('quick.max', { max: formatKcal(10_000) }));
       return;
     }
     setQuickError(null);
     const { quantity_g, per100 } = quickAddEntry(quickKcal);
     addQuick.mutate(
-      { date: ctx.date, meal: ctx.meal, quantity_g, name: 'Ajout rapide', per100, origin: 'quick' },
-      { onSuccess: () => ctx.done(`${formatKcal(quickKcal)} ajoutées ${toMealLabel(ctx.meal)}.`) },
+      { date: ctx.date, meal: ctx.meal, quantity_g, name: t('quick.entryName'), per100, origin: 'quick' },
+      { onSuccess: () => ctx.done(t('quick.added', { energy: formatKcal(quickKcal), into: toMealLabel(ctx.meal) })) },
     );
   };
 
-  const unit = basis === 'per100' ? 'pour 100 g' : 'pour la quantité';
+  const per = basis === 'per100' ? t('manual.per100') : t('manual.perQuantity');
   const showErr = (err: string | null) => (submitted ? err : null);
 
   return (
@@ -134,12 +138,12 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
       <form onSubmit={(e) => void submit(e)} className="flex flex-col gap-4" noValidate>
         {barcode && (
           <p className="rounded-xl bg-surface2 px-3 py-2 text-sm text-muted">
-            Nouvel aliment pour le code-barres <span className="font-semibold tabular-nums text-text">{barcode}</span>.
-            Recopiez les valeurs de l’étiquette.
+            {t('manual.barcodeIntro')} <span className="font-semibold tabular-nums text-text">{barcode}</span>.{' '}
+            {t('manual.barcodeHint')}
           </p>
         )}
         <Input
-          label="Nom"
+          label={t('manual.name')}
           value={name}
           onChange={(e) => setName(e.target.value)}
           maxLength={200}
@@ -148,49 +152,50 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
           data-testid="manual-name"
         />
         {(saveAsFood || barcode) && (
-          <Input label="Marque (facultatif)" value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
+          <Input label={t('manual.brand')} value={brand} onChange={(e) => setBrand(e.target.value)} maxLength={120} />
         )}
-        <NumberField
-          label="Quantité consommée"
+        <UnitInput
+          quantity="mass"
+          label={t('manual.quantity')}
           value={qty}
           onChange={setQty}
-          unit="g"
-          decimals={1}
           error={submitted || (qty !== null && qtyErr) ? qtyErr : null}
           data-testid="manual-qty"
         />
-        <SegmentedControl
-          kind="radio"
-          size="sm"
-          ariaLabel="Valeurs saisies"
-          value={basis}
-          onChange={setBasis}
-          testIdPrefix="manual-basis"
-          options={[
-            { value: 'portion', label: 'Pour la quantité' },
-            { value: 'per100', label: 'Pour 100 g' },
-          ]}
-        />
+        <MoreOptions testId="manual-basis-more">
+          <SegmentedControl
+            kind="radio"
+            size="sm"
+            ariaLabel={t('manual.basis')}
+            value={basis}
+            onChange={setBasis}
+            testIdPrefix="manual-basis"
+            options={[
+              { value: 'portion', label: t('manual.basisQuantity') },
+              { value: 'per100', label: t('manual.basisPer100') },
+            ]}
+          />
+        </MoreOptions>
         <div className="grid grid-cols-2 gap-3">
-          <NumberField
+          <UnitInput
+            quantity="energy"
             className="col-span-2"
-            label={`Énergie (${unit})`}
+            label={t('manual.energy', { per })}
             value={values.kcal}
             onChange={set('kcal')}
-            unit="kcal"
             decimals={1}
             error={showErr(kcalErr)}
             data-testid="manual-kcal"
           />
-          <NumberField label="Protéines" value={values.protein_g} onChange={set('protein_g')} unit="g" decimals={1} data-testid="manual-protein" />
-          <NumberField label="Glucides" value={values.carbs_g} onChange={set('carbs_g')} unit="g" decimals={1} data-testid="manual-carbs" />
-          <NumberField label="Lipides" value={values.fat_g} onChange={set('fat_g')} unit="g" decimals={1} data-testid="manual-fat" />
+          <NumberField label={t('common:macros.protein')} value={values.protein_g} onChange={set('protein_g')} unit={g} decimals={1} data-testid="manual-protein" />
+          <NumberField label={t('common:macros.carbs')} value={values.carbs_g} onChange={set('carbs_g')} unit={g} decimals={1} data-testid="manual-carbs" />
+          <NumberField label={t('common:macros.fat')} value={values.fat_g} onChange={set('fat_g')} unit={g} decimals={1} data-testid="manual-fat" />
           {showMore && (
             <>
-              <NumberField label="Fibres" value={values.fiber_g} onChange={set('fiber_g')} unit="g" decimals={1} />
-              <NumberField label="dont sucres" value={values.sugars_g} onChange={set('sugars_g')} unit="g" decimals={1} />
-              <NumberField label="AG saturés" value={values.sat_fat_g} onChange={set('sat_fat_g')} unit="g" decimals={1} />
-              <NumberField label="Sel" value={values.salt_g} onChange={set('salt_g')} unit="g" decimals={2} />
+              <NumberField label={t('common:macros.fiber')} value={values.fiber_g} onChange={set('fiber_g')} unit={g} decimals={1} />
+              <NumberField label={t('nutrients.sugars')} value={values.sugars_g} onChange={set('sugars_g')} unit={g} decimals={1} />
+              <NumberField label={t('nutrients.satFatShort')} value={values.sat_fat_g} onChange={set('sat_fat_g')} unit={g} decimals={1} />
+              <NumberField label={t('nutrients.salt')} value={values.salt_g} onChange={set('salt_g')} unit={g} decimals={2} />
             </>
           )}
         </div>
@@ -198,11 +203,12 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
           type="button"
           onClick={() => setShowMore((v) => !v)}
           aria-expanded={showMore}
-          className="min-h-touch self-start text-sm font-semibold text-accent"
+          className="min-h-touch self-start rounded-lg px-1 text-sm font-semibold text-accent hover:underline"
         >
-          {showMore ? 'Masquer les détails' : 'Fibres, sucres, AG saturés, sel…'}
+          {showMore ? t('manual.hideDetails') : t('manual.showDetails')}
         </button>
 
+        <MoreOptions testId="manual-save-more">
         <label className="flex min-h-touch items-center gap-3">
           <input
             type="checkbox"
@@ -213,13 +219,14 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
             data-testid="manual-save-food"
           />
           <span>
-            Enregistrer comme aliment personnel
-            <span className="block text-sm text-muted">Retrouvable ensuite dans la recherche{barcode ? ' et au scan' : ''}.</span>
+            {t('manual.saveAsFood')}
+            <span className="block text-sm text-muted">{barcode ? t('manual.saveAsFoodHintScan') : t('manual.saveAsFoodHint')}</span>
           </span>
         </label>
+        </MoreOptions>
 
         <div className="rounded-xl bg-surface2 p-4" aria-live="polite">
-          <p className="text-sm text-muted">Pour {qty !== null && !qtyErr ? formatGrams(qty) : 'la quantité'}</p>
+          <p className="text-sm text-muted">{qty !== null && !qtyErr ? t('manual.previewFor', { qty: formatMass(qty) }) : t('manual.previewForQuantity')}</p>
           <p className="text-2xl font-bold tabular-nums" data-testid="manual-preview-kcal">
             {preview ? formatKcal(preview.kcal) : '–'}
           </p>
@@ -237,29 +244,28 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
           </p>
         )}
         <Button type="submit" size="lg" block loading={pending} data-testid="manual-submit">
-          Ajouter {toMealLabel(ctx.meal)}
+          {t('food.addTo', { meal: toMealLabel(ctx.meal) })}
         </Button>
       </form>
 
       {!barcode && (
         <section className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-4" aria-labelledby="quick-title">
           <h2 id="quick-title" className="font-semibold">
-            Ajout rapide de calories
+            {t('quick.title')}
           </h2>
-          <p className="text-sm text-muted">Seulement des kcal, sans détail (ex. un repas pris à l’extérieur).</p>
+          <p className="text-sm text-muted">{t('quick.text', { unit: displayUnit('energy') })}</p>
           <div className="flex items-start gap-2">
-            <NumberField
+            <UnitInput
+              quantity="energy"
               className="flex-1"
-              aria-label="Calories à ajouter"
+              aria-label={t('quick.label')}
               value={quickKcal}
               onChange={setQuickKcal}
-              unit="kcal"
-              integer
               error={quickError ?? (addQuick.isError ? errorMessage(addQuick.error) : null)}
               data-testid="quick-kcal"
             />
             <Button variant="secondary" onClick={submitQuick} loading={addQuick.isPending} data-testid="quick-submit">
-              Ajouter
+              {t('common:actions.add')}
             </Button>
           </div>
         </section>

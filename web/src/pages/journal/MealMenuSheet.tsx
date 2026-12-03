@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import type { DiaryEntry, Meal } from '@shared/types';
+import { useTranslation } from 'react-i18next';
+import type { DiaryEntry, MealKey } from '@shared/types';
 import { useAddEntries, useCreateMealFavorite } from '../../api/diary';
 import { errorMessage } from '../../api/client';
 import { BottomSheet, Button, Input, useToast } from '../../components';
@@ -9,7 +10,7 @@ import { MealPicker } from './EntrySheet';
 
 interface MealMenuSheetProps {
   /** Repas concerné (null = fermé). */
-  meal: Meal | null;
+  meal: MealKey | null;
   date: string;
   entries: DiaryEntry[];
   onClose: () => void;
@@ -26,17 +27,18 @@ export function MealMenuSheet({ meal, date, entries, onClose }: MealMenuSheetPro
   );
 }
 
-function MealMenu({ meal, date, entries, onClose }: { meal: Meal; date: string; entries: DiaryEntry[]; onClose: () => void }) {
+function MealMenu({ meal, date, entries, onClose }: { meal: MealKey; date: string; entries: DiaryEntry[]; onClose: () => void }) {
+  const { t } = useTranslation('journal');
   const toast = useToast();
   const [mode, setMode] = useState<Mode>('menu');
-  const [name, setName] = useState(`${mealLabel(meal)} du ${formatRelativeDay(date).toLowerCase()}`);
+  const [name, setName] = useState(() => t('menu.defaultName', { meal: mealLabel(meal), day: formatRelativeDay(date).toLowerCase() }));
   const [targetDate, setTargetDate] = useState(addDaysISO(date, 1));
-  const [targetMeal, setTargetMeal] = useState<Meal>(meal);
+  const [targetMeal, setTargetMeal] = useState<MealKey>(meal);
   const createFav = useCreateMealFavorite();
   const copy = useAddEntries();
 
   if (entries.length === 0) {
-    return <p className="pb-4 text-muted">Ce repas est vide : ajoutez d’abord des aliments.</p>;
+    return <p className="pb-4 text-muted">{t('menu.empty')}</p>;
   }
 
   const saveFavorite = () => {
@@ -50,7 +52,7 @@ function MealMenu({ meal, date, entries, onClose }: { meal: Meal; date: string; 
       },
       {
         onSuccess: () => {
-          toast.show(`Repas favori « ${trimmed} » enregistré.`, { variant: 'success' });
+          toast.show(t('menu.favoriteSaved', { name: trimmed }), { variant: 'success' });
           onClose();
         },
       },
@@ -71,7 +73,11 @@ function MealMenu({ meal, date, entries, onClose }: { meal: Meal; date: string; 
       {
         onSuccess: (created) => {
           toast.show(
-            `${created.length} aliment${created.length > 1 ? 's' : ''} copié${created.length > 1 ? 's' : ''} (${mealLabel(targetMeal).toLowerCase()}, ${formatRelativeDay(targetDate).toLowerCase()}).`,
+            t('menu.copied', {
+              count: created.length,
+              meal: mealLabel(targetMeal),
+              day: formatRelativeDay(targetDate).toLowerCase(),
+            }),
             { variant: 'success' },
           );
           onClose();
@@ -83,17 +89,15 @@ function MealMenu({ meal, date, entries, onClose }: { meal: Meal; date: string; 
   if (mode === 'favorite') {
     return (
       <div className="flex flex-col gap-4 pb-3">
-        <Input label="Nom du repas favori" value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus />
-        <p className="text-sm text-muted">
-          {entries.length} aliment{entries.length > 1 ? 's' : ''} seront enregistrés avec leurs quantités.
-        </p>
+        <Input label={t('menu.favoriteName')} value={name} onChange={(e) => setName(e.target.value)} maxLength={200} autoFocus />
+        <p className="text-sm text-muted">{t('menu.favoriteItems', { count: entries.length })}</p>
         {createFav.isError && (
           <p role="alert" className="text-sm text-danger">
             {errorMessage(createFav.error)}
           </p>
         )}
-        <Button size="lg" block onClick={saveFavorite} loading={createFav.isPending} disabled={!name.trim()}>
-          Enregistrer le favori
+        <Button size="lg" block onClick={saveFavorite} loading={createFav.isPending} disabled={!name.trim()} data-testid="meal-favorite-submit">
+          {t('menu.saveFavorite')}
         </Button>
       </div>
     );
@@ -103,20 +107,20 @@ function MealMenu({ meal, date, entries, onClose }: { meal: Meal; date: string; 
     return (
       <div className="flex flex-col gap-4 pb-3">
         <Input
-          label="Date"
+          label={t('menu.date')}
           type="date"
           value={targetDate}
           onChange={(e) => e.target.value && setTargetDate(e.target.value)}
           hint={formatRelativeDay(targetDate)}
         />
-        <MealPicker value={targetMeal} onChange={setTargetMeal} label="Repas de destination" />
+        <MealPicker value={targetMeal} onChange={setTargetMeal} label={t('menu.targetMeal')} />
         {copy.isError && (
           <p role="alert" className="text-sm text-danger">
             {errorMessage(copy.error)}
           </p>
         )}
         <Button size="lg" block onClick={doCopy} loading={copy.isPending} data-testid="meal-copy-submit">
-          Copier {entries.length} aliment{entries.length > 1 ? 's' : ''}
+          {t('menu.copySubmit', { count: entries.length })}
         </Button>
       </div>
     );
@@ -124,11 +128,11 @@ function MealMenu({ meal, date, entries, onClose }: { meal: Meal; date: string; 
 
   return (
     <div className="flex flex-col gap-2 pb-3">
-      <Button variant="secondary" block onClick={() => setMode('favorite')} data-testid="meal-save-favorite">
-        Enregistrer ce repas en favori
+      <Button variant="secondary" size="lg" block onClick={() => setMode('favorite')} data-testid="meal-save-favorite">
+        {t('menu.toFavorite')}
       </Button>
-      <Button variant="secondary" block onClick={() => setMode('copy')} data-testid="meal-copy">
-        Copier vers…
+      <Button variant="secondary" size="lg" block onClick={() => setMode('copy')} data-testid="meal-copy">
+        {t('menu.copy')}
       </Button>
     </div>
   );

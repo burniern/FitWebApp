@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import type { Food } from '@shared/types';
 import { fetchBarcode } from '../../api/foods';
 import { errorMessage, isApiError } from '../../api/client';
@@ -16,14 +18,10 @@ type State =
   | { kind: 'notfound'; code: string }
   | { kind: 'error'; code: string; message: string };
 
-export const PROBLEM_MESSAGES: Record<ScannerProblem, string> = {
-  denied:
-    'Accès à la caméra refusé. Sur iPhone : Réglages › Safari › Caméra › « Autoriser » (ou « Demander »), puis rouvrez cet onglet. Vous pouvez aussi saisir le code ci-dessous.',
-  insecure:
-    'La caméra n’est disponible que si l’application est ouverte en HTTPS (adresse https://…ts.net). Saisissez le code ci-dessous en attendant.',
-  'no-camera': 'Aucune caméra disponible sur cet appareil. Saisissez le code-barres ci-dessous.',
-  error: 'Impossible d’ouvrir la caméra. Fermez les autres applications qui l’utilisent, ou saisissez le code ci-dessous.',
-};
+/** Message (langue courante) quand la caméra ne peut pas être utilisée ; la saisie du code reste possible. */
+export function problemMessage(problem: ScannerProblem): string {
+  return i18n.t(`journal:scan.problems.${problem}`);
+}
 
 interface ScanTabProps {
   ctx: AddContext;
@@ -31,6 +29,7 @@ interface ScanTabProps {
 }
 
 export function ScanTab({ ctx, onCreate }: ScanTabProps) {
+  const { t } = useTranslation('journal');
   const [state, setState] = useState<State>({ kind: 'scanning' });
   const [problem, setProblem] = useState<ScannerProblem | null>(null);
   const [manual, setManual] = useState('');
@@ -48,10 +47,10 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
         setState({
           kind: 'error',
           code,
-          message: 'Open Food Facts est injoignable pour le moment. Réessayez plus tard ou saisissez l’aliment manuellement.',
+          message: t('scan.upstream'),
         });
       } else if (isApiError(e) && e.code === 'NETWORK') {
-        setState({ kind: 'error', code, message: 'Pas de connexion réseau : impossible de rechercher ce code-barres.' });
+        setState({ kind: 'error', code, message: t('scan.offline') });
       } else setState({ kind: 'error', code, message: errorMessage(e) });
     }
   };
@@ -60,7 +59,7 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
     e.preventDefault();
     const code = manual.replace(/\s/g, '');
     if (!BARCODE_RE.test(code)) {
-      setManualError('Code-barres invalide : 8 à 14 chiffres.');
+      setManualError(t('scan.invalid'));
       return;
     }
     setManualError(null);
@@ -75,10 +74,10 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
         (problem ? (
           <div className="flex flex-col gap-3 rounded-xl border border-carbs/30 bg-carbs/10 p-4">
             <p role="alert" data-testid="scan-problem" className="text-sm">
-              {PROBLEM_MESSAGES[problem]}
+              {problemMessage(problem)}
             </p>
             <Button variant="secondary" block onClick={() => setProblem(null)}>
-              Réessayer la caméra
+              {t('scan.retryCamera')}
             </Button>
           </div>
         ) : (
@@ -88,22 +87,19 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
       {state.kind === 'looking' && (
         <div className="flex flex-col items-center gap-3 py-10 text-muted" role="status">
           <Spinner size={32} className="text-accent" />
-          Recherche du code {state.code}…
+          {t('scan.looking', { code: state.code })}
         </div>
       )}
 
       {state.kind === 'notfound' && (
         <div className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-4" data-testid="scan-notfound">
-          <p className="font-semibold">Produit introuvable</p>
-          <p className="text-sm text-muted">
-            Le code {state.code} n’est ni dans votre base ni sur Open Food Facts. Créez l’aliment à partir de l’étiquette
-            nutritionnelle : il sera reconnu au prochain scan.
-          </p>
+          <p className="font-semibold">{t('scan.notFoundTitle')}</p>
+          <p className="text-sm text-muted">{t('scan.notFoundText', { code: state.code })}</p>
           <Button block onClick={() => onCreate(state.code)} data-testid="scan-create">
-            Créer cet aliment
+            {t('scan.create')}
           </Button>
           <Button variant="secondary" block onClick={rescan}>
-            Scanner un autre code
+            {t('scan.another')}
           </Button>
         </div>
       )}
@@ -112,20 +108,20 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
         <div className="flex flex-col gap-3 rounded-2xl border border-danger/40 bg-surface p-4" role="alert" data-testid="scan-error">
           <p className="text-sm">{state.message}</p>
           <Button variant="secondary" block onClick={() => void lookup(state.code)}>
-            Réessayer
+            {t('scan.retry')}
           </Button>
           <Button variant="secondary" block onClick={() => onCreate(state.code)} data-testid="scan-error-create">
-            Saisir l’aliment manuellement
+            {t('scan.manual')}
           </Button>
           <Button variant="ghost" block onClick={rescan}>
-            Scanner un autre code
+            {t('scan.another')}
           </Button>
         </div>
       )}
 
       {state.kind === 'found' && (
         <Button variant="secondary" block onClick={rescan}>
-          Scanner un autre code
+          {t('scan.another')}
         </Button>
       )}
 
@@ -133,7 +129,7 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
         <div className="flex items-end gap-2">
           <Input
             className="flex-1"
-            label="Ou saisissez le code-barres"
+            label={t('scan.manualLabel')}
             inputMode="numeric"
             autoComplete="off"
             enterKeyHint="search"
@@ -144,7 +140,7 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
             data-testid="barcode-manual-input"
           />
           <Button type="submit" variant="secondary" data-testid="barcode-manual-submit" className={manualError ? 'mb-7' : ''}>
-            Chercher
+            {t('scan.search')}
           </Button>
         </div>
       </form>
@@ -155,7 +151,7 @@ export function ScanTab({ ctx, onCreate }: ScanTabProps) {
         meal={ctx.meal}
         origin={state.kind === 'found' ? originForFood(state.food, 'barcode') : 'barcode'}
         onClose={rescan}
-        onAdded={(entry) => ctx.done(`« ${entry.name} » ajouté ${toMealLabel(ctx.meal)}.`)}
+        onAdded={(entry) => ctx.done(t('add.added', { name: entry.name, into: toMealLabel(ctx.meal) }))}
       />
     </div>
   );

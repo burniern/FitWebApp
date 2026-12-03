@@ -7,7 +7,7 @@ import type {
   DiaryEntryUpdate,
   DiarySummaryDay,
   ISODate,
-  Meal,
+  MealKey,
   MealFavorite,
   MealFavoriteInput,
   WaterEntry,
@@ -205,7 +205,7 @@ export function useDeleteMealFavorite() {
 export function useLogMealFavorite() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, date, meal }: { id: number; date: ISODate; meal: Meal }) =>
+    mutationFn: ({ id, date, meal }: { id: number; date: ISODate; meal: MealKey }) =>
       api<DiaryEntry[]>('POST', `/api/meal-favorites/${id}/log`, { date, meal }),
     onSuccess: () => invalidateDiary(qc),
   });

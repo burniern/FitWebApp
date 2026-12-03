@@ -2,11 +2,14 @@
  * Aides nutritionnelles côté interface (journal, ajout d'aliments). Calculs purs et testés.
  * Les valeurs « pour 100 g » suivent les limites du serveur (kcal ≤ 1000, macros ≤ 100 g).
  */
-import type { EntryOrigin, Food, FoodSource, Macros, Meal, Micros } from '@shared/types';
+import type { EntryOrigin, Food, FoodSource, Macros, Meal, MealKey, Micros } from '@shared/types';
 import { MEALS } from '@shared/types';
 import { scaleMacros, sumMacros, type MacrosWithMicros } from '@shared/nutrition';
-import { mealDestinationLabel, mealLabel as mealLabelFromPrefs } from './meals';
+import i18n from '../i18n';
+import { formatQuantity } from './format';
+import { isMealKey as isUserMealKey, mealDestinationLabel, mealLabel as mealLabelFromPrefs } from './meals';
 import { getPreferences } from './preferences';
+import { getUnitPreferences, ozToG, type UnitPreferences } from './units';
 
 export const MAX_QUANTITY_G = 5000;
 export const MAX_KCAL_PER100 = 1000;
@@ -18,13 +21,18 @@ export function isMeal(v: unknown): v is Meal {
   return typeof v === 'string' && MEAL_KEYS.has(v);
 }
 
+/** Repas standard ou prise supplémentaire présente dans les préférences de l'utilisateur. */
+export function isMealKey(v: unknown): v is MealKey {
+  return isUserMealKey(v);
+}
+
 /** Nom du repas selon les préférences (personnalisé, sinon langue + pays : voir `lib/meals.ts`). */
-export function mealLabel(meal: Meal): string {
+export function mealLabel(meal: MealKey): string {
   return mealLabelFromPrefs(meal);
 }
 
 /** « au petit-déjeuner », « au dîner » (midi, CH), « au souper » (soir, CH), « aux collations ». */
-export function toMealLabel(meal: Meal): string {
+export function toMealLabel(meal: MealKey): string {
   return mealDestinationLabel(meal);
 }
 
@@ -55,13 +63,10 @@ export function mealForTime(now: Date = new Date(), timeZone: string | null = ge
   return 'dinner';
 }
 
-export const SOURCE_LABELS: Record<FoodSource, string> = {
-  swiss: 'Suisse',
-  off: 'OFF',
-  custom: 'Perso',
-  recipe: 'Recette',
-  ai: 'IA',
-};
+/** Badge de provenance d'un aliment (« Suisse », « OFF », « Perso », « Recette », « IA »). */
+export function sourceLabel(source: FoodSource): string {
+  return i18n.t(`journal:food.sources.${source}`);
+}
 
 /** Origine d'une entrée créée à partir d'un aliment selon la façon dont il a été trouvé. */
 export function originForFood(food: Pick<Food, 'source'>, via: 'search' | 'barcode' | 'favorite'): EntryOrigin {
@@ -69,17 +74,23 @@ export function originForFood(food: Pick<Food, 'source'>, via: 'search' | 'barco
   return via;
 }
 
-/** Raccourcis de quantité : portion (si connue) puis 50/100/150/200 g, sans doublon. */
+/**
+ * Raccourcis de quantité : portion (si connue, `serving` = libellé) puis 50/100/150/200 g, ou 1/2/4/8 oz en
+ * impérial (converties en grammes), sans doublon.
+ */
 export function quantityShortcuts(
   food: Pick<Food, 'serving_g' | 'serving_label' | 'source'>,
-): Array<{ label: string; grams: number }> {
-  const out: Array<{ label: string; grams: number }> = [];
+  units: UnitPreferences = getUnitPreferences(),
+): Array<{ serving: string | null; grams: number }> {
+  const out: Array<{ serving: string | null; grams: number }> = [];
   if (food.serving_g && food.serving_g > 0) {
-    const label = food.source === 'recipe' ? '1 portion' : food.serving_label?.trim() || '1 portion';
-    out.push({ label, grams: food.serving_g });
+    const one = i18n.t('journal:food.serving');
+    const serving = food.source === 'recipe' ? one : food.serving_label?.trim() || one;
+    out.push({ serving, grams: food.serving_g });
   }
-  for (const g of [50, 100, 150, 200]) {
-    if (!out.some((s) => s.grams === g)) out.push({ label: `${g} g`, grams: g });
+  const amounts = units.system === 'imperial' ? [1, 2, 4, 8].map(ozToG) : [50, 100, 150, 200];
+  for (const g of amounts) {
+    if (!out.some((s) => Math.abs(s.grams - g) < 0.01)) out.push({ serving: null, grams: g });
   }
   return out;
 }
@@ -110,9 +121,9 @@ export function isValidQuantity(q: number | null | undefined): q is number {
 }
 
 export function quantityError(q: number | null): string | null {
-  if (q === null) return 'Indiquez une quantité en grammes.';
-  if (!Number.isFinite(q) || q <= 0) return 'La quantité doit être supérieure à 0 g.';
-  if (q > MAX_QUANTITY_G) return `Quantité : maximum ${MAX_QUANTITY_G} g.`;
+  if (q === null) return i18n.t('journal:errors.quantity');
+  if (!Number.isFinite(q) || q <= 0) return i18n.t('journal:errors.quantityPositive');
+  if (q > MAX_QUANTITY_G) return i18n.t('journal:errors.quantityMax', { max: formatQuantity('mass', MAX_QUANTITY_G, 0) });
   return null;
 }
 
@@ -159,11 +170,11 @@ export function manualPer100(
 /** Vérifie la cohérence de valeurs pour 100 g (mêmes limites que le serveur). */
 export function per100Error(p: Macros): string | null {
   const all = [p.kcal, p.protein_g, p.carbs_g, p.fat_g, p.fiber_g, p.sugars_g, p.sat_fat_g, p.salt_g];
-  if (all.some((v) => v !== null && (!Number.isFinite(v) || v < 0))) return 'Les valeurs ne peuvent pas être négatives.';
-  if (p.kcal > MAX_KCAL_PER100) return 'Valeurs incohérentes : plus de 1000 kcal pour 100 g. Vérifiez la quantité.';
+  if (all.some((v) => v !== null && (!Number.isFinite(v) || v < 0))) return i18n.t('journal:errors.negative');
+  if (p.kcal > MAX_KCAL_PER100) return i18n.t('journal:errors.kcalMax', { max: formatQuantity('energy', MAX_KCAL_PER100, 0) });
   const grams = [p.protein_g, p.carbs_g, p.fat_g, p.fiber_g, p.sugars_g, p.sat_fat_g, p.salt_g];
   if (grams.some((v) => v !== null && v > MAX_NUTRIENT_PER100)) {
-    return 'Valeurs incohérentes : plus de 100 g de nutriment pour 100 g. Vérifiez la quantité.';
+    return i18n.t('journal:errors.nutrientMax');
   }
   return null;
 }

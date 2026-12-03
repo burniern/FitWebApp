@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { MealFavorite, Recipe } from '@shared/types';
 import { useLogMealFavorite, useMealFavorites } from '../../api/diary';
 import { useFood } from '../../api/foods';
@@ -8,11 +9,12 @@ import { Button, EmptyState, ErrorState, Spinner, useToast } from '../../compone
 import { IconChevronRight } from '../../components/icons';
 import { IconStar, MacroLine, QuantitySheet } from '../../components/food';
 import { cn } from '../../lib/cn';
-import { formatGrams, formatKcal } from '../../lib/format';
+import { formatKcal, formatMass, formatNumber } from '../../lib/format';
 import { toMealLabel } from '../../lib/nutrition';
 import type { AddContext } from './AddFoodPage';
 
 export function FavoritesTab({ ctx }: { ctx: AddContext }) {
+  const { t } = useTranslation('journal');
   const favorites = useMealFavorites();
   const recipes = useRecipes();
   const [recipe, setRecipe] = useState<Recipe | null>(null);
@@ -33,8 +35,8 @@ export function FavoritesTab({ ctx }: { ctx: AddContext }) {
     return (
       <EmptyState
         icon={<IconStar />}
-        title="Aucun favori pour l’instant"
-        description="Dans le journal, utilisez le menu « … » d’un repas pour l’enregistrer en favori. Vos recettes (Profil › Recettes) apparaissent aussi ici."
+        title={t('favorites.emptyTitle')}
+        description={t('favorites.emptyText')}
       />
     );
   }
@@ -43,12 +45,12 @@ export function FavoritesTab({ ctx }: { ctx: AddContext }) {
     <div className="flex flex-col gap-6">
       <section aria-labelledby="meal-fav-title">
         <h2 id="meal-fav-title" className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted">
-          Repas favoris
+          {t('favorites.meals')}
         </h2>
         {favorites.isError ? (
           <ErrorState error={favorites.error} onRetry={() => void favorites.refetch()} />
         ) : favItems.length === 0 ? (
-          <p className="px-1 text-sm text-muted">Aucun repas favori.</p>
+          <p className="px-1 text-sm text-muted">{t('favorites.noMeals')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {favItems.map((f) => (
@@ -60,12 +62,12 @@ export function FavoritesTab({ ctx }: { ctx: AddContext }) {
 
       <section aria-labelledby="recipes-title">
         <h2 id="recipes-title" className="mb-2 px-1 text-sm font-semibold uppercase tracking-wide text-muted">
-          Recettes
+          {t('favorites.recipes')}
         </h2>
         {recipes.isError ? (
           <ErrorState error={recipes.error} onRetry={() => void recipes.refetch()} />
         ) : recipeItems.length === 0 ? (
-          <p className="px-1 text-sm text-muted">Aucune recette.</p>
+          <p className="px-1 text-sm text-muted">{t('favorites.noRecipes')}</p>
         ) : (
           <ul className="-mx-3">
             {recipeItems.map((r) => (
@@ -74,12 +76,12 @@ export function FavoritesTab({ ctx }: { ctx: AddContext }) {
                   type="button"
                   onClick={() => setRecipe(r)}
                   data-testid="recipe-row"
-                  className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start active:bg-surface2"
+                  className="flex min-h-touch-lg w-full items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-surface2 active:bg-surface2"
                 >
                   <span className="flex min-w-0 flex-1 flex-col">
                     <span className="truncate font-medium">{r.name}</span>
                     <span className="text-sm text-muted">
-                      {r.servings} portion{r.servings > 1 ? 's' : ''} · {formatKcal(r.per_serving.kcal)} / portion
+                      {t('favorites.recipeLine', { count: r.servings, servings: formatNumber(r.servings, 1), kcal: formatKcal(r.per_serving.kcal) })}
                     </span>
                   </span>
                   <IconChevronRight className="shrink-0 text-muted" />
@@ -96,6 +98,7 @@ export function FavoritesTab({ ctx }: { ctx: AddContext }) {
 }
 
 function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddContext }) {
+  const { t } = useTranslation('journal');
   const [open, setOpen] = useState(false);
   const log = useLogMealFavorite();
   const n = favorite.items.length;
@@ -106,12 +109,12 @@ function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddCo
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
         data-testid="meal-favorite-row"
-        className="flex min-h-[60px] w-full items-center gap-3 px-4 py-2 text-start"
+        className="flex min-h-touch-lg w-full items-center gap-3 rounded-2xl px-4 py-2 text-start hover:bg-surface2"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="truncate font-medium">{favorite.name}</span>
           <span className="text-sm text-muted">
-            {n} aliment{n > 1 ? 's' : ''} · {formatKcal(favorite.totals.kcal)}
+            {t('favorites.mealLine', { count: n, kcal: formatKcal(favorite.totals.kcal) })}
           </span>
         </span>
         <IconChevronRight className={cn('shrink-0 text-muted transition-transform', open && 'rotate-90')} />
@@ -122,7 +125,7 @@ function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddCo
             {favorite.items.map((it, i) => (
               <li key={i} className="flex justify-between gap-2 py-1">
                 <span className="truncate">{it.name}</span>
-                <span className="shrink-0 tabular-nums text-muted">{formatGrams(it.quantity_g)}</span>
+                <span className="shrink-0 tabular-nums text-muted">{formatMass(it.quantity_g)}</span>
               </li>
             ))}
           </ul>
@@ -144,11 +147,11 @@ function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddCo
             onClick={() =>
               log.mutate(
                 { id: favorite.id, date: ctx.date, meal: ctx.meal },
-                { onSuccess: () => ctx.done(`« ${favorite.name} » ajouté ${toMealLabel(ctx.meal)}.`) },
+                { onSuccess: () => ctx.done(t('add.added', { name: favorite.name, into: toMealLabel(ctx.meal) })) },
               )
             }
           >
-            Ajouter {toMealLabel(ctx.meal)}
+            {t('food.addTo', { meal: toMealLabel(ctx.meal) })}
           </Button>
         </div>
       )}
@@ -158,6 +161,7 @@ function MealFavoriteRow({ favorite, ctx }: { favorite: MealFavorite; ctx: AddCo
 
 /** Charge l'aliment associé à la recette puis ouvre l'écran de quantité (raccourci « 1 portion »). */
 function RecipeQuantity({ recipe, ctx, onClose }: { recipe: Recipe | null; ctx: AddContext; onClose: () => void }) {
+  const { t } = useTranslation('journal');
   const toast = useToast();
   const food = useFood(recipe?.food_id ?? null);
   const failed = recipe !== null && food.isError;
@@ -171,7 +175,7 @@ function RecipeQuantity({ recipe, ctx, onClose }: { recipe: Recipe | null; ctx: 
     <>
       {recipe && food.isPending && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 text-accent" role="status">
-          <Spinner size={36} label="Chargement de la recette…" />
+          <Spinner size={36} label={t('favorites.loadingRecipe')} />
         </div>
       )}
       <QuantitySheet
@@ -181,7 +185,7 @@ function RecipeQuantity({ recipe, ctx, onClose }: { recipe: Recipe | null; ctx: 
         origin="recipe"
         initialQuantity={recipe?.per_serving.quantity_g}
         onClose={onClose}
-        onAdded={(entry) => ctx.done(`« ${entry.name} » ajouté ${toMealLabel(ctx.meal)}.`)}
+        onAdded={(entry) => ctx.done(t('add.added', { name: entry.name, into: toMealLabel(ctx.meal) }))}
       />
     </>
   );

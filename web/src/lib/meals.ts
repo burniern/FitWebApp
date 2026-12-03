@@ -13,6 +13,10 @@ export type MealKey = MealSlotPreference['key'];
 type MealPrefs = Pick<UserPreferences, 'region' | 'meals'> & { locale?: UserPreferences['locale'] };
 
 const isStandard = (key: string): key is Meal => (STANDARD_MEALS as readonly string[]).includes(key);
+const rank = (key: string): number => {
+  const i = (STANDARD_MEALS as readonly string[]).indexOf(key);
+  return i === -1 ? STANDARD_MEALS.length : i;
+};
 
 /**
  * Nom affiché d'un repas. `prefs.locale` force une langue (sinon langue courante de l'interface) ;
@@ -45,18 +49,46 @@ export function standardMeals(prefs: MealPrefs = getPreferences()): Array<{ key:
   return STANDARD_MEALS.map((key) => ({ key, label: mealLabel(key, prefs) }));
 }
 
+/** Clé de repas utilisable dans le journal : repas standard, ou prise supplémentaire présente dans les préférences. */
+export function isMealKey(v: unknown, prefs: Pick<UserPreferences, 'meals'> = getPreferences()): v is MealKey {
+  if (typeof v !== 'string') return false;
+  return isStandard(v) || prefs.meals.some((m) => m.key === v);
+}
+
+/**
+ * Repas affichés dans le journal, dans l'ordre des préférences : les repas activés, plus ceux (même désactivés ou
+ * retirés des préférences) qui ont des entrées ce jour-là (`alsoKeys`). Prises supplémentaires comprises.
+ */
+export function journalMeals(
+  prefs: MealPrefs = getPreferences(),
+  alsoKeys: ReadonlyArray<string> = [],
+): Array<{ key: MealKey; label: string }> {
+  const keys: MealKey[] = prefs.meals.filter((m) => m.enabled || alsoKeys.includes(m.key)).map((m) => m.key);
+  // Clés absentes des préférences (prise supprimée depuis) : à la fin, repas standard d'abord.
+  const extra = [...alsoKeys].filter((k) => !keys.includes(k as MealKey));
+  extra.sort((a, b) => rank(a) - rank(b) || a.localeCompare(b));
+  for (const k of extra) if (!keys.includes(k as MealKey)) keys.push(k as MealKey);
+  return keys.map((key) => ({ key, label: mealLabel(key, prefs) }));
+}
+
 /**
  * Hook : fonction de nommage des repas, re-rendue quand la langue ou les préférences changent.
  * `const mealName = useMealLabel(); mealName('lunch')` ; `useMealLabel().standard()` pour la liste.
  */
-export function useMealLabel(): ((key: MealKey | string) => string) & { standard: () => Array<{ key: Meal; label: string }> } {
+export function useMealLabel(): ((key: MealKey | string) => string) & {
+  standard: () => Array<{ key: Meal; label: string }>;
+  journal: (alsoKeys?: ReadonlyArray<string>) => Array<{ key: MealKey; label: string }>;
+} {
   const prefs = usePreferences();
   const { i18n: instance } = useTranslation();
   const lng = instance.language;
   return useMemo(() => {
     const p = { ...prefs, locale: undefined };
     const fn = (key: MealKey | string) => mealLabel(key, p);
-    return Object.assign(fn, { standard: () => standardMeals(p) });
+    return Object.assign(fn, {
+      standard: () => standardMeals(p),
+      journal: (alsoKeys: ReadonlyArray<string> = []) => journalMeals(p, alsoKeys),
+    });
     // `lng` : recalcul au changement de langue.
   }, [prefs, lng]);
 }

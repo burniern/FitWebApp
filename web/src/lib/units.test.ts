@@ -8,6 +8,8 @@ import {
   fromDisplay,
   ftInToCm,
   fToC,
+  gToOz,
+  ozToG,
   inToCm,
   kcalToKj,
   kgToLb,
@@ -55,6 +57,10 @@ describe('conversions de référence', () => {
     expect(kcalToKj(2000)).toBe(8368);
     expect(kjToKcal(4184)).toBe(1000);
   });
+  it('portions : grammes ↔ onces (avoirdupois)', () => {
+    expect(gToOz(28.349523125)).toBe(1);
+    expect(ozToG(4)).toBeCloseTo(113.4, 1);
+  });
   it('arrondi sans « -0 »', () => {
     expect(Object.is(roundTo(-0.04, 1), 0)).toBe(true);
     expect(roundTo(1.25, 1)).toBe(1.3);
@@ -62,15 +68,15 @@ describe('conversions de référence', () => {
 });
 
 describe('affichage selon les préférences', () => {
-  const quantities: Quantity[] = ['weight', 'length', 'height', 'volume', 'energy', 'temperature'];
+  const quantities: Quantity[] = ['weight', 'mass', 'length', 'height', 'volume', 'energy', 'temperature'];
 
   it('métrique : valeurs et unités inchangées', () => {
     for (const q of quantities) expect(toDisplay(q, 42, METRIC)).toBe(42);
-    expect(quantities.map((q) => displayUnit(q, METRIC))).toEqual(['kg', 'cm', 'cm', 'ml', 'kcal', '°C']);
+    expect(quantities.map((q) => displayUnit(q, METRIC))).toEqual(['kg', 'g', 'cm', 'cm', 'ml', 'kcal', '°C']);
   });
 
   it('impérial + kJ : unités', () => {
-    expect(quantities.map((q) => displayUnit(q, IMPERIAL))).toEqual(['lb', 'in', 'in', 'fl oz', 'kJ', '°F']);
+    expect(quantities.map((q) => displayUnit(q, IMPERIAL))).toEqual(['lb', 'oz', 'in', 'in', 'fl oz', 'kJ', '°F']);
     expect(displayUnit('energy', { system: 'imperial', energy: 'kcal' })).toBe('kcal');
   });
 
