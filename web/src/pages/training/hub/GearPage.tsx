@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ComponentProps } from 'react';
+import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
 import type { GymEquipment, GymEquipmentKind, GymLocation } from '@shared/types';
 import { errorMessage } from '../../../api/client';
@@ -15,14 +16,33 @@ import {
   useUpdateLocation,
 } from '../../../api/coach';
 import { useExerciseMap } from '../../../api/training';
-import { BottomSheet, Button, Card, ConfirmSheet, EmptyState, ErrorState, Input, NumberField, PageHeader, SegmentedControl, Switch, useToast } from '../../../components';
+import {
+  BottomSheet,
+  Button,
+  Card,
+  ConfirmSheet,
+  EmptyState,
+  ErrorState,
+  Input,
+  NumberField,
+  PageHeader,
+  SegmentedControl,
+  Switch,
+  UnitInput,
+  useToast,
+  useWideLayout,
+} from '../../../components';
 import { ExercisePicker } from '../../../components/training';
 import { IconPlus, IconTrash } from '../../../components/icons';
 import { cn } from '../../../lib/cn';
-import { configOf, equipmentSummary, KIND_LABELS, KIND_ORDER, kgText, loadsPreview, num } from '../../../lib/coach';
+import { configOf, equipmentSummary, KIND_ORDER, kgText, kindLabel, loadsPreview } from '../../../lib/coach';
+import { usePreferences } from '../../../lib/preferences';
+import { unitPreferencesOf } from '../../../lib/units';
+import { weightInputDecimals, weightNum } from '../../../lib/weight';
 import {
   addWeight,
   BAR_PRESETS,
+  barPresetLabel,
   draftConfig,
   draftFromEquipment,
   draftToInput,
@@ -37,8 +57,15 @@ import { Badge, LoadingBlock } from './ui';
 
 // ───────────── Petits éditeurs ─────────────
 
+/** Champ de charge (kg ou lb selon l'utilisateur, émet des kg). */
+function WeightField(props: Omit<ComponentProps<typeof UnitInput>, 'quantity' | 'decimals'>) {
+  const units = unitPreferencesOf(usePreferences());
+  return <UnitInput quantity="weight" decimals={weightInputDecimals(units)} {...props} />;
+}
+
 function WeightChips({ weights, onRemove, label }: { weights: number[]; onRemove: (kg: number) => void; label: string }) {
-  if (weights.length === 0) return <p className="text-sm text-muted">Aucun poids pour l’instant.</p>;
+  const { t } = useTranslation(['coach', 'common']);
+  if (weights.length === 0) return <p className="text-sm text-muted">{t('gear.noWeight')}</p>;
   return (
     <ul className="flex flex-wrap gap-2" aria-label={label}>
       {weights.map((w) => (
@@ -46,11 +73,11 @@ function WeightChips({ weights, onRemove, label }: { weights: number[]; onRemove
           <button
             type="button"
             onClick={() => onRemove(w)}
-            aria-label={`Retirer ${kgText(w)}`}
+            aria-label={t('gear.removeWeight', { weight: kgText(w) })}
             data-testid="gear-weight-chip"
             className="flex min-h-touch items-center gap-1.5 rounded-xl border border-border bg-surface2 px-3 font-semibold tabular-nums active:bg-border"
           >
-            {num(w)} <span aria-hidden="true" className="text-muted">×</span>
+            {weightNum(w)} <span aria-hidden="true" className="text-muted">×</span>
           </button>
         </li>
       ))}
@@ -59,10 +86,11 @@ function WeightChips({ weights, onRemove, label }: { weights: number[]; onRemove
 }
 
 function AddWeight({ onAdd, label, testId }: { onAdd: (kg: number) => void; label: string; testId: string }) {
+  const { t } = useTranslation(['coach', 'common']);
   const [v, setV] = useState<number | null>(null);
   return (
     <div className="flex items-end gap-2">
-      <NumberField label={label} value={v} onChange={setV} unit="kg" className="flex-1" data-testid={testId} />
+      <WeightField label={label} value={v} onChange={setV} className="flex-1" data-testid={testId} />
       <Button
         variant="secondary"
         disabled={v === null || v <= 0}
@@ -70,26 +98,34 @@ function AddWeight({ onAdd, label, testId }: { onAdd: (kg: number) => void; labe
           if (v !== null && v > 0) onAdd(v);
           setV(null);
         }}
-        aria-label={`${label} : ajouter`}
+        aria-label={t('gear.addAria', { label })}
       >
-        Ajouter
+        {t('common:actions.add')}
       </Button>
     </div>
   );
 }
 
 function PlatesEditor({ plates, onChange }: { plates: PlateDraft[]; onChange: (p: PlateDraft[]) => void }) {
+  const { t } = useTranslation(['coach', 'common']);
   const set = (i: number, patch: Partial<PlateDraft>) => onChange(plates.map((p, k) => (k === i ? { ...p, ...patch } : p)));
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium text-muted">Disques (poids × nombre de paires)</p>
-      {plates.length === 0 && <p className="text-sm text-muted">Aucun disque : barre seule.</p>}
+      <p className="text-sm font-medium text-muted">{t('gear.plates')}</p>
+      {plates.length === 0 && <p className="text-sm text-muted">{t('gear.noPlates')}</p>}
       {plates.map((p, i) => (
         <div key={i} className="flex items-end gap-2" data-testid="gear-plate-row">
-          <NumberField label={i === 0 ? 'Poids' : undefined} aria-label={`Disque ${i + 1} : poids`} value={p.kg} onChange={(kg) => set(i, { kg })} unit="kg" className="flex-1" data-testid="gear-plate-kg" />
+          <WeightField
+            label={i === 0 ? t('gear.plateWeight') : undefined}
+            aria-label={t('gear.plateWeightAria', { n: i + 1 })}
+            value={p.kg}
+            onChange={(kg) => set(i, { kg })}
+            className="flex-1"
+            data-testid="gear-plate-kg"
+          />
           <NumberField
-            label={i === 0 ? 'Paires' : undefined}
-            aria-label={`Disque ${i + 1} : nombre de paires`}
+            label={i === 0 ? t('gear.platePairs') : undefined}
+            aria-label={t('gear.platePairsAria', { n: i + 1 })}
             value={p.pairs}
             onChange={(pairs) => set(i, { pairs })}
             integer
@@ -97,58 +133,60 @@ function PlatesEditor({ plates, onChange }: { plates: PlateDraft[]; onChange: (p
             className="w-24"
             data-testid="gear-plate-pairs"
           />
-          <Button variant="ghost" size="icon" aria-label={`Retirer le disque ${i + 1}`} onClick={() => onChange(plates.filter((_, k) => k !== i))}>
+          <Button variant="ghost" size="icon" aria-label={t('gear.removePlate', { n: i + 1 })} onClick={() => onChange(plates.filter((_, k) => k !== i))}>
             <IconTrash size={20} />
           </Button>
         </div>
       ))}
       <Button variant="secondary" icon={<IconPlus size={20} />} onClick={() => onChange([...plates, { kg: null, pairs: 1 }])} data-testid="gear-plate-add">
-        Ajouter des disques
+        {t('gear.addPlates')}
       </Button>
     </div>
   );
 }
 
 function LevelsEditor({ levels, onChange }: { levels: string[]; onChange: (l: string[]) => void }) {
+  const { t } = useTranslation(['coach', 'common']);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium text-muted">Niveaux, du plus léger au plus résistant</p>
+      <p className="text-sm font-medium text-muted">{t('gear.levels')}</p>
       {levels.map((l, i) => (
         <div key={i} className="flex items-end gap-2">
-          <Input aria-label={`Niveau ${i + 1}`} value={l} maxLength={30} onChange={(e) => onChange(levels.map((x, k) => (k === i ? e.target.value : x)))} className="flex-1" />
-          <Button variant="ghost" size="icon" aria-label={`Retirer le niveau ${i + 1}`} onClick={() => onChange(levels.filter((_, k) => k !== i))}>
+          <Input aria-label={t('gear.level', { n: i + 1 })} value={l} maxLength={30} onChange={(e) => onChange(levels.map((x, k) => (k === i ? e.target.value : x)))} className="flex-1" />
+          <Button variant="ghost" size="icon" aria-label={t('gear.removeLevel', { n: i + 1 })} onClick={() => onChange(levels.filter((_, k) => k !== i))}>
             <IconTrash size={20} />
           </Button>
         </div>
       ))}
       <Button variant="secondary" icon={<IconPlus size={20} />} disabled={levels.length >= 10} onClick={() => onChange([...levels, ''])}>
-        Ajouter un niveau
+        {t('gear.addLevel')}
       </Button>
     </div>
   );
 }
 
 function MachineExercises({ ids, onChange }: { ids: string[]; onChange: (ids: string[]) => void }) {
+  const { t } = useTranslation(['coach', 'common']);
   const [picker, setPicker] = useState(false);
   const map = useExerciseMap(ids);
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-sm font-medium text-muted">Exercices faits sur cette machine</p>
-      {ids.length === 0 && <p className="text-sm text-muted">Aucun : le coach l’utilisera pour les exercices « machine » si c’est la seule.</p>}
+      <p className="text-sm font-medium text-muted">{t('gear.machineExercises')}</p>
+      {ids.length === 0 && <p className="text-sm text-muted">{t('gear.machineExercisesNone')}</p>}
       <ul className="flex flex-col gap-1">
         {ids.map((id) => (
           <li key={id} className="flex min-h-touch items-center gap-2 rounded-xl bg-surface2 ps-3" data-testid="gear-machine-exercise">
-            <span className="min-w-0 flex-1 truncate">{map.get(id)?.name ?? id}</span>
-            <Button variant="ghost" size="icon" aria-label={`Dissocier ${map.get(id)?.name ?? id}`} onClick={() => onChange(ids.filter((x) => x !== id))}>
+            <span className="min-w-0 flex-1 break-words">{map.get(id)?.name ?? id}</span>
+            <Button variant="ghost" size="icon" aria-label={t('gear.unlink', { name: map.get(id)?.name ?? id })} onClick={() => onChange(ids.filter((x) => x !== id))}>
               <IconTrash size={20} />
             </Button>
           </li>
         ))}
       </ul>
       <Button variant="secondary" icon={<IconPlus size={20} />} onClick={() => setPicker(true)} data-testid="gear-machine-link">
-        Associer un exercice
+        {t('gear.link')}
       </Button>
-      <ExercisePicker open={picker} onClose={() => setPicker(false)} onSelect={(ex) => onChange(ids.includes(ex.id) ? ids : [...ids, ex.id])} title="Associer un exercice" />
+      <ExercisePicker open={picker} onClose={() => setPicker(false)} onSelect={(ex) => onChange(ids.includes(ex.id) ? ids : [...ids, ex.id])} title={t('gear.link')} />
     </div>
   );
 }
@@ -164,6 +202,7 @@ function EquipmentSheet({
   location: GymLocation;
   onClose: () => void;
 }) {
+  const { t } = useTranslation(['coach', 'common']);
   const [d, setD] = useState<EquipmentDraft>(initial);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -202,7 +241,7 @@ function EquipmentSheet({
         ]);
         void qc.invalidateQueries({ queryKey: coachKeys.all });
       }
-      toast.show('Matériel enregistré.', { variant: 'success' });
+      toast.show(t('gear.saved'), { variant: 'success' });
       onClose();
     } catch (e) {
       setError(errorMessage(e));
@@ -215,7 +254,7 @@ function EquipmentSheet({
     <BottomSheet
       open
       onClose={onClose}
-      title={`${d.id ? 'Modifier' : 'Ajouter'} : ${KIND_LABELS[d.kind].toLowerCase()}`}
+      title={d.id ? t('gear.editTitle', { kind: kindLabel(d.kind).toLocaleLowerCase() }) : t('gear.addTitle', { kind: kindLabel(d.kind).toLocaleLowerCase() })}
       className="h-[92%]"
       footer={
         <div className="flex flex-col gap-2 pb-3">
@@ -226,47 +265,47 @@ function EquipmentSheet({
           )}
           <div className="flex gap-2">
             {d.id !== null && (
-              <Button variant="danger" onClick={() => setConfirmDelete(true)} aria-label="Supprimer cet équipement" size="icon">
+              <Button variant="danger" onClick={() => setConfirmDelete(true)} aria-label={t('gear.deleteEquipment')} size="icon">
                 <IconTrash size={20} />
               </Button>
             )}
             <Button block size="lg" loading={saving} onClick={() => void submit()} data-testid="gear-save">
-              Enregistrer
+              {t('common:actions.save')}
             </Button>
           </div>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
-        <Input label="Nom" value={d.name} maxLength={80} onChange={(e) => patch({ name: e.target.value })} data-testid="gear-equipment-name" />
+        <Input label={t('gear.name')} value={d.name} maxLength={80} onChange={(e) => patch({ name: e.target.value })} data-testid="gear-equipment-name" />
 
         {d.kind === 'dumbbells' && (
           <>
             <SegmentedControl
               kind="radio"
-              ariaLabel="Type d’haltères"
+              ariaLabel={t('gear.dumbbellType')}
               value={d.dumbbellMode}
               onChange={(dumbbellMode) => patch({ dumbbellMode })}
               options={[
-                { value: 'fixed', label: 'Poids fixes' },
-                { value: 'adjustable', label: 'Réglables' },
+                { value: 'fixed', label: t('gear.fixed') },
+                { value: 'adjustable', label: t('gear.adjustable') },
               ]}
               testIdPrefix="gear-dumbbell-mode"
             />
             {d.dumbbellMode === 'fixed' ? (
               <>
-                <p className="text-sm text-muted">Générer la liste : de … à … kg, par … kg (charge par haltère).</p>
-                <div className="grid grid-cols-3 gap-2">
-                  <NumberField label="De" value={d.from} onChange={(from) => setGenerator({ from })} unit="kg" data-testid="gear-dumbbell-from" />
-                  <NumberField label="À" value={d.to} onChange={(to) => setGenerator({ to })} unit="kg" data-testid="gear-dumbbell-to" />
-                  <NumberField label="Par" value={d.step} onChange={(step) => setGenerator({ step })} unit="kg" data-testid="gear-dumbbell-step" />
+                <p className="text-sm text-muted">{t('gear.generator')}</p>
+                <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-3">
+                  <WeightField label={t('gear.from')} value={d.from} onChange={(from) => setGenerator({ from })} data-testid="gear-dumbbell-from" />
+                  <WeightField label={t('gear.to')} value={d.to} onChange={(to) => setGenerator({ to })} data-testid="gear-dumbbell-to" />
+                  <WeightField label={t('gear.by')} value={d.step} onChange={(step) => setGenerator({ step })} data-testid="gear-dumbbell-step" />
                 </div>
-                <WeightChips weights={d.weights} label="Poids d’haltères" onRemove={(kg) => patch({ weights: removeWeight(d.weights, kg) })} />
-                <AddWeight label="Ajouter un poids" onAdd={(kg) => patch({ weights: addWeight(d.weights, kg) })} testId="gear-weight-add" />
+                <WeightChips weights={d.weights} label={t('gear.dumbbellWeights')} onRemove={(kg) => patch({ weights: removeWeight(d.weights, kg) })} />
+                <AddWeight label={t('gear.addWeight')} onAdd={(kg) => patch({ weights: addWeight(d.weights, kg) })} testId="gear-weight-add" />
               </>
             ) : (
               <>
-                <NumberField label="Poids de la poignée" value={d.handle} onChange={(handle) => patch({ handle })} unit="kg" data-testid="gear-handle-weight" />
+                <WeightField label={t('gear.handle')} value={d.handle} onChange={(handle) => patch({ handle })} data-testid="gear-handle-weight" />
                 <PlatesEditor plates={d.plates} onChange={(plates) => patch({ plates })} />
               </>
             )}
@@ -275,8 +314,8 @@ function EquipmentSheet({
 
         {d.kind === 'barbell' && (
           <>
-            <NumberField label="Poids de la barre" value={d.bar} onChange={(bar) => patch({ bar })} unit="kg" data-testid="gear-bar-weight" />
-            <div className="flex flex-wrap gap-2" role="group" aria-label="Choix rapide du poids de barre">
+            <WeightField label={t('gear.bar')} value={d.bar} onChange={(bar) => patch({ bar })} data-testid="gear-bar-weight" />
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('gear.barPresetsAria')}>
               {BAR_PRESETS.map((b) => (
                 <button
                   key={b.kg}
@@ -286,7 +325,7 @@ function EquipmentSheet({
                   data-testid={`gear-bar-preset-${b.kg}`}
                   className={cn('min-h-touch rounded-xl border px-3 font-medium', d.bar === b.kg ? 'border-accent bg-accent/15 text-accent' : 'border-border bg-surface2')}
                 >
-                  {b.label}
+                  {barPresetLabel(b)}
                 </button>
               ))}
             </div>
@@ -296,11 +335,11 @@ function EquipmentSheet({
 
         {d.kind === 'machine' && (
           <>
-            <div className="grid grid-cols-2 gap-2">
-              <NumberField label="Pas" value={d.machineStep} onChange={(machineStep) => patch({ machineStep })} unit="kg" data-testid="gear-machine-step" />
-              <NumberField label="Micro-plaque (facultatif)" value={d.micro} onChange={(micro) => patch({ micro })} unit="kg" data-testid="gear-machine-micro" />
-              <NumberField label="Minimum" value={d.machineMin} onChange={(machineMin) => patch({ machineMin })} unit="kg" data-testid="gear-machine-min" />
-              <NumberField label="Maximum" value={d.machineMax} onChange={(machineMax) => patch({ machineMax })} unit="kg" data-testid="gear-machine-max" />
+            <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2">
+              <WeightField label={t('gear.step')} value={d.machineStep} onChange={(machineStep) => patch({ machineStep })} data-testid="gear-machine-step" />
+              <WeightField label={t('gear.micro')} value={d.micro} onChange={(micro) => patch({ micro })} data-testid="gear-machine-micro" />
+              <WeightField label={t('gear.min')} value={d.machineMin} onChange={(machineMin) => patch({ machineMin })} data-testid="gear-machine-min" />
+              <WeightField label={t('gear.max')} value={d.machineMax} onChange={(machineMax) => patch({ machineMax })} data-testid="gear-machine-max" />
             </div>
             <MachineExercises ids={d.exerciseIds} onChange={(exerciseIds) => patch({ exerciseIds })} />
           </>
@@ -308,8 +347,8 @@ function EquipmentSheet({
 
         {d.kind === 'kettlebells' && (
           <>
-            <WeightChips weights={d.weights} label="Kettlebells" onRemove={(kg) => patch({ weights: removeWeight(d.weights, kg) })} />
-            <AddWeight label="Ajouter un kettlebell" onAdd={(kg) => patch({ weights: addWeight(d.weights, kg) })} testId="gear-weight-add" />
+            <WeightChips weights={d.weights} label={kindLabel('kettlebells')} onRemove={(kg) => patch({ weights: removeWeight(d.weights, kg) })} />
+            <AddWeight label={t('gear.addKettlebell')} onAdd={(kg) => patch({ weights: addWeight(d.weights, kg) })} testId="gear-weight-add" />
           </>
         )}
 
@@ -317,21 +356,21 @@ function EquipmentSheet({
 
         {d.kind === 'bodyweight' && (
           <>
-            <p className="text-sm text-muted">Lests disponibles (ceinture, gilet…). Sans lest, le coach fait progresser les répétitions.</p>
-            <WeightChips weights={d.weights} label="Lests" onRemove={(kg) => patch({ weights: removeWeight(d.weights, kg) })} />
-            <AddWeight label="Ajouter un lest" onAdd={(kg) => patch({ weights: addWeight(d.weights, kg) })} testId="gear-weight-add" />
+            <p className="text-sm text-muted">{t('gear.loadsHint')}</p>
+            <WeightChips weights={d.weights} label={t('gear.loads')} onRemove={(kg) => patch({ weights: removeWeight(d.weights, kg) })} />
+            <AddWeight label={t('gear.addLoad')} onAdd={(kg) => patch({ weights: addWeight(d.weights, kg) })} testId="gear-weight-add" />
           </>
         )}
 
         <div className="rounded-xl bg-surface2 p-3" data-testid="gear-preview">
-          <p className="text-sm font-medium text-muted">{d.kind === 'bands' ? 'Niveaux disponibles' : 'Charges disponibles'}</p>
+          <p className="text-sm font-medium text-muted">{d.kind === 'bands' ? t('gear.availableLevels') : t('gear.availableLoads')}</p>
           <p className="tabular-nums">{typeof cfg === 'string' ? cfg : loadsPreview(cfg)}</p>
         </div>
       </div>
       <ConfirmSheet
         open={confirmDelete}
-        title="Supprimer cet équipement ?"
-        message="Les séances passées sont conservées ; leurs séries ne seront plus liées à cet équipement."
+        title={t('gear.deleteEquipmentTitle')}
+        message={t('gear.deleteEquipmentText')}
         loading={remove.isPending}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() =>
@@ -355,6 +394,7 @@ function EquipmentSheet({
 // ───────────── Lieux ─────────────
 
 function LocationSheet({ location, onClose }: { location: GymLocation | null; onClose: () => void }) {
+  const { t } = useTranslation(['coach', 'common']);
   const [name, setName] = useState(location?.name ?? '');
   const [isDefault, setIsDefault] = useState(location?.is_default ?? false);
   const create = useCreateLocation();
@@ -371,20 +411,20 @@ function LocationSheet({ location, onClose }: { location: GymLocation | null; on
     <BottomSheet
       open
       onClose={onClose}
-      title={location ? 'Renommer le lieu' : 'Nouveau lieu'}
+      title={location ? t('gear.renameLocation') : t('gear.newLocation')}
       footer={
         <div className="pb-3">
           <Button block size="lg" loading={m.isPending} disabled={!name.trim()} onClick={submit} data-testid="gear-save">
-            Enregistrer
+            {t('common:actions.save')}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-3">
-        <Input label="Nom du lieu" placeholder="Salle, Maison, Hôtel…" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="gear-location-name" />
+        <Input label={t('gear.locationName')} placeholder={t('gear.locationPlaceholder')} value={name} maxLength={60} onChange={(e) => setName(e.target.value)} data-testid="gear-location-name" />
         <div className="flex items-center justify-between gap-3">
-          <span className="font-medium">Lieu par défaut</span>
-          <Switch checked={isDefault} onChange={setIsDefault} label="Lieu par défaut" disabled={location?.is_default} />
+          <span className="font-medium">{t('gear.defaultLocation')}</span>
+          <Switch checked={isDefault} onChange={setIsDefault} label={t('gear.defaultLocation')} disabled={location?.is_default} />
         </div>
         {m.isError && (
           <p role="alert" className="text-sm text-danger">
@@ -403,7 +443,7 @@ function EquipmentRow({ e, onEdit }: { e: GymEquipment; onEdit: () => void }) {
       <button type="button" onClick={onEdit} data-testid="gear-equipment-item" className="flex min-h-[64px] w-full flex-col items-start rounded-xl bg-surface2 px-4 py-3 text-start active:bg-border">
         <span className="flex w-full items-start justify-between gap-2">
           <span className="min-w-0 break-words font-semibold">{e.name}</span>
-          <Badge>{KIND_LABELS[e.kind]}</Badge>
+          <Badge>{kindLabel(e.kind)}</Badge>
         </span>
         <span className="text-sm text-muted">{equipmentSummary(cfg)}</span>
         <span className="text-sm tabular-nums">{loadsPreview(cfg, 8)}</span>
@@ -414,7 +454,9 @@ function EquipmentRow({ e, onEdit }: { e: GymEquipment; onEdit: () => void }) {
 
 /** `/profil/materiel` : lieux et équipements réellement disponibles (le coach s'en sert pour les paliers de charge). */
 export function GearPage() {
+  const { t } = useTranslation(['coach', 'common']);
   const locations = useGymLocations();
+  useWideLayout();
   const [selected, setSelected] = useState<number | null>(null);
   const [locationSheet, setLocationSheet] = useState<{ location: GymLocation | null } | null>(null);
   const [editor, setEditor] = useState<EquipmentDraft | null>(null);
@@ -433,18 +475,18 @@ export function GearPage() {
 
   return (
     <>
-      <PageHeader title="Mon matériel" subtitle="Charges réellement disponibles" back />
+      <PageHeader title={t('gear.title')} subtitle={t('gear.subtitle')} back />
       {locations.isPending ? (
         <LoadingBlock />
       ) : locations.isError ? (
-        <ErrorState error={locations.error} onRetry={() => void locations.refetch()} title="Matériel indisponible" />
+        <ErrorState error={locations.error} onRetry={() => void locations.refetch()} title={t('gear.unavailable')} />
       ) : (
-        <div className="flex flex-col gap-4 pb-8">
+        <div className="grid grid-cols-1 gap-4 pb-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:items-start">
           <section aria-labelledby="gear-locations" className="flex flex-col gap-2">
             <h2 id="gear-locations" className="font-semibold">
-              Lieux
+              {t('gear.locations')}
             </h2>
-            <ul className="flex flex-col gap-2" role="radiogroup" aria-label="Lieu affiché">
+            <ul className="flex flex-col gap-2" role="radiogroup" aria-label={t('gear.shownLocation')}>
               {locations.data.map((l) => (
                 <li key={l.id}>
                   <button
@@ -458,17 +500,15 @@ export function GearPage() {
                       l.id === selected ? 'border-accent bg-accent/10' : 'border-border bg-surface',
                     )}
                   >
-                    <span className="min-w-0 flex-1 truncate font-semibold">{l.name}</span>
-                    {l.is_default && <Badge tone="accent">Par défaut</Badge>}
-                    <span className="text-sm tabular-nums text-muted">
-                      {l.equipment.length} équip.
-                    </span>
+                    <span className="min-w-0 flex-1 break-words font-semibold">{l.name}</span>
+                    {l.is_default && <Badge tone="accent">{t('gear.default')}</Badge>}
+                    <span className="text-sm tabular-nums text-muted">{t('gear.equipmentShort', { count: l.equipment.length })}</span>
                   </button>
                 </li>
               ))}
             </ul>
             <Button variant="secondary" icon={<IconPlus size={20} />} onClick={() => setLocationSheet({ location: null })} data-testid="gear-location-add">
-              Ajouter un lieu
+              {t('gear.addLocation')}
             </Button>
           </section>
 
@@ -477,7 +517,7 @@ export function GearPage() {
               title={current.name}
               action={
                 <Button variant="ghost" onClick={() => setLocationSheet({ location: current })} data-testid="gear-location-rename">
-                  Renommer
+                  {t('gear.rename')}
                 </Button>
               }
             >
@@ -489,19 +529,19 @@ export function GearPage() {
                     onClick={() => update.mutate({ id: current.id, input: { name: current.name, is_default: true } })}
                     data-testid="gear-location-default"
                   >
-                    Définir par défaut
+                    {t('gear.setDefault')}
                   </Button>
                 )}
                 <Button variant="danger" onClick={() => setConfirmDelete(true)} data-testid="gear-location-delete">
-                  Supprimer le lieu
+                  {t('gear.deleteLocation')}
                 </Button>
               </div>
 
               {current.equipment.length === 0 ? (
                 <EmptyState
                   className="py-4"
-                  title="Aucun équipement"
-                  description="Sans matériel configuré, le coach utilise des pas standard (barre 2,5 kg, haltères 2 kg, machines 5 kg)."
+                  title={t('gear.noEquipment')}
+                  description={t('gear.noEquipmentText', { bar: kgText(2.5), dumbbells: kgText(2), machines: kgText(5) })}
                 />
               ) : (
                 <ul className="mb-4 flex flex-col gap-2">
@@ -513,11 +553,11 @@ export function GearPage() {
                 </ul>
               )}
 
-              <p className="mb-2 text-sm font-medium text-muted">Ajouter</p>
-              <div className="grid grid-cols-2 gap-2">
+              <p className="mb-2 text-sm font-medium text-muted">{t('common:actions.add')}</p>
+              <div className="grid grid-cols-1 gap-2 min-[400px]:grid-cols-2 xl:grid-cols-3">
                 {KIND_ORDER.map((k: GymEquipmentKind) => (
                   <Button key={k} variant="secondary" className="!px-3" onClick={() => setEditor(newDraft(k))} data-testid={`gear-equipment-add-${k}`}>
-                    {KIND_LABELS[k]}
+                    {kindLabel(k)}
                   </Button>
                 ))}
               </div>
@@ -530,8 +570,8 @@ export function GearPage() {
       {editor && current && <EquipmentSheet key={editor.id ?? `new-${editor.kind}`} draft={editor} location={current} onClose={() => setEditor(null)} />}
       <ConfirmSheet
         open={confirmDelete}
-        title="Supprimer ce lieu ?"
-        message="Ses équipements seront supprimés. Vos séances passées sont conservées."
+        title={t('gear.deleteLocationTitle')}
+        message={t('gear.deleteLocationText')}
         loading={remove.isPending}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() =>
@@ -540,7 +580,8 @@ export function GearPage() {
             onSuccess: () => {
               setConfirmDelete(false);
               setSelected(null);
-              toast.show('Lieu supprimé.');
+              toast.show(t('gear.locationDeleted'));
+
             },
             onError: (e) => {
               setConfirmDelete(false);

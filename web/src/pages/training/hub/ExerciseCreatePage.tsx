@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { ExerciseInput } from '@shared/types';
 import { errorMessage } from '../../../api/client';
 import { useCreateExercise, useExerciseMeta } from '../../../api/training';
@@ -10,6 +11,7 @@ const toggle = (list: string[], v: string) => (list.includes(v) ? list.filter((x
 
 /** `/entrainement/exercices/nouveau` : exercice personnalisé. */
 export function ExerciseCreatePage() {
+  const { t } = useTranslation(['training', 'common']);
   const meta = useExerciseMeta();
   const create = useCreateExercise();
   const toast = useToast();
@@ -23,8 +25,8 @@ export function ExerciseCreatePage() {
   const [error, setError] = useState<string | null>(null);
 
   const submit = () => {
-    if (!name.trim()) return setError('Donnez un nom à l’exercice.');
-    if (primary.length === 0) return setError('Choisissez au moins un muscle principal.');
+    if (!name.trim()) return setError(t('exerciseCreate.errors.name'));
+    if (primary.length === 0) return setError(t('exerciseCreate.errors.primary'));
     setError(null);
     const input: ExerciseInput = {
       name: name.trim(),
@@ -39,7 +41,7 @@ export function ExerciseCreatePage() {
     };
     create.mutate(input, {
       onSuccess: (ex) => {
-        toast.show('Exercice créé.', { variant: 'success' });
+        toast.show(t('exerciseCreate.created'), { variant: 'success' });
         navigate(`/entrainement/exercices/${encodeURIComponent(ex.id)}`, { replace: true });
       },
       onError: (e) => setError(errorMessage(e)),
@@ -48,7 +50,7 @@ export function ExerciseCreatePage() {
 
   return (
     <>
-      <PageHeader title="Nouvel exercice" back />
+      <PageHeader title={t('exerciseCreate.title')} back />
       {meta.isPending ? (
         <LoadingBlock />
       ) : meta.isError ? (
@@ -56,9 +58,9 @@ export function ExerciseCreatePage() {
       ) : (
         <div className="flex flex-col gap-4 pb-4">
           <Card className="flex flex-col gap-4">
-            <Input label="Nom" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-testid="exercise-new-name" />
+            <Input label={t('exerciseCreate.name')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} data-testid="exercise-new-name" />
             <ChipGroup
-              label="Muscles principaux"
+              label={t('exerciseCreate.primary')}
               multiple
               options={meta.data.muscles.map((m) => ({ value: m.key, label: m.label }))}
               value={primary}
@@ -66,26 +68,26 @@ export function ExerciseCreatePage() {
               testIdPrefix="exercise-new-primary"
             />
             <ChipGroup
-              label="Muscles secondaires (facultatif)"
+              label={t('exerciseCreate.secondary')}
               multiple
               options={meta.data.muscles.filter((m) => !primary.includes(m.key)).map((m) => ({ value: m.key, label: m.label }))}
               value={secondary}
               onToggle={(v) => setSecondary((l) => toggle(l, v))}
             />
             <ChipGroup
-              label="Matériel"
-              options={[{ value: '', label: 'Aucun' }, ...meta.data.equipment.map((m) => ({ value: m.key, label: m.label }))]}
+              label={t('exerciseCreate.equipment')}
+              options={[{ value: '', label: t('exerciseCreate.noEquipment') }, ...meta.data.equipment.map((m) => ({ value: m.key, label: m.label }))]}
               value={equipment}
               onToggle={setEquipment}
             />
             <ChipGroup
-              label="Catégorie"
+              label={t('exerciseCreate.category')}
               options={meta.data.categories.map((m) => ({ value: m.key, label: m.label }))}
               value={category}
               onToggle={setCategory}
             />
             <TextArea
-              label="Consignes (une par ligne, facultatif)"
+              label={t('exerciseCreate.instructions')}
               rows={5}
               value={instructions}
               onChange={(e) => setInstructions(e.target.value)}
@@ -105,7 +107,8 @@ export function ExerciseCreatePage() {
             className="sticky z-10 shadow-lg shadow-black/40"
             style={STICKY_BOTTOM}
           >
-            Créer l’exercice
+            {t('exerciseCreate.submit')}
+
           </Button>
         </div>
       )}

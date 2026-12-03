@@ -1,12 +1,14 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { Program } from '@shared/types';
 import { SESSION_PATH } from '../api/workouts';
 import { useExerciseMap, usePrograms, useTemplates } from '../api/training';
 import { useGymLocations } from '../api/coach';
 import { defaultLocation } from '../lib/coach';
-import { BottomSheet, Button, Card, EmptyState, ErrorState, PageHeader } from '../components';
+import { BottomSheet, Button, Card, EmptyState, ErrorState, PageHeader, useWideLayout } from '../components';
 import { IconChevronRight, IconPlus, IconProgress, IconSparkle, IconTraining } from '../components/icons';
+import i18n from '../i18n';
 import { formatTime } from '../lib/format';
 import { useWorkoutStore } from '../lib/workoutStore';
 import { PrescriptionList } from './training/hub/ProgramDayList';
@@ -40,10 +42,11 @@ function useNow(enabled: boolean, intervalMs: number): number {
 export function formatElapsedMinutes(totalSeconds: number): string {
   const min = Math.floor(Math.max(0, totalSeconds) / 60);
   const h = Math.floor(min / 60);
-  return h > 0 ? `${h} h ${String(min % 60).padStart(2, '0')}` : `${min} min`;
+  return h > 0 ? i18n.t('training:elapsed.hours', { h, m: String(min % 60).padStart(2, '0') }) : i18n.t('training:elapsed.minutes', { m: min });
 }
 
 function ActiveWorkoutCard() {
+  const { t } = useTranslation(['training', 'common']);
   const { active } = useWorkoutStore();
   const now = useNow(active !== null, RESUME_REFRESH_MS);
   if (!active) return null;
@@ -51,21 +54,22 @@ function ActiveWorkoutCard() {
   const done = w.sets.filter((s) => s.done).length;
   const elapsed = Math.max(0, (now - Date.parse(w.started_at)) / 1000);
   return (
-    <section className="rounded-2xl border-2 border-accent/60 bg-accent/10 p-4">
-      <p className="text-sm font-semibold uppercase tracking-wide text-accent">Séance en cours</p>
-      <p className="mt-1 text-xl font-bold">{w.name}</p>
+    <section className="rounded-2xl border-2 border-accent/60 bg-accent/10 p-4 lg:col-span-2">
+      <p className="text-sm font-semibold uppercase tracking-wide text-accent">{t('hub.inProgress')}</p>
+      <p className="mt-1 break-words text-xl font-bold">{w.name}</p>
       <p className="text-sm tabular-nums text-muted" data-testid="training-resume-elapsed">
-        Depuis {formatTime(w.started_at)} · {formatElapsedMinutes(elapsed)} · {done} série{done > 1 ? 's' : ''} faite{done > 1 ? 's' : ''}
+        {t('hub.resumeMeta', { time: formatTime(w.started_at), elapsed: formatElapsedMinutes(elapsed), sets: t('hub.setsDone', { count: done }) })}
       </p>
       <LinkButton to={SESSION_PATH} variant="primary" className="mt-3 min-h-touch-lg w-full text-lg" data-testid="training-resume">
         <IconTraining size={22} />
-        Reprendre la séance
+        {t('hub.resume')}
       </LinkButton>
     </section>
   );
 }
 
 function ActiveProgramCard({ program }: { program: Program }) {
+  const { t } = useTranslation(['training', 'common']);
   const index = program.days.length ? program.next_day_index % program.days.length : 0;
   const day = program.days[index];
   const map = useExerciseMap(day?.exercises.map((e) => e.exercise_id) ?? []);
@@ -75,18 +79,16 @@ function ActiveProgramCard({ program }: { program: Program }) {
     <Card data-testid="training-active-program">
       <div className="mb-3 flex items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm text-muted">Programme actif</p>
-          <Link to={`/entrainement/programmes/${program.id}`} className="block truncate text-lg font-bold">
+          <p className="text-sm text-muted">{t('hub.activeProgram')}</p>
+          <Link to={`/entrainement/programmes/${program.id}`} className="block break-words text-lg font-bold">
             {program.name}
           </Link>
         </div>
-        <Badge tone="accent">
-          Jour {index + 1}/{program.days.length}
-        </Badge>
+        <Badge tone="accent">{t('hub.dayOf', { n: index + 1, count: program.days.length })}</Badge>
       </div>
       {day ? (
         <>
-          <p className="mb-2 font-semibold">Prochaine séance : {day.name}</p>
+          <p className="mb-2 font-semibold">{t('hub.nextSession', { name: day.name })}</p>
           <PrescriptionList exercises={day.exercises} map={map} compact />
           <Button
             size="lg"
@@ -95,7 +97,7 @@ function ActiveProgramCard({ program }: { program: Program }) {
             icon={<IconTraining size={22} />}
             loading={pendingKey !== null}
             data-testid="training-start-program-day"
-            aria-label={`Démarrer ${day.name}`}
+            aria-label={t('hub.startNamed', { name: day.name })}
             onClick={() =>
               start({
                 kind: 'program',
@@ -108,53 +110,52 @@ function ActiveProgramCard({ program }: { program: Program }) {
               })
             }
           >
-            Démarrer cette séance
+            {t('hub.startThis')}
           </Button>
         </>
       ) : (
-        <p className="text-sm text-muted">Ce programme ne contient aucun jour.</p>
+        <p className="text-sm text-muted">{t('hub.noDays')}</p>
       )}
     </Card>
   );
 }
 
 function TemplatePickerSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation(['training', 'common']);
   const templates = useTemplates();
   const { start, pendingKey } = useHubStart();
   return (
-    <BottomSheet open={open} onClose={onClose} title="Depuis un modèle">
+    <BottomSheet open={open} onClose={onClose} title={t('hub.fromTemplate')}>
       {templates.isPending ? (
         <LoadingBlock />
       ) : templates.isError ? (
         <ErrorState error={templates.error} onRetry={() => void templates.refetch()} />
       ) : templates.data.length === 0 ? (
         <EmptyState
-          title="Aucun modèle"
-          description="Créez un modèle pour démarrer vos séances habituelles en un geste."
+          title={t('templates.emptyTitle')}
+          description={t('hub.templatesEmptyText')}
           action={
             <LinkButton to="/entrainement/modeles/nouveau" variant="primary" className="w-full">
-              Créer un modèle
+              {t('hub.createTemplate')}
             </LinkButton>
           }
         />
       ) : (
         <ul className="flex flex-col gap-2 pb-2">
-          {templates.data.map((t) => (
-            <li key={t.id}>
+          {templates.data.map((tpl) => (
+            <li key={tpl.id}>
               <button
                 type="button"
                 data-testid="training-template-option"
                 disabled={pendingKey !== null}
-                onClick={() => start({ kind: 'template', template: t })}
+                onClick={() => start({ kind: 'template', template: tpl })}
                 className="flex min-h-[64px] w-full items-center gap-3 rounded-xl border border-divider bg-surface2 px-4 py-2 text-start active:bg-border disabled:opacity-60"
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{t.name}</span>
-                  <span className="text-sm text-muted">
-                    {t.exercises.length} exercice{t.exercises.length > 1 ? 's' : ''}
-                  </span>
+                  <span className="block break-words font-semibold">{tpl.name}</span>
+                  <span className="text-sm text-muted">{t('hub.exerciseCount', { count: tpl.exercises.length })}</span>
                 </span>
-                <IconChevronRight size={20} className="text-muted" />
+                <IconChevronRight size={20} className="text-muted rtl:rotate-180" />
               </button>
             </li>
           ))}
@@ -166,6 +167,7 @@ function TemplatePickerSheet({ open, onClose }: { open: boolean; onClose: () => 
 
 /** Carte « Mon matériel » : lieu par défaut, nombre d'équipements, lien de configuration. */
 function GearCard() {
+  const { t } = useTranslation(['training', 'common']);
   const locations = useGymLocations();
   const loc = defaultLocation(locations.data);
   const count = loc?.equipment.length ?? 0;
@@ -176,20 +178,20 @@ function GearCard() {
       className="flex min-h-[72px] items-center gap-3 rounded-2xl border border-divider bg-surface px-4 py-3 active:bg-surface2"
     >
       <span className="min-w-0 flex-1">
-        <span className="block font-semibold">Mon matériel</span>
-        <span className="block truncate text-sm text-muted">
+        <span className="block font-semibold">{t('hub.gear')}</span>
+        <span className="block text-sm text-muted">
           {locations.isPending
-            ? 'Chargement…'
+            ? t('common:loading')
             : locations.isError
-              ? 'Indisponible pour le moment'
+              ? t('hub.gearUnavailable')
               : loc
                 ? count > 0
-                  ? `${loc.name} · ${count} équipement${count > 1 ? 's' : ''}`
-                  : `${loc.name} · non configuré : charges standard`
-                : 'À configurer'}
+                  ? t('hub.gearSummary', { name: loc.name, count })
+                  : t('hub.gearNotConfigured', { name: loc.name })
+                : t('hub.gearToConfigure')}
         </span>
       </span>
-      <span className="text-sm font-semibold text-accent">{count > 0 ? 'Modifier' : 'Configurer'}</span>
+      <span className="text-sm font-semibold text-accent">{count > 0 ? t('hub.edit') : t('hub.configure')}</span>
       <IconChevronRight size={20} className="shrink-0 text-muted" />
     </Link>
   );
@@ -197,13 +199,14 @@ function GearCard() {
 
 /** « Je fais ma séance » : séance libre, depuis un modèle, ou jour du programme actif. */
 function OwnSessionSheet({ open, onClose, onTemplates, program }: { open: boolean; onClose: () => void; onTemplates: () => void; program: Program | null }) {
+  const { t } = useTranslation(['training', 'common']);
   const { start, pendingKey } = useHubStart();
   const index = program && program.days.length ? program.next_day_index % program.days.length : 0;
   const day = program?.days[index];
   return (
-    <BottomSheet open={open} onClose={onClose} title="Je fais ma séance">
+    <BottomSheet open={open} onClose={onClose} title={t('hub.own')}>
       <div className="flex flex-col gap-2 pb-2">
-        <p className="text-sm text-muted">Le coach suggère la charge et les répétitions de chaque exercice ajouté.</p>
+        <p className="text-sm text-muted">{t('hub.ownHint')}</p>
         <Button
           variant="secondary"
           size="lg"
@@ -213,7 +216,7 @@ function OwnSessionSheet({ open, onClose, onTemplates, program }: { open: boolea
           onClick={() => start({ kind: 'empty' })}
           data-testid="training-start-empty"
         >
-          Séance libre
+          {t('hub.freeSession')}
         </Button>
         <Button
           variant="secondary"
@@ -225,7 +228,7 @@ function OwnSessionSheet({ open, onClose, onTemplates, program }: { open: boolea
           }}
           data-testid="training-start-template"
         >
-          Depuis un modèle
+          {t('hub.fromTemplate')}
         </Button>
         {program && day && (
           <Button
@@ -251,7 +254,7 @@ function NavRow({ to, title, description, icon, testId }: { to: string; title: s
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface2 text-accent">{icon}</span>
         <span className="min-w-0 flex-1">
           <span className="block font-medium">{title}</span>
-          <span className="block truncate text-sm text-muted">{description}</span>
+          <span className="block text-sm text-muted">{description}</span>
         </span>
         <IconChevronRight size={20} className="shrink-0 text-muted" />
       </Link>
@@ -261,73 +264,78 @@ function NavRow({ to, title, description, icon, testId }: { to: string; title: s
 
 /** `/entrainement` : hub (reprise, programme actif, démarrage libre / modèle, accès aux sections). */
 export function TrainingPage() {
+  const { t } = useTranslation(['training', 'common']);
   const programs = usePrograms();
   const active = programs.data?.find((p) => p.active) ?? null;
   const [templatesOpen, setTemplatesOpen] = useState(false);
   const [ownOpen, setOwnOpen] = useState(false);
+  // Tablette / PC : deux colonnes (démarrer à gauche, programme et sections à droite).
+  useWideLayout();
 
   return (
     <>
-      <PageHeader title="Entraînement" />
-      <div className="flex flex-col gap-4 pb-4">
+      <PageHeader title={t('hub.title')} />
+      <div className="grid grid-cols-1 gap-4 pb-4 lg:grid-cols-2 lg:items-start">
         <ActiveWorkoutCard />
 
-        <div className="flex flex-col gap-3">
-          <LinkButton to="/entrainement/coach" variant="primary" className="min-h-[72px] w-full text-lg" data-testid="coach-propose">
-            <IconSparkle size={24} />
-            Le coach me propose une séance
-          </LinkButton>
-          <Button variant="secondary" size="lg" block className="min-h-[72px]" icon={<IconTraining size={24} />} onClick={() => setOwnOpen(true)} data-testid="coach-own-session">
-            Je fais ma séance
-          </Button>
-        </div>
-
-        <GearCard />
-
-        {programs.isPending ? (
-          <LoadingBlock />
-        ) : programs.isError ? (
-          <Card>
-            <ErrorState error={programs.error} onRetry={() => void programs.refetch()} title="Programmes indisponibles" />
-          </Card>
-        ) : active ? (
-          <ActiveProgramCard program={active} />
-        ) : (
-          <Card>
-            <p className="font-semibold">Aucun programme actif</p>
-            <p className="mb-3 text-sm text-muted">Choisissez un programme tout fait ou générez-en un avec l’IA.</p>
-            <LinkButton to="/entrainement/programmes" className="w-full">
-              Choisir un programme
+        <div className="flex flex-col gap-4">
+          <div className="flex flex-col gap-3">
+            <LinkButton to="/entrainement/coach" variant="primary" className="min-h-[72px] w-full text-lg" data-testid="coach-propose">
+              <IconSparkle size={24} />
+              {t('hub.coachPropose')}
             </LinkButton>
-          </Card>
-        )}
+            <Button variant="secondary" size="lg" block className="min-h-[72px]" icon={<IconTraining size={24} />} onClick={() => setOwnOpen(true)} data-testid="coach-own-session">
+              {t('hub.own')}
+            </Button>
+          </div>
+
+          <GearCard />
+
+          {programs.isPending ? (
+            <LoadingBlock />
+          ) : programs.isError ? (
+            <Card>
+              <ErrorState error={programs.error} onRetry={() => void programs.refetch()} title={t('hub.programsUnavailable')} />
+            </Card>
+          ) : active ? (
+            <ActiveProgramCard program={active} />
+          ) : (
+            <Card>
+              <p className="font-semibold">{t('hub.noProgram')}</p>
+              <p className="mb-3 text-sm text-muted">{t('hub.noProgramText')}</p>
+              <LinkButton to="/entrainement/programmes" className="w-full">
+                {t('hub.chooseProgram')}
+              </LinkButton>
+            </Card>
+          )}
+        </div>
 
         <ul className="divide-y divide-divider overflow-hidden rounded-2xl border border-divider bg-surface">
           <NavRow
             to="/entrainement/programmes"
-            title="Programmes"
-            description="Tout faits, générés par l’IA ou personnels"
+            title={t('programs.title')}
+            description={t('hub.navProgramsText')}
             icon={<IconTraining size={20} />}
             testId="training-nav-programs"
           />
           <NavRow
             to="/entrainement/modeles"
-            title="Mes modèles"
-            description="Vos séances types"
+            title={t('templates.title')}
+            description={t('hub.navTemplatesText')}
             icon={<IconPlus size={20} />}
             testId="training-nav-templates"
           />
           <NavRow
             to="/entrainement/exercices"
-            title="Exercices"
-            description="Bibliothèque, consignes et progression"
+            title={t('exercises.title')}
+            description={t('hub.navExercisesText')}
             icon={<IconProgress size={20} />}
             testId="training-nav-exercises"
           />
           <NavRow
             to="/entrainement/historique"
-            title="Historique"
-            description="Séances terminées"
+            title={t('history.title')}
+            description={t('hub.navHistoryText')}
             icon={<IconChevronRight size={20} />}
             testId="training-nav-history"
           />

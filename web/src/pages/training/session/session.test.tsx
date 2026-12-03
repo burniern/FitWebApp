@@ -82,7 +82,7 @@ describe('pré-remplissage au démarrage', () => {
     });
     expect(s.workout).toMatchObject({ name: 'Push', status: 'active', program_id: 4, program_day_index: 1, template_id: null });
     expect(s.workout.id).toMatch(/^[0-9a-f-]{36}$/);
-    // Dernière fois 2 × 8 à 60 kg, fourchette 8-12 (suggestion calculée localement : route du coach absente).
+    // Dernière fois 2 × 8 à 60 kg, fourchette 8-12 (suggestion calculée localement : route du coach absente).
     expect(s.workout.sets.map((x) => [x.weight_kg, x.reps, x.rest_s, x.done, x.target_reps, x.target_weight_kg])).toEqual([
       [60, 9, 120, false, 9, 60],
       [60, 8, 120, false, 8, 60],
@@ -198,8 +198,8 @@ describe('écran séance', () => {
     expect(within(rows[0]!).getByTestId('set-weight')).toHaveValue('60');
     expect(within(rows[0]!).getByTestId('set-reps')).toHaveValue('9');
 
-    // +2,5 kg puis validation.
-    await userEvent.click(within(rows[0]!).getByRole('button', { name: 'Augmenter la charge de 2,5 kg' }));
+    // +2,5 kg puis validation.
+    await userEvent.click(within(rows[0]!).getByRole('button', { name: 'Augmenter la charge de 2,5 kg' }));
     expect(within(rows[0]!).getByTestId('set-weight')).toHaveValue('62,5');
     await userEvent.click(within(rows[0]!).getByTestId('set-done'));
 

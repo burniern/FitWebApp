@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { CoachSuggestion, GymEquipment, LastPerformance, WorkoutSet } from '@shared/types';
 import type { LoadSource } from '@shared/coach';
 import { BottomSheet, Button } from '../../../components';
@@ -21,6 +22,8 @@ export interface ExerciseCardProps {
   equipmentId: number | null;
   src: LoadSource;
   onChangeEquipment: (equipmentId: number | null) => void;
+  /** Mode grand confort (séance simplifiée). */
+  comfort?: boolean;
   isFirst: boolean;
   isLast: boolean;
   onShowInfo: () => void;
@@ -45,34 +48,41 @@ function MoreIcon() {
 
 /** Carte d'un exercice de la séance : en-tête, « dernière fois », séries. */
 export function ExerciseCard(p: ExerciseCardProps) {
-  const { block, info, last, plan } = p;
+  const { t } = useTranslation(['training', 'common']);
+  const { block, info, last, plan, comfort } = p;
   const [menu, setMenu] = useState(false);
-  const name = info?.name ?? 'Exercice';
+  const name = info?.name ?? t('exercise');
   const lastLabel = formatLastPerformance(last);
   const target = parseTargetReps(plan?.reps);
   const range = plan?.reps ?? (p.suggestion ? `${p.suggestion.target.rep_min}-${p.suggestion.target.rep_max}` : null);
   let working = 0;
   const done = block.sets.filter((s) => s.done && !s.is_warmup).length;
   const total = block.sets.filter((s) => !s.is_warmup).length;
+  const meta = [
+    t('session.setsDone', { done, count: total }),
+    range ? t('session.goal', { range }) : null,
+    plan?.rest_s ? t('session.rest', { rest: formatDuration(plan.rest_s) }) : null,
+  ].filter(Boolean);
 
   return (
     <section data-testid="session-exercise" className="rounded-2xl bg-surface p-1.5 pt-2" aria-label={name}>
       <div className="flex items-center gap-2 px-1.5">
-        <button type="button" onClick={p.onShowInfo} className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 text-start" aria-label={`${name} : consignes et images`}>
+        <button
+          type="button"
+          onClick={p.onShowInfo}
+          className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 text-start"
+          aria-label={t('session.infoAria', { name })}
+        >
           <ExerciseThumb src={info?.images[0]} name={name} size={52} />
           <span className="min-w-0 flex-1">
-            <span className="block truncate text-lg font-semibold leading-tight">{name}</span>
-            <span className="block text-sm tabular-nums text-muted">
-              {done}/{total} série{total > 1 ? 's' : ''}
-              {range ? ` · objectif ${range}` : ''}
-              {plan?.rest_s ? ` · repos ${formatDuration(plan.rest_s)}` : ''}
-            </span>
+            <span className={comfort ? 'block break-words text-lg font-semibold leading-tight' : 'block truncate text-lg font-semibold leading-tight'}>{name}</span>
+            <span className="block text-sm tabular-nums text-muted">{meta.join(' · ')}</span>
           </span>
         </button>
         <button
           type="button"
           onClick={() => setMenu(true)}
-          aria-label={`Options de l’exercice ${name}`}
+          aria-label={t('session.exerciseMenu', { name })}
           data-testid="exercise-menu"
           className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
         >
@@ -82,10 +92,10 @@ export function ExerciseCard(p: ExerciseCardProps) {
       <p className="px-1.5 pb-2 pt-1 text-sm text-muted" data-testid="exercise-last">
         {lastLabel ? (
           <>
-            Dernière fois : <span className="tabular-nums text-text">{lastLabel}</span>
+            {t('session.lastTime')} <span className="tabular-nums text-text">{lastLabel}</span>
           </>
         ) : (
-          'Première fois sur cet exercice'
+          t('session.firstTime')
         )}
       </p>
       {plan?.notes && <p className="px-1.5 pb-2 text-sm italic text-muted">{plan.notes}</p>}
@@ -97,6 +107,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
         equipmentId={p.equipmentId}
         src={p.src}
         onChangeEquipment={p.onChangeEquipment}
+        comfort={comfort}
       />
       <ol className="flex flex-col gap-1.5">
         {block.sets.map((s) => {
@@ -105,10 +116,11 @@ export function ExerciseCard(p: ExerciseCardProps) {
             <SetRow
               key={s.id}
               set={s}
-              label={s.is_warmup ? 'W' : String(idx + 1)}
+              label={s.is_warmup ? t('set.warmupShort') : String(idx + 1)}
               previous={s.is_warmup ? null : pickLastSet(last, idx)}
               targetReps={s.target_reps ?? target}
               src={p.src}
+              comfort={comfort}
               onChange={(patch) => p.onChangeSet(s.id, patch)}
               onToggleDone={() => p.onToggleDone(s.id)}
               onToggleWarmup={() => p.onToggleWarmup(s.id)}
@@ -118,7 +130,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
         })}
       </ol>
       <Button variant="ghost" block className="mt-1 text-accent" icon={<IconPlus size={20} />} onClick={p.onAddSet} data-testid="set-add">
-        Ajouter une série
+        {t('session.addSet')}
       </Button>
 
       <BottomSheet open={menu} onClose={() => setMenu(false)} title={name}>
@@ -132,7 +144,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
               p.onShowInfo();
             }}
           >
-            Consignes et images
+            {t('session.instructionsAndImages')}
           </Button>
           <div className="grid grid-cols-2 gap-2">
             <Button
@@ -144,7 +156,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
               }}
               data-testid="exercise-move-up"
             >
-              ↑ Monter
+              {t('session.moveUp')}
             </Button>
             <Button
               variant="secondary"
@@ -155,7 +167,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
               }}
               data-testid="exercise-move-down"
             >
-              ↓ Descendre
+              {t('session.moveDown')}
             </Button>
           </div>
           <Button
@@ -168,7 +180,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
             }}
             data-testid="exercise-remove"
           >
-            Retirer l’exercice
+            {t('session.removeExercise')}
           </Button>
         </div>
       </BottomSheet>

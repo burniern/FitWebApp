@@ -1,71 +1,56 @@
 import type { ExerciseLevel, Program, ProgramGenerateRequest, TemplateExercise, TrainingGoal } from '@shared/types';
 import { isApiError } from '../../../api/client';
-import { formatNumber } from '../../../lib/format';
+import i18n from '../../../i18n';
+import { volumeText } from '../../../lib/weight';
 
-export const LEVEL_LABELS: Record<ExerciseLevel, string> = {
-  beginner: 'Débutant',
-  intermediate: 'Intermédiaire',
-  expert: 'Avancé',
-};
+export const LEVELS: ExerciseLevel[] = ['beginner', 'intermediate', 'expert'];
+export const GOALS: TrainingGoal[] = ['strength', 'hypertrophy', 'fat_loss', 'general'];
+export const EQUIPMENTS: Array<ProgramGenerateRequest['equipment']> = ['full_gym', 'home_dumbbells', 'bodyweight'];
 
-export const GOAL_LABELS: Record<TrainingGoal, string> = {
-  strength: 'Force',
-  hypertrophy: 'Hypertrophie',
-  fat_loss: 'Perte de gras',
-  general: 'Forme générale',
-};
-
-export const EQUIPMENT_LABELS: Record<ProgramGenerateRequest['equipment'], string> = {
-  full_gym: 'Salle complète',
-  home_dumbbells: 'Haltères à la maison',
-  bodyweight: 'Poids du corps',
-};
-
-export const SOURCE_LABELS: Record<Program['source'], string> = {
-  builtin: 'Tout fait',
-  ai: 'IA',
-  custom: 'Perso',
-};
-
-export const LEVELS = Object.keys(LEVEL_LABELS) as ExerciseLevel[];
-export const GOALS = Object.keys(GOAL_LABELS) as TrainingGoal[];
-export const EQUIPMENTS = Object.keys(EQUIPMENT_LABELS) as Array<ProgramGenerateRequest['equipment']>;
+/** « Débutant », « Intermédiaire », « Avancé » (langue courante). */
+export const levelLabel = (l: ExerciseLevel): string => i18n.t(`training:levels.${l}`);
+/** « Force », « Hypertrophie »… */
+export const goalLabel = (g: TrainingGoal): string => i18n.t(`training:goals.${g}`);
+/** Matériel de la génération IA : « Salle complète »… */
+export const equipmentLabel = (e: ProgramGenerateRequest['equipment']): string => i18n.t(`training:generate.equipment.${e}`);
+/** Origine d'un programme : « Tout fait », « IA », « Perso ». */
+export const sourceLabel = (s: Program['source']): string => i18n.t(`training:programs.source.${s}`);
 
 /** « 1 min 30 », « 45 s », « 2 min ». */
 export function formatRest(seconds: number): string {
-  if (seconds < 60) return `${seconds} s`;
+  if (seconds < 60) return i18n.t('training:rest.seconds', { s: seconds });
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
-  return s ? `${m} min ${String(s).padStart(2, '0')}` : `${m} min`;
+  return s ? i18n.t('training:rest.minSec', { m, s: String(s).padStart(2, '0') }) : i18n.t('training:rest.minutes', { m });
 }
 
 /** « 3 × 8-12 · repos 1 min 30 ». */
 export function formatPrescription(e: TemplateExercise): string {
-  return `${e.sets} × ${e.reps} · repos ${formatRest(e.rest_s)}`;
+  return i18n.t('training:prescription', { sets: e.sets, reps: e.reps, rest: formatRest(e.rest_s) });
 }
 
-/** Volume « 12'340 kg » (sans décimale). */
-export const formatVolume = (kg: number): string => `${formatNumber(kg, 0)} kg`;
+/** Volume « 12'340 kg » / « 27'205 lb » (sans décimale). */
+export const formatVolume = (kg: number): string => volumeText(kg);
 
-/** Message français d'une erreur de génération IA. */
+/** Message d'une erreur de génération IA (langue courante). */
 export function aiErrorMessage(e: unknown): string {
   if (isApiError(e)) {
     switch (e.code) {
       case 'AI_DISABLED':
-        return 'L’IA n’est pas configurée sur ce serveur (clé API absente).';
+        return i18n.t('training:generate.errors.disabled');
       case 'AI_QUOTA':
-        return 'Quota de l’IA atteint ou crédit épuisé. Réessayez plus tard.';
+        return i18n.t('training:generate.errors.quota');
       case 'AI_ERROR':
-        return 'L’IA n’a pas pu générer de programme. Réessayez dans un moment.';
+        return i18n.t('training:generate.errors.failed');
       case 'NETWORK':
-        return 'Pas de connexion réseau : la génération nécessite d’être en ligne.';
+        return i18n.t('training:generate.errors.network');
       case 'RATE_LIMITED':
-        return 'Trop de demandes rapprochées. Patientez un peu avant de réessayer.';
+        return i18n.t('training:generate.errors.rateLimited');
       default:
         return e.message;
     }
   }
-  return 'Une erreur inattendue est survenue.';
+  return i18n.t('training:generate.errors.unexpected');
 }
 
 /** Nouvel exercice ajouté à une liste : valeurs par défaut raisonnables. */
@@ -73,14 +58,14 @@ export function newTemplateExercise(exercise_id: string): TemplateExercise {
   return { exercise_id, sets: 3, reps: '8-12', rest_s: 90 };
 }
 
-/** Vérifie une liste d'exercices avant envoi (messages français), null si valide. */
+/** Vérifie une liste d'exercices avant envoi, null si valide (message dans la langue courante). */
 export function validateExercises(list: ReadonlyArray<TemplateExercise>): string | null {
-  if (list.length === 0) return 'Ajoutez au moins un exercice.';
+  if (list.length === 0) return i18n.t('training:editor.errors.empty');
   for (const e of list) {
-    if (!Number.isInteger(e.sets) || e.sets < 1 || e.sets > 20) return 'Séries : entre 1 et 20.';
-    if (!e.reps.trim()) return 'Indiquez les répétitions (ex. « 8-12 »).';
-    if (e.reps.trim().length > 20) return 'Répétitions : 20 caractères au maximum.';
-    if (!Number.isInteger(e.rest_s) || e.rest_s < 0 || e.rest_s > 900) return 'Repos : entre 0 et 900 s.';
+    if (!Number.isInteger(e.sets) || e.sets < 1 || e.sets > 20) return i18n.t('training:editor.errors.sets');
+    if (!e.reps.trim()) return i18n.t('training:editor.errors.repsMissing');
+    if (e.reps.trim().length > 20) return i18n.t('training:editor.errors.repsLength');
+    if (!Number.isInteger(e.rest_s) || e.rest_s < 0 || e.rest_s > 900) return i18n.t('training:editor.errors.rest');
   }
   return null;
 }

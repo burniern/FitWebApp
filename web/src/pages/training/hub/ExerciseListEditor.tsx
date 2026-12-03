@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { ExerciseSummary, TemplateExercise } from '@shared/types';
 import { useExerciseMap } from '../../../api/training';
 import { Button, Input, NumberField } from '../../../components';
 import { IconChevronRight, IconPlus, IconTrash } from '../../../components/icons';
 import { ExercisePicker, ExerciseThumb } from '../../../components/training';
+import { cn } from '../../../lib/cn';
+import { useComfort } from '../../../lib/preferences';
 import { newTemplateExercise } from './labels';
 
 interface ExerciseListEditorProps {
@@ -28,20 +31,22 @@ function move<T>(list: T[], from: number, to: number): T[] {
 
 /** Liste d'exercices éditable (séries, reps, repos, notes, ordre) avec ajout via le sélecteur d'exercice. */
 export function ExerciseListEditor({ value, onChange, addTestId, label }: ExerciseListEditorProps) {
+  const { t } = useTranslation(['training', 'common']);
+  const comfort = useComfort();
   const [pickerOpen, setPickerOpen] = useState(false);
   const [picked, setPicked] = useState<Map<string, ExerciseSummary>>(() => new Map());
   const fetched = useExerciseMap(value.map((e) => e.exercise_id));
 
   const info = (id: string): { name: string; image: string | null } => {
     const ex = fetched.get(id) ?? picked.get(id);
-    return { name: ex?.name ?? 'Exercice', image: ex?.images[0] ?? null };
+    return { name: ex?.name ?? t('exercise'), image: ex?.images[0] ?? null };
   };
   const update = (i: number, patch: Partial<TemplateExercise>) =>
     onChange(value.map((e, j) => (j === i ? { ...e, ...patch } : e)));
 
   return (
     <div className="flex flex-col gap-3">
-      {value.length === 0 && <p className="py-2 text-sm text-muted">Aucun exercice pour l’instant.</p>}
+      {value.length === 0 && <p className="py-2 text-sm text-muted">{t('editor.noExercise')}</p>}
       <ol className="flex flex-col gap-3">
         {value.map((e, i) => {
           const { name, image } = info(e.exercise_id);
@@ -53,11 +58,11 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
             >
               <div className="flex items-center gap-2">
                 <ExerciseThumb src={image} name={name} size={44} />
-                <span className="min-w-0 flex-1 font-medium leading-tight">{name}</span>
+                <span className="min-w-0 flex-1 break-words font-medium leading-tight">{name}</span>
                 <button
                   type="button"
                   className={ICON_BTN}
-                  aria-label={`Monter ${name}`}
+                  aria-label={t('editor.moveUp', { name })}
                   disabled={i === 0}
                   onClick={() => onChange(move(value, i, i - 1))}
                 >
@@ -66,7 +71,7 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
                 <button
                   type="button"
                   className={ICON_BTN}
-                  aria-label={`Descendre ${name}`}
+                  aria-label={t('editor.moveDown', { name })}
                   disabled={i === value.length - 1}
                   onClick={() => onChange(move(value, i, i + 1))}
                 >
@@ -75,22 +80,22 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
                 <button
                   type="button"
                   className={`${ICON_BTN} text-danger`}
-                  aria-label={`Retirer ${name}`}
+                  aria-label={t('editor.remove', { name })}
                   onClick={() => onChange(value.filter((_, j) => j !== i))}
                 >
                   <IconTrash size={20} />
                 </button>
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2">
+              <div className={cn('mt-3 grid gap-2', comfort ? 'grid-cols-1' : 'grid-cols-3')}>
                 <NumberField
-                  label="Séries"
+                  label={t('editor.sets')}
                   integer
                   value={e.sets}
                   onChange={(v) => update(i, { sets: v ?? 0 })}
                   data-testid="editor-sets"
                 />
                 <Input
-                  label="Reps"
+                  label={t('editor.reps')}
                   value={e.reps}
                   placeholder="8-12"
                   maxLength={20}
@@ -98,9 +103,9 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
                   data-testid="editor-reps"
                 />
                 <NumberField
-                  label="Repos"
+                  label={t('editor.rest')}
                   integer
-                  unit="s"
+                  unit={t('editor.secondsUnit')}
                   value={e.rest_s}
                   onChange={(v) => update(i, { rest_s: v ?? 0 })}
                   data-testid="editor-rest"
@@ -108,10 +113,10 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
               </div>
               <Input
                 className="mt-2"
-                label="Notes"
+                label={t('editor.notes')}
                 value={e.notes ?? ''}
                 maxLength={300}
-                placeholder="Facultatif (tempo, consigne…)"
+                placeholder={t('editor.notesPlaceholder')}
                 onChange={(ev) => update(i, { notes: ev.target.value })}
               />
             </li>
@@ -124,9 +129,10 @@ export function ExerciseListEditor({ value, onChange, addTestId, label }: Exerci
         icon={<IconPlus size={20} />}
         onClick={() => setPickerOpen(true)}
         data-testid={addTestId}
-        aria-label={label ? `Ajouter un exercice à ${label}` : undefined}
+        aria-label={label ? t('editor.addTo', { name: label }) : undefined}
       >
-        Ajouter un exercice
+        {t('session.addExercise')}
+
       </Button>
       <ExercisePicker
         open={pickerOpen}

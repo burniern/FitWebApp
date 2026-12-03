@@ -3,7 +3,7 @@ import type { GymEquipment } from '@shared/types';
 import { addWeight, draftFromEquipment, draftToInput, generateWeights, linkDiff, newDraft, removeWeight } from './gear';
 
 describe('brouillons d’équipement', () => {
-  it('haltères : générateur de 2 à 30 kg par 2 kg, ajout / retrait', () => {
+  it('haltères : générateur de 2 à 30 kg par 2 kg, ajout / retrait', () => {
     const d = newDraft('dumbbells');
     expect(d.weights).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 18, 20, 22, 24, 26, 28, 30]);
     expect(generateWeights(5, 12.5, 2.5)).toEqual([5, 7.5, 10, 12.5]);
@@ -20,7 +20,7 @@ describe('brouillons d’équipement', () => {
     const input = draftToInput({ ...d, bar: 15, plates: [{ kg: 10, pairs: 2 }, { kg: null, pairs: null }, { kg: 1.25, pairs: 1 }] }, 1);
     expect(input).toEqual({ kind: 'barbell', bar_kg: 15, plates_kg: [{ kg: 10, pairs: 2 }, { kg: 1.25, pairs: 1 }], location_id: 1, name: 'Barre olympique' });
     expect(draftToInput({ ...d, plates: [{ kg: null, pairs: 2 }] }, 1)).toBe('Indiquez le poids de chaque disque.');
-    expect(draftToInput({ ...d, bar: 60 }, 1)).toBe('Poids de la barre : de 0 à 50 kg.');
+    expect(draftToInput({ ...d, bar: 60 }, 1)).toBe('Poids de la barre : de 0 à 50 kg.');
   });
 
   it('machine : pas, minimum, maximum, micro-plaque', () => {
