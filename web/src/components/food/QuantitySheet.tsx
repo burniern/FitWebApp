@@ -1,10 +1,11 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import type { DiaryEntry, EntryOrigin, Food, Meal } from '@shared/types';
 import { useAddEntry } from '../../api/diary';
 import { useToggleFoodFavorite } from '../../api/foods';
 import { errorMessage } from '../../api/client';
 import { cn } from '../../lib/cn';
-import { formatKcal } from '../../lib/format';
+import { formatGrams, formatKcal } from '../../lib/format';
 import { foodPer100, previewFor, quantityError, quantityShortcuts, toMealLabel } from '../../lib/nutrition';
 import { BottomSheet } from '../BottomSheet';
 import { Button } from '../Button';
@@ -42,6 +43,7 @@ function QuantityForm({
   onAdded,
   initialQuantity,
 }: Omit<QuantitySheetProps, 'food'> & { food: Food }) {
+  const { t } = useTranslation(['journal', 'common']);
   const toast = useToast();
   const [qty, setQty] = useState<number | null>(initialQuantity ?? food.serving_g ?? 100);
   const [favorite, setFavorite] = useState(food.favorite);
@@ -67,7 +69,7 @@ function QuantityForm({
     toggleFav.mutate(
       { id: food.id, favorite: next },
       {
-        onSuccess: () => toast.show(next ? 'Ajouté aux favoris.' : 'Retiré des favoris.', { variant: 'success' }),
+        onSuccess: () => toast.show(next ? t('food.addedFavorite') : t('food.removedFavorite'), { variant: 'success' }),
         onError: (e) => {
           setFavorite(!next);
           toast.show(errorMessage(e), { variant: 'error' });
@@ -80,11 +82,11 @@ function QuantityForm({
     <div className="flex flex-col gap-4 pb-2">
       <div className="flex items-center gap-2 text-sm text-muted">
         <SourceBadge source={food.source} />
-        <span className="min-w-0 flex-1 truncate">{food.brand ?? `${formatKcal(food.kcal)} pour 100 g`}</span>
+        <span className="min-w-0 flex-1 truncate">{food.brand ?? t('food.per100', { kcal: formatKcal(food.kcal) })}</span>
         <button
           type="button"
           onClick={onToggleFavorite}
-          aria-label={favorite ? 'Retirer des favoris' : 'Ajouter aux favoris'}
+          aria-label={favorite ? t('food.removeFavorite') : t('food.addFavorite')}
           aria-pressed={favorite}
           data-testid="qty-favorite"
           className={cn(
@@ -97,7 +99,7 @@ function QuantityForm({
       </div>
 
       <NumberField
-        label="Quantité"
+        label={t('food.quantity')}
         value={qty}
         onChange={setQty}
         unit="g"
@@ -107,7 +109,7 @@ function QuantityForm({
         onFocus={(e) => e.currentTarget.select()}
       />
 
-      <div className="flex flex-wrap gap-2" role="group" aria-label="Quantités rapides">
+      <div className="flex flex-wrap gap-2" role="group" aria-label={t('food.quickQuantities')}>
         {quantityShortcuts(food).map((s) => (
           <button
             key={`${s.label}-${s.grams}`}
@@ -119,7 +121,7 @@ function QuantityForm({
             )}
           >
             {s.label}
-            {!s.label.endsWith(' g') && <span className="text-muted"> · {s.grams}&nbsp;g</span>}
+            {!s.label.endsWith(' g') && <span className="text-muted"> · {formatGrams(s.grams)}</span>}
           </button>
         ))}
       </div>
@@ -138,7 +140,7 @@ function QuantityForm({
       )}
 
       <Button size="lg" block loading={add.isPending} onClick={submit} data-testid="qty-submit">
-        Ajouter {toMealLabel(meal)}
+        {t('food.addTo', { meal: toMealLabel(meal) })}
       </Button>
     </div>
   );

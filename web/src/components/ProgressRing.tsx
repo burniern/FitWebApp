@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { formatNumber } from '../lib/format';
 
 interface ProgressRingProps {
@@ -8,6 +9,7 @@ interface ProgressRingProps {
   strokeWidth?: number;
   color?: string;
   trackColor?: string;
+  /** Couleurs CSS libres (par défaut : jetons accent / séparateur / danger du thème). */
   /** Contenu central personnalisé ; sinon `centerValue` (gros chiffre) + `label`. */
   children?: ReactNode;
   centerValue?: number;
@@ -21,13 +23,14 @@ export function ProgressRing({
   max,
   size = 200,
   strokeWidth = 14,
-  color = '#C6FF3D',
-  trackColor = '#2A303B',
+  color,
+  trackColor,
   children,
   centerValue,
   label,
   ariaLabel,
 }: ProgressRingProps) {
+  const { t } = useTranslation();
   const r = (size - strokeWidth) / 2;
   const c = 2 * Math.PI * r;
   const ratio = max > 0 ? Math.max(0, value / max) : 0;
@@ -38,16 +41,17 @@ export function ProgressRing({
       className="relative inline-flex items-center justify-center"
       style={{ width: size, height: size }}
       role="img"
-      aria-label={ariaLabel ?? `${formatNumber(value, 0)} sur ${formatNumber(max, 0)}`}
+      aria-label={ariaLabel ?? t('progress.valueOfMax', { value: formatNumber(value, 0), max: formatNumber(max, 0) })}
     >
       <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
-        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={trackColor} strokeWidth={strokeWidth} />
+        <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={trackColor} className={trackColor ? undefined : 'stroke-divider'} strokeWidth={strokeWidth} />
         <circle
           cx={size / 2}
           cy={size / 2}
           r={r}
           fill="none"
-          stroke={over ? '#FF5A5F' : color}
+          stroke={over ? undefined : color}
+          className={over ? 'stroke-danger' : color ? undefined : 'stroke-accent'}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeDasharray={`${dash} ${c}`}

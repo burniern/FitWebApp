@@ -29,7 +29,11 @@ export function AppShell({ children }: { children: ReactNode }) {
       <div aria-hidden="true" className="fixed inset-x-0 top-0 z-30 bg-bg" style={{ height: 'var(--safe-top)' }} />
       {bp === 'tablet' && <NavRail />}
       {bp === 'desktop' && <Sidebar />}
-      <div className={cn(bp === 'tablet' && 'ps-rail', bp === 'desktop' && 'ps-sidebar')} data-testid="app-shell" data-layout={bp}>
+      <div
+        className={cn(bp === 'tablet' && 'ps-rail', bp === 'desktop' && 'ps-sidebar')}
+        data-testid="app-shell"
+        data-layout={bp}
+      >
         <main
           id="contenu"
           tabIndex={-1}
@@ -68,7 +72,7 @@ export function BottomNav() {
       style={{ paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}
       data-testid="bottom-nav"
     >
-      <ul className="mx-auto flex min-h-nav max-w-lg items-stretch">
+      <ul className="mx-auto flex max-w-lg items-stretch" style={{ minHeight: 'var(--nav-height)' }}>
         {SECTIONS.map(({ to, label, testId, Icon, end }) => (
           <li key={to} className="min-w-0 flex-1">
             <NavLink
@@ -83,7 +87,9 @@ export function BottomNav() {
               }
             >
               <Icon size={24} />
-              <span className="line-clamp-2 max-w-full hyphens-auto break-words text-center leading-tight">{t(`nav.${label}`)}</span>
+              <span className="line-clamp-2 max-w-full hyphens-auto break-words text-center leading-tight">
+                {t(`nav.${label}`)}
+              </span>
             </NavLink>
           </li>
         ))}
@@ -98,8 +104,12 @@ export function NavRail() {
   return (
     <nav
       aria-label={t('nav.main')}
-      className="fixed inset-y-0 start-0 z-30 flex w-rail flex-col items-stretch gap-1 border-e border-divider bg-surface px-1"
-      style={{ paddingTop: 'calc(var(--safe-top) + 12px)', paddingBottom: 'calc(var(--safe-bottom) + 12px)', paddingLeft: 'max(4px, var(--safe-left))' }}
+      className="fixed inset-y-0 start-0 z-30 flex w-rail flex-col items-stretch gap-1 border-e border-divider bg-surface px-0.5"
+      style={{
+        paddingTop: 'calc(var(--safe-top) + 12px)',
+        paddingBottom: 'calc(var(--safe-bottom) + 12px)',
+        paddingLeft: 'max(2px, var(--safe-left))',
+      }}
       data-testid="nav-rail"
     >
       {SECTIONS.map(({ to, label, testId, Icon, end }) => (
@@ -110,7 +120,7 @@ export function NavRail() {
           data-testid={testId}
           className={({ isActive }) =>
             cn(
-              'flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-xl px-1 py-2 text-center text-2xs font-medium transition-colors',
+              'flex min-h-[4rem] flex-col items-center justify-center gap-1 rounded-xl px-0.5 py-2 text-center text-2xs font-medium tracking-tight transition-colors',
               isActive ? 'bg-accent/15 text-accent' : 'text-muted hover:bg-surface2 hover:text-text',
             )
           }

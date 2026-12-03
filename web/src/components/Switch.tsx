@@ -30,7 +30,7 @@ export function Switch({ checked, onChange, label, disabled, className, 'data-te
         aria-hidden="true"
         className={cn(
           'relative inline-block h-[31px] w-[51px] rounded-full transition-colors',
-          checked ? 'bg-accent-fill' : 'bg-border',
+          checked ? 'bg-accent' : 'bg-border',
         )}
       >
         <span

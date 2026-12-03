@@ -136,14 +136,14 @@ function DaySummary({ day }: { day: DiaryDay }) {
         aria-valuenow={Math.round(eaten)}
       >
         <div
-          className={cn('h-full rounded-full', remaining !== null && remaining < 0 ? 'bg-danger' : 'bg-accent-fill')}
+          className={cn('h-full rounded-full', remaining !== null && remaining < 0 ? 'bg-danger' : 'bg-accent')}
           style={{ width: `${pct(eaten, t?.kcal)}%` }}
         />
       </div>
       <div className="mt-4 flex flex-col gap-3">
-        <MacroBar label="Protéines" value={day.totals.protein_g} target={t?.protein_g ?? null} color="#4FC3F7" />
-        <MacroBar label="Glucides" value={day.totals.carbs_g} target={t?.carbs_g ?? null} color="#FFB74D" />
-        <MacroBar label="Lipides" value={day.totals.fat_g} target={t?.fat_g ?? null} color="#F06292" />
+        <MacroBar label="Protéines" value={day.totals.protein_g} target={t?.protein_g ?? null} tone="protein" />
+        <MacroBar label="Glucides" value={day.totals.carbs_g} target={t?.carbs_g ?? null} tone="carbs" />
+        <MacroBar label="Lipides" value={day.totals.fat_g} target={t?.fat_g ?? null} tone="fat" />
       </div>
       {!t && (
         <p className="mt-3 text-sm text-muted">

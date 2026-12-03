@@ -1,3 +1,4 @@
+import i18n from '../../i18n';
 import { useMemo } from 'react';
 import { create } from 'qrcode';
 
@@ -31,7 +32,7 @@ export function QrCode({ value, label, size = 208, testId }: QrCodeProps) {
       return null;
     }
   }, [value]);
-  if (!qr) return <p className="text-sm text-danger">QR code impossible à générer.</p>;
+  if (!qr) return <p className="text-sm text-danger">{i18n.t('auth:qr.error')}</p>;
   const m = 4;
   const box = qr.size + m * 2;
   return (

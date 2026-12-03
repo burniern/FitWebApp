@@ -64,7 +64,10 @@
     "fat": "Lipides",
     "fiber": "Fibres",
     "water": "Eau",
-    "proteinShort": "P"
+    "proteinShort": "P",
+    "proteinLetter": "P",
+    "carbsLetter": "G",
+    "fatLetter": "L"
   },
   "meals": {
     "breakfast": "Petit-déjeuner",
@@ -134,5 +137,8 @@
     "auto": "Automatique",
     "light": "Clair",
     "dark": "Sombre"
+  },
+  "targets": {
+    "pctOfEnergy": "{{pct}} % des {{unit}}"
   }
 }

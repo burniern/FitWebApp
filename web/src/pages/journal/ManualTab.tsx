@@ -209,7 +209,7 @@ export function ManualTab({ ctx, prefill }: ManualTabProps) {
             checked={saveAsFood}
             onChange={(e) => setSaveAsFood(e.target.checked)}
             disabled={!!barcode}
-            className="h-6 w-6 accent-[#C6FF3D]"
+            className="h-6 w-6 accent-accent"
             data-testid="manual-save-food"
           />
           <span>

@@ -130,6 +130,7 @@ describe('Inscription', () => {
       accept_terms: true,
       consent_health_data: true,
       locale: 'fr-CH',
+      timezone: expect.any(String),
       password: 'une phrase de passe solide',
     });
     expect(await screen.findByTestId('check-email')).toHaveTextContent('lea@example.ch');

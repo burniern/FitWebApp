@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState } from 'react';
 import { Button, type ButtonProps } from '../Button';
 import { useToast } from '../Toast';
@@ -10,7 +11,8 @@ interface CopyButtonProps extends Omit<ButtonProps, 'onClick'> {
 }
 
 /** Copie un texte dans le presse-papiers avec retour visuel. */
-export function CopyButton({ text, label = 'Copier', successMessage = 'Copié dans le presse-papiers.', ...rest }: CopyButtonProps) {
+export function CopyButton({ text, label, successMessage, ...rest }: CopyButtonProps) {
+  const { t } = useTranslation('auth');
   const toast = useToast();
   const [copied, setCopied] = useState(false);
   return (
@@ -22,13 +24,13 @@ export function CopyButton({ text, label = 'Copier', successMessage = 'Copié da
         if (ok) {
           setCopied(true);
           setTimeout(() => setCopied(false), 2000);
-          toast.show(successMessage, { variant: 'success' });
+          toast.show(successMessage ?? t('copy.success'), { variant: 'success' });
         } else {
-          toast.show('Copie impossible : sélectionnez le texte et copiez-le manuellement.', { variant: 'error' });
+          toast.show(t('copy.failed'), { variant: 'error' });
         }
       }}
     >
-      {copied ? 'Copié' : label}
+      {copied ? t('copy.done') : (label ?? t('copy.label'))}
     </Button>
   );
 }

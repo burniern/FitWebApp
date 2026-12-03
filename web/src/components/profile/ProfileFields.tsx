@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { Goal } from '@shared/types';
 import { formatNumber, todayISO } from '../../lib/format';
 import {
@@ -11,7 +12,7 @@ import {
 } from '../../lib/profile';
 import { ChoiceCard } from '../ChoiceCard';
 import { Input } from '../Input';
-import { NumberField } from '../NumberField';
+import { UnitInput } from '../UnitInput';
 import { SegmentedControl } from '../SegmentedControl';
 
 export interface FieldsProps {
@@ -40,11 +41,12 @@ function SexSymbol({ sex }: { sex: 'male' | 'female' }) {
 }
 
 export function SexBirthFields({ draft, errors, onChange, idPrefix = 'onb' }: FieldsProps) {
+  const { t } = useTranslation('profile');
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-2">
-        <legend className="mb-2 text-sm font-medium text-muted">Sexe</legend>
-        <div role="radiogroup" aria-label="Sexe" className="grid grid-cols-2 gap-3">
+        <legend className="mb-2 text-sm font-medium text-muted">{t('fields.sex')}</legend>
+        <div role="radiogroup" aria-label={t('fields.sex')} className="grid grid-cols-2 gap-3">
           {SEX_OPTIONS.map((o) => (
             <ChoiceCard
               key={o.value}
@@ -60,7 +62,7 @@ export function SexBirthFields({ draft, errors, onChange, idPrefix = 'onb' }: Fi
         <FieldError message={errors.sex} />
       </fieldset>
       <Input
-        label="Date de naissance"
+        label={t('fields.birthDate')}
         type="date"
         max={todayISO()}
         min="1920-01-01"
@@ -74,28 +76,29 @@ export function SexBirthFields({ draft, errors, onChange, idPrefix = 'onb' }: Fi
 }
 
 export function BodyFields({ draft, errors, onChange, idPrefix = 'onb' }: FieldsProps) {
+  const { t } = useTranslation('profile');
   return (
     <div className="flex flex-col gap-5">
-      <NumberField
-        label="Taille"
-        unit="cm"
+      <UnitInput
+        quantity="height"
+        label={t('fields.height')}
         integer
         decimals={0}
         value={draft.height_cm}
         onChange={(v) => onChange({ height_cm: v })}
         error={errors.height_cm}
-        placeholder="175"
+        placeholder={t('fields.heightPlaceholder')}
         data-testid={`${idPrefix}-height`}
       />
-      <NumberField
-        label="Poids actuel"
-        unit="kg"
+      <UnitInput
+        quantity="weight"
+        label={t('fields.weight')}
         decimals={1}
         value={draft.weight_kg}
         onChange={(v) => onChange({ weight_kg: v })}
         error={errors.weight_kg}
-        placeholder="72,5"
-        hint="Il sera aussi enregistré comme pesée du jour."
+        placeholder={t('fields.weightPlaceholder')}
+        hint={t('fields.weightHint')}
         data-testid={`${idPrefix}-weight`}
       />
     </div>
@@ -103,9 +106,10 @@ export function BodyFields({ draft, errors, onChange, idPrefix = 'onb' }: Fields
 }
 
 export function ActivityField({ draft, errors, onChange, idPrefix = 'onb' }: FieldsProps) {
+  const { t } = useTranslation('profile');
   return (
     <div className="flex flex-col gap-2">
-      <div role="radiogroup" aria-label="Niveau d’activité" className="flex flex-col gap-2">
+      <div role="radiogroup" aria-label={t('fields.activity')} className="flex flex-col gap-2">
         {ACTIVITY_OPTIONS.map((o) => (
           <ChoiceCard
             key={o.value}
@@ -123,12 +127,13 @@ export function ActivityField({ draft, errors, onChange, idPrefix = 'onb' }: Fie
 }
 
 export function GoalField({ draft, errors, onChange, idPrefix = 'onb' }: FieldsProps) {
+  const { t } = useTranslation(['profile', 'common']);
   const goal = draft.goal;
   const rates = goal ? RATE_OPTIONS[goal] : [];
   return (
     <div className="flex flex-col gap-5">
       <div className="flex flex-col gap-2">
-        <div role="radiogroup" aria-label="Objectif" className="flex flex-col gap-2">
+        <div role="radiogroup" aria-label={t('fields.goal')} className="flex flex-col gap-2">
           {GOAL_OPTIONS.map((o) => (
             <ChoiceCard
               key={o.value}
@@ -150,10 +155,10 @@ export function GoalField({ draft, errors, onChange, idPrefix = 'onb' }: FieldsP
       {goal && goal !== 'maintain' && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium text-muted">
-            Rythme de {goal === 'lose' ? 'perte' : 'prise'} (kg par semaine)
+            {goal === 'lose' ? t('fields.rateLose', { unit: t('common:units.kg') }) : t('fields.rateGain', { unit: t('common:units.kg') })}
           </p>
           <SegmentedControl
-            ariaLabel={`Rythme de ${goal === 'lose' ? 'perte' : 'prise'}`}
+            ariaLabel={goal === 'lose' ? t('fields.rateLoseAria') : t('fields.rateGainAria')}
             options={rates.map((r) => ({ value: String(r), label: formatNumber(r, 2) }))}
             value={String(draft.weekly_rate_kg)}
             onChange={(v) => onChange({ weekly_rate_kg: Number(v) })}
@@ -162,8 +167,8 @@ export function GoalField({ draft, errors, onChange, idPrefix = 'onb' }: FieldsP
           />
           <p className="text-sm text-muted">
             {goal === 'lose'
-              ? '0,5 kg par semaine est un bon compromis entre résultats et confort.'
-              : 'Une prise lente (0,25 kg par semaine) limite la prise de graisse.'}
+              ? t('fields.rateLoseTip')
+              : t('fields.rateGainTip')}
           </p>
           <FieldError message={errors.weekly_rate_kg} />
         </div>

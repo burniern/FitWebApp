@@ -9,7 +9,7 @@ const MAP: Record<string, string> = {
   A: 'Á', B: 'Ɓ', C: 'Ç', D: 'Ď', E: 'É', F: 'Ƒ', G: 'Ĝ', H: 'Ĥ', I: 'Í', J: 'Ĵ', K: 'Ķ', L: 'Ĺ', M: 'Ṁ',
   N: 'Ñ', O: 'Ó', P: 'Þ', Q: 'Ǫ', R: 'Ŕ', S: 'Š', T: 'Ţ', U: 'Ú', V: 'Ṽ', W: 'Ŵ', X: 'Ẋ', Y: 'Ý', Z: 'Ž',
 };
-const PROTECTED = /(\{\{[^}]*\}\}|\$t\([^)]*\)|<\/?\d+\s*\/?>)/;
+const PROTECTED = /(\{\{[^}]*\}\}|\$t\([^)]*\)|<\/?[A-Za-z0-9_]+\s*\/?>)/;
 
 export function pseudoize(text: string): string {
   const parts = text.split(PROTECTED);

@@ -1,1 +1,24 @@
-{}
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "picker": {
+    "title": "Ajouter un exercice",
+    "search": "Rechercher un exercice…",
+    "searchAria": "Rechercher un exercice",
+    "muscleFilter": "Filtrer par muscle",
+    "allMuscles": "Tous les muscles",
+    "equipmentFilter": "Filtrer par matériel",
+    "allEquipment": "Tout matériel",
+    "offline": "Hors ligne : la bibliothèque d’exercices n’est pas disponible.",
+    "none": "Aucun exercice trouvé.",
+    "custom": "Perso",
+    "more": "Afficher plus d’exercices"
+  },
+  "runtime": {
+    "restDoneFor": "Repos terminé — {{name}}",
+    "restDone": "Repos terminé : série suivante !",
+    "resumeTitle": "Séance déjà en cours",
+    "resume": "Reprendre la séance en cours",
+    "replace": "Abandonner et démarrer la nouvelle",
+    "inProgress": "« {{name}} » est en cours depuis {{time}}. Une seule séance peut être active à la fois."
+  }
+}

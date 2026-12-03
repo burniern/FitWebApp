@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { ChoiceCard } from '../ChoiceCard';
 import { PasswordField } from './PasswordField';
 import { passkeysSupported } from '../../lib/passkey';
@@ -25,21 +26,22 @@ export function CredentialChoice({
   username,
   passwordError,
   testIdPrefix = 'inv',
-  passwordDescription = 'Avec une application d’authentification (code à 6 chiffres).',
+  passwordDescription,
 }: CredentialChoiceProps) {
+  const { t } = useTranslation('auth');
   const supported = passkeysSupported();
   return (
     <fieldset className="flex flex-col gap-3">
-      <legend className="mb-2 text-sm font-medium text-muted">Comment voulez-vous vous connecter ?</legend>
-      <div role="radiogroup" aria-label="Méthode de connexion" className="flex flex-col gap-3">
+      <legend className="mb-2 text-sm font-medium text-muted">{t('credentials.legend')}</legend>
+      <div role="radiogroup" aria-label={t('credentials.methodLabel')} className="flex flex-col gap-3">
         <ChoiceCard
           selected={method === 'passkey'}
           onSelect={() => supported && onMethod('passkey')}
-          title="Face ID / passkey (recommandé)"
+          title={t('credentials.passkeyTitle')}
           description={
             supported
-              ? 'Aucun mot de passe : Face ID ou Touch ID suffit.'
-              : 'Non disponible sur ce navigateur : choisissez un mot de passe.'
+              ? t('credentials.passkeyDesc')
+              : t('credentials.passkeyUnsupported')
           }
           testId={`${testIdPrefix}-choose-passkey`}
           className={supported ? undefined : 'opacity-50'}
@@ -47,21 +49,21 @@ export function CredentialChoice({
         <ChoiceCard
           selected={method === 'password'}
           onSelect={() => onMethod('password')}
-          title="Mot de passe"
-          description={passwordDescription}
+          title={t('credentials.passwordTitle')}
+          description={passwordDescription ?? t('credentials.passwordDesc')}
           testId={`${testIdPrefix}-choose-password`}
         />
       </div>
       {method === 'password' && (
         <PasswordField
-          label="Mot de passe"
+          label={t('credentials.password')}
           name="new-password"
           autoComplete="new-password"
           value={password}
           onChange={onPassword}
           username={username}
           showStrength
-          hint="Une phrase de plusieurs mots est idéale. Les mots de passe trop courants sont refusés."
+          hint={t('credentials.passwordHint')}
           error={passwordError}
           data-testid={`${testIdPrefix}-password`}
         />

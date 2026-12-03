@@ -35,7 +35,15 @@ export function UnitInput({ quantity, value, onChange, decimals, ...rest }: Unit
   const prefs = usePreferences();
   const units = unitPreferencesOf(prefs);
   if (quantity === 'height' && units.system === 'imperial') {
-    return <FeetInchesInput value={value} onChange={onChange} label={rest.label} error={rest.error} testId={rest['data-testid' as keyof typeof rest] as string | undefined} />;
+    return (
+      <FeetInchesInput
+        value={value}
+        onChange={onChange}
+        label={rest.label}
+        error={rest.error}
+        testId={rest['data-testid' as keyof typeof rest] as string | undefined}
+      />
+    );
   }
   const d = decimals ?? defaultDecimals(quantity, units);
   return (

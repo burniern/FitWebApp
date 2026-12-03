@@ -1,3 +1,4 @@
+import i18n from '../i18n';
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { Profile } from '@shared/types';
@@ -6,7 +7,7 @@ import { useHealth, useMe, useProfile } from '../api/hooks';
 import { useLogout } from '../api/account';
 import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast } from '../components';
-import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShield, IconTraining } from '../components/icons';
+import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShield, IconTraining, IconSliders } from '../components/icons';
 import { isAdminRole, ROLE_LABELS } from '../lib/audit';
 import { dismissThanks, isSupporter, isThanksDismissed, SUPPORT_TEXTS } from '../lib/support';
 import { formatCm, formatKcal, formatKg, formatNumber } from '../lib/format';
@@ -91,6 +92,15 @@ export function ProfilePage() {
           <ul className="divide-y divide-divider">
             <li>
               <RowLink to="/profil/objectifs" icon={<IconProfile size={22} />} label="Profil et objectifs" testId="profile-edit" />
+            </li>
+            <li>
+              <RowLink
+                to="/profil/preferences"
+                icon={<IconSliders size={22} />}
+                label={i18n.t('common:nav.preferences')}
+                detail={i18n.t('profile:preferences.subtitle')}
+                testId="profile-preferences"
+              />
             </li>
             <li>
               <RowLink

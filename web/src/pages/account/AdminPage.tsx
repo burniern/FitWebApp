@@ -339,7 +339,7 @@ export function UserActions({
                 type="checkbox"
                 checked={remove2fa}
                 onChange={(e) => setRemove2fa(e.target.checked)}
-                className="h-6 w-6 shrink-0 accent-[#C6FF3D]"
+                className="h-6 w-6 shrink-0 accent-accent"
                 data-testid="admin-user-reset-remove2fa"
               />
               <span className="text-sm">Retirer la 2FA et les passkeys (appareil perdu)</span>

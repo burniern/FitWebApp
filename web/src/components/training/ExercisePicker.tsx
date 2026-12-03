@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import type { ExerciseSummary } from '@shared/types';
 import { errorMessage, isApiError } from '../../api/client';
@@ -22,7 +23,8 @@ const selectClass =
  * Sélecteur d'exercice (feuille basse) : recherche (debounce 300 ms), filtres muscle / matériel,
  * résultats avec vignette, nom et muscles principaux en français.
  */
-export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un exercice' }: ExercisePickerProps): JSX.Element {
+export function ExercisePicker({ open, onClose, onSelect, title }: ExercisePickerProps): JSX.Element {
+  const { t } = useTranslation(['training', 'common']);
   const [q, setQ] = useState('');
   const [muscle, setMuscle] = useState('');
   const [equipment, setEquipment] = useState('');
@@ -42,23 +44,23 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
   const offline = isApiError(results.error) && results.error.code === 'NETWORK';
 
   return (
-    <BottomSheet open={open} onClose={onClose} title={title} className="h-[90%]">
+    <BottomSheet open={open} onClose={onClose} title={title ?? t('picker.title')} className="h-[90%]">
       <div className="sticky top-0 z-10 -mx-4 flex flex-col gap-2 bg-surface px-4 pb-3">
         <input
           type="search"
           inputMode="search"
           enterKeyHint="search"
           autoComplete="off"
-          placeholder="Rechercher un exercice…"
-          aria-label="Rechercher un exercice"
+          placeholder={t('picker.search')}
+          aria-label={t('picker.searchAria')}
           data-testid="picker-search"
           value={q}
           onChange={(e) => setQ(e.target.value)}
           className="min-h-touch w-full rounded-xl border border-border bg-surface2 px-4 text-base text-text placeholder:text-muted/70 focus:border-accent focus:outline-none"
         />
         <div className="grid grid-cols-2 gap-2">
-          <select aria-label="Filtrer par muscle" className={selectClass} value={muscle} onChange={(e) => setMuscle(e.target.value)}>
-            <option value="">Tous les muscles</option>
+          <select aria-label={t('picker.muscleFilter')} className={selectClass} value={muscle} onChange={(e) => setMuscle(e.target.value)}>
+            <option value="">{t('picker.allMuscles')}</option>
             {meta.data?.muscles.map((m) => (
               <option key={m.key} value={m.key}>
                 {m.label}
@@ -66,12 +68,12 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
             ))}
           </select>
           <select
-            aria-label="Filtrer par matériel"
+            aria-label={t('picker.equipmentFilter')}
             className={selectClass}
             value={equipment}
             onChange={(e) => setEquipment(e.target.value)}
           >
-            <option value="">Tout matériel</option>
+            <option value="">{t('picker.allEquipment')}</option>
             {meta.data?.equipment.map((m) => (
               <option key={m.key} value={m.key}>
                 {m.label}
@@ -88,14 +90,14 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
       ) : results.isError && list.length === 0 ? (
         <div className="flex flex-col items-center gap-3 py-10 text-center">
           <p className="text-muted">
-            {offline ? 'Hors ligne : la bibliothèque d’exercices n’est pas disponible.' : errorMessage(results.error)}
+            {offline ? t('picker.offline') : errorMessage(results.error)}
           </p>
           <Button variant="secondary" onClick={() => void results.refetch()}>
-            Réessayer
+            {t('common:actions.retry')}
           </Button>
         </div>
       ) : list.length === 0 ? (
-        <p className="py-10 text-center text-muted">Aucun exercice trouvé.</p>
+        <p className="py-10 text-center text-muted">{t('picker.none')}</p>
       ) : (
         <ul className="flex flex-col gap-1" aria-busy={results.isFetching || undefined}>
           {list.map((ex) => (
@@ -117,7 +119,7 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
                     {ex.equipment ? ` · ${labelOf(meta.data?.equipment, ex.equipment)}` : ''}
                   </span>
                 </span>
-                {ex.custom && <span className="shrink-0 rounded-md bg-surface2 px-2 py-0.5 text-xs text-muted">Perso</span>}
+                {ex.custom && <span className="shrink-0 rounded-md bg-surface2 px-2 py-0.5 text-xs text-muted">{t('picker.custom')}</span>}
               </button>
             </li>
           ))}
@@ -129,7 +131,7 @@ export function ExercisePicker({ open, onClose, onSelect, title = 'Ajouter un ex
                 loading={results.isFetchingNextPage}
                 onClick={() => void results.fetchNextPage()}
               >
-                Afficher plus d’exercices
+                {t('picker.more')}
               </Button>
             </li>
           )}

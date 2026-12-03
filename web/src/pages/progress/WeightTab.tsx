@@ -97,12 +97,12 @@ function WeightContent({ weights }: { weights: WeightEntry[] }) {
               ariaLabel="Graphique de l’évolution du poids"
               series={[
                 { key: 'weight', name: 'Poids', dots: true },
-                { key: 'trend', name: 'Tendance (7 j)', color: '#F3F5F7', dashed: true },
+                { key: 'trend', name: 'Tendance (7 j)', color: 'text', dashed: true },
               ]}
             />
             <p className="mt-2 flex items-center gap-4 text-xs text-muted">
               <span className="flex items-center gap-1.5">
-                <span className="h-0.5 w-4 rounded bg-accent-fill" aria-hidden="true" /> Poids
+                <span className="h-0.5 w-4 rounded bg-accent" aria-hidden="true" /> Poids
               </span>
               <span className="flex items-center gap-1.5">
                 <span className="h-0 w-4 border-t-2 border-dashed border-text" aria-hidden="true" /> Tendance (moyenne 7 jours)

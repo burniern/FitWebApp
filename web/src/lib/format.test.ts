@@ -1,9 +1,15 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { setUnitPreferences } from './units';
 import {
   addDaysISO,
   formatDate,
   formatDateWithYear,
   formatDuration,
+  formatDurationText,
+  formatList,
+  formatQuantity,
+  formatCm,
+  setFormatLocale,
   formatGrams,
   formatKcal,
   formatKg,
@@ -98,5 +104,32 @@ describe('dates', () => {
   it('formatDuration', () => {
     expect(formatDuration(65)).toBe('1:05');
     expect(formatDuration(3723)).toBe('1:02:03');
+  });
+});
+
+describe('unités et locale (phase 12)', () => {
+  afterEach(() => {
+    setUnitPreferences({ system: 'metric', energy: 'kcal' });
+    setFormatLocale('fr-CH');
+  });
+
+  it('impérial : lb, in, fl oz, taille en ft + in ; kJ', () => {
+    setUnitPreferences({ system: 'imperial', energy: 'kj' });
+    expect(formatKg(72.5)).toBe(`159,8${NBSP}lb`);
+    expect(formatCm(100)).toBe(`39,4${NBSP}in`);
+    expect(formatMl(250)).toBe(`8,5${NBSP}fl oz`);
+    expect(formatQuantity('height', 180)).toBe(`5${NBSP}ft 11${NBSP}in`);
+    expect(formatKcal(2000)).toBe(`8${GROUP}368${NBSP}kJ`);
+    expect(formatGrams(12.5)).toBe(`12,5${NBSP}g`);
+  });
+
+  it('locale : nombres, listes, durées', () => {
+    setFormatLocale('en-GB');
+    expect(formatNumber(1234.5)).toBe('1,234.5');
+    expect(formatList(['a', 'b', 'c'])).toBe('a, b and c');
+    setFormatLocale('fr-CH');
+    expect(formatList(['pommes', 'poires', 'kiwis'])).toBe('pommes, poires et kiwis');
+    expect(formatDurationText(3900)).toMatch(/^1\sh 5\smin$/);
+    expect(formatDurationText(45)).toMatch(/^45\ss$/);
   });
 });

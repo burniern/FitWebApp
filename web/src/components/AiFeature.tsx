@@ -2,9 +2,10 @@ import type { ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { AiFeature, AiFeatureStatus } from '@shared/types';
 import { useMe } from '../api/hooks';
-import { aiRemainingText, aiStatusOf, aiUnavailableMessage, aiVisibility, SUPPORTER_HINT, type AiVisibility } from '../lib/ai';
+import { aiRemainingText, aiStatusOf, aiUnavailableMessage, aiVisibility, type AiVisibility } from '../lib/ai';
 import { cn } from '../lib/cn';
 import { IconSparkle } from './icons';
+import { useTranslation } from 'react-i18next';
 
 export interface AiFeatureState {
   status: AiFeatureStatus | null;
@@ -46,11 +47,12 @@ export interface AiAlternative {
 
 /** Ligne discrète « Les personnes qui soutiennent l'app ont plus d'analyses. En savoir plus ». */
 export function SupporterHint({ className }: { className?: string }) {
+  const { t } = useTranslation();
   return (
     <p className={cn('text-center text-sm text-muted', className)} data-testid="ai-supporter-hint">
-      {SUPPORTER_HINT}{' '}
+      {t('ai.supporterHint')}{' '}
       <Link to="/soutenir" className="inline-flex min-h-touch items-center font-semibold text-accent underline-offset-2">
-        En savoir plus
+        {t('actions.learnMore')}
       </Link>
     </p>
   );
@@ -83,6 +85,7 @@ export function AiUnavailablePanel({
   alternatives: AiAlternative[];
   intro?: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="flex flex-col gap-3 rounded-2xl border border-divider bg-surface p-4" data-testid="ai-unavailable" role="status">
       <div className="flex items-start gap-3">
@@ -91,7 +94,7 @@ export function AiUnavailablePanel({
         </span>
         <div className="min-w-0">
           <p className="font-semibold">{state.message}</p>
-          <p className="mt-0.5 text-sm text-muted">{intro ?? 'Tout le reste fonctionne normalement :'}</p>
+          <p className="mt-0.5 text-sm text-muted">{intro ?? t('ai.othersWork')}</p>
         </div>
       </div>
       <div className="flex flex-col gap-2">
@@ -111,7 +114,7 @@ export function AiUnavailablePanel({
       </div>
       {state.status?.reason === 'email_unverified' ? (
         <Link to="/inscription/e-mail" className="inline-flex min-h-touch items-center justify-center text-sm font-semibold text-accent">
-          Renvoyer l’e-mail de vérification
+          {t('ai.resendVerification')}
         </Link>
       ) : (
         state.showSupporterHint && state.status?.reason === 'quota' && <SupporterHint />

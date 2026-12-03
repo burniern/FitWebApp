@@ -96,7 +96,7 @@ export const LIGHT_HIGH_CONTRAST: Partial<Palette> = {
   text: '#000000',
   'text-muted': '#2E3540',
   border: '#3F4753',
-  divider: '#8A929E',
+  divider: '#B4BAC4',
   'accent-text': '#2E4A0B',
   protein: '#035582',
   carbs: '#7A3A05',

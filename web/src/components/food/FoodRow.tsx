@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import type { Food, FoodSource } from '@shared/types';
 import { cn } from '../../lib/cn';
 import { formatKcal } from '../../lib/format';
@@ -30,6 +31,7 @@ interface FoodRowProps {
 
 /** Ligne de résultat : nom, marque, kcal/100 g, badge source. */
 export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps) {
+  const { t } = useTranslation('journal');
   return (
     <li>
       <button
@@ -41,7 +43,7 @@ export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5">
             <span className="truncate font-medium">{food.name}</span>
-            {food.favorite && <IconStar size={14} filled className="shrink-0 text-accent" aria-label="Favori" />}
+            {food.favorite && <IconStar size={14} filled className="shrink-0 text-accent" aria-label={t('food.favorite')} />}
           </span>
           <span className="flex items-center gap-2 text-sm text-muted">
             <SourceBadge source={food.source} />
@@ -51,7 +53,7 @@ export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps
         <span className="shrink-0 text-end text-sm tabular-nums text-muted">
           <span className="font-semibold text-text">{formatKcal(food.kcal)}</span>
           <br />
-          pour 100&nbsp;g
+          {t('food.per100Short')}
         </span>
       </button>
     </li>

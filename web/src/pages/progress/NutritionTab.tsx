@@ -1,3 +1,4 @@
+import { useThemeColors } from '../../theme/useThemeColors';
 import { useMemo, useState } from 'react';
 import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import type { DiarySummaryDay } from '@shared/types';
@@ -14,7 +15,6 @@ const RANGES: ReadonlyArray<{ value: Range; label: string }> = [
   { value: '30', label: '30 jours' },
 ];
 
-const COLORS = { muted: '#8B94A3', border: '#2A303B', surface: '#1E232C', text: '#F3F5F7', accent: '#C6FF3D', danger: '#FF5A5F' };
 
 export function NutritionTab() {
   const [range, setRange] = useState<Range>('7');
@@ -61,6 +61,8 @@ function NutritionContent({
   target: number | null;
   days: number;
 }) {
+  const c = useThemeColors();
+  const COLORS = { muted: c['text-muted'], border: c.divider, surface: c['surface-2'], text: c.text, accent: c['accent-text'], danger: c.danger };
   const stats = useMemo(() => nutritionStats(summary, target), [summary, target]);
   const data = useMemo(() => fillDays(summary, from, to), [summary, from, to]);
 

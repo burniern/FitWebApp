@@ -1,3 +1,5 @@
+import i18n, { lazyTexts } from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { errorMessage } from '../../api/client';
 import { useMe } from '../../api/hooks';
@@ -5,15 +7,16 @@ import { usePublicConfig, useResendVerification } from '../../api/public';
 import { useToast } from '../Toast';
 import { IconMail } from '../icons';
 
-const TEXTS = {
-  text: 'Vérifiez votre adresse e-mail pour profiter de l’assistant IA.',
-  details: 'Détails',
-  resend: 'Renvoyer',
-  resent: 'E-mail de vérification renvoyé.',
-} as const;
+const TEXTS = lazyTexts(() => ({
+  text: i18n.t('auth:verifyBanner.text'),
+  details: i18n.t('auth:verifyBanner.details'),
+  resend: i18n.t('auth:verifyBanner.resend'),
+  resent: i18n.t('auth:verifyBanner.resent'),
+}));
 
 /** Bandeau discret tant que l'adresse e-mail n'est pas vérifiée (l'app reste utilisable). */
 export function VerifyBanner() {
+  useTranslation();
   const me = useMe();
   const resend = useResendVerification();
   const toast = useToast();

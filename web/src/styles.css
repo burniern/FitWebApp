@@ -44,6 +44,15 @@
     --text-scale: 1.25;
     --touch-min: 3.5rem;
     --touch-lg: 3.75rem;
+    /* Libellés d'onglets plus grands (sur deux lignes au besoin). */
+    --nav-height: 84px;
+    --toast-offset: calc(var(--nav-height) + var(--safe-bottom) + 12px);
+  }
+  @media (min-width: 640px) {
+    :root[data-comfort='true'] {
+      --nav-height: 0px;
+      --toast-offset: calc(var(--safe-bottom) + 24px);
+    }
   }
 
   html,

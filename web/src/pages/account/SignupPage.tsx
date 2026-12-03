@@ -1,3 +1,5 @@
+import { setPreferences, usePreferences } from '../../lib/preferences';
+import { LanguageSelect } from '../../components/profile/DisplayPreferences';
 import { useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { PublicConfig } from '@shared/types';
@@ -72,6 +74,7 @@ export function SignupPage() {
 
 function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmitted: () => void }) {
   const navigate = useNavigate();
+  const prefs = usePreferences();
   const [params] = useSearchParams();
   const startSession = useStartSession();
   const signup = useSignup();
@@ -129,6 +132,8 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
       subtitle={inviteOnly ? TEXTS.inviteSubtitle : TEXTS.subtitle}
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-4" noValidate>
+        {/* Langue de l'interface (appliquée tout de suite, transmise à l'inscription). */}
+        <LanguageSelect id="signup-locale" value={prefs.locale} onChange={(locale) => setPreferences({ locale })} />
         <Input
           label={TEXTS.email}
           type="email"

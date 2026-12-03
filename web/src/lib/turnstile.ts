@@ -3,6 +3,7 @@
  * (inscription, mot de passe oublié) et seulement si le serveur fournit une clé de site.
  * La CSP serveur doit autoriser `https://challenges.cloudflare.com` en `script-src` et `frame-src`.
  */
+import i18n, { lazyTexts } from '../i18n';
 
 export const TURNSTILE_SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit&onload=fwTurnstileReady';
 
@@ -59,8 +60,8 @@ export function resetTurnstileLoader(): void {
   loading = null;
 }
 
-export const TURNSTILE_TEXTS = {
-  waiting: 'Vérification anti-robots en cours… Réessayez dans un instant.',
-  failed: 'La vérification anti-robots n’a pas pu se charger. Vérifiez votre connexion puis rechargez la page.',
-  label: 'Vérification anti-robots',
-} as const;
+export const TURNSTILE_TEXTS = lazyTexts(() => ({
+  waiting: i18n.t('auth:turnstile.waiting'),
+  failed: i18n.t('auth:turnstile.failed'),
+  label: i18n.t('auth:turnstile.label'),
+}));

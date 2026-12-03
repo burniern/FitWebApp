@@ -119,7 +119,7 @@ function PushStatusCard({ status, loading }: { status: PushStatus | undefined; l
               aria-hidden="true"
               className={cn(
                 'h-2.5 w-2.5 shrink-0 rounded-full',
-                status === 'subscribed' ? 'bg-accent-fill' : status === 'denied' ? 'bg-danger' : 'bg-muted',
+                status === 'subscribed' ? 'bg-accent' : status === 'denied' ? 'bg-danger' : 'bg-muted',
               )}
             />
             {STATUS_TEXT[status]}

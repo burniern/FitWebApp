@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef } from 'react';
 import { Outlet } from 'react-router-dom';
 import { fetchLast, toExerciseInfo, useResumePrompt } from '../../api/workouts';
@@ -18,12 +19,13 @@ const MAX_OVERDUE_MS = 10_000;
 /** Surveille la fin du minuteur de repos (son + toast), où que l'on soit dans l'app. */
 function useRestTimerCompletion() {
   const toast = useToast();
+  const { t } = useTranslation('training');
   useEffect(() => {
     const check = () => {
       const done = restTimer.checkCompletion();
       if (!done || done.overdueMs > MAX_OVERDUE_MS) return;
       playBeep();
-      toast.show(done.exerciseName ? `Repos terminé — ${done.exerciseName}` : 'Repos terminé : série suivante !', {
+      toast.show(done.exerciseName ? t('runtime.restDoneFor', { name: done.exerciseName }) : t('runtime.restDone'), {
         variant: 'success',
       });
     };
@@ -34,7 +36,7 @@ function useRestTimerCompletion() {
       clearInterval(id);
       document.removeEventListener('visibilitychange', onVis);
     };
-  }, [toast]);
+  }, [toast, t]);
 }
 
 /** Complète les noms / images / « dernière fois » manquants (séance reprise depuis le serveur, ajout hors ligne). */
@@ -73,29 +75,30 @@ function useExerciseBackfill() {
 }
 
 function ResumeSheet() {
+  const { t } = useTranslation(['training', 'common']);
   const { prompt, answer } = useResumePrompt();
   return (
     <BottomSheet
       open={prompt !== null}
       onClose={() => answer('cancel')}
-      title="Séance déjà en cours"
+      title={t('runtime.resumeTitle')}
       footer={
         <div className="flex flex-col gap-2 pb-3">
           <Button block size="lg" data-testid="resume-workout" onClick={() => answer('resume')}>
-            Reprendre la séance en cours
+            {t('runtime.resume')}
           </Button>
           <Button variant="danger" block data-testid="replace-workout" onClick={() => answer('replace')}>
-            Abandonner et démarrer la nouvelle
+            {t('runtime.replace')}
           </Button>
           <Button variant="ghost" block onClick={() => answer('cancel')}>
-            Annuler
+            {t('common:actions.cancel')}
           </Button>
         </div>
       }
     >
       {prompt && (
         <p className="text-muted">
-          « {prompt.name} » est en cours depuis {formatTime(prompt.startedAt)}. Une seule séance peut être active à la fois.
+          {t('runtime.inProgress', { name: prompt.name, time: formatTime(prompt.startedAt) })}
         </p>
       )}
     </BottomSheet>

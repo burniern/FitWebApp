@@ -9,7 +9,7 @@ const LABELS: Record<SyncStatus, string> = {
 };
 
 const DOTS: Record<SyncStatus, string> = {
-  synced: 'bg-accent-fill',
+  synced: 'bg-accent',
   pending: 'bg-carbs',
   offline: 'bg-carbs',
   error: 'bg-danger',

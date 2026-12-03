@@ -9,7 +9,7 @@
 import i18n from '../i18n';
 import { defaultDecimals, displayUnit, getUnitPreferences, toDisplay, type Quantity } from './units';
 
-const NBSP = ' ';
+const NBSP = '\u00a0';
 
 let LOCALE = 'fr-CH';
 
@@ -103,7 +103,7 @@ export function parseDecimal(input: string | null | undefined): number | null {
   if (input === null || input === undefined) return null;
   const cleaned = input
     .trim()
-    .replace(/[\s  '’]/g, '')
+    .replace(/[\s\u00a0\u202f'’]/g, '')
     .replace(',', '.');
   if (cleaned === '' || !/^[-+]?(\d+\.?\d*|\.\d+)$/.test(cleaned)) return null;
   const n = Number(cleaned);

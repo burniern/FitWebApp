@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { forwardRef, useEffect, useRef } from 'react';
 import { normalizeOtp } from '../../lib/accountRules';
 import { cn } from '../../lib/cn';
@@ -20,9 +21,10 @@ interface OtpInputProps {
  * « 123 456 » accepté). Les 6 cases sont dessinées par-dessus pour la lisibilité.
  */
 export const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(function OtpInput(
-  { value, onChange, onComplete, label = 'Code à 6 chiffres', error, disabled, autoFocus, testId, id = 'otp' },
+  { value, onChange, onComplete, label, error, disabled, autoFocus, testId, id = 'otp' },
   ref,
 ) {
+  const { t } = useTranslation('auth');
   const lastCompleted = useRef<string | null>(null);
   useEffect(() => {
     if (value.length === 6 && value !== lastCompleted.current) {
@@ -36,7 +38,7 @@ export const OtpInput = forwardRef<HTMLInputElement, OtpInputProps>(function Otp
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium text-muted">
-        {label}
+        {label ?? t('otp.label')}
       </label>
       <div className="relative">
         <input

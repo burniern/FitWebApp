@@ -1,3 +1,4 @@
+import { Trans } from 'react-i18next';
 import { useId, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { cn } from '../../lib/cn';
@@ -32,7 +33,7 @@ export function ConsentCheckbox({
           onChange={(e) => onChange(e.target.checked)}
           aria-invalid={error ? true : undefined}
           aria-describedby={error ? `${id}-error` : undefined}
-          className="mt-0.5 h-6 w-6 shrink-0 accent-[#C6FF3D]"
+          className="mt-0.5 h-6 w-6 shrink-0 accent-accent"
           data-testid={testId}
         />
         <label htmlFor={id} className="text-sm leading-relaxed">
@@ -51,27 +52,24 @@ export function ConsentCheckbox({
 /** Texte du consentement CGU + confidentialité (liens ouverts dans l'app). */
 export function TermsLabel() {
   return (
-    <>
-      J’accepte les{' '}
-      <Link to="/legal/conditions" target="_blank" className="font-semibold text-accent underline">
-        conditions d’utilisation
-      </Link>{' '}
-      et la{' '}
-      <Link to="/legal/confidentialite" target="_blank" className="font-semibold text-accent underline">
-        politique de confidentialité
-      </Link>
-      .
-    </>
+    <Trans
+      ns="auth"
+      i18nKey="consent.terms"
+      components={{
+        terms: <Link to="/legal/conditions" target="_blank" className="font-semibold text-accent underline" />,
+        privacy: <Link to="/legal/confidentialite" target="_blank" className="font-semibold text-accent underline" />,
+      }}
+    />
   );
 }
 
 /** Consentement exprès aux données de santé, avec l'explication du pourquoi. */
 export function HealthConsentLabel() {
   return (
-    <>
-      <span className="font-semibold">J’accepte que FitWebApp enregistre mes données de santé</span> (repas, poids,
-      mensurations, séances). <span className="text-muted">Elles servent uniquement à mon suivi, ne sont jamais vendues et je
-      peux les supprimer à tout moment.</span>
-    </>
+    <Trans
+      ns="auth"
+      i18nKey="consent.health"
+      components={{ strong: <span className="font-semibold" />, muted: <span className="text-muted" /> }}
+    />
   );
 }

@@ -27,7 +27,8 @@ export function mealLabel(key: MealKey | string, prefs: MealPrefs = getPreferenc
 /** Nom par défaut (sans personnalisation) selon la langue et le pays. */
 export function defaultMealLabel(key: MealKey | string, prefs: Pick<MealPrefs, 'region' | 'locale'> = getPreferences()): string {
   const lng = prefs.locale;
-  if (isStandard(key)) return i18n.t(`common:meals.${key}`, { context: prefs.region.toUpperCase(), lng });
+  // Contexte = pays (`lunch_CH`…) ; pays sans variante → clé de base (repli d'i18next).
+  if (isStandard(key)) return String(i18n.t(`common:meals.${key}` as 'common:meals.lunch', { context: prefs.region.toUpperCase() as 'CH', lng }));
   const n = /^custom_(\d+)$/.exec(key)?.[1] ?? '?';
   return i18n.t('common:meals.custom', { n, lng });
 }
@@ -36,7 +37,7 @@ export function defaultMealLabel(key: MealKey | string, prefs: Pick<MealPrefs, '
 export function mealDestinationLabel(key: MealKey | string, prefs: MealPrefs = getPreferences()): string {
   const custom = prefs.meals.find((m) => m.key === key)?.label?.trim();
   if (custom || !isStandard(key)) return i18n.t('common:meals.intoCustom', { meal: mealLabel(key, prefs), lng: prefs.locale });
-  return i18n.t(`common:meals.into.${key}`, { context: prefs.region.toUpperCase(), lng: prefs.locale });
+  return String(i18n.t(`common:meals.into.${key}` as 'common:meals.into.lunch', { context: prefs.region.toUpperCase() as 'CH', lng: prefs.locale }));
 }
 
 /** Repas standards affichés dans l'ordre, avec leur nom (remplace `MEALS` de `@shared/types` à l'affichage). */

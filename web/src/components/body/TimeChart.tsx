@@ -1,12 +1,14 @@
+import type { TokenName } from '../../theme/tokens';
+import { useThemeColors } from '../../theme/useThemeColors';
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { formatDateWithYear, formatNumber, formatShortDate } from '../../lib/format';
 
-const COLORS = { muted: '#8B94A3', border: '#2A303B', surface: '#1E232C', text: '#F3F5F7', accent: '#C6FF3D' };
 
 export interface ChartSeries {
   key: string;
   name: string;
-  color?: string;
+  /** Jeton du thème (`protein`, `carbs`, `text`…) ou couleur CSS ; défaut : accent. */
+  color?: TokenName | string;
   dashed?: boolean;
   dots?: boolean;
 }
@@ -20,7 +22,7 @@ interface TimeChartProps<T extends { t: number }> {
   ariaLabel: string;
 }
 
-/** Courbe temporelle lisible sur fond sombre (axes gris, ligne accent, dates fr-CH, infobulle en français). */
+/** Courbe temporelle aux couleurs du thème (axes discrets, ligne accent, dates et infobulle selon la locale). */
 export function TimeChart<T extends { t: number }>({
   data,
   series,
@@ -29,6 +31,9 @@ export function TimeChart<T extends { t: number }>({
   height = 220,
   ariaLabel,
 }: TimeChartProps<T>) {
+  const c = useThemeColors();
+  const COLORS = { muted: c['text-muted'], border: c.divider, surface: c['surface-2'], text: c.text, accent: c['accent-text'] };
+  const resolve = (col?: string) => (col ? ((c as Record<string, string>)[col] ?? col) : COLORS.accent);
   const fmt = (v: number) => `${formatNumber(v, decimals)} ${unit}`;
   return (
     <div role="img" aria-label={ariaLabel} style={{ height }} className="-ms-2">
@@ -74,10 +79,10 @@ export function TimeChart<T extends { t: number }>({
               type="monotone"
               dataKey={s.key}
               name={s.name}
-              stroke={s.color ?? COLORS.accent}
+              stroke={resolve(s.color)}
               strokeWidth={s.dashed ? 2 : 2.5}
               strokeDasharray={s.dashed ? '6 4' : undefined}
-              dot={s.dots ? { r: 3, fill: s.color ?? COLORS.accent, strokeWidth: 0 } : false}
+              dot={s.dots ? { r: 3, fill: resolve(s.color), strokeWidth: 0 } : false}
               activeDot={{ r: 5 }}
               isAnimationActive={false}
               connectNulls

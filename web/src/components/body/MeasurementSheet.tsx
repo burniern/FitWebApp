@@ -1,3 +1,5 @@
+import { formatCm } from '../../lib/format';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState } from 'react';
 import type { MeasurementInput } from '@shared/types';
 import { errorMessage } from '../../api/client';
@@ -23,6 +25,7 @@ const EMPTY: Values = {
 
 /** Feuille de saisie des mensurations (cm) et de la masse grasse (%). */
 export function MeasurementSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const { t } = useTranslation(['progress', 'common']);
   const toast = useToast();
   const add = useAddMeasurement();
   const [date, setDate] = useState(todayISO());
@@ -38,21 +41,21 @@ export function MeasurementSheet({ open, onClose }: { open: boolean; onClose: ()
 
   const submit = () => {
     const e: typeof errors = {};
-    if (!date) e.date = 'Choisissez une date.';
-    else if (date > todayISO()) e.date = 'La date ne peut pas être dans le futur.';
+    if (!date) e.date = t('measureSheet.errors.date');
+    else if (date > todayISO()) e.date = t('measureSheet.errors.future');
     for (const f of MEASUREMENT_FIELDS) {
       const v = values[f.key];
       if (v === null) continue;
-      if (f.unit === '%' && (v < 2 || v > 70)) e[f.key] = 'Entre 2 et 70 %.';
-      if (f.unit === 'cm' && (v < 10 || v > 300)) e[f.key] = 'Entre 10 et 300 cm.';
+      if (f.unit === '%' && (v < 2 || v > 70)) e[f.key] = t('measureSheet.errors.pct');
+      if (f.unit === 'cm' && (v < 10 || v > 300)) e[f.key] = t('measureSheet.errors.cm', { min: formatCm(10, 0), max: formatCm(300, 0) });
     }
-    if (MEASUREMENT_FIELDS.every((f) => values[f.key] === null)) e.form = 'Saisissez au moins une mesure.';
+    if (MEASUREMENT_FIELDS.every((f) => values[f.key] === null)) e.form = t('measureSheet.errors.form');
     setErrors(e);
     if (Object.keys(e).length > 0) return;
     const input: MeasurementInput = { date, ...values };
     add.mutate(input, {
       onSuccess: () => {
-        toast.show('Mensurations enregistrées.', { variant: 'success' });
+        toast.show(t('measureSheet.saved'), { variant: 'success' });
         onClose();
       },
       onError: (err) => toast.show(errorMessage(err), { variant: 'error' }),
@@ -63,18 +66,18 @@ export function MeasurementSheet({ open, onClose }: { open: boolean; onClose: ()
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Mensurations"
+      title={t('measureSheet.title')}
       footer={
         <div className="pb-3">
           <Button size="lg" block loading={add.isPending} onClick={submit} data-testid="measure-save">
-            Enregistrer
+            {t('common:actions.save')}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-4">
         <Input
-          label="Date"
+          label={t('measureSheet.date')}
           type="date"
           max={todayISO()}
           value={date}
@@ -101,7 +104,7 @@ export function MeasurementSheet({ open, onClose }: { open: boolean; onClose: ()
             {errors.form}
           </p>
         )}
-        <p className="text-sm text-muted">Mesurez le matin, à jeun, toujours au même endroit pour comparer.</p>
+        <p className="text-sm text-muted">{t('measureSheet.tip')}</p>
       </div>
     </BottomSheet>
   );

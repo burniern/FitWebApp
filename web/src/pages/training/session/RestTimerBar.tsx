@@ -17,7 +17,7 @@ export function RestTimerBar() {
     >
       <div className="mx-auto max-w-lg">
         <div className="h-1 overflow-hidden rounded-full bg-surface2" aria-hidden="true">
-          <div className="h-full bg-accent-fill transition-[width] duration-200" style={{ width: `${pct}%` }} />
+          <div className="h-full bg-accent transition-[width] duration-200" style={{ width: `${pct}%` }} />
         </div>
         <div className="flex items-center gap-2 py-2">
           <button

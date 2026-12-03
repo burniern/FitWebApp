@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
+import { useTranslation } from 'react-i18next';
 
 interface ConfirmSheetProps {
   open: boolean;
@@ -17,11 +18,12 @@ export function ConfirmSheet({
   open,
   title,
   message,
-  confirmLabel = 'Supprimer',
+  confirmLabel,
   onConfirm,
   onClose,
   loading,
 }: ConfirmSheetProps) {
+  const { t } = useTranslation();
   return (
     <BottomSheet
       open={open}
@@ -30,10 +32,10 @@ export function ConfirmSheet({
       footer={
         <div className="flex gap-3 pb-3">
           <Button variant="secondary" block onClick={onClose}>
-            Annuler
+            {t('actions.cancel')}
           </Button>
           <Button variant="danger" block loading={loading} onClick={onConfirm} data-testid="confirm-delete">
-            {confirmLabel}
+            {confirmLabel ?? t('confirm.delete')}
           </Button>
         </div>
       }

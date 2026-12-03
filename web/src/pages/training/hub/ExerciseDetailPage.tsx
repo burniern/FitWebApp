@@ -102,14 +102,14 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
           data={data}
           series={[
             { key: 'e1rm', name: '1RM estimé', dots: data.length < 20 },
-            { key: 'weight', name: 'Charge max', color: '#4FC3F7', dots: data.length < 20 },
+            { key: 'weight', name: 'Charge max', color: 'protein', dots: data.length < 20 },
           ]}
           unit="kg"
           ariaLabel="Évolution du 1RM estimé et de la charge maximale par séance"
         />
         <div className="mt-2 flex gap-4 text-xs text-muted">
           <span className="flex items-center gap-1">
-            <span className="h-2 w-4 rounded bg-accent-fill" aria-hidden="true" /> 1RM estimé
+            <span className="h-2 w-4 rounded bg-accent" aria-hidden="true" /> 1RM estimé
           </span>
           <span className="flex items-center gap-1">
             <span className="h-2 w-4 rounded bg-protein" aria-hidden="true" /> Charge max
@@ -119,7 +119,7 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
       <Card title="Volume par séance">
         <TimeChart
           data={data}
-          series={[{ key: 'volume', name: 'Volume', color: '#FFB74D', dots: data.length < 20 }]}
+          series={[{ key: 'volume', name: 'Volume', color: 'carbs', dots: data.length < 20 }]}
           unit="kg"
           decimals={0}
           ariaLabel="Évolution du volume par séance"

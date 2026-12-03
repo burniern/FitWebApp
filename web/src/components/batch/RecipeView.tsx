@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import type { BatchIngredient, BatchRecipe } from '@shared/types';
 import { scaleMacros } from '@shared/nutrition';
@@ -33,6 +34,7 @@ interface RecipeViewProps {
  * jamais en HTML ; lien externe https uniquement ; image servie par le proxy de l'app.
  */
 export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: RecipeViewProps) {
+  const { t } = useTranslation('batch');
   const Heading = headingLevel === 2 ? 'h2' : 'h3';
   const href = safeExternalUrl(r.source_url);
   const check = crossCheck(r);
@@ -56,43 +58,43 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
                 data-testid="batch-recipe-source"
                 className="inline-flex min-h-touch items-center gap-1 font-semibold text-accent underline-offset-2 active:underline"
               >
-                Voir la recette originale
+                {t('recipe.original')}
                 <IconExternal size={16} />
-                <span className="sr-only">(nouvel onglet)</span>
+                <span className="sr-only">{t('recipe.newTab')}</span>
               </a>
             )}
           </p>
         </header>
 
         <dl className="grid grid-cols-3 gap-2 text-center">
-          <Fact label="Préparation" value={formatMinutes(r.prep_minutes)} />
-          <Fact label="Cuisson" value={formatMinutes(r.cook_minutes)} />
-          <Fact label="Total" value={formatMinutes(r.total_minutes)} />
+          <Fact label={t('recipe.prep')} value={formatMinutes(r.prep_minutes)} />
+          <Fact label={t('recipe.cook')} value={formatMinutes(r.cook_minutes)} />
+          <Fact label={t('recipe.total')} value={formatMinutes(r.total_minutes)} />
         </dl>
         <p className="text-sm text-muted">
-          Portions d’origine :{' '}
+          {t('recipe.servings')}{' '}
           <span className="font-semibold tabular-nums text-text">
-            {r.servings_original ? formatNumber(r.servings_original, 1) : 'non indiquées'}
+            {r.servings_original ? formatNumber(r.servings_original, 1) : t('recipe.servingsUnknown')}
           </span>
           {r.appliances.length > 0 && (
             <>
               {' '}
-              · Appareils : <span className="text-text">{r.appliances.map(applianceLabel).join(', ')}</span>
+              · {t('recipe.appliances')} <span className="text-text">{r.appliances.map(applianceLabel).join(', ')}</span>
             </>
           )}
         </p>
 
-        <section aria-label="Nutrition calculée" className="rounded-xl bg-surface2 p-3">
-          <h4 className="text-sm font-semibold uppercase tracking-wide text-muted">Nutrition calculée (base suisse)</h4>
+        <section aria-label={t('recipe.nutritionAria')} className="rounded-xl bg-surface2 p-3">
+          <h4 className="text-sm font-semibold uppercase tracking-wide text-muted">{t('recipe.nutritionTitle')}</h4>
           <div className="mt-2 grid grid-cols-2 gap-3">
             <div>
-              <p className="text-xs text-muted">Pour 100 g</p>
+              <p className="text-xs text-muted">{t('recipe.per100')}</p>
               <p className="text-lg font-bold tabular-nums">{formatKcal(r.per100.kcal)}</p>
               <MacroLine protein={r.per100.protein_g} carbs={r.per100.carbs_g} fat={r.per100.fat_g} className="gap-x-2" />
             </div>
             {portion && portionG ? (
               <div data-testid="batch-recipe-portion">
-                <p className="text-xs text-muted">Ma portion ({formatGrams(portionG, 0)})</p>
+                <p className="text-xs text-muted">{t('recipe.myPortion', { portion: formatGrams(portionG, 0) })}</p>
                 <p className="text-lg font-bold tabular-nums text-accent">{formatKcal(portion.kcal)}</p>
                 <MacroLine protein={portion.protein_g} carbs={portion.carbs_g} fat={portion.fat_g} className="gap-x-2" />
                 {equiv && <p className="mt-1 text-xs text-muted">{equiv}</p>}
@@ -100,19 +102,19 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
             ) : null}
           </div>
           <p className={cn('mt-2 text-sm', lowCoverage ? 'text-carbs' : 'text-muted')}>
-            Couverture nutritionnelle : <span className="font-semibold tabular-nums">{formatPercent(r.nutrition_coverage)}</span>
-            {lowCoverage && ' — certains ingrédients n’ont pas pu être reliés, valeurs sous-estimées.'}
+            {t('recipe.coverage')} <span className="font-semibold tabular-nums">{formatPercent(r.nutrition_coverage)}</span>
+            {lowCoverage && t('recipe.lowCoverage')}
           </p>
           {check && (
             <p className={cn('mt-1 text-sm', check.flagged ? 'text-carbs' : 'text-muted')} data-testid="batch-recipe-crosscheck">
-              Le site indique {formatKcal(check.site)} par portion d’origine{'\u00a0'}; calcul{'\u00a0'}: {formatKcal(check.computed)}
-              {check.flagged ? ` (écart de ${formatPercent(check.diffRatio)}, à vérifier).` : ' (cohérent).'}
+              {t('recipe.siteSays', { site: formatKcal(check.site), computed: formatKcal(check.computed) })}
+              {check.flagged ? t('recipe.gap', { gap: formatPercent(check.diffRatio) }) : t('recipe.consistent')}
             </p>
           )}
         </section>
 
         <section>
-          <h4 className="mb-2 text-base font-semibold">Ingrédients (tels que publiés)</h4>
+          <h4 className="mb-2 text-base font-semibold">{t('recipe.ingredients')}</h4>
           <ul className="flex flex-col divide-y divide-divider">
             {r.ingredients.map((ing, i) => (
               <IngredientRow key={i} ing={ing} />
@@ -122,7 +124,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
 
         {r.steps.length > 0 && (
           <section>
-            <h4 className="mb-2 text-base font-semibold">Étapes</h4>
+            <h4 className="mb-2 text-base font-semibold">{t('recipe.steps')}</h4>
             <ol className="flex list-decimal flex-col gap-2 ps-5 marker:font-semibold marker:text-accent">
               {r.steps.map((s, i) => (
                 <li key={i} className="whitespace-pre-line">
@@ -149,6 +151,7 @@ function Fact({ label, value }: { label: string; value: string }) {
 }
 
 function IngredientRow({ ing }: { ing: BatchIngredient }) {
+  const { t } = useTranslation('batch');
   const linked = ing.food_id !== null && ing.food_name;
   return (
     <li className="py-2">
@@ -159,13 +162,13 @@ function IngredientRow({ ing }: { ing: BatchIngredient }) {
             <span aria-hidden="true">→</span>
             <span>{ing.food_name}</span>
             {ing.grams !== null && <span className="tabular-nums">· {formatQuantity(ing.grams, 'g')}</span>}
-            {ing.grams_estimated && <Badge tone="warn">poids estimé</Badge>}
+            {ing.grams_estimated && <Badge tone="warn">{t('recipe.estimated')}</Badge>}
           </>
         ) : ing.grams === null ? (
           // Sans quantité (sel, poivre, ustensile…) : sans effet sur la nutrition calculée.
-          <span className="text-xs">non compté</span>
+          <span className="text-xs">{t('recipe.notCounted')}</span>
         ) : (
-          <Badge tone="danger">non relié</Badge>
+          <Badge tone="danger">{t('recipe.notLinked')}</Badge>
         )}
       </p>
     </li>
@@ -191,6 +194,7 @@ function Badge({ tone, children }: { tone: 'warn' | 'danger'; children: ReactNod
  */
 export function RecipeImage({ src, title, className }: { src: string | null; title: string; className?: string }) {
   // Hôtes autorisés fournis par le serveur (identiques à la CSP img-src) ; liste par défaut tant qu'ils chargent.
+  const { t } = useTranslation('batch');
   const hosts = usePublicConfig().data?.recipe_image_hosts;
   const safe = safeImageSrc(src, hosts);
   const [failed, setFailed] = useState(false);
@@ -208,7 +212,7 @@ export function RecipeImage({ src, title, className }: { src: string | null; tit
   return (
     <img
       src={safe}
-      alt={`Photo : ${title}`}
+      alt={t('recipe.photoAlt', { title })}
       loading="lazy"
       decoding="async"
       referrerPolicy="no-referrer"

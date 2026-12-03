@@ -134,7 +134,7 @@ function ProgressView({ plan }: { plan: BatchPlan }) {
           aria-valuemax={100}
           aria-valuenow={pct}
         >
-          <div className="h-full rounded-full bg-accent-fill transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          <div className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${pct}%` }} />
         </div>
         {plan.message && (
           <p className="mt-3" aria-live="polite" data-testid="batch-progress-message">

@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { useEffect, useRef, useState } from 'react';
 import { api, errorMessage, isApiError } from '../../api/client';
 import type { RecoveryCodesResponse } from '@shared/types';
@@ -20,11 +21,12 @@ export async function fetchFreshRecoveryCodes(): Promise<string[] | null> {
 /** Enregistrement d'une passkey (le toucher sur le bouton déclenche Face ID). */
 export function PasskeySetupFlow({
   onDone,
-  submitLabel = 'Créer ma passkey',
+  submitLabel,
 }: {
   onDone: (recoveryCodes: string[] | null) => void;
   submitLabel?: string;
 }) {
+  const { t } = useTranslation(['auth', 'common']);
   const [name, setName] = useState(() => defaultPasskeyName());
   const [error, setError] = useState<string | null>(null);
   const add = useAddPasskey();
@@ -43,7 +45,7 @@ export function PasskeySetupFlow({
     add.mutate(name.trim() || defaultPasskeyName(), {
       onSuccess: (r) => onDone(r.recovery_codes),
       onError: (e) => {
-        if (isPasskeyCancel(e)) setError('Création annulée. Touchez le bouton pour réessayer.');
+        if (isPasskeyCancel(e)) setError(t('passkeySetup.cancelled'));
         else setError(passkeyErrorMessage(e));
       },
     });
@@ -51,16 +53,13 @@ export function PasskeySetupFlow({
 
   return (
     <div className="flex flex-col gap-4">
-      <p className="text-sm text-muted">
-        Votre iPhone crée une clé de connexion protégée par Face ID, synchronisée dans votre trousseau iCloud.
-        Aucun mot de passe à retenir, impossible à hameçonner.
-      </p>
+      <p className="text-sm text-muted">{t('passkeySetup.intro')}</p>
       <Input
-        label="Nom de cette passkey"
+        label={t('passkeySetup.name')}
         value={name}
         maxLength={40}
         onChange={(e) => setName(e.target.value)}
-        hint="Pour la reconnaître dans la liste (ex. « iPhone de Léa »)."
+        hint={t('passkeySetup.nameHint')}
         data-testid="passkey-name"
       />
       {error && (
@@ -69,7 +68,7 @@ export function PasskeySetupFlow({
         </p>
       )}
       <Button size="lg" block loading={add.isPending} onClick={create} data-testid="setup-passkey">
-        {submitLabel}
+        {submitLabel ?? t('passkeySetup.submit')}
       </Button>
     </div>
   );
@@ -77,6 +76,7 @@ export function PasskeySetupFlow({
 
 /** Activation de l'application d'authentification : QR code local, secret groupé par 4, code de vérification. */
 export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | null) => void }) {
+  const { t } = useTranslation(['auth', 'common']);
   const setup = useTotpSetup();
   const enable = useTotpEnable();
   const [code, setCode] = useState('');
@@ -105,7 +105,7 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
           {errorMessage(setup.error)}
         </p>
         <Button variant="secondary" block onClick={() => setup.mutate()}>
-          Réessayer
+          {t('common:actions.retry')}
         </Button>
       </div>
     );
@@ -119,7 +119,7 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
       onSuccess: (codes) => onDone(codes),
       onError: (e) => {
         setCode('');
-        setError(isApiError(e) && (e.status === 400 || e.status === 401 || e.code === 'VALIDATION') ? 'Code incorrect. Vérifiez l’heure de votre téléphone et réessayez.' : errorMessage(e));
+        setError(isApiError(e) && (e.status === 400 || e.status === 401 || e.code === 'VALIDATION') ? t('totpSetup.wrongCode') : errorMessage(e));
       },
     });
   };
@@ -127,27 +127,27 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
   return (
     <div className="flex flex-col gap-4">
       <ol className="list-decimal space-y-1 ps-5 text-sm text-muted">
-        <li>Ouvrez votre application d’authentification (Mots de passe d’iOS, Google Authenticator, 1Password…).</li>
-        <li>Scannez ce QR code, ou saisissez la clé ci-dessous.</li>
-        <li>Saisissez le code à 6 chiffres affiché.</li>
+        <li>{t('totpSetup.step1')}</li>
+        <li>{t('totpSetup.step2')}</li>
+        <li>{t('totpSetup.step3')}</li>
       </ol>
-      <QrCode value={data.otpauth_uri} label="QR code à scanner avec l’application d’authentification" testId="totp-qr" />
+      <QrCode value={data.otpauth_uri} label={t('totpSetup.qrLabel')} testId="totp-qr" />
       <div className="rounded-xl bg-surface2 p-3">
-        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Clé de configuration</p>
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">{t('totpSetup.secretTitle')}</p>
         <p data-testid="totp-secret" className="mt-1 select-all break-words font-mono text-lg tracking-wider">
           {groupSecret(data.secret)}
         </p>
-        <CopyButton text={data.secret} label="Copier la clé" className="mt-2 w-full" successMessage="Clé copiée." />
+        <CopyButton text={data.secret} label={t('totpSetup.copySecret')} className="mt-2 w-full" successMessage={t('totpSetup.secretCopied')} />
       </div>
       <a
         href={data.otpauth_uri}
         className="flex min-h-touch items-center justify-center rounded-xl border border-border px-4 py-2 text-center text-sm font-semibold text-accent"
       >
-        Ouvrir dans l’application d’authentification de cet appareil
+        {t('totpSetup.openApp')}
       </a>
       <OtpInput
         id="totp-verify"
-        label="Code de vérification"
+        label={t('totpSetup.verifyLabel')}
         value={code}
         onChange={setCode}
         onComplete={verify}
@@ -162,7 +162,7 @@ export function TotpSetupFlow({ onDone }: { onDone: (recoveryCodes: string[] | n
         onClick={() => verify(code)}
         data-testid="totp-verify-submit"
       >
-        Activer
+        {t('totpSetup.activate')}
       </Button>
     </div>
   );

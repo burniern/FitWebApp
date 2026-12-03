@@ -39,7 +39,7 @@ export function ChoiceCard({ selected, onSelect, title, description, icon, testI
           aria-hidden="true"
           className={cn(
             'ms-auto flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
-            selected ? 'border-accent-fill bg-accent-fill' : 'border-border',
+            selected ? 'border-accent bg-accent' : 'border-border',
           )}
         >
           {selected && <span className="h-2 w-2 rounded-full bg-bg" />}

@@ -176,7 +176,7 @@ function ConfigurationCard() {
 function BudgetGauge({ stats }: { stats: PlatformStats }) {
   const { ratio, level } = budgetUsage(stats);
   const pct = Math.round(ratio * 100);
-  const color = level === 'over' ? 'bg-danger' : level === 'warn' ? 'bg-carbs' : 'bg-accent-fill';
+  const color = level === 'over' ? 'bg-danger' : level === 'warn' ? 'bg-carbs' : 'bg-accent';
   return (
     <Card title="Coût IA du mois">
       <p className="text-2xl font-bold tabular-nums" data-testid="sa-ai-cost">
@@ -223,7 +223,7 @@ function SignupsChart({ stats }: { stats: PlatformStats }) {
               <div
                 key={d.date}
                 title={`${formatShortDate(d.date)} : ${d.count}`}
-                className="flex-1 rounded-t bg-accent-fill/80"
+                className="flex-1 rounded-t bg-accent/80"
                 style={{ height: `${Math.max(2, (d.count / max) * 100)}%`, opacity: d.count === 0 ? 0.25 : 1 }}
               />
             ))}

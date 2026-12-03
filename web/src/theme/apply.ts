@@ -36,7 +36,11 @@ export function computeAppearance(pref: ThemePreference, comfort: boolean): Appe
 }
 
 function setMeta(name: string, content: string): void {
-  let el = document.head.querySelector<HTMLMetaElement>(`meta[name="${name}"]`);
+  // Les balises initiales (index.html) dépendent de `prefers-color-scheme` : remplacées par une seule, sans média.
+  const all = document.head.querySelectorAll<HTMLMetaElement>(`meta[name="${name}"]`);
+  all.forEach((m, i) => i > 0 && m.remove());
+  let el = all[0] ?? null;
+  el?.removeAttribute('media');
   if (!el) {
     el = document.createElement('meta');
     el.name = name;

@@ -1,1 +1,151 @@
-{}
+{
+  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
+  "roles": {
+    "superadmin": "Super administrateur",
+    "admin": "Administrateur",
+    "user": "Utilisateur"
+  },
+  "audit": {
+    "events": {
+      "login_success": "Connexion réussie",
+      "login_failure": "Échec de connexion",
+      "logout": "Déconnexion",
+      "password_changed": "Mot de passe modifié",
+      "totp_enabled": "Application d’authentification activée",
+      "totp_disabled": "Application d’authentification désactivée",
+      "passkey_added": "Passkey ajoutée",
+      "passkey_removed": "Passkey supprimée",
+      "recovery_codes_regenerated": "Codes de secours régénérés",
+      "recovery_code_used": "Code de secours utilisé",
+      "session_revoked": "Session révoquée",
+      "invitation_created": "Invitation créée",
+      "invitation_revoked": "Invitation révoquée",
+      "invitation_accepted": "Invitation acceptée",
+      "user_disabled": "Compte désactivé",
+      "user_enabled": "Compte réactivé",
+      "user_role_changed": "Rôle modifié",
+      "user_reset": "Réinitialisation du compte",
+      "user_deleted": "Compte supprimé",
+      "ai_limit_changed": "Quota IA modifié",
+      "ai_quota_exceeded": "Quota IA atteint",
+      "access_denied": "Accès refusé (Cloudflare Access)",
+      "account_exported": "Données exportées",
+      "signup": "Inscription",
+      "signup_rejected": "Inscription refusée",
+      "email_verified": "Adresse e-mail vérifiée",
+      "email_change_requested": "Changement d’adresse e-mail demandé",
+      "email_changed": "Adresse e-mail modifiée",
+      "password_reset_requested": "Réinitialisation du mot de passe demandée",
+      "consent_accepted": "Conditions acceptées",
+      "supporter_changed": "Statut « Soutien » modifié",
+      "platform_settings_changed": "Réglages de la plateforme modifiés",
+      "invite_code_created": "Code d’invitation créé",
+      "invite_code_revoked": "Code d’invitation supprimé",
+      "account_purged": "Compte non vérifié supprimé"
+    },
+    "methods": {
+      "passkey": "Passkey",
+      "password_totp": "Mot de passe + code",
+      "password_recovery": "Mot de passe + code de secours",
+      "invitation": "Invitation",
+      "reset": "Réinitialisation",
+      "password": "Mot de passe",
+      "signup": "Inscription"
+    },
+    "details": {
+      "method": "Méthode",
+      "reason": "Motif",
+      "role": "Rôle",
+      "from": "Avant",
+      "to": "Après",
+      "name": "Nom",
+      "limit": "Limite",
+      "remove_2fa": "2FA retirée",
+      "email": "E-mail",
+      "target": "Compte",
+      "count": "Nombre",
+      "invitation": "Invitation n°",
+      "hours": "Durée (h)",
+      "via": "Origine",
+      "claims": "Reprise du compte initial",
+      "sessions_revoked": "Sessions fermées",
+      "step": "Étape",
+      "changed": "Modifié",
+      "by": "Par",
+      "months": "Mois",
+      "until": "Jusqu’au",
+      "version": "Version",
+      "uses": "Utilisations",
+      "days": "Durée (jours)",
+      "mode": "Mode d’inscription",
+      "invite": "Code d’invitation",
+      "passkey_only": "Passkey seule",
+      "signup_mode": "Mode d’inscription",
+      "ai_enabled": "IA activée",
+      "ai_free_enabled": "IA gratuite activée",
+      "budget_chf": "Budget IA (CHF)",
+      "feature": "Fonction",
+      "verified": "Vérifiée"
+    },
+    "values": {
+      "method": {
+        "password": "Mot de passe",
+        "reauth": "Confirmation d’identité"
+      },
+      "reason": {
+        "missing": "jeton Access absent",
+        "invalid": "jeton Access invalide",
+        "email_mismatch": "e-mail Access différent",
+        "email_taken": "adresse déjà utilisée",
+        "username_taken": "nom d’utilisateur déjà pris",
+        "unique": "compte déjà existant",
+        "email_unverified": "adresse jamais vérifiée"
+      },
+      "via": {
+        "cli": "ligne de commande",
+        "email": "e-mail"
+      },
+      "mode": {
+        "open": "libre",
+        "invite_only": "sur invitation"
+      },
+      "signup_mode": {
+        "open": "libre",
+        "invite_only": "sur invitation"
+      },
+      "feature": {
+        "photo": "analyse photo",
+        "program": "programme IA"
+      },
+      "step": {
+        "created": "lien créé",
+        "accepted": "lien utilisé"
+      },
+      "changed": {
+        "password": "mot de passe",
+        "none": "aucun changement",
+        "aucun": "aucun changement"
+      },
+      "by": {
+        "self": "l’utilisateur",
+        "admin": "un administrateur"
+      },
+      "to": {
+        "active": "actif",
+        "disabled": "désactivé",
+        "pending": "en attente"
+      }
+    },
+    "settings": {
+      "signup_mode": "mode d’inscription",
+      "ai_enabled": "IA",
+      "ai_free_enabled": "IA gratuite",
+      "ai_monthly_budget_chf": "budget IA",
+      "quotas": "quotas IA",
+      "donation_links": "liens de dons"
+    },
+    "yes": "oui",
+    "no": "non",
+    "detail": "{{label}} : {{value}}"
+  }
+}
