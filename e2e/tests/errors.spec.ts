@@ -80,6 +80,8 @@ test.describe('Robustesse', () => {
 
       // Le titre de la page n'est pas masqué par le bandeau.
       if (tab.title) {
+        // En haut de page : un bandeau collant recouvre normalement le contenu défilé (position de défilement restaurée après rechargement).
+        await page.evaluate(() => window.scrollTo(0, 0));
         // Mesure répétée jusqu'à stabilisation de la mise en page (bandeau inséré après le chargement).
         await expect
           .poll(async () => {
