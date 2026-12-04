@@ -631,7 +631,7 @@ export type TrainingGoal = 'strength' | 'hypertrophy' | 'fat_loss' | 'general';
 
 export interface Exercise {
   id: string;
-  name: string; // nom affiché (français si disponible, sinon anglais)
+  name: string; // nom affiché dans la langue de l'utilisateur (phase 14 : fr/de/it traduits, en = nom d'origine)
   name_en: string;
   category: string; // clé (strength, stretching, cardio…)
   level: ExerciseLevel;
@@ -640,8 +640,8 @@ export interface Exercise {
   equipment: string | null; // clé free-exercise-db (barbell, dumbbell…)
   primary_muscles: string[]; // clés (chest, quadriceps…)
   secondary_muscles: string[];
-  instructions: string[]; // français si traduites, sinon anglais
-  instructions_lang: 'fr' | 'en';
+  instructions: string[]; // catalogue : consignes anglaises d'origine (fr : ancienne traduction en cache) ; perso : saisies
+  instructions_lang: AppLocale; // langue des consignes (catalogue : 'en' ; perso : langue de l'utilisateur)
   images: string[]; // URLs absolues côté app : '/media/exercises/<id>/0.jpg'
   custom: boolean;
 }

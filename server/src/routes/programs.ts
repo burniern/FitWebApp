@@ -3,6 +3,7 @@ import type { Program } from '../../../shared/types';
 import { run, transaction, type Db } from '../db/index';
 import { badRequest, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
+import { userLocale } from '../services/preferences';
 import { idParamSchema } from '../services/dates';
 import { assertExercisesExist } from '../services/exercises';
 import {
@@ -37,7 +38,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/api/programs/:id', async (request): Promise<Program> => {
     const { id } = idParamSchema.parse(request.params);
-    return rowToProgram(requireProgram(db, userIdOf(request), id));
+    return rowToProgram(requireProgram(db, userIdOf(request), id), userLocale(db, userIdOf(request)));
   });
 
   app.post('/api/programs', async (request, reply) => {
@@ -60,7 +61,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
       now,
       now,
     );
-    return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid)));
+    return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid), userLocale(db, userId)));
   });
 
   app.put('/api/programs/:id', async (request): Promise<Program> => {
@@ -87,7 +88,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
       );
       clampProgramState(db, id, input.days.length);
     });
-    return rowToProgram(requireProgram(db, userId, id));
+    return rowToProgram(requireProgram(db, userId, id), userLocale(db, userId));
   });
 
   app.delete('/api/programs/:id', async (request, reply) => {
@@ -118,7 +119,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
       now,
       now,
     );
-    return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid)));
+    return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid), userLocale(db, userId)));
   });
 
   app.post('/api/programs/:id/activate', async (request): Promise<Program> => {
@@ -126,9 +127,9 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     const current = requireProgram(db, userId, id);
     // Réactiver le programme déjà actif ne remet pas la rotation à zéro (double tap, rejeu).
-    if (current.active === 1) return rowToProgram(current);
+    if (current.active === 1) return rowToProgram(current, userLocale(db, userId));
     activateProgram(db, userId, id, app.deps.now().toISOString());
-    return rowToProgram(requireProgram(db, userId, id));
+    return rowToProgram(requireProgram(db, userId, id), userLocale(db, userId));
   });
 
   app.post('/api/programs/:id/deactivate', async (request): Promise<Program> => {
@@ -136,6 +137,6 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     requireProgram(db, userId, id);
     deactivateProgram(db, userId, id, app.deps.now().toISOString());
-    return rowToProgram(requireProgram(db, userId, id));
+    return rowToProgram(requireProgram(db, userId, id), userLocale(db, userId));
   });
 }

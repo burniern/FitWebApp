@@ -1,58 +1,58 @@
 {
   "muscles": {
-    "abdominals": "Abdominaux",
-    "abductors": "Abducteurs",
-    "adductors": "Adducteurs",
-    "biceps": "Biceps",
-    "calves": "Mollets",
-    "chest": "Pectoraux",
-    "forearms": "Avant-bras",
-    "glutes": "Fessiers",
-    "hamstrings": "Ischio-jambiers",
-    "lats": "Grand dorsal",
-    "lower back": "Lombaires",
-    "middle back": "Milieu du dos",
-    "neck": "Nuque",
-    "quadriceps": "Quadriceps",
-    "shoulders": "Épaules",
-    "traps": "Trapèzes",
-    "triceps": "Triceps"
+    "abdominals": { "fr": "Abdominaux", "de": "Bauchmuskeln", "it": "Addominali", "en": "Abdominals" },
+    "abductors": { "fr": "Abducteurs", "de": "Abduktoren", "it": "Abduttori", "en": "Abductors" },
+    "adductors": { "fr": "Adducteurs", "de": "Adduktoren", "it": "Adduttori", "en": "Adductors" },
+    "biceps": { "fr": "Biceps", "de": "Bizeps", "it": "Bicipiti", "en": "Biceps" },
+    "calves": { "fr": "Mollets", "de": "Waden", "it": "Polpacci", "en": "Calves" },
+    "chest": { "fr": "Pectoraux", "de": "Brust", "it": "Pettorali", "en": "Chest" },
+    "forearms": { "fr": "Avant-bras", "de": "Unterarme", "it": "Avambracci", "en": "Forearms" },
+    "glutes": { "fr": "Fessiers", "de": "Gesäss", "it": "Glutei", "en": "Glutes" },
+    "hamstrings": { "fr": "Ischio-jambiers", "de": "Hintere Oberschenkel", "it": "Femorali", "en": "Hamstrings" },
+    "lats": { "fr": "Grand dorsal", "de": "Breiter Rückenmuskel", "it": "Gran dorsale", "en": "Lats" },
+    "lower back": { "fr": "Lombaires", "de": "Unterer Rücken", "it": "Zona lombare", "en": "Lower back" },
+    "middle back": { "fr": "Milieu du dos", "de": "Mittlerer Rücken", "it": "Parte centrale della schiena", "en": "Middle back" },
+    "neck": { "fr": "Nuque", "de": "Nacken", "it": "Collo", "en": "Neck" },
+    "quadriceps": { "fr": "Quadriceps", "de": "Quadrizeps", "it": "Quadricipiti", "en": "Quadriceps" },
+    "shoulders": { "fr": "Épaules", "de": "Schultern", "it": "Spalle", "en": "Shoulders" },
+    "traps": { "fr": "Trapèzes", "de": "Trapezmuskel", "it": "Trapezi", "en": "Traps" },
+    "triceps": { "fr": "Triceps", "de": "Trizeps", "it": "Tricipiti", "en": "Triceps" }
   },
   "equipment": {
-    "barbell": "Barre",
-    "dumbbell": "Haltères",
-    "other": "Autre",
-    "body only": "Poids du corps",
-    "cable": "Poulie",
-    "machine": "Machine",
-    "kettlebells": "Kettlebell",
-    "bands": "Élastiques",
-    "medicine ball": "Médecine-ball",
-    "exercise ball": "Ballon de gym",
-    "foam roll": "Rouleau de massage",
-    "e-z curl bar": "Barre EZ"
+    "barbell": { "fr": "Barre", "de": "Langhantel", "it": "Bilanciere", "en": "Barbell" },
+    "dumbbell": { "fr": "Haltères", "de": "Kurzhanteln", "it": "Manubri", "en": "Dumbbells" },
+    "other": { "fr": "Autre", "de": "Anderes", "it": "Altro", "en": "Other" },
+    "body only": { "fr": "Poids du corps", "de": "Körpergewicht", "it": "Corpo libero", "en": "Bodyweight" },
+    "cable": { "fr": "Poulie", "de": "Kabelzug", "it": "Cavi", "en": "Cable" },
+    "machine": { "fr": "Machine", "de": "Maschine", "it": "Macchina", "en": "Machine" },
+    "kettlebells": { "fr": "Kettlebell", "de": "Kettlebell", "it": "Kettlebell", "en": "Kettlebell" },
+    "bands": { "fr": "Élastiques", "de": "Widerstandsbänder", "it": "Elastici", "en": "Resistance bands" },
+    "medicine ball": { "fr": "Médecine-ball", "de": "Medizinball", "it": "Palla medica", "en": "Medicine ball" },
+    "exercise ball": { "fr": "Ballon de gym", "de": "Gymnastikball", "it": "Fitball", "en": "Exercise ball" },
+    "foam roll": { "fr": "Rouleau de massage", "de": "Faszienrolle", "it": "Rullo per massaggio", "en": "Foam roller" },
+    "e-z curl bar": { "fr": "Barre EZ", "de": "SZ-Stange", "it": "Bilanciere EZ", "en": "EZ curl bar" }
   },
   "categories": {
-    "strength": "Musculation",
-    "stretching": "Étirements",
-    "plyometrics": "Pliométrie",
-    "powerlifting": "Powerlifting",
-    "olympic weightlifting": "Haltérophilie",
-    "strongman": "Strongman",
-    "cardio": "Cardio"
+    "strength": { "fr": "Musculation", "de": "Krafttraining", "it": "Forza", "en": "Strength" },
+    "stretching": { "fr": "Étirements", "de": "Dehnen", "it": "Allungamento", "en": "Stretching" },
+    "plyometrics": { "fr": "Pliométrie", "de": "Plyometrie", "it": "Pliometria", "en": "Plyometrics" },
+    "powerlifting": { "fr": "Powerlifting", "de": "Kraftdreikampf", "it": "Powerlifting", "en": "Powerlifting" },
+    "olympic weightlifting": { "fr": "Haltérophilie", "de": "Gewichtheben", "it": "Sollevamento pesi olimpico", "en": "Olympic weightlifting" },
+    "strongman": { "fr": "Strongman", "de": "Strongman", "it": "Strongman", "en": "Strongman" },
+    "cardio": { "fr": "Cardio", "de": "Ausdauer", "it": "Cardio", "en": "Cardio" }
   },
   "levels": {
-    "beginner": "Débutant",
-    "intermediate": "Intermédiaire",
-    "expert": "Expert"
+    "beginner": { "fr": "Débutant", "de": "Anfänger", "it": "Principiante", "en": "Beginner" },
+    "intermediate": { "fr": "Intermédiaire", "de": "Fortgeschritten", "it": "Intermedio", "en": "Intermediate" },
+    "expert": { "fr": "Expert", "de": "Experte", "it": "Esperto", "en": "Expert" }
   },
   "force": {
-    "pull": "Tirage",
-    "push": "Poussée",
-    "static": "Statique"
+    "pull": { "fr": "Tirage", "de": "Ziehen", "it": "Trazione", "en": "Pull" },
+    "push": { "fr": "Poussée", "de": "Drücken", "it": "Spinta", "en": "Push" },
+    "static": { "fr": "Statique", "de": "Statisch", "it": "Statico", "en": "Static" }
   },
   "mechanic": {
-    "compound": "Polyarticulaire",
-    "isolation": "Isolation"
+    "compound": { "fr": "Polyarticulaire", "de": "Mehrgelenkig", "it": "Multiarticolare", "en": "Compound" },
+    "isolation": { "fr": "Isolation", "de": "Isolation", "it": "Isolamento", "en": "Isolation" }
   }
 }
