@@ -1,65 +1,64 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
   "appName": "FitWebApp",
-  "loading": "Chargement…",
+  "loading": "Wird geladen…",
   "actions": {
-    "add": "Ajouter",
-    "back": "Retour",
-    "cancel": "Annuler",
-    "continue": "Continuer",
-    "delete": "Supprimer",
-    "learnMore": "En savoir plus",
-    "next": "Suivant",
-    "reload": "Recharger",
-    "retry": "Réessayer",
-    "save": "Enregistrer",
-    "see": "Voir",
-    "undo": "Annuler"
+    "add": "Hinzufügen",
+    "back": "Zurück",
+    "cancel": "Abbrechen",
+    "continue": "Weiter",
+    "delete": "Löschen",
+    "learnMore": "Mehr erfahren",
+    "next": "Weiter",
+    "reload": "Neu laden",
+    "retry": "Erneut versuchen",
+    "save": "Speichern",
+    "see": "Ansehen",
+    "undo": "Rückgängig"
   },
   "nav": {
-    "main": "Navigation principale",
-    "today": "Aujourd'hui",
-    "journal": "Journal",
-    "training": "Entraînement",
-    "progress": "Progrès",
+    "main": "Hauptnavigation",
+    "today": "Heute",
+    "journal": "Tagebuch",
+    "training": "Training",
+    "progress": "Fortschritt",
     "profile": "Profil",
-    "profileSections": "Profil et réglages",
-    "gear": "Mon matériel",
-    "recipes": "Mes recettes",
-    "batch": "Batch cooking",
-    "security": "Sécurité",
-    "preferences": "Préférences",
-    "admin": "Administration",
-    "superadmin": "Super admin",
-    "skipToContent": "Aller au contenu"
+    "profileSections": "Profil und Einstellungen",
+    "gear": "Meine Ausrüstung",
+    "recipes": "Meine Rezepte",
+    "batch": "Batch-Cooking",
+    "security": "Sicherheit",
+    "preferences": "Einstellungen",
+    "admin": "Verwaltung",
+    "superadmin": "Super-Admin",
+    "skipToContent": "Zum Inhalt springen"
   },
   "relativeDay": {
-    "today": "Aujourd'hui",
-    "yesterday": "Hier",
-    "tomorrow": "Demain"
+    "today": "Heute",
+    "yesterday": "Gestern",
+    "tomorrow": "Morgen"
   },
   "ago": {
-    "now": "à l’instant",
-    "minutes": "il y a {{n}} min",
-    "hours": "il y a {{n}} h",
-    "days": "il y a {{n}} j"
+    "now": "gerade eben",
+    "minutes": "vor {{n}} Min.",
+    "hours": "vor {{n}} Std.",
+    "days": "vor {{n}} Tg."
   },
   "units": {
     "g": "g",
     "in": "in",
     "ft": "ft",
-    "perDay": "{{unit}} / jour"
+    "perDay": "{{unit}} / Tag"
   },
   "macros": {
-    "protein": "Protéines",
-    "carbs": "Glucides",
-    "fat": "Lipides",
-    "fiber": "Fibres",
-    "water": "Eau",
+    "protein": "Protein",
+    "carbs": "Kohlenhydrate",
+    "fat": "Fett",
+    "fiber": "Ballaststoffe",
+    "water": "Wasser",
     "proteinShort": "P",
     "proteinLetter": "P",
-    "carbsLetter": "G",
-    "fatLetter": "L"
+    "carbsLetter": "K",
+    "fatLetter": "F"
   },
   "meals": {
     "breakfast": "Frühstück",
@@ -73,7 +72,7 @@
     "dinner_CA": "Abendessen",
     "snack": "Zwischenmahlzeiten",
     "custom": "Mahlzeit {{n}}",
-    "intoCustom": "zu „{{meal}}“",
+    "intoCustom": "zu «{{meal}}»",
     "into": {
       "breakfast": "zum Frühstück",
       "lunch": "zum Mittagessen",
@@ -88,72 +87,72 @@
     }
   },
   "progress": {
-    "valueOfMax": "{{value}} sur {{max}}"
+    "valueOfMax": "{{value}} von {{max}}"
   },
   "dialog": {
-    "close": "Fermer"
+    "close": "Schliessen"
   },
   "toast": {
-    "region": "Notifications",
-    "dismiss": "Fermer la notification"
+    "region": "Benachrichtigungen",
+    "dismiss": "Benachrichtigung schliessen"
   },
   "offline": {
-    "banner": "Hors ligne — dernières données connues"
+    "banner": "Offline – zuletzt bekannte Daten"
   },
   "errorBoundary": {
-    "title": "Oups, un problème est survenu",
-    "chunk": "Cette page n’a pas pu être chargée. Vérifiez votre connexion puis rechargez l’application.",
-    "generic": "Une erreur inattendue est survenue. Rechargez l’application ; vos données enregistrées ne sont pas perdues."
+    "title": "Hoppla, da ist etwas schiefgelaufen",
+    "chunk": "Diese Seite konnte nicht geladen werden. Prüfen Sie Ihre Verbindung und laden Sie die App neu.",
+    "generic": "Ein unerwarteter Fehler ist aufgetreten. Laden Sie die App neu; Ihre gespeicherten Daten gehen nicht verloren."
   },
   "errorState": {
-    "title": "Impossible de charger les données"
+    "title": "Daten konnten nicht geladen werden"
   },
   "confirm": {
-    "delete": "Supprimer"
+    "delete": "Löschen"
   },
   "pwa": {
-    "updated": "Nouvelle version disponible : l’application a été mise à jour."
+    "updated": "Neue Version verfügbar: Die App wurde aktualisiert."
   },
   "legal": {
-    "nav": "Informations légales",
-    "conditions": "Conditions",
-    "confidentialite": "Confidentialité",
-    "mentions": "Mentions légales",
-    "avertissement-medical": "Avertissement médical"
+    "nav": "Rechtliches",
+    "conditions": "Nutzungsbedingungen",
+    "confidentialite": "Datenschutz",
+    "mentions": "Impressum",
+    "avertissement-medical": "Medizinischer Hinweis"
   },
   "ai": {
-    "supporterHint": "Les personnes qui soutiennent l’app ont plus d’analyses.",
-    "othersWork": "Tout le reste fonctionne normalement :",
-    "resendVerification": "Renvoyer l’e-mail de vérification",
+    "supporterHint": "Wer die App unterstützt, erhält mehr Analysen.",
+    "othersWork": "Alles andere funktioniert wie gewohnt:",
+    "resendVerification": "Bestätigungs-E-Mail erneut senden",
     "period": {
-      "day": "aujourd’hui",
-      "week": "cette semaine",
-      "month": "ce mois-ci"
+      "day": "heute",
+      "week": "diese Woche",
+      "month": "diesen Monat"
     },
     "photo": {
-      "remaining_one": "{{n}} analyse restante {{period}}",
-      "remaining_other": "{{n}} analyses restantes {{period}}",
-      "quota": "Plus d’analyses {{period}}, renouvelées le {{date}}.",
-      "quotaNoDate": "Plus d’analyses {{period}}.",
-      "budget": "L’assistant photo fait une pause ce mois-ci."
+      "remaining_one": "Noch {{n}} Analyse {{period}}",
+      "remaining_other": "Noch {{n}} Analysen {{period}}",
+      "quota": "Keine Analysen mehr {{period}}, neue ab {{date}}.",
+      "quotaNoDate": "Keine Analysen mehr {{period}}.",
+      "budget": "Der Foto-Assistent pausiert diesen Monat."
     },
     "program": {
-      "remaining_one": "{{n}} programme restant {{period}}",
-      "remaining_other": "{{n}} programmes restants {{period}}",
-      "quota": "Plus de programmes {{period}}, renouvelés le {{date}}.",
-      "quotaNoDate": "Plus de programmes {{period}}.",
-      "budget": "L’assistant programmes fait une pause ce mois-ci."
+      "remaining_one": "Noch {{n}} Programm {{period}}",
+      "remaining_other": "Noch {{n}} Programme {{period}}",
+      "quota": "Keine Programme mehr {{period}}, neue ab {{date}}.",
+      "quotaNoDate": "Keine Programme mehr {{period}}.",
+      "budget": "Der Programm-Assistent pausiert diesen Monat."
     },
-    "emailUnverified": "Vérifiez votre e-mail pour utiliser l’assistant.",
-    "generic": "L’assistant n’est pas disponible pour le moment."
+    "emailUnverified": "Bestätigen Sie Ihre E-Mail-Adresse, um den Assistenten zu nutzen.",
+    "generic": "Der Assistent ist im Moment nicht verfügbar."
   },
   "theme": {
-    "auto": "Automatique",
-    "light": "Clair",
-    "dark": "Sombre"
+    "auto": "Automatisch",
+    "light": "Hell",
+    "dark": "Dunkel"
   },
   "targets": {
-    "pctOfEnergy": "{{pct}} % des {{unit}}"
+    "pctOfEnergy": "{{pct}} % der {{unit}}"
   },
-  "soon": "Bientôt disponible"
+  "soon": "Bald verfügbar"
 }
