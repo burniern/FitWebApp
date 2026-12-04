@@ -111,8 +111,7 @@
     "delete": "Löschen"
   },
   "pwa": {
-    "updated": "Neue Version verfügbar: Die App wurde aktualisiert.",
-    "offlineReady": "Die App ist bereit für die Offline-Nutzung."
+    "updated": "Neue Version verfügbar: Die App wurde aktualisiert."
   },
   "legal": {
     "nav": "Rechtliches",

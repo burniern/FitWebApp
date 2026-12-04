@@ -57,7 +57,8 @@ async function findOverflows(page: Page): Promise<string[]> {
 
 async function snap(page: Page, name: string): Promise<void> {
   await page.waitForLoadState('networkidle');
-  await expect(page.getByText('Die App ist bereit für die Offline-Nutzung.')).toBeHidden({ timeout: 10_000 });
+  // Toast « prête hors ligne » (texte FR tant que la clé n'est pas traduite à l'intégration, puis DE).
+  await expect(page.getByText(/prête à fonctionner hors ligne|bereit für die Offline-Nutzung/)).toBeHidden({ timeout: 10_000 });
   await page.waitForTimeout(500);
   await page.screenshot({ path: join(DIR!, `${name}.png`) });
   const found = await findOverflows(page);

@@ -112,8 +112,7 @@
     "delete": "Supprimer"
   },
   "pwa": {
-    "updated": "Nouvelle version disponible : l’application a été mise à jour.",
-    "offlineReady": "L’application est prête à fonctionner hors ligne."
+    "updated": "Nouvelle version disponible : l’application a été mise à jour."
   },
   "legal": {
     "nav": "Informations légales",
