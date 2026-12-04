@@ -111,7 +111,8 @@
     "delete": "Elimina"
   },
   "pwa": {
-    "updated": "Nuova versione disponibile: l’applicazione è stata aggiornata."
+    "updated": "Nuova versione disponibile: l’applicazione è stata aggiornata.",
+    "offlineReady": "L’applicazione è pronta a funzionare offline."
   },
   "legal": {
     "nav": "Informazioni legali",
@@ -147,7 +148,7 @@
     "generic": "L’assistente non è disponibile al momento."
   },
   "theme": {
-    "auto": "Automatico",
+    "auto": "Auto",
     "light": "Chiaro",
     "dark": "Scuro"
   },

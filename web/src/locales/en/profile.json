@@ -46,7 +46,7 @@
     "kcal": "kcal",
     "kj": "kJ",
     "theme": "Theme",
-    "themeHint": "“Automatic” follows the device’s light/dark setting.",
+    "themeHint": "“Auto” follows the device’s light/dark setting.",
     "comfort": "“Extra comfort” mode",
     "comfortHint": "Larger text, wider buttons, stronger contrast, no animations.",
     "comfortPreviewTitle": "Preview",

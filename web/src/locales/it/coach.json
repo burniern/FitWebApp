@@ -124,7 +124,7 @@
   "panel": {
     "equipment": "Attrezzatura",
     "equipmentFor": "Attrezzatura usata per {{name}}",
-    "noEquipment": "Non configurata (incrementi standard)",
+    "noEquipment": "Non configurata (standard)",
     "equipmentOption": "{{kind}} — {{name}}",
     "badgeShow": "Consiglio del coach: {{label}}. Tocchi per vedere la spiegazione",
     "badgeHide": "Consiglio del coach: {{label}}. Tocchi per nascondere la spiegazione",

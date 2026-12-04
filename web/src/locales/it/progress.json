@@ -97,7 +97,7 @@
     "date": "Data",
     "note": "Nota (facoltativa)",
     "notePlaceholder": "Es. dopo lo sport",
-    "weightPlaceholder": "72,5",
+    "weightPlaceholder": "72.5",
     "errors": {
       "date": "Scelga una data.",
       "future": "La data non può essere nel futuro.",

@@ -12,6 +12,19 @@ function Probe() {
 }
 
 describe('i18n', () => {
+  it('changements rapprochés : la dernière langue demandée l’emporte (chargement à la demande plus lent)', async () => {
+    // Premier test du fichier : l'italien n'est pas encore chargé (chargement asynchrone, à la demande).
+    expect(i18n.hasResourceBundle('it', 'today')).toBe(false);
+    // Langue du navigateur (it, à charger) puis préférences du compte (fr, embarqué) aussitôt après.
+    await act(async () => {
+      const detected = setUiLanguage('it');
+      const account = setUiLanguage('fr');
+      await Promise.all([detected, account]);
+    });
+    expect(i18n.language).toBe('fr');
+    expect(i18n.t('today:title')).toBe("Aujourd'hui");
+  });
+
   it('français par défaut (tests), <html lang> suit la langue', async () => {
     expect(i18n.language).toBe('fr');
     render(<Probe />);

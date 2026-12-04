@@ -1,4 +1,5 @@
 import { registerSW } from 'virtual:pwa-register';
+import i18n from '../i18n';
 
 const UPDATED_KEY = 'fw-sw-updated';
 const UPDATE_CHECK_MS = 60 * 60 * 1000;
@@ -28,7 +29,7 @@ export function setupPwa(notify: (message: string) => void): void {
       }, UPDATE_CHECK_MS);
     },
     onOfflineReady() {
-      notify('L’application est prête à fonctionner hors ligne.');
+      notify(i18n.t('common:pwa.offlineReady'));
     },
   });
 }

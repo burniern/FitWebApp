@@ -49,8 +49,6 @@ const SAME_OK: Record<'it' | 'en', Record<string, string>> = {
   it: {
     'training.detail.min': 'abréviation « Min. » identique en italien',
     'training.detail.max': 'abréviation « Max. » identique en italien',
-    'progress.weightSheet.weightPlaceholder': 'nombre « 72,5 » (virgule décimale en italien aussi)',
-    'profile.fields.weightPlaceholder': 'nombre « 72,5 » (virgule décimale en italien aussi)',
     'coach.gear.bandLevels.heavy': 'élastique « Forte » : même mot en italien',
     'profile.reminders.days.mon.short': 'abréviation « Lun » identique',
     'profile.reminders.days.tue.short': 'abréviation « Mar » identique',
