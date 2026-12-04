@@ -20,7 +20,7 @@ import { useQueryClient } from '@tanstack/react-query';
 
 /** Message français pour une erreur d'analyse photo. */
 export function photoErrorMessage(e: unknown): string {
-  if (e instanceof ImageCompressionError) return e.message;
+  if (e instanceof ImageCompressionError) return i18n.t('journal:photo.errors.unreadable');
   if (isApiError(e)) {
     switch (e.code) {
       case 'AI_DISABLED':

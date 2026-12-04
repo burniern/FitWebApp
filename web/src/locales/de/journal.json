@@ -203,7 +203,8 @@
       "unrecognized": "Auf dem Foto wurde kein Lebensmittel erkannt. Versuchen Sie es mit einem schärferen Foto, näher am Teller.",
       "quota": "Der Foto-Assistent pausiert. Verwenden Sie die Suche oder die manuelle Eingabe.",
       "network": "Keine Internetverbindung: Die Fotoanalyse braucht Internet.",
-      "failed": "Die Analyse ist fehlgeschlagen. Versuchen Sie es gleich nochmals."
+      "failed": "Die Analyse ist fehlgeschlagen. Versuchen Sie es gleich nochmals.",
+      "unreadable": "Dieses Foto kann nicht gelesen werden. Versuchen Sie es mit einem anderen Bild (JPEG oder PNG)."
     },
     "nameRequired": "Name erforderlich.",
     "input": "Foto der Mahlzeit",
