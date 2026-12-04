@@ -85,7 +85,7 @@
     "copied_other": "{{count}} Lebensmittel kopiert ({{meal}}, {{day}})."
   },
   "add": {
-    "title": "Hinzufügen {{into}}",
+    "title": "{{into}} hinzufügen",
     "subtitle": "{{meal}} · {{day}}",
     "close": "Schliessen",
     "tablist": "Art des Hinzufügens",

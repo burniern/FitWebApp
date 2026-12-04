@@ -106,7 +106,7 @@ export function AddFoodPage() {
             <IconClose />
           </button>
           <div className="min-w-0 flex-1">
-            <h1 className={cn('text-xl font-bold first-letter:uppercase', !comfort && 'truncate')}>
+            <h1 className={cn('text-xl font-bold first-letter:uppercase', !comfort && 'line-clamp-2')}>
               {t('add.title', { into: toMealLabel(meal) })}
             </h1>
             <p className={cn('text-sm text-muted first-letter:uppercase', !comfort && 'truncate')}>
