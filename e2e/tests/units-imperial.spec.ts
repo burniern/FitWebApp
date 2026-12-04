@@ -15,7 +15,8 @@ import { CSRF_HEADERS, daysAgoISO, localISO, login, mainAccount, serverState, sh
  */
 test.describe.configure({ mode: 'serial' });
 
-const ACCOUNT = 'imperial';
+// Compte neuf à chaque exécution (y compris une nouvelle tentative) : les valeurs attendues partent d'un journal vide.
+const ACCOUNT = `imperial-${Date.now().toString(36)}`;
 const SQUAT_ID = 'Barbell_Squat';
 const SQUAT = 'Squat à la barre';
 /** Unité métrique isolée (pas « kJ », ni un mot qui contient ces lettres). */
@@ -26,9 +27,10 @@ const tsx = resolve(e2eDir, '../server/node_modules/.bin/tsx');
 
 /** Texte visible de la page (contenu, feuilles, toasts) : chaque ligne qui contient une unité métrique. */
 async function metricLines(page: Page): Promise<string[]> {
-  // Texte d'origine d'un site de recettes (`data-original`, contenu et non interface) : exclu.
+  // Exclus : texte d'origine d'un site de recettes (`data-original`, contenu et non interface) et messages rédigés
+  // par le serveur (`data-server-text`, avertissements du plan de batch : en métrique jusqu'à la phase 14).
   const text = await page.evaluate(() => {
-    const hidden = [...document.querySelectorAll<HTMLElement>('[data-original]')];
+    const hidden = [...document.querySelectorAll<HTMLElement>('[data-original], [data-server-text]')];
     for (const el of hidden) el.style.display = 'none';
     const t = document.body.innerText;
     for (const el of hidden) el.style.display = '';
