@@ -75,7 +75,7 @@
     "computed": "Calculé : {{value}}",
     "split": "Répartition de l’énergie",
     "pct": "{{name}} {{pct}} %",
-    "macroEnergy": "Les macros font {{energy}} (4 kcal/g pour les protéines et les glucides, 9 kcal/g pour les lipides).",
+    "macroEnergy": "Les macros font {{energy}} ({{perGramCarbs}}/g pour les protéines et les glucides, {{perGramFat}}/g pour les lipides).",
     "macrosUnder": "Les macros font {{energy}} de moins que l’objectif.",
     "macrosOver": "Les macros dépassent l’objectif de {{energy}}.",
     "reset": "Reprendre les valeurs calculées"

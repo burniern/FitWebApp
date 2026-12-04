@@ -315,8 +315,7 @@
       "label": "Ajouter un ingrédient",
       "placeholder": "Rechercher un aliment…",
       "offline": "Open Food Facts ne répond pas : seuls les aliments enregistrés ici sont proposés.",
-      "noResults": "Aucun aliment trouvé pour « {{query}} ».",
-      "add": "Ajouter {{name}}"
+      "noResults": "Aucun aliment trouvé pour « {{query}} »."
     }
   },
   "mealFavorites": {

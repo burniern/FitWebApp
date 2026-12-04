@@ -95,10 +95,11 @@ const summarySchema = z
     message: `Période trop longue (${MAX_SUMMARY_DAYS} jours au maximum).`,
   });
 
-function assertEntryExists(db: Db, userId: number, id: number): void {
-  if (!get(db, 'SELECT id FROM diary_entries WHERE id = ? AND user_id = ?', id, userId)) {
-    throw notFound('Entrée du journal introuvable.');
-  }
+/** Repas actuel d'une entrée de l'utilisateur ; 404 si elle n'existe pas ou appartient à un autre compte. */
+function currentEntryMeal(db: Db, userId: number, id: number): string {
+  const row = get<{ meal: string }>(db, 'SELECT meal FROM diary_entries WHERE id = ? AND user_id = ?', id, userId);
+  if (!row) throw notFound('Entrée du journal introuvable.');
+  return row.meal;
 }
 
 export async function diaryRoutes(app: FastifyInstance): Promise<void> {
@@ -181,8 +182,10 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     const patch = entryUpdateSchema.parse(request.body ?? {});
     const userId = userIdOf(request);
     // Ressource d'autrui : 404 avant toute validation du repas (pas de fuite d'information).
-    assertEntryExists(app.deps.db, userId, id);
-    assertUserMeals(app.deps.db, userId, [patch.meal]);
+    const current = currentEntryMeal(app.deps.db, userId, id);
+    // Prise supplémentaire retirée des préférences depuis : ses entrées restent modifiables (quantité, date) et
+    // peuvent être déplacées vers un repas existant, mais aucune entrée ne peut y être ajoutée ou déplacée.
+    if (patch.meal !== current) assertUserMeals(app.deps.db, userId, [patch.meal]);
     return updateEntry(app.deps.db, userId, id, patch);
   });
 

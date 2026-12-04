@@ -1,6 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import type { Goal } from '@shared/types';
-import { formatNumber, todayISO } from '../../lib/format';
+import { formatNumber, formatQuantity, todayISO } from '../../lib/format';
+import { displayUnit, toDisplay } from '../../lib/units';
 import {
   ACTIVITY_OPTIONS,
   DEFAULT_RATE,
@@ -155,11 +156,11 @@ export function GoalField({ draft, errors, onChange, idPrefix = 'onb' }: FieldsP
       {goal && goal !== 'maintain' && (
         <div className="flex flex-col gap-2">
           <p className="text-sm font-medium text-muted">
-            {goal === 'lose' ? t('fields.rateLose', { unit: t('common:units.kg') }) : t('fields.rateGain', { unit: t('common:units.kg') })}
+            {goal === 'lose' ? t('fields.rateLose', { unit: displayUnit('weight') }) : t('fields.rateGain', { unit: displayUnit('weight') })}
           </p>
           <SegmentedControl
             ariaLabel={goal === 'lose' ? t('fields.rateLoseAria') : t('fields.rateGainAria')}
-            options={rates.map((r) => ({ value: String(r), label: formatNumber(r, 2) }))}
+            options={rates.map((r) => ({ value: String(r), label: formatNumber(toDisplay('weight', r), 2) }))}
             value={String(draft.weekly_rate_kg)}
             onChange={(v) => onChange({ weekly_rate_kg: Number(v) })}
             testIdPrefix={`${idPrefix}-rate`}
@@ -167,8 +168,8 @@ export function GoalField({ draft, errors, onChange, idPrefix = 'onb' }: FieldsP
           />
           <p className="text-sm text-muted">
             {goal === 'lose'
-              ? t('fields.rateLoseTip')
-              : t('fields.rateGainTip')}
+              ? t('fields.rateLoseTip', { amount: formatQuantity('weight', 0.5, 2) })
+              : t('fields.rateGainTip', { amount: formatQuantity('weight', 0.25, 2) })}
           </p>
           <FieldError message={errors.weekly_rate_kg} />
         </div>

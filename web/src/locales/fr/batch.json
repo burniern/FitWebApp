@@ -11,7 +11,12 @@
     "listAria": "Repas prévus",
     "todayTitle": "Prévu aujourd’hui",
     "todayListAria": "Repas prévus aujourd’hui",
-    "batchLink": "Batch cooking"
+    "batchLink": "Batch cooking",
+    "otherMeal": "Noter dans un autre repas",
+    "otherMealAria": "Noter « {{title}} » dans un autre repas",
+    "chooseMealTitle": "Dans quel repas ?",
+    "chooseMealText": "Le plat sera ajouté au journal dans le repas choisi.",
+    "plannedMeal": "prévu"
   },
   "watcher": {
     "ready": "Votre plan de batch cooking est prêt.",

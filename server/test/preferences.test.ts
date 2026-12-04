@@ -275,6 +275,11 @@ describe('inscription : thème et confort choisis avant la création du compte',
     expect(bad.statusCode).toBe(400);
     const badComfort = await post(ctx, '/api/auth/signup', signupBody(8, { comfort: 'oui' }), { ip: '203.0.113.10' });
     expect(badComfort.statusCode).toBe(400);
+    // Schéma strict : rôle et identifiant ne se fixent jamais depuis le corps.
+    for (const [i, extra] of [{ role: 'superadmin' }, { user_id: 1 }, { preferences: { theme: 'dark' } }].entries()) {
+      const res = await post(ctx, '/api/auth/signup', signupBody(20 + i, extra), { ip: `203.0.113.${30 + i}` });
+      expect(res.statusCode, JSON.stringify(extra)).toBe(400);
+    }
   });
 
   it('invitation : thème + confort transmis', async () => {
@@ -290,6 +295,17 @@ describe('inscription : thème et confort choisis avant la création du compte',
     });
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json<MeResponse>().preferences).toMatchObject({ theme: 'dark', comfort: true });
+    const b = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
+    for (const extra of [{ theme: 'rose' }, { comfort: 1 }, { role: 'admin' }]) {
+      const bad = await post(ctx, '/api/invitations/accept', {
+        token: b.token,
+        username: 'invtheme2',
+        display_name: 'Théa',
+        password: STRONG_PASSWORD,
+        ...extra,
+      });
+      expect(bad.statusCode, JSON.stringify(extra)).toBe(400);
+    }
   });
 });
 

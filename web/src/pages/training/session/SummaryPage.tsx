@@ -129,7 +129,7 @@ function SummaryView({ data }: { data: CompletedSummary }) {
                   <TrophyIcon />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{r.exercise_name}</span>
+                  <span className="block break-words font-semibold">{r.exercise_name}</span>
                   <span className="block text-sm text-muted">{t(`records.${r.kind satisfies RecordKind}`)}</span>
                 </span>
                 <span className="text-lg font-bold tabular-nums text-accent">{r.kind === 'volume' ? volumeText(r.value) : weightText(r.value)}</span>
@@ -160,7 +160,7 @@ function SummaryView({ data }: { data: CompletedSummary }) {
               <div key={`${b.order}-${b.exercise_id}`} className="flex items-start gap-3 rounded-2xl bg-surface p-3" data-testid="summary-exercise">
                 <ExerciseThumb src={info?.images[0]} name={info?.name ?? t('exercise')} size={44} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">
+                  <p className="break-words font-semibold">
                     <ExerciseName id={b.exercise_id} info={info} />
                   </p>
                   <p className="text-sm tabular-nums text-muted">

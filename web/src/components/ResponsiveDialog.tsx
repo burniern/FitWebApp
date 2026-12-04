@@ -36,6 +36,23 @@ function topDialog(): symbol | undefined {
   return top?.id;
 }
 const isTopDialog = (id: symbol) => topDialog() === id;
+/**
+ * Verrou de défilement de la page, tenu tant qu'au moins une fenêtre est ouverte (et non par fenêtre : des
+ * fenêtres fermées dans le désordre ne doivent pas laisser la page bloquée).
+ */
+let savedOverflow: string | null = null;
+function lockScroll(): void {
+  if (savedOverflow === null) {
+    savedOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+  }
+}
+function unlockScrollIfIdle(): void {
+  if (dialogStack.length === 0 && savedOverflow !== null) {
+    document.body.style.overflow = savedOverflow;
+    savedOverflow = null;
+  }
+}
 const DialogDepth = createContext(0);
 /** Tests : nombre de fenêtres ouvertes. */
 export const openDialogCount = (): number => dialogStack.length;
@@ -118,15 +135,14 @@ export function ResponsiveDialog({ open, onClose, title, children, footer, class
       }
     };
     document.addEventListener('keydown', onKey);
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
+    lockScroll();
     // Fenêtre imbriquée montée en même temps que sa parente : le focus reste à celle du dessus.
     if (isTopDialog(id)) panelRef.current?.focus();
     return () => {
       const at = dialogStack.findIndex((e) => e.id === id);
       if (at >= 0) dialogStack.splice(at, 1);
       document.removeEventListener('keydown', onKey);
-      document.body.style.overflow = prevOverflow;
+      unlockScrollIfIdle();
       if (previouslyFocused?.isConnected) previouslyFocused.focus({ preventScroll: true });
     };
   }, [open, depth]);

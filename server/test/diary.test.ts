@@ -287,6 +287,40 @@ describe('prises supplémentaires (custom_<n>) — phase 13', () => {
     expect((await req('POST', `/api/meal-favorites/${created.id}/log`, { date: '2026-12-01', meal: 'custom_1' })).statusCode).toBe(400);
   });
 
+  it('prise retirée des préférences : entrées et favoris toujours visibles et modifiables, plus d’ajout dans cette prise', async () => {
+    const req = await setup();
+    expect((await req('PUT', '/api/account/preferences', { meals: MEALS_WITH_SNACK2 })).statusCode).toBe(200);
+    const entry = (await req('POST', '/api/diary/entries', entryIn('custom_2'))).json<DiaryEntry>();
+    const favBody = { name: 'Goûter', meal: 'custom_2', items: [{ food_id: null, name: 'Pain', quantity_g: 50, per100: per100(250, 8, 50, 2) }] };
+    const fav = (await req('POST', '/api/meal-favorites', favBody)).json<{ id: number }>();
+    // La prise est supprimée des préférences.
+    const without = MEALS_WITH_SNACK2.filter((m) => m.key !== 'custom_2').map((m) => (m.key === 'snack' ? { ...m, enabled: true, share: 0.1 } : m));
+    expect((await req('PUT', '/api/account/preferences', { meals: without })).statusCode).toBe(200);
+    // Toujours visibles : entrée listée, totaux du jour et du tableau de bord sous sa clé.
+    const day = (await req('GET', '/api/diary/2026-12-01')).json<DiaryDay>();
+    expect(day.entries.map((e) => e.meal)).toEqual(['custom_2']);
+    expect(day.byMeal.custom_2?.kcal).toBe(250);
+    expect((await req('GET', '/api/dashboard?date=2026-12-01')).json<{ by_meal: DiaryDay['byMeal'] }>().by_meal.custom_2?.kcal).toBe(250);
+    // Modifiables : quantité (avec ou sans renvoi du repas inchangé), date, puis déplacement vers un repas existant.
+    const q = await req('PUT', `/api/diary/entries/${entry.id}`, { quantity_g: 200 });
+    expect(q.statusCode, q.body).toBe(200);
+    const same = await req('PUT', `/api/diary/entries/${entry.id}`, { meal: 'custom_2', quantity_g: 150, date: '2026-12-02' });
+    expect(same.statusCode, same.body).toBe(200);
+    expect(same.json<DiaryEntry>()).toMatchObject({ meal: 'custom_2', quantity_g: 150, date: '2026-12-02' });
+    // Aucun nouvel ajout dans la prise supprimée, ni déplacement d'une autre entrée vers elle.
+    expect((await req('POST', '/api/diary/entries', entryIn('custom_2'))).statusCode).toBe(400);
+    const other = (await req('POST', '/api/diary/entries', entryIn('lunch'))).json<DiaryEntry>();
+    expect((await req('PUT', `/api/diary/entries/${other.id}`, { meal: 'custom_2' })).statusCode).toBe(400);
+    const moved = await req('PUT', `/api/diary/entries/${entry.id}`, { meal: 'snack' });
+    expect(moved.statusCode, moved.body).toBe(200);
+    expect((await req('PUT', `/api/diary/entries/${entry.id}`, { meal: 'custom_2' })).statusCode).toBe(400);
+    // Favori : renommable avec son repas inchangé ; plus d'ajout au journal dans la prise supprimée.
+    const renamed = await req('PUT', `/api/meal-favorites/${fav.id}`, { ...favBody, name: 'Goûter 2' });
+    expect(renamed.statusCode, renamed.body).toBe(200);
+    expect((await req('POST', `/api/meal-favorites/${fav.id}/log`, { date: '2026-12-01', meal: 'custom_2' })).statusCode).toBe(400);
+    expect((await req('POST', `/api/meal-favorites/${fav.id}/log`, { date: '2026-12-01', meal: 'dinner' })).statusCode).toBe(201);
+  });
+
   it('isolation : la prise d’un autre compte ne compte pas ; entrée d’autrui → 404 avant la validation du repas', async () => {
     const reqA = await setup();
     expect((await reqA('PUT', '/api/account/preferences', { meals: MEALS_WITH_SNACK2 })).statusCode).toBe(200);

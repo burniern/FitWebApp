@@ -264,7 +264,7 @@ export function ManualTargets({ targets, computed, errors, onChange, onReset }: 
           <span className="text-fat">{t('goals.pct', { name: t('common:macros.fat'), pct: split.fat_pct })}</span>
         </p>
         <p className="mt-1 text-xs text-muted">
-          {t('goals.macroEnergy', { energy: formatKcal(split.macroKcal) })}
+          {t('goals.macroEnergy', { energy: formatKcal(split.macroKcal), perGramCarbs: formatKcal(4), perGramFat: formatKcal(9) })}
         </p>
         {targets.kcal !== null && Math.abs(split.diff_kcal) > 50 && (
           <p className="mt-1 text-sm text-carbs" role="note" data-testid="manual-diff">

@@ -5,8 +5,6 @@
     "add": "Ajouter",
     "back": "Retour",
     "cancel": "Annuler",
-    "close": "Fermer",
-    "confirm": "Confirmer",
     "continue": "Continuer",
     "delete": "Supprimer",
     "learnMore": "En savoir plus",
@@ -46,14 +44,7 @@
     "days": "il y a {{n}} j"
   },
   "units": {
-    "kcal": "kcal",
-    "kj": "kJ",
     "g": "g",
-    "kg": "kg",
-    "lb": "lb",
-    "ml": "ml",
-    "flOz": "fl oz",
-    "cm": "cm",
     "in": "in",
     "ft": "ft",
     "perDay": "{{unit}} / jour"

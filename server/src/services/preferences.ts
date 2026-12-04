@@ -264,7 +264,6 @@ export function savePreferences(db: Db, userId: number, p: UserPreferences, nowI
   );
 }
 
-/** Fuseau horaire du compte (`fallback` = `config.tz` si aucune préférence valide). */
 /** Repas de l'utilisateur (préférences ; repas par défaut sans ligne). */
 export function userMeals(db: Db, userId: number): MealSlotPreference[] {
   const row = get<{ meals: string }>(db, 'SELECT meals FROM user_preferences WHERE user_id = ?', userId);
@@ -280,6 +279,7 @@ export function isUserMealKey(db: Db, userId: number, key: string): key is MealK
   return CUSTOM_KEY_RE.test(key) && userMeals(db, userId).some((m) => m.key === key);
 }
 
+/** Fuseau horaire du compte (`fallback` = `config.tz` si aucune préférence valide). */
 export function userTimeZone(db: Db, userId: number, fallback: string): string {
   const row = get<{ timezone: string }>(db, 'SELECT timezone FROM user_preferences WHERE user_id = ?', userId);
   return (row && canonicalTimeZone(row.timezone)) ?? canonicalTimeZone(fallback) ?? 'Europe/Zurich';

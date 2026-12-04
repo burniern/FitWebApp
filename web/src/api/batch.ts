@@ -7,9 +7,11 @@ import type {
   BatchPlanRequest,
   BatchPlanSummary,
   BatchRecipe,
+  BatchSlotLogRequest,
   DiaryEntry,
   ISODate,
   KitchenSettings,
+  MealKey,
   ShoppingItem,
 } from '@shared/types';
 import { api, isApiError } from './client';
@@ -237,8 +239,14 @@ function invalidateSlots(qc: QueryClient) {
 /** « J'ai mangé ça » : crée l'entrée du journal avec la nutrition exacte de la portion. */
 export function useLogSlot() {
   const qc = useQueryClient();
-  return useMutation<DiaryEntry, unknown, PlannedSlot>({
-    mutationFn: (slot) => api<DiaryEntry>('POST', `/api/batch/slots/${slot.id}/log`),
+  // `meal` : noter dans un autre repas que celui prévu (prise supplémentaire comprise), sinon le repas du créneau.
+  return useMutation<DiaryEntry, unknown, PlannedSlot & { logMeal?: MealKey }>({
+    mutationFn: (slot) =>
+      api<DiaryEntry>(
+        'POST',
+        `/api/batch/slots/${slot.id}/log`,
+        slot.logMeal && slot.logMeal !== slot.meal ? ({ meal: slot.logMeal } satisfies BatchSlotLogRequest) : undefined,
+      ),
     onSuccess: (entry, slot) => {
       patchSlot(qc, slot, { status: 'logged', logged_entry_id: entry.id });
       invalidateDiary(qc);

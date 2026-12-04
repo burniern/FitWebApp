@@ -160,3 +160,45 @@ describe('ResponsiveDialog : dialogues imbriqués', () => {
     expect(openDialogCount()).toBe(0);
   });
 });
+
+describe('ResponsiveDialog : verrou de défilement', () => {
+  function Pair({ outer, inner }: { outer: boolean; inner: boolean }) {
+    return (
+      <ResponsiveDialog open={outer} onClose={() => undefined} title="Dessous">
+        <ResponsiveDialog open={inner} onClose={() => undefined} title="Dessus">
+          <p>x</p>
+        </ResponsiveDialog>
+      </ResponsiveDialog>
+    );
+  }
+
+  it('la page redevient défilable quand la parente se ferme avec sa fenêtre imbriquée encore ouverte', () => {
+    document.body.style.overflow = '';
+    const { rerender } = render(<Pair outer inner />);
+    expect(document.body.style.overflow).toBe('hidden');
+    rerender(<Pair outer={false} inner />);
+    expect(openDialogCount()).toBe(0);
+    expect(document.body.style.overflow).toBe('');
+  });
+
+  it('deux fenêtres sœurs fermées dans le désordre : la page redevient défilable', () => {
+    document.body.style.overflow = '';
+    function Sisters({ a, b }: { a: boolean; b: boolean }) {
+      return (
+        <>
+          <ResponsiveDialog open={a} onClose={() => undefined} title="A">
+            <p>a</p>
+          </ResponsiveDialog>
+          <ResponsiveDialog open={b} onClose={() => undefined} title="B">
+            <p>b</p>
+          </ResponsiveDialog>
+        </>
+      );
+    }
+    const { rerender } = render(<Sisters a b={false} />);
+    rerender(<Sisters a b />);
+    rerender(<Sisters a={false} b />);
+    rerender(<Sisters a={false} b={false} />);
+    expect(document.body.style.overflow).toBe('');
+  });
+});

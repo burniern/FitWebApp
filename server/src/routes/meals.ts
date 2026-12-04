@@ -169,10 +169,11 @@ export async function mealRoutes(app: FastifyInstance): Promise<void> {
   app.put('/api/meal-favorites/:id', async (request): Promise<MealFavorite> => {
     const { id } = idParamSchema.parse(request.params);
     const userId = userIdOf(request);
-    requireFavorite(userId, id);
+    const existing = requireFavorite(userId, id);
     const input = favoriteInputSchema.parse(request.body ?? {});
     const { db } = app.deps;
-    assertUserMeals(db, userId, [input.meal]);
+    // Repas inchangé (même une prise retirée des préférences depuis) : le favori reste modifiable.
+    if (input.meal !== existing.meal) assertUserMeals(db, userId, [input.meal]);
     run(
       db,
       'UPDATE meal_favorites SET name = ?, meal = ?, items = ? WHERE id = ? AND user_id = ?',

@@ -75,7 +75,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
         >
           <ExerciseThumb src={info?.images[0]} name={name} size={52} />
           <span className="min-w-0 flex-1">
-            <span className={comfort ? 'block break-words text-lg font-semibold leading-tight' : 'block truncate text-lg font-semibold leading-tight'}>{name}</span>
+            <span className="block break-words text-lg font-semibold leading-tight">{name}</span>
             <span className="block text-sm tabular-nums text-muted">{meta.join(' · ')}</span>
           </span>
         </button>

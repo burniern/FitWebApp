@@ -13,8 +13,8 @@
     "rateGain": "Rythme de prise ({{unit}} par semaine)",
     "rateLoseAria": "Rythme de perte",
     "rateGainAria": "Rythme de prise",
-    "rateLoseTip": "0,5 kg par semaine est un bon compromis entre résultats et confort.",
-    "rateGainTip": "Une prise lente (0,25 kg par semaine) limite la prise de graisse."
+    "rateLoseTip": "{{amount}} par semaine est un bon compromis entre résultats et confort.",
+    "rateGainTip": "Une prise lente ({{amount}} par semaine) limite la prise de graisse."
   },
   "preview": {
     "bmr": "Métabolisme de base",
@@ -37,7 +37,6 @@
     "pseudo": "Pseudo-langue de test (en-XA, développement)",
     "region": "Pays",
     "regionHint": "Sert aux noms des repas et aux formats (dates, nombres).",
-    "otherRegion": "Autre pays…",
     "timezone": "Fuseau horaire",
     "useDeviceTimezone": "Utiliser le fuseau de cet appareil ({{tz}})",
     "units": "Système d’unités",
@@ -63,13 +62,10 @@
     "mealsTotal": "Total : {{pct}} %",
     "mealsTotalAdjust": "Total : {{pct}} % — les parts seront ajustées pour faire 100 %.",
     "mealsAtLeastOne": "Activez au moins un repas.",
-    "customNotInJournal": "Les prises ajoutées servent pour l’instant à la répartition de l’objectif ; le journal propose les 4 repas habituels.",
     "mealsSaved": "Repas enregistrés.",
-    "default": "Par défaut : {{label}}",
     "donation": "Cartes de remerciement",
     "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
-    "notSaved": "Préférence non enregistrée : {{error}}",
-    "unitsSoon": "Système métrique (kg, cm, ml) et kcal. Le choix des unités impériales et des kilojoules arrivera bientôt."
+    "notSaved": "Préférence non enregistrée : {{error}}"
   },
   "onboardingDisplay": {
     "title": "Affichage",
@@ -200,24 +196,7 @@
     "targetsAuto": "Objectifs automatiques"
   },
   "goals": {
-    "modeAuto": "Automatiques",
-    "modeManual": "Manuels",
-    "mode": "Mode des objectifs",
-    "invalid": "Certains champs sont incomplets ou invalides.",
-    "saved": "Profil et objectifs enregistrés.",
-    "you": "Vous",
-    "body": "Gabarit",
-    "targets": "Objectifs nutritionnels",
-    "previewError": "Calcul impossible",
-    "recomputing": "Recalcul…",
-    "completeProfile": "Complétez votre profil pour calculer vos objectifs.",
-    "energy": "Calories",
-    "computed": "Calculé : {{value}}",
-    "split": "Répartition des calories",
-    "macroEnergy": "Macros : {{value}} (4 kcal/g protéines et glucides, 9 kcal/g lipides)",
-    "macrosBelow": "Les macros totalisent {{value}} de moins que l’objectif.",
-    "macrosAbove": "Les macros dépassent l’objectif de {{value}}.",
-    "reset": "Reprendre les valeurs calculées"
+    "previewError": "Calcul impossible"
   },
   "welcome": {
     "steps": {

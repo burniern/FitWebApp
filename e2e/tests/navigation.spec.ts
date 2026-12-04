@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { login } from './helpers';
+import { CSRF_HEADERS, login } from './helpers';
 
 /**
  * Phase 12 : coquille responsive (docs/LANCEMENT_PUBLIC.md) — barre basse (iPhone, < 640 px), rail (tablette
@@ -111,4 +111,33 @@ test('bureau : sous-sections du profil dans la barre latérale', async ({ page }
   await expect(page).toHaveURL(/\/profil\/securite$/);
   // Utilisateur ordinaire : pas d'entrée Administration.
   await expect(page.getByTestId('nav-sub-admin')).toHaveCount(0);
+});
+
+test('bas d’une page longue (normal puis grand confort) : navigation sur toute la hauteur, dernier élément visible au-dessus de la barre basse', async ({ page }) => {
+  const layout = expectedLayout(page);
+  for (const comfort of [false, true]) {
+    const res = await page.request.put('/api/account/preferences', { data: { comfort }, headers: CSRF_HEADERS });
+    expect(res.status()).toBe(200);
+    // Page longue : Profil (sous-sections, compte, liens).
+    await page.goto('/profil');
+    await expect(page.getByRole('heading', { level: 1, name: 'Profil' })).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+    await page.waitForTimeout(200);
+    const viewport = page.viewportSize()!;
+    const nav = (await page.getByTestId(NAV_ID[layout]).boundingBox())!;
+    if (layout === 'mobile') {
+      // Le dernier élément interactif du contenu se termine au-dessus de la barre basse (fenêtre visible).
+      const lastBottom = await page.evaluate(() => {
+        const items = [...document.querySelectorAll<HTMLElement>('main a, main button')].filter((el) => el.offsetParent);
+        return Math.max(...items.map((el) => el.getBoundingClientRect().bottom));
+      });
+      expect(lastBottom, `confort=${comfort}`).toBeLessThanOrEqual(nav.y + 1);
+      expect(nav.y + nav.height).toBeCloseTo(viewport.height, 0);
+    } else {
+      // Rail / barre latérale : fixes, du haut au bas de la fenêtre, même en bas d'une page longue.
+      expect(nav.y).toBeLessThanOrEqual(0);
+      expect(nav.y + nav.height).toBeGreaterThanOrEqual(viewport.height - 1);
+    }
+  }
+  await page.request.put('/api/account/preferences', { data: { comfort: false }, headers: CSRF_HEADERS });
 });

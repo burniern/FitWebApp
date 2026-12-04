@@ -57,17 +57,11 @@ export interface UnitPreferences {
 export const METRIC: UnitPreferences = { system: 'metric', energy: 'kcal' };
 
 /**
- * Choix impérial / kJ ouvert aux utilisateurs (docs/DECISIONS.md, 2026-12-03). Tant qu'il est fermé (écrans pas
- * encore migrés vers les unités de l'utilisateur), l'interface affiche TOUJOURS en métrique et kcal, même si le
- * compte a reçu `imperial` / `kj` par l'API : la préférence est conservée côté serveur et s'appliquera à
- * l'ouverture du choix (phase 13/14).
+ * Choix impérial / kJ ouvert aux utilisateurs (docs/DECISIONS.md, phase 13 : tous les écrans affichent et
+ * saisissent dans les unités de l'utilisateur). Le serveur, les notifications push et les e-mails restent en
+ * métrique (limite connue, voir docs/DECISIONS.md).
  */
-export const UNIT_CHOICE_ENABLED = false;
-let unitChoiceEnabled = UNIT_CHOICE_ENABLED;
-/** Tests uniquement : simule l'ouverture du choix des unités. */
-export function setUnitChoiceEnabledForTests(on: boolean): void {
-  unitChoiceEnabled = on;
-}
+export const UNIT_CHOICE_ENABLED = true;
 
 let currentUnits: UnitPreferences = METRIC;
 /** Unités courantes (posées par les préférences, voir `src/app/appearance.ts`). */
@@ -79,7 +73,7 @@ export function setUnitPreferences(u: UnitPreferences): void {
 }
 export function unitPreferencesOf(
   p: Pick<UserPreferences, 'unit_system' | 'energy_unit'>,
-  choiceEnabled: boolean = unitChoiceEnabled,
+  choiceEnabled: boolean = UNIT_CHOICE_ENABLED,
 ): UnitPreferences {
   if (!choiceEnabled) return METRIC;
   return { system: p.unit_system, energy: p.energy_unit };
