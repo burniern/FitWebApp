@@ -14,6 +14,7 @@ import type {
 } from '../../../shared/types';
 import { AISLES, MEALS } from '../../../shared/types';
 import { containsTerm, type MealGroup } from './batchData';
+import { batchWarningText, DIET_LABEL } from './batchWarnings';
 import { foldText } from './htmlText';
 import type { StoredIngredient } from './recipeAnalysis';
 
@@ -27,8 +28,8 @@ export const MIN_COVERAGE = 0.6;
 export const DEFAULT_TARGETS = { kcal: 2000, protein_g: 100 };
 
 export const groupOfMeal = (m: Meal): MealGroup => (m === 'breakfast' ? 'breakfast' : m === 'snack' ? 'snack' : 'main');
-const MEAL_LABEL = Object.fromEntries(MEALS.map((m) => [m.key, m.label])) as Record<Meal, string>;
-export const GROUP_LABEL: Record<MealGroup, string> = { breakfast: 'le petit-déjeuner', main: 'le dîner et le souper', snack: 'les collations' };
+
+export { GROUP_LABEL } from './batchWarnings';
 
 /** Recette candidate (bibliothèque) prête pour le choix. */
 export interface Candidate {
@@ -89,13 +90,6 @@ const APPLIANCE_LABEL: Record<Appliance, string> = {
   steamer: 'cuit-vapeur',
   air_fryer: 'air fryer',
   grill: 'gril / plancha',
-};
-const DIET_LABEL: Record<string, string> = {
-  vegetarian: 'végétarien',
-  vegan: 'végétalien',
-  gluten_free: 'sans gluten',
-  lactose_free: 'sans lactose',
-  pork_free: 'sans porc',
 };
 
 /** Raison du rejet (français) ou null si la recette convient. */
@@ -211,7 +205,7 @@ export function recipesPerGroup(req: BatchPlanRequest): { counts: Record<MealGro
   let extra = req.recipe_count - minimum;
   if (extra < 0) {
     warnings.push(
-      `${minimum} recettes sont nécessaires pour les repas choisis (au lieu de ${req.recipe_count}).`,
+      batchWarningText('recipes_needed', { minimum, requested: req.recipe_count }),
     );
     extra = 0;
   }
@@ -264,14 +258,14 @@ export function selectRecipes(
       for (const { c } of pool) {
         if (chosen.length >= counts[g]) break;
         if (chosen.includes(c) || !ok(c)) continue;
-        if (pass === 2) warnings.push(`Temps de préparation total supérieur à ${req.max_session_minutes} min.`);
+        if (pass === 2) warnings.push(batchWarningText('session_too_long', { minutes: req.max_session_minutes }));
         chosen.push(c);
         usedMain.add(c.main_ingredient ?? `#${c.id}`);
         sessionMinutes += activeMinutes(c);
       }
     }
-    if (chosen.length === 0) warnings.push(`Aucune recette convenable trouvée pour ${GROUP_LABEL[g]}.`);
-    else if (chosen.length < counts[g]) warnings.push(`Seulement ${chosen.length} recette(s) trouvée(s) pour ${GROUP_LABEL[g]}.`);
+    if (chosen.length === 0) warnings.push(batchWarningText('no_recipe_for_group', { group: g }));
+    else if (chosen.length < counts[g]) warnings.push(batchWarningText('few_recipes_for_group', { count: chosen.length, group: g }));
     byGroup[g] = chosen;
   }
   return { byGroup, ranked, warnings: [...new Set(warnings)] };
@@ -336,13 +330,13 @@ export function recipeScales(slots: PlannedSlot[], extraPeople: number): Map<num
 /** Avertissements par recette retenue (couverture, poids estimés, écart avec la valeur publiée). */
 export function recipeWarnings(c: Candidate): string[] {
   const w: string[] = [];
-  if (c.coverage < 0.8) w.push(`Nutrition partielle pour « ${c.title} » : ${Math.round(c.coverage * 100)} % des ingrédients reliés à la base suisse.`);
-  if (c.ingredients.some((i) => i.grams_estimated && !i.negligible)) w.push(`Poids estimés (pièces, cuillères) pour « ${c.title} ».`);
+  if (c.coverage < 0.8) w.push(batchWarningText('partial_nutrition', { title: c.title, percent: Math.round(c.coverage * 100) }));
+  if (c.ingredients.some((i) => i.grams_estimated && !i.negligible)) w.push(batchWarningText('estimated_weights', {}, [c.title]));
   if (c.site_kcal !== null && c.total_g > 0 && c.servings) {
     const ours = (c.per100.kcal * c.total_g) / c.servings / 100;
     if (Math.abs(ours - c.site_kcal) / c.site_kcal > 0.25) {
       w.push(
-        `Écart de plus de 25 % avec la valeur publiée par le site pour « ${c.title} » (site : ${Math.round(c.site_kcal)} kcal, calcul : ${Math.round(ours)} kcal par portion).`,
+        batchWarningText('site_kcal_gap', { title: c.title, site_kcal: Math.round(c.site_kcal), kcal: Math.round(ours) }),
       );
     }
   }
@@ -355,7 +349,7 @@ export function portionWarnings(slots: PlannedSlot[], targets: MealTargets): str
     if (s.portion_g === PORTION_MIN_G || s.portion_g === PORTION_MAX_G) {
       const t = targets[s.meal]?.kcal ?? 0;
       if (Math.abs(s.nutrition.kcal - t) / Math.max(1, t) > 0.1) {
-        out.add(`Portion bornée à ${s.portion_g} g pour « ${s.recipe.title} » (${MEAL_LABEL[s.meal]}) : ${s.nutrition.kcal} kcal au lieu de ${t} kcal.`);
+        out.add(batchWarningText('portion_clamped', { grams: s.portion_g, title: s.recipe.title, meal: s.meal, kcal: s.nutrition.kcal, target: t }));
       }
     }
   }

@@ -99,7 +99,7 @@ describe('pesées', () => {
     expect(del.body).toBe('');
     const again = await req(c, 'DELETE', `/api/weights/${id}`);
     expect(again.statusCode).toBe(404);
-    expect(again.json<ApiError>().error).toEqual({ code: 'NOT_FOUND', message: 'Pesée introuvable.' });
+    expect(again.json<ApiError>().error).toEqual({ code: 'NOT_FOUND', message: 'Pesée introuvable.', key: 'weight_not_found' });
     expect((await req(c, 'DELETE', '/api/weights/abc')).statusCode).toBe(400);
   });
 });

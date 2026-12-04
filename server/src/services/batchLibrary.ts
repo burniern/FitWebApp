@@ -295,7 +295,10 @@ export async function importRecipeByUrl(
   if (url.protocol !== 'https:') throw new AppError(400, 'VALIDATION', 'Seules les adresses https sont acceptées.');
   const site = siteOfHost(url.hostname, fetcher.sites);
   if (!site) {
-    throw new AppError(400, 'VALIDATION', `Ce site n’est pas autorisé. Sites acceptés : ${fetcher.sites.join(', ')}.`);
+    throw new AppError(400, 'VALIDATION', `Ce site n’est pas autorisé. Sites acceptés : ${fetcher.sites.join(', ')}.`, undefined, {
+      key: 'batch_site_not_allowed',
+      params: { sites: fetcher.sites.join(', ') },
+    });
   }
   let page: { finalUrl: string; recipe: ExtractedRecipe | null };
   try {

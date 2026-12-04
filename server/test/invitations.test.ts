@@ -126,7 +126,7 @@ describe('invitations', () => {
     const { token } = createInvitation(ctx.db, ctx.clock.now, { role: 'user' });
     const taken = await accept({ token, username: 'PRIS', display_name: 'X', password: STRONG_PASSWORD });
     expect(taken.statusCode).toBe(409);
-    expect(errorOf(taken)).toEqual({ code: 'CONFLICT', message: 'Ce nom d’utilisateur est déjà pris.' });
+    expect(errorOf(taken)).toEqual({ code: 'CONFLICT', message: 'Ce nom d’utilisateur est déjà pris.', key: 'username_taken' });
     for (const [body, pattern] of [
       [{ token, username: 'a', display_name: 'X' }, /Nom d’utilisateur invalide/],
       [{ token, username: 'élodie', display_name: 'X' }, /Nom d’utilisateur invalide/],

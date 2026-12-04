@@ -115,7 +115,7 @@ describe('POST /api/push/test', () => {
     await setup();
     const res = await api('POST', '/api/push/test');
     expect(res.statusCode).toBe(503);
-    expect(res.json<ApiError>().error).toEqual({ code: 'PUSH_DISABLED', message: 'Aucun appareil abonné aux notifications' });
+    expect(res.json<ApiError>().error).toEqual({ code: 'PUSH_DISABLED', message: 'Aucun appareil abonné aux notifications', key: 'push_no_device' });
   });
 
   it('envoie à tous les abonnements ; supprime ceux qui répondent 410/404', async () => {

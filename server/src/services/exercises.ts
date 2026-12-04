@@ -326,6 +326,7 @@ export function assertExercisesExist(db: Db, userId: number, ids: Iterable<strin
     throw badRequest(
       `Exercice${missing.length > 1 ? 's' : ''} inconnu${missing.length > 1 ? 's' : ''} : ${missing.slice(0, 5).join(', ')}.`,
       { unknown_exercise_ids: missing },
+      { key: 'exercises_unknown', params: { ids: missing.slice(0, 5).join(', ') } },
     );
   }
 }

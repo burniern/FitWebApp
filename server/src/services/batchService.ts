@@ -36,7 +36,6 @@ import {
 import {
   buildShopping,
   distribute,
-  GROUP_LABEL,
   groupOfMeal,
   mealTargets,
   portionWarnings,
@@ -49,6 +48,7 @@ import {
   type Candidate,
   type MealTargets,
 } from './batchPlanner';
+import { batchWarningText, parseBatchWarning } from './batchWarnings';
 import { localDate } from './dates';
 import { t } from './i18n';
 import { getPreferences, mealShares, userTimeZone } from './preferences';
@@ -268,6 +268,7 @@ export function getPlan(db: Db, userId: number, id: number): BatchPlan | undefin
   // Tri selon l'ordre des rayons actuel de l'utilisateur.
   const order = getKitchen(db, userId).aisle_order;
   shopping.sort((a, b) => order.indexOf(a.aisle) - order.indexOf(b.aisle) || a.label.localeCompare(b.label, 'fr'));
+  const warnings = json<string[]>(r.warnings, []).filter((w): w is string => typeof w === 'string');
   return {
     ...toSummary(db, r),
     recipes,
@@ -275,7 +276,8 @@ export function getPlan(db: Db, userId: number, id: number): BatchPlan | undefin
     shopping,
     session_steps: json(r.session_steps, []),
     targets_per_meal: json(r.targets_per_meal, {}),
-    warnings: json(r.warnings, []),
+    warnings,
+    warning_codes: warnings.map(parseBatchWarning),
     sources_used: json(r.sources_used, []),
   };
 }
@@ -355,6 +357,8 @@ export class BatchService {
         429,
         'RATE_LIMITED',
         `Limite quotidienne de générations de batch cooking atteinte (${limit} par jour). Réessayez demain.`,
+        undefined,
+        { key: 'batch_daily_limit', params: { limit } },
       );
     }
   }
@@ -580,7 +584,7 @@ export class BatchService {
     }
     const rejected = [...reasons.values()].reduce((s, n) => s + n, 0);
     const warning = rejected
-      ? `${rejected} recette(s) écartée(s) : ${[...reasons.entries()].map(([k, n]) => `${k} (${n})`).join(', ')}.`
+      ? batchWarningText('rejected', { count: rejected, reasons: [...reasons.entries()].map(([k, n]) => `${k} (${n})`).join(', ') })
       : null;
     return { ok, warning };
   }
@@ -616,7 +620,7 @@ export class BatchService {
       const targets = mealTargets(effectiveTargets(db, userId, today), req.meals, shares);
       const warnings: string[] = [];
       if (!effectiveTargets(db, userId, today)) {
-        warnings.push('Profil incomplet : objectifs par défaut utilisés (2000 kcal, 100 g de protéines par jour).');
+        warnings.push(batchWarningText('default_targets'));
       }
       const candidates = this.candidatesFor(userId, req, found);
       const { ok, warning } = this.filter(req, candidates);
@@ -711,7 +715,7 @@ export class BatchService {
       if (!replacement) {
         const plan = getPlanRow(db, userId, planId);
         const warnings = json<string[]>(plan?.warnings ?? '[]', []);
-        const msg = `Aucune autre recette trouvée pour ${GROUP_LABEL[target.meal_group]}.`;
+        const msg = batchWarningText('no_other_recipe', { group: target.meal_group });
         run(db, 'UPDATE batch_plans SET warnings = ? WHERE id = ? AND user_id = ?', JSON.stringify([...new Set([...warnings, msg])]), planId, userId);
         this.setStatus(userId, planId, 'done', 100, msg);
         return;

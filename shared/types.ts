@@ -28,8 +28,20 @@ export type ErrorCode =
   | 'CONSENT_REQUIRED' // 403 : CGU / consentement santé (legal_version courante) à accepter (phase 10)
   | 'INTERNAL';
 
+/**
+ * Réponse d'erreur. `code` : catégorie stable ; `message` : texte français de référence ; `key` (phase 14) : clé stable
+ * du message (catalogue `server/src/services/errorMessages.ts`), traduite par le client dans l'espace de noms
+ * `server` (`errors.<key>`) avec `params` (`{{nom}}`). Repli côté client : clé → code (`codes.<code>`, hors
+ * français) → `message`.
+ */
 export interface ApiError {
-  error: { code: ErrorCode; message: string; details?: unknown };
+  error: {
+    code: ErrorCode;
+    message: string;
+    key?: string;
+    params?: Record<string, string | number>;
+    details?: unknown;
+  };
 }
 
 export interface HealthResponse {
@@ -1020,8 +1032,46 @@ export interface BatchPlan extends BatchPlanSummary {
   shopping: ShoppingItem[]; // triée selon l'ordre des rayons de l'utilisateur
   session_steps: Array<{ recipe_id: number; text: string }>; // ordre de préparation (règles)
   targets_per_meal: Partial<Record<Meal, { kcal: number; protein_g: number }>>;
-  warnings: string[];
+  warnings: string[]; // textes français (repli)
+  /** Phase 14 : mêmes avertissements sous forme de codes avec paramètres, dans le même ordre (traduits par le client). */
+  warning_codes: BatchWarning[];
   sources_used: Array<{ site: string; ok: boolean; message: string | null }>;
+}
+
+/**
+ * Avertissement d'un plan (phase 14). Paramètres : `group` = MealGroup, `meal` = Meal ; `grams`, `kcal`, `target`,
+ * `site_kcal` en unités métriques (le client convertit selon les préférences) ; `titles` : recettes concernées
+ * (`estimated_weights`) ; `reasons` : motifs de rejet (`rejected`). Clé `text` : texte non reconnu (ancien plan),
+ * afficher `text` tel quel.
+ */
+export type BatchWarningKey =
+  | 'default_targets' // profil incomplet : objectifs par défaut (2000 kcal, 100 g de protéines)
+  | 'recipes_needed' // { minimum, requested }
+  | 'session_too_long' // { minutes }
+  | 'no_recipe_for_group' // { group }
+  | 'few_recipes_for_group' // { count, group }
+  | 'no_other_recipe' // { group }
+  | 'partial_nutrition' // { title, percent }
+  | 'estimated_weights' // titles
+  | 'site_kcal_gap' // { title, site_kcal, kcal }
+  | 'portion_clamped' // { grams, title, meal, kcal, target }
+  | 'rejected' // { count } + reasons
+  | 'text';
+export type BatchRejectReason =
+  | 'not_storable'
+  | 'diet' // { diet : vegetarian | vegan | gluten_free | lactose_free | pork_free }
+  | 'contains' // { term }
+  | 'too_long'
+  | 'missing_appliance'
+  | 'uncertain_nutrition'
+  | 'unknown_energy'
+  | 'text'; // { text } : motif non reconnu
+export interface BatchWarning {
+  key: BatchWarningKey;
+  params: Record<string, string | number>;
+  titles?: string[];
+  reasons?: Array<{ key: BatchRejectReason; count: number; params: Record<string, string | number> }>;
+  text: string; // texte français d'origine (repli)
 }
 
 /** POST /api/batch/library { url } → BatchRecipe (import par lien, 201) ; 422 si pas de recette structurée. */

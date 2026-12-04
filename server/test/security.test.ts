@@ -135,7 +135,7 @@ describe('sécurité : robustesse', () => {
     const cookie = await createUserWithSession(app);
     const res = await app.inject({ url: '/api/boum-test', cookies: { fw_session: cookie } });
     expect(res.statusCode).toBe(500);
-    expect(res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Erreur interne du serveur.' } });
+    expect(res.json()).toEqual({ error: { code: 'INTERNAL', message: 'Erreur interne du serveur.', key: 'internal' } });
     expect(res.body).not.toMatch(/secret|stack|at /);
   });
 });

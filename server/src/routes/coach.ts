@@ -225,7 +225,9 @@ export async function coachRoutes(app: FastifyInstance): Promise<void> {
     const now = nowIso();
     ensureDefaultLocation(db, userId, now);
     const n = get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM gym_locations WHERE user_id = ?', userId)!.n;
-    if (n >= MAX_LOCATIONS) throw new AppError(409, 'CONFLICT', `${MAX_LOCATIONS} lieux au maximum.`);
+    if (n >= MAX_LOCATIONS) {
+      throw new AppError(409, 'CONFLICT', `${MAX_LOCATIONS} lieux au maximum.`, undefined, { key: 'coach_max_locations', params: { max: MAX_LOCATIONS } });
+    }
     const id = transaction(db, () => {
       const { lastInsertRowid } = run(
         db,
@@ -282,7 +284,9 @@ export async function coachRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     requireLocation(db, userId, input.location_id);
     const n = get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM gym_equipment WHERE user_id = ?', userId)!.n;
-    if (n >= MAX_EQUIPMENT) throw new AppError(409, 'CONFLICT', `${MAX_EQUIPMENT} équipements au maximum.`);
+    if (n >= MAX_EQUIPMENT) {
+      throw new AppError(409, 'CONFLICT', `${MAX_EQUIPMENT} équipements au maximum.`, undefined, { key: 'coach_max_equipment', params: { max: MAX_EQUIPMENT } });
+    }
     const now = nowIso();
     const { lastInsertRowid } = run(
       db,
