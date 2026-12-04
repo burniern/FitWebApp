@@ -1,371 +1,370 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
   "fields": {
-    "sex": "Sexe",
-    "birthDate": "Date de naissance",
-    "height": "Taille",
+    "sex": "Geschlecht",
+    "birthDate": "Geburtsdatum",
+    "height": "Grösse",
     "heightPlaceholder": "175",
-    "weight": "Poids actuel",
-    "weightPlaceholder": "72,5",
-    "weightHint": "Il sera aussi enregistré comme pesée du jour.",
-    "activity": "Niveau d’activité",
-    "goal": "Objectif",
-    "rateLose": "Rythme de perte ({{unit}} par semaine)",
-    "rateGain": "Rythme de prise ({{unit}} par semaine)",
-    "rateLoseAria": "Rythme de perte",
-    "rateGainAria": "Rythme de prise",
-    "rateLoseTip": "{{amount}} par semaine est un bon compromis entre résultats et confort.",
-    "rateGainTip": "Une prise lente ({{amount}} par semaine) limite la prise de graisse."
+    "weight": "Aktuelles Gewicht",
+    "weightPlaceholder": "72.5",
+    "weightHint": "Es wird auch als heutiges Gewicht erfasst.",
+    "activity": "Aktivitätsniveau",
+    "goal": "Ziel",
+    "rateLose": "Abnahmetempo ({{unit}} pro Woche)",
+    "rateGain": "Zunahmetempo ({{unit}} pro Woche)",
+    "rateLoseAria": "Abnahmetempo",
+    "rateGainAria": "Zunahmetempo",
+    "rateLoseTip": "{{amount}} pro Woche ist ein guter Kompromiss zwischen Ergebnis und Wohlbefinden.",
+    "rateGainTip": "Eine langsame Zunahme ({{amount}} pro Woche) begrenzt den Fettaufbau."
   },
   "preview": {
-    "bmr": "Métabolisme de base",
-    "bmrHelp": "Ce que votre corps brûle au repos complet (BMR).",
-    "tdee": "Dépense totale",
-    "tdeeHelp": "Avec votre activité quotidienne (TDEE) : de quoi garder votre poids."
+    "bmr": "Grundumsatz",
+    "bmrHelp": "Was Ihr Körper in völliger Ruhe verbrennt (BMR).",
+    "tdee": "Gesamtumsatz",
+    "tdeeHelp": "Mit Ihrer täglichen Aktivität (TDEE): So viel brauchen Sie, um Ihr Gewicht zu halten."
   },
   "preferences": {
-    "title": "Préférences",
-    "subtitle": "Langue, affichage, unités et repas",
+    "title": "Einstellungen",
+    "subtitle": "Sprache, Anzeige, Einheiten und Mahlzeiten",
     "sections": {
-      "language": "Langue et région",
-      "display": "Affichage",
-      "units": "Unités",
-      "meals": "Repas",
-      "other": "Divers"
+      "language": "Sprache und Region",
+      "display": "Anzeige",
+      "units": "Einheiten",
+      "meals": "Mahlzeiten",
+      "other": "Weiteres"
     },
-    "language": "Langue",
-    "languageHint": "Les traductions allemande, italienne et anglaise arrivent bientôt ; les textes non traduits restent en français.",
-    "pseudo": "Pseudo-langue de test (en-XA, développement)",
-    "region": "Pays",
-    "regionHint": "Sert aux noms des repas et aux formats (dates, nombres).",
-    "timezone": "Fuseau horaire",
-    "useDeviceTimezone": "Utiliser le fuseau de cet appareil ({{tz}})",
-    "units": "Système d’unités",
-    "metric": "Métrique (kg, cm, ml)",
-    "imperial": "Impérial (lb, in, fl oz)",
-    "energy": "Énergie",
+    "language": "Sprache",
+    "languageHint": "Noch nicht übersetzte Texte werden auf Französisch angezeigt.",
+    "pseudo": "Pseudosprache zum Testen (en-XA, Entwicklung)",
+    "region": "Land",
+    "regionHint": "Bestimmt die Namen der Mahlzeiten und die Formate (Datum, Zahlen).",
+    "timezone": "Zeitzone",
+    "useDeviceTimezone": "Zeitzone dieses Geräts verwenden ({{tz}})",
+    "units": "Einheitensystem",
+    "metric": "Metrisch (kg, cm, ml)",
+    "imperial": "Imperial (lb, in, fl oz)",
+    "energy": "Energie",
     "kcal": "kcal",
     "kj": "kJ",
-    "theme": "Thème",
-    "themeHint": "« Automatique » suit le réglage clair/sombre de l’appareil.",
-    "comfort": "Mode « grand confort »",
-    "comfortHint": "Texte plus grand, boutons plus larges, contraste renforcé, sans animation.",
-    "comfortPreviewTitle": "Aperçu",
-    "comfortPreviewText": "Il vous reste {{energy}} aujourd’hui.",
-    "comfortPreviewButton": "Ajouter un repas",
-    "mealsHint": "Renommez vos repas, désactivez ceux que vous ne prenez pas et répartissez votre objectif calorique.",
-    "mealName": "Nom du repas {{n}}",
-    "mealEnabled": "Repas « {{meal}} » activé",
-    "mealShare": "Part de l’objectif",
-    "mealRemove": "Supprimer « {{meal}} »",
-    "mealAdd": "Ajouter une prise",
-    "mealsSave": "Enregistrer les repas",
-    "mealsTotal": "Total : {{pct}} %",
-    "mealsTotalAdjust": "Total : {{pct}} % — les parts seront ajustées pour faire 100 %.",
-    "mealsAtLeastOne": "Activez au moins un repas.",
-    "mealsSaved": "Repas enregistrés.",
-    "donation": "Cartes de remerciement",
-    "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
-    "notSaved": "Préférence non enregistrée : {{error}}"
+    "theme": "Design",
+    "themeHint": "«Automatisch» folgt der Hell-/Dunkel-Einstellung des Geräts.",
+    "comfort": "Komfortmodus",
+    "comfortHint": "Grössere Schrift, breitere Schaltflächen, stärkerer Kontrast, keine Animationen.",
+    "comfortPreviewTitle": "Vorschau",
+    "comfortPreviewText": "Heute bleiben Ihnen noch {{energy}}.",
+    "comfortPreviewButton": "Mahlzeit hinzufügen",
+    "mealsHint": "Benennen Sie Ihre Mahlzeiten um, deaktivieren Sie jene, die Sie nicht essen, und verteilen Sie Ihr Kalorienziel.",
+    "mealName": "Name der Mahlzeit {{n}}",
+    "mealEnabled": "Mahlzeit «{{meal}}» aktiviert",
+    "mealShare": "Anteil am Ziel",
+    "mealRemove": "«{{meal}}» löschen",
+    "mealAdd": "Mahlzeit hinzufügen",
+    "mealsSave": "Mahlzeiten speichern",
+    "mealsTotal": "Total: {{pct}} %",
+    "mealsTotalAdjust": "Total: {{pct}} % – die Anteile werden auf 100 % angepasst.",
+    "mealsAtLeastOne": "Aktivieren Sie mindestens eine Mahlzeit.",
+    "mealsSaved": "Mahlzeiten gespeichert.",
+    "donation": "Dankeskarten",
+    "donationHint": "Zeigt ab und zu eine Karte an, um die App zu unterstützen.",
+    "notSaved": "Einstellung nicht gespeichert: {{error}}"
   },
   "onboardingDisplay": {
-    "title": "Affichage",
-    "hint": "Modifiable à tout moment dans Profil → Préférences."
+    "title": "Anzeige",
+    "hint": "Jederzeit änderbar unter Profil → Einstellungen."
   },
   "options": {
     "sex": {
-      "male": "Homme",
-      "female": "Femme"
+      "male": "Mann",
+      "female": "Frau"
     },
     "activity": {
       "sedentary": {
-        "label": "Sédentaire",
-        "description": "Travail de bureau, peu de marche, pas de sport."
+        "label": "Sitzend",
+        "description": "Büroarbeit, wenig Gehen, kein Sport."
       },
       "light": {
-        "label": "Légèrement actif",
-        "description": "Marche quotidienne ou 1 à 3 séances de sport par semaine."
+        "label": "Leicht aktiv",
+        "description": "Tägliches Gehen oder 1 bis 3 Trainings pro Woche."
       },
       "moderate": {
-        "label": "Modérément actif",
-        "description": "3 à 5 séances par semaine ou travail debout."
+        "label": "Mässig aktiv",
+        "description": "3 bis 5 Trainings pro Woche oder Arbeit im Stehen."
       },
       "active": {
-        "label": "Actif",
-        "description": "6 à 7 séances par semaine ou travail physique."
+        "label": "Aktiv",
+        "description": "6 bis 7 Trainings pro Woche oder körperliche Arbeit."
       },
       "very_active": {
-        "label": "Très actif",
-        "description": "Entraînement intense quotidien, travail très physique ou sport de haut niveau."
+        "label": "Sehr aktiv",
+        "description": "Tägliches intensives Training, sehr körperliche Arbeit oder Leistungssport."
       }
     },
     "goal": {
       "lose": {
-        "label": "Perdre du poids",
-        "description": "Déficit calorique, protéines élevées pour garder le muscle."
+        "label": "Gewicht verlieren",
+        "description": "Kaloriendefizit, viel Protein, um die Muskeln zu erhalten."
       },
       "maintain": {
-        "label": "Maintenir mon poids",
-        "description": "Manger autant que je dépense."
+        "label": "Gewicht halten",
+        "description": "So viel essen, wie ich verbrauche."
       },
       "gain": {
-        "label": "Prendre du muscle",
-        "description": "Léger surplus calorique pour progresser."
+        "label": "Muskeln aufbauen",
+        "description": "Leichter Kalorienüberschuss für Fortschritte."
       }
     },
-    "perWeek": "{{value}} / semaine"
+    "perWeek": "{{value}} / Woche"
   },
   "validation": {
-    "sex": "Choisissez votre sexe (utilisé pour le calcul du métabolisme).",
-    "birthDate": "Indiquez votre date de naissance.",
-    "birthFuture": "La date de naissance ne peut pas être dans le futur.",
-    "ageMin": "Âge minimum : {{n}} ans.",
-    "ageMax": "Âge maximum : {{n}} ans.",
-    "height": "Indiquez votre taille.",
-    "heightRange": "La taille doit être comprise entre {{min}} et {{max}}.",
-    "weight": "Indiquez votre poids.",
-    "weightRange": "Le poids doit être compris entre {{min}} et {{max}}.",
-    "activity": "Choisissez votre niveau d’activité.",
-    "goal": "Choisissez votre objectif.",
-    "rateLose": "Choisissez un rythme de perte.",
-    "rateGain": "Choisissez un rythme de prise.",
-    "kcal": "Indiquez un objectif calorique.",
-    "required": "Valeur requise.",
-    "between": "Entre {{min}} et {{max}}."
+    "sex": "Wählen Sie Ihr Geschlecht (für die Berechnung des Grundumsatzes).",
+    "birthDate": "Geben Sie Ihr Geburtsdatum ein.",
+    "birthFuture": "Das Geburtsdatum darf nicht in der Zukunft liegen.",
+    "ageMin": "Mindestalter: {{n}} Jahre.",
+    "ageMax": "Höchstalter: {{n}} Jahre.",
+    "height": "Geben Sie Ihre Grösse ein.",
+    "heightRange": "Die Grösse muss zwischen {{min}} und {{max}} liegen.",
+    "weight": "Geben Sie Ihr Gewicht ein.",
+    "weightRange": "Das Gewicht muss zwischen {{min}} und {{max}} liegen.",
+    "activity": "Wählen Sie Ihr Aktivitätsniveau.",
+    "goal": "Wählen Sie Ihr Ziel.",
+    "rateLose": "Wählen Sie ein Abnahmetempo.",
+    "rateGain": "Wählen Sie ein Zunahmetempo.",
+    "kcal": "Geben Sie ein Kalorienziel ein.",
+    "required": "Wert erforderlich.",
+    "between": "Zwischen {{min}} und {{max}}."
   },
   "support": {
     "kinds": {
       "twint": "TWINT",
       "paypal": "PayPal",
-      "stripe": "Carte bancaire (Stripe)"
+      "stripe": "Kreditkarte (Stripe)"
     },
-    "title": "Soutenir l’app",
-    "headline": "Gratuit pour tous, sans publicité, grâce aux dons.",
-    "intro": "FitWebApp est portée par une association. Vos dons paient l’hébergement, les e-mails et l’assistant IA, pour que l’app reste gratuite pour tout le monde.",
-    "thanks": "Remerciement discrétionnaire : les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie.",
-    "noLinks": "Les dons seront bientôt possibles. Merci de votre patience !",
-    "status": "Soutien jusqu’au {{date}}",
-    "statusThanks": "Merci pour votre soutien !",
-    "external": "S’ouvre sur le site du prestataire de paiement.",
-    "profileCardTitle": "Merci pour votre soutien !",
-    "profileCardText": "Votre statut « Soutien » est actif jusqu’au {{date}}.",
-    "profileCardClose": "Fermer le message de remerciement",
-    "manual": "Votre statut est mis à jour à la main après réception du don : cela peut prendre quelques jours."
+    "title": "App unterstützen",
+    "headline": "Kostenlos für alle und ohne Werbung – dank Spenden.",
+    "intro": "FitWebApp wird von einem Verein getragen. Ihre Spenden bezahlen das Hosting, die E-Mails und den KI-Assistenten, damit die App für alle kostenlos bleibt.",
+    "thanks": "Freiwilliges Dankeschön: Wer die App unterstützt, erhält in der Regel während etwa 3 Monaten mehr KI-Analysen, ohne Garantie.",
+    "noLinks": "Spenden sind bald möglich. Danke für Ihre Geduld!",
+    "status": "Supporter bis {{date}}",
+    "statusThanks": "Danke für Ihre Unterstützung!",
+    "external": "Öffnet sich auf der Website des Zahlungsanbieters.",
+    "profileCardTitle": "Danke für Ihre Unterstützung!",
+    "profileCardText": "Ihr Status «Supporter» ist aktiv bis {{date}}.",
+    "profileCardClose": "Dankesnachricht schliessen",
+    "manual": "Ihr Status wird nach Eingang der Spende von Hand aktualisiert: Das kann einige Tage dauern."
   },
   "notifications": {
     "status": {
-      "unsupported": "Non disponible",
-      "iosNotInstalled": "Installer l’app d’abord",
-      "denied": "Refusées",
-      "off": "Désactivées",
-      "on": "Activées"
+      "unsupported": "Nicht verfügbar",
+      "iosNotInstalled": "Zuerst die App installieren",
+      "denied": "Abgelehnt",
+      "off": "Deaktiviert",
+      "on": "Aktiviert"
     },
     "errors": {
-      "incomplete": "Abonnement aux notifications incomplet, réessayez.",
-      "noServiceWorker": "Le service worker n’est pas disponible. Rechargez l’application et réessayez.",
-      "unsupported": "Les notifications ne sont pas prises en charge sur cet appareil.",
-      "denied": "Notifications refusées. Réactivez-les dans les réglages de l’appareil.",
-      "notGranted": "Autorisation non accordée : les notifications restent désactivées.",
-      "subscribeFailed": "Impossible de s’abonner aux notifications sur cet appareil."
+      "incomplete": "Anmeldung für Benachrichtigungen unvollständig, versuchen Sie es erneut.",
+      "noServiceWorker": "Der Service Worker ist nicht verfügbar. Laden Sie die App neu und versuchen Sie es erneut.",
+      "unsupported": "Benachrichtigungen werden auf diesem Gerät nicht unterstützt.",
+      "denied": "Benachrichtigungen abgelehnt. Aktivieren Sie sie in den Einstellungen des Geräts wieder.",
+      "notGranted": "Keine Erlaubnis erteilt: Die Benachrichtigungen bleiben deaktiviert.",
+      "subscribeFailed": "Benachrichtigungen können auf diesem Gerät nicht aktiviert werden."
     }
   },
   "page": {
-    "myProfile": "Mon profil",
-    "notConfigured": "Votre profil n’est pas encore configuré.",
-    "configure": "Configurer mon profil",
-    "accountNav": "Compte",
-    "settingsNav": "Réglages",
-    "supportNav": "Soutenir",
-    "security": "Sécurité et connexion",
-    "platform": "Plateforme",
-    "goals": "Profil et objectifs",
-    "notifications": "Notifications et rappels",
-    "kitchen": "Ma cuisine",
-    "kitchenDetail": "Appareils, rayons",
-    "gearDetail": "Salles, haltères, barres, machines",
-    "favorites": "Mes repas favoris",
-    "about": "À propos et sources",
-    "donations": "Dons",
-    "version": "FitWebApp — version",
-    "logout": "Se déconnecter",
-    "age": "Âge",
-    "years_one": "{{count}} an",
-    "years_other": "{{count}} ans",
-    "weight": "Poids",
-    "activity": "Activité",
-    "targetsManual": "Objectifs manuels",
-    "targetsAuto": "Objectifs automatiques"
+    "myProfile": "Mein Profil",
+    "notConfigured": "Ihr Profil ist noch nicht eingerichtet.",
+    "configure": "Profil einrichten",
+    "accountNav": "Konto",
+    "settingsNav": "Einstellungen",
+    "supportNav": "Unterstützen",
+    "security": "Sicherheit und Anmeldung",
+    "platform": "Plattform",
+    "goals": "Profil und Ziele",
+    "notifications": "Benachrichtigungen und Erinnerungen",
+    "kitchen": "Meine Küche",
+    "kitchenDetail": "Geräte, Regale",
+    "gearDetail": "Fitnesscenter, Kurzhanteln, Langhanteln, Maschinen",
+    "favorites": "Meine Lieblingsmahlzeiten",
+    "about": "Über die App und Quellen",
+    "donations": "Spenden",
+    "version": "FitWebApp – Version",
+    "logout": "Abmelden",
+    "age": "Alter",
+    "years_one": "{{count}} Jahr",
+    "years_other": "{{count}} Jahre",
+    "weight": "Gewicht",
+    "activity": "Aktivität",
+    "targetsManual": "Manuelle Ziele",
+    "targetsAuto": "Automatische Ziele"
   },
   "goals": {
-    "previewError": "Calcul impossible"
+    "previewError": "Berechnung nicht möglich"
   },
   "welcome": {
     "steps": {
       "about": {
-        "title": "Faisons connaissance",
-        "subtitle": "Pour estimer votre métabolisme."
+        "title": "Lernen wir uns kennen",
+        "subtitle": "Um Ihren Grundumsatz zu schätzen."
       },
       "body": {
-        "title": "Votre gabarit",
-        "subtitle": "Taille et poids actuels."
+        "title": "Ihr Körperbau",
+        "subtitle": "Aktuelle Grösse und aktuelles Gewicht."
       },
       "activity": {
-        "title": "Votre activité",
-        "subtitle": "En dehors des séances, comment bougez-vous ?"
+        "title": "Ihre Aktivität",
+        "subtitle": "Wie viel bewegen Sie sich ausserhalb des Trainings?"
       },
       "goal": {
-        "title": "Votre objectif",
-        "subtitle": "Que souhaitez-vous atteindre ?"
+        "title": "Ihr Ziel",
+        "subtitle": "Was möchten Sie erreichen?"
       }
     },
-    "summaryTitle": "Vos objectifs",
-    "summarySubtitle": "Calculés à partir de vos réponses. Modifiables à tout moment dans Profil.",
-    "step": "Étape {{n}} sur {{total}}",
-    "summary": "Récapitulatif",
-    "badge": "Bienvenue",
-    "progress": "Progression de la configuration",
-    "finish": "C’est parti",
-    "saved": "Profil enregistré. Bienvenue !",
-    "computing": "Calcul de vos objectifs…",
-    "daily": "Objectif quotidien"
+    "summaryTitle": "Ihre Ziele",
+    "summarySubtitle": "Aus Ihren Antworten berechnet. Jederzeit änderbar unter Profil.",
+    "step": "Schritt {{n}} von {{total}}",
+    "summary": "Zusammenfassung",
+    "badge": "Willkommen",
+    "progress": "Fortschritt der Einrichtung",
+    "finish": "Los geht’s",
+    "saved": "Profil gespeichert. Willkommen!",
+    "computing": "Ihre Ziele werden berechnet…",
+    "daily": "Tagesziel"
   },
   "about": {
-    "title": "À propos",
-    "tagline": "Suivi nutrition et entraînement, gratuit pour tous et sans publicité grâce aux dons.",
+    "title": "Über die App",
+    "tagline": "Ernährungs- und Trainingstagebuch, kostenlos für alle und ohne Werbung dank Spenden.",
     "version": "Version",
-    "sources": "Sources des données",
+    "sources": "Datenquellen",
     "items": {
       "foods": {
-        "title": "Aliments",
-        "text": "Source : Base de données suisse des valeurs nutritives, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), naehrwertdaten.ch"
+        "title": "Lebensmittel",
+        "text": "Quelle: Schweizer Nährwertdatenbank, Bundesamt für Lebensmittelsicherheit und Veterinärwesen (BLV), naehrwertdaten.ch"
       },
       "products": {
-        "title": "Produits emballés",
-        "text": "Données produits : Open Food Facts, licence ODbL"
+        "title": "Verpackte Produkte",
+        "text": "Produktdaten: Open Food Facts, Lizenz ODbL"
       },
       "exercises": {
-        "title": "Exercices",
-        "text": "Exercices : free-exercise-db (domaine public, Unlicense)"
+        "title": "Übungen",
+        "text": "Übungen: free-exercise-db (gemeinfrei, Unlicense)"
       },
       "ai": {
-        "title": "Intelligence artificielle",
-        "text": "Assistant facultatif : analyse des photos de repas et proposition de programmes par Claude (Anthropic). Les résultats sont des estimations à vérifier."
+        "title": "Künstliche Intelligenz",
+        "text": "Freiwilliger Assistent: Analyse von Mahlzeitenfotos und Programmvorschläge durch Claude (Anthropic). Die Ergebnisse sind Schätzungen und sollten überprüft werden."
       }
     },
-    "disclaimer": "Les valeurs calculées (métabolisme, objectifs) sont des estimations et ne remplacent pas l’avis d’un professionnel de santé."
+    "disclaimer": "Die berechneten Werte (Grundumsatz, Ziele) sind Schätzungen und ersetzen nicht den Rat einer Fachperson aus dem Gesundheitswesen."
   },
   "reminders": {
     "groups": {
-      "meal": "Repas",
-      "water": "Eau",
-      "workout": "Séances",
-      "custom": "Personnalisés"
+      "meal": "Mahlzeiten",
+      "water": "Wasser",
+      "workout": "Trainings",
+      "custom": "Eigene"
     },
     "kinds": {
-      "meal": "Repas",
-      "water": "Eau",
-      "workout": "Séance",
-      "custom": "Autre"
+      "meal": "Mahlzeit",
+      "water": "Wasser",
+      "workout": "Training",
+      "custom": "Andere"
     },
     "placeholders": {
-      "meal": "Ex. Dîner",
-      "water": "Ex. Boire un verre d’eau",
-      "workout": "Ex. Séance du jour",
-      "custom": "Ex. Peser"
+      "meal": "z. B. Mittagessen",
+      "water": "z. B. Ein Glas Wasser trinken",
+      "workout": "z. B. Training des Tages",
+      "custom": "z. B. Wiegen"
     },
     "days": {
       "mon": {
-        "initial": "L",
-        "short": "Lun",
-        "long": "lundi"
+        "initial": "M",
+        "short": "Mo",
+        "long": "Montag"
       },
       "tue": {
-        "initial": "M",
-        "short": "Mar",
-        "long": "mardi"
+        "initial": "D",
+        "short": "Di",
+        "long": "Dienstag"
       },
       "wed": {
         "initial": "M",
-        "short": "Mer",
-        "long": "mercredi"
+        "short": "Mi",
+        "long": "Mittwoch"
       },
       "thu": {
-        "initial": "J",
-        "short": "Jeu",
-        "long": "jeudi"
+        "initial": "D",
+        "short": "Do",
+        "long": "Donnerstag"
       },
       "fri": {
-        "initial": "V",
-        "short": "Ven",
-        "long": "vendredi"
+        "initial": "F",
+        "short": "Fr",
+        "long": "Freitag"
       },
       "sat": {
         "initial": "S",
-        "short": "Sam",
-        "long": "samedi"
+        "short": "Sa",
+        "long": "Samstag"
       },
       "sun": {
-        "initial": "D",
-        "short": "Dim",
-        "long": "dimanche"
+        "initial": "S",
+        "short": "So",
+        "long": "Sonntag"
       }
     },
-    "noDay": "Aucun jour",
-    "everyDay": "Tous les jours",
-    "weekdays": "En semaine",
-    "weekend": "Le week-end",
-    "time": "{{h}} h {{m}}",
+    "noDay": "Kein Tag",
+    "everyDay": "Jeden Tag",
+    "weekdays": "Werktags",
+    "weekend": "Am Wochenende",
+    "time": "{{h}}:{{m}}",
     "errors": {
-      "labelRequired": "Libellé obligatoire.",
-      "labelTooLong": "Libellé : {{max}} caractères au maximum.",
-      "time": "Heure invalide.",
-      "days": "Choisissez au moins un jour."
+      "labelRequired": "Bezeichnung erforderlich.",
+      "labelTooLong": "Bezeichnung: höchstens {{max}} Zeichen.",
+      "time": "Ungültige Uhrzeit.",
+      "days": "Wählen Sie mindestens einen Tag."
     }
   },
   "notif": {
-    "title": "Notifications",
+    "title": "Benachrichtigungen",
     "statusText": {
-      "subscribed": "Activées sur cet appareil",
-      "notSubscribed": "Désactivées sur cet appareil",
-      "denied": "Refusées dans les réglages",
-      "iosNotInstalled": "Application non installée",
-      "unsupported": "Non prises en charge par ce navigateur"
+      "subscribed": "Auf diesem Gerät aktiviert",
+      "notSubscribed": "Auf diesem Gerät deaktiviert",
+      "denied": "In den Einstellungen abgelehnt",
+      "iosNotInstalled": "App nicht installiert",
+      "unsupported": "Von diesem Browser nicht unterstützt"
     },
-    "restTimer": "<strong>Minuteur de repos.</strong> La fin du repos est signalée par une notification (l’iPhone ne vibre pas depuis une web app).",
-    "enabled": "Notifications activées.",
-    "disabled": "Notifications désactivées sur cet appareil.",
-    "testSent": "Notification de test envoyée.",
-    "testFailed": "La notification n’a pas pu être envoyée. Désactivez puis réactivez les notifications.",
-    "thisDevice": "Sur cet appareil",
-    "installIntro": "Pour recevoir des notifications sur iPhone, installez d’abord l’application :",
-    "install1": "dans Safari, touchez le bouton <strong>Partager</strong> ;",
-    "install2": "choisissez <strong>Sur l’écran d’accueil</strong> ;",
-    "install3": "ouvrez FitWebApp depuis l’écran d’accueil, puis revenez ici (Profil › Notifications).",
-    "iosVersion": "iOS 16.4 ou plus récent est nécessaire.",
-    "deniedText": "Les notifications ont été refusées. Pour les réactiver, ouvrez <strong>Réglages › Notifications › FitWebApp</strong> et autorisez les notifications, puis revenez ici.",
-    "unsupportedText": "Ce navigateur ne permet pas les notifications Web Push. Elles nécessitent une connexion HTTPS et, sur iPhone, l’application installée sur l’écran d’accueil (iOS 16.4 ou plus récent).",
-    "enableText": "Activez les notifications pour recevoir la fin du repos pendant vos séances et vos rappels.",
-    "enable": "Activer les notifications",
-    "test": "Envoyer une notification de test",
-    "disable": "Désactiver",
-    "reminders": "Rappels",
-    "warning": "Les notifications ne sont pas activées sur cet appareil : les rappels ne seront pas reçus. Activez-les ci-dessus.",
-    "empty": "Aucun rappel",
-    "emptyText": "Ajoutez des rappels pour vos repas, l’hydratation ou vos séances.",
-    "edit": "Modifier le rappel {{label}} de {{time}}",
-    "toggle": "Rappel {{label}} de {{time}}",
-    "add": "Ajouter un rappel",
-    "added": "Rappel ajouté.",
-    "saved": "Rappel enregistré.",
-    "deleted": "Rappel supprimé.",
-    "new": "Nouveau rappel",
-    "editTitle": "Modifier le rappel",
-    "type": "Type",
-    "typeAria": "Type de rappel",
-    "label": "Libellé",
-    "time": "Heure",
-    "days": "Jours · {{days}}",
-    "deleteTitle": "Supprimer ce rappel ?",
-    "deleteText": "« {{label}} » ne sera plus envoyé."
+    "restTimer": "<strong>Pausentimer.</strong> Das Ende der Pause wird mit einer Benachrichtigung gemeldet (das iPhone vibriert bei Web-Apps nicht).",
+    "enabled": "Benachrichtigungen aktiviert.",
+    "disabled": "Benachrichtigungen auf diesem Gerät deaktiviert.",
+    "testSent": "Testbenachrichtigung gesendet.",
+    "testFailed": "Die Benachrichtigung konnte nicht gesendet werden. Deaktivieren Sie die Benachrichtigungen und aktivieren Sie sie wieder.",
+    "thisDevice": "Auf diesem Gerät",
+    "installIntro": "Um auf dem iPhone Benachrichtigungen zu erhalten, installieren Sie zuerst die App:",
+    "install1": "Tippen Sie in Safari auf die Schaltfläche <strong>Teilen</strong>;",
+    "install2": "wählen Sie <strong>Zum Home-Bildschirm</strong>;",
+    "install3": "öffnen Sie FitWebApp über den Home-Bildschirm und kehren Sie hierher zurück (Profil › Benachrichtigungen).",
+    "iosVersion": "iOS 16.4 oder neuer ist erforderlich.",
+    "deniedText": "Die Benachrichtigungen wurden abgelehnt. Um sie wieder zu aktivieren, öffnen Sie <strong>Einstellungen › Mitteilungen › FitWebApp</strong>, erlauben Sie Mitteilungen und kehren Sie dann hierher zurück.",
+    "unsupportedText": "Dieser Browser unterstützt keine Web-Push-Benachrichtigungen. Sie erfordern eine HTTPS-Verbindung und auf dem iPhone die auf dem Home-Bildschirm installierte App (iOS 16.4 oder neuer).",
+    "enableText": "Aktivieren Sie die Benachrichtigungen, um während des Trainings über das Pausenende und an Ihre Erinnerungen informiert zu werden.",
+    "enable": "Benachrichtigungen aktivieren",
+    "test": "Testbenachrichtigung senden",
+    "disable": "Deaktivieren",
+    "reminders": "Erinnerungen",
+    "warning": "Die Benachrichtigungen sind auf diesem Gerät nicht aktiviert: Erinnerungen kommen nicht an. Aktivieren Sie sie oben.",
+    "empty": "Keine Erinnerungen",
+    "emptyText": "Fügen Sie Erinnerungen für Ihre Mahlzeiten, ans Trinken oder für Ihre Trainings hinzu.",
+    "edit": "Erinnerung {{label}} um {{time}} bearbeiten",
+    "toggle": "Erinnerung {{label}} um {{time}}",
+    "add": "Erinnerung hinzufügen",
+    "added": "Erinnerung hinzugefügt.",
+    "saved": "Erinnerung gespeichert.",
+    "deleted": "Erinnerung gelöscht.",
+    "new": "Neue Erinnerung",
+    "editTitle": "Erinnerung bearbeiten",
+    "type": "Art",
+    "typeAria": "Art der Erinnerung",
+    "label": "Bezeichnung",
+    "time": "Uhrzeit",
+    "days": "Tage · {{days}}",
+    "deleteTitle": "Diese Erinnerung löschen?",
+    "deleteText": "«{{label}}» wird nicht mehr gesendet."
   }
 }

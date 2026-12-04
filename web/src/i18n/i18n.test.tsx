@@ -77,4 +77,19 @@ describe('i18n', () => {
     expect(i18n.t('today:title')).toMatch(/^\[Áúĵóúŕď'ĥúí/);
     await act(() => setUiLanguage('fr'));
   });
+
+  it('une langue demandée pendant le chargement d’une autre l’emporte (navigateur « de » puis préférence « fr »)', async () => {
+    await act(() => setUiLanguage('fr'));
+    // Oublie l'allemand (fichiers et état du chargeur) pour que son chargement soit réellement asynchrone.
+    const connector = i18n.services.backendConnector as unknown as { state: Record<string, number> };
+    for (const ns of Object.keys(i18n.store.data.de ?? {})) delete connector.state[`de|${ns}`];
+    delete i18n.store.data.de;
+    await act(async () => {
+      const loadingDe = setUiLanguage('de'); // fichiers allemands en cours de chargement
+      await setUiLanguage('fr');
+      await loadingDe;
+    });
+    expect(i18n.language).toBe('fr');
+    expect(document.documentElement.lang).toBe('fr');
+  });
 });

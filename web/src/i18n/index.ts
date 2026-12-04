@@ -63,7 +63,10 @@ void i18n
 
 /** Change la langue de l'interface (charge d'abord les fichiers ; `<html lang>` suit). */
 export async function setUiLanguage(lang: UiLanguage): Promise<void> {
-  if (i18n.language === lang) return;
+  // Compare à la langue EN COURS de chargement : sinon, « de » (navigateur) en cours de chargement puis « fr »
+  // (préférence serveur) serait ignoré (i18n.language vaut encore « fr ») et l'allemand gagnerait à la fin.
+  const pending = (i18n as unknown as { isLanguageChangingTo?: string }).isLanguageChangingTo;
+  if ((pending ?? i18n.language) === lang) return;
   await i18n.changeLanguage(lang);
 }
 

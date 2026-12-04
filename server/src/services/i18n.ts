@@ -69,7 +69,63 @@ export type MessageKey = keyof typeof FR;
 type Catalog = Readonly<Partial<Record<MessageKey, string>>>;
 
 /** Catalogues DE/IT/EN : à compléter en phase 14 (repli sur le français pour toute clé absente). */
-const DE: Catalog = {};
+const DE: Catalog = {
+  // Allemand de Suisse : vouvoiement (« Sie »), jamais de « ß », guillemets «…».
+  'mail.greeting': 'Guten Tag {name}',
+  'mail.signature': 'Ihr FitWebApp-Team',
+  'mail.ignore': 'Falls Sie diese Anfrage nicht gestellt haben, können Sie diese Nachricht einfach ignorieren.',
+  'mail.link_validity': 'Dieser Link ist {hours} Stunde(n) gültig und kann nur einmal verwendet werden.',
+  'mail.footer': 'Diese E-Mail wurde automatisch von FitWebApp ({url}) gesendet. Bitte antworten Sie nicht darauf.',
+
+  'mail.verify.subject': 'Bestätigen Sie Ihre E-Mail-Adresse',
+  'mail.verify.intro': 'Willkommen bei FitWebApp! Um Ihre E-Mail-Adresse zu bestätigen, öffnen Sie den folgenden Link:',
+  'mail.verify.button': 'Adresse bestätigen',
+  'mail.verify.after': 'Solange Ihre Adresse nicht bestätigt ist, bleiben die Funktionen der künstlichen Intelligenz deaktiviert.',
+
+  'mail.reset.subject': 'Zurücksetzen Ihres Passworts',
+  'mail.reset.intro': 'Für Ihr Konto «{username}» wurde das Zurücksetzen des Passworts angefordert. Um ein neues Passwort zu wählen, öffnen Sie den folgenden Link:',
+  'mail.reset.by_admin': 'Dieses Zurücksetzen wurde auf Ihren Wunsch von der Administration von FitWebApp angefordert.',
+  'mail.reset.button': 'Neues Passwort wählen',
+  'mail.reset.after': 'Alle Ihre Sitzungen werden beendet. Eine allfällige Zwei-Faktor-Authentifizierung wird bei der Anmeldung weiterhin verlangt.',
+
+  'mail.change.subject': 'Bestätigen Sie Ihre neue E-Mail-Adresse',
+  'mail.change.intro': 'Sie möchten diese Adresse für Ihr FitWebApp-Konto «{username}» verwenden. Um sie zu bestätigen, öffnen Sie den folgenden Link:',
+  'mail.change.button': 'Diese Adresse bestätigen',
+
+  'mail.changed.subject': 'Ihre E-Mail-Adresse wurde geändert',
+  'mail.changed.intro': 'Die E-Mail-Adresse Ihres FitWebApp-Kontos «{username}» wurde soeben durch eine andere Adresse ersetzt.',
+  'mail.changed.after': 'Falls Sie diese Änderung nicht vorgenommen haben, setzen Sie Ihr Passwort zurück und wenden Sie sich an die Administration.',
+
+  'mail.login.subject': 'Neue Anmeldung bei Ihrem Konto',
+  'mail.login.intro': 'Am {date} gab es eine neue Anmeldung bei Ihrem FitWebApp-Konto «{username}» (IP-Adresse {ip}).',
+  'mail.login.after': 'Wenn Sie das waren, müssen Sie nichts tun. Andernfalls ändern Sie Ihr Passwort und beenden Sie die anderen Sitzungen unter «Mein Konto».',
+
+  'mail.exists.subject': 'Registrierungsversuch mit Ihrer Adresse',
+  'mail.exists.intro': 'Jemand hat versucht, mit Ihrer E-Mail-Adresse ein FitWebApp-Konto zu erstellen. Diese Adresse ist bereits mit einem Konto verknüpft.',
+  'mail.exists.after': 'Wenn Sie das waren, melden Sie sich mit Ihrem bestehenden Konto an oder verwenden Sie «Passwort vergessen». Andernfalls ignorieren Sie diese Nachricht: Es wurde kein Konto erstellt.',
+
+  'push.test.title': 'FitWebApp',
+  'push.test.body': 'Benachrichtigungen aktiviert ✅',
+  'push.rest.title': 'Pause vorbei 💪',
+  'push.rest.body': 'Weiter zum nächsten Satz!',
+  'push.rest.body_exercise': 'Weiter zum nächsten Satz: {exercise}',
+  'push.meal.body': 'Denken Sie daran, Ihre Mahlzeit einzutragen.',
+  'push.meal.remaining': 'Heute bleiben Ihnen noch {energy}.',
+  'push.meal.over': 'Ziel heute um {energy} überschritten.',
+  'push.water.title': 'Trinken 💧',
+  'push.water.progress': 'Sie haben {drunk} ml von {target} ml getrunken.',
+  'push.water.today': 'Sie haben heute {drunk} ml getrunken. Denken Sie ans Trinken.',
+  'push.workout.next': 'Auf dem Programm: {day} ({program}).',
+  'push.workout.default': 'Zeit für Ihr Training!',
+  'push.batch.ready.title': 'Batch-Cooking bereit',
+  'push.batch.ready.body': 'Ihr Plan mit {count} Rezept(en) ist bereit: {titles}.',
+  'push.batch.failed.title': 'Batch-Cooking',
+  'push.batch.failed.body': 'Der Plan konnte nicht erstellt werden. Öffnen Sie den Plan, um mehr zu erfahren.',
+
+  'reminder.water': 'Wasser',
+  'reminder.workout': 'Training',
+  'meal.custom': 'Mahlzeit {n}',
+};
 const IT: Catalog = {};
 const EN: Catalog = {};
 

@@ -541,8 +541,8 @@ describe('langue des e-mails', () => {
     const mail = ctx.mailer.sent.at(-1)!;
     expect(mail.kind).toBe('verify');
     expect(mail.html).toContain('<html lang="de">');
-    // Catalogue DE à venir (phase 14) : repli sur le français.
-    expect(mail.subject).toBe('Confirmez votre adresse e-mail');
+    // Catalogue DE (phase 14).
+    expect(mail.subject).toBe('Bestätigen Sie Ihre E-Mail-Adresse');
     // Alerte de nouvelle connexion : date dans la langue (de-CH) et le fuseau (Montréal, UTC−5) du compte.
     run(ctx.db, "UPDATE users SET email_verified_at = 'x', last_login_at = 'x' WHERE username = 'hans'");
     run(ctx.db, 'DELETE FROM auth_sessions');
