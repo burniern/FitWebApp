@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
+import i18n from '../i18n';
 import type { MeResponse, PasskeyOptionsResponse } from '@shared/types';
 import { errorMessage, isApiError, sessionExpiredMessage } from '../api/client';
 import { useMe } from '../api/hooks';
@@ -25,18 +27,19 @@ type Mode = 'passkey' | 'password' | 'totp' | 'recovery';
 /** Message d'échec de connexion (jamais d'indication sur l'existence du compte). */
 export function loginErrorMessage(e: unknown): string {
   if (isApiError(e)) {
-    if (e.status === 401 && (e.message === sessionExpiredMessage() || e.code === 'UNAUTHORIZED')) return 'Identifiants incorrects.';
+    if (e.status === 401 && (e.message === sessionExpiredMessage() || e.code === 'UNAUTHORIZED')) return i18n.t('auth:login.wrongCredentials');
     if (e.status === 429 || e.code === 'RATE_LIMITED') return e.message;
   }
   return errorMessage(e);
 }
 
 function codeErrorMessage(e: unknown): string {
-  if (isApiError(e) && e.status === 401) return 'Code incorrect ou expiré.';
+  if (isApiError(e) && e.status === 401) return i18n.t('auth:login.wrongCode');
   return loginErrorMessage(e);
 }
 
 export function LoginPage() {
+  const { t } = useTranslation(['auth', 'common']);
   const me = useMe();
   const location = useLocation();
   const from = (location.state as { from?: string } | null)?.from ?? '/';
@@ -124,7 +127,7 @@ export function LoginPage() {
   const onPassword = (e: FormEvent) => {
     e.preventDefault();
     if (!username.trim() || !password) {
-      setError('Saisissez votre e-mail ou nom d’utilisateur et votre mot de passe.');
+      setError(t('login.missing'));
       return;
     }
     setError(null);
@@ -174,13 +177,9 @@ export function LoginPage() {
     <main className="mx-auto flex min-h-[100dvh] max-w-md flex-col px-6 pb-safe pt-safe">
       <div className="flex flex-1 flex-col items-center justify-center gap-4 pb-6 pt-10 text-center">
         <img src="/favicon.svg" alt="" width={88} height={88} className="rounded-2xl" />
-        <h1 className="text-3xl font-bold tracking-tight">FitWebApp</h1>
+        <h1 className="text-3xl font-bold tracking-tight">{t('common:appName')}</h1>
         <p className="text-muted">
-          {mode === 'totp'
-            ? 'Saisissez le code de votre application d’authentification.'
-            : mode === 'recovery'
-              ? 'Saisissez l’un de vos codes de secours.'
-              : 'Nutrition et entraînement, au même endroit.'}
+          {mode === 'totp' ? t('login.totpIntro') : mode === 'recovery' ? t('login.recoveryIntro') : t('login.tagline')}
         </p>
       </div>
 
@@ -194,10 +193,11 @@ export function LoginPage() {
         {mode === 'passkey' && (
           <>
             <Button size="lg" block loading={passkeyBusy} onClick={() => void onPasskey()} data-testid="login-passkey">
-              Se connecter avec Face ID
+              {t('login.withPasskey')}
             </Button>
+            <p className="text-center text-sm text-muted">{t('login.passkeyExplain')}</p>
             <Button variant="ghost" block onClick={() => switchMode('password')} data-testid="login-use-password">
-              Utiliser un mot de passe
+              {t('login.usePassword')}
             </Button>
           </>
         )}
@@ -205,10 +205,10 @@ export function LoginPage() {
         {mode === 'password' && (
           <form onSubmit={onPassword} className="flex flex-col gap-4" noValidate>
             {!supported && (
-              <p className="text-sm text-muted">Les passkeys ne sont pas disponibles sur ce navigateur.</p>
+              <p className="text-sm text-muted">{t('login.passkeyUnsupported')}</p>
             )}
             <Input
-              label="E-mail ou nom d’utilisateur"
+              label={t('login.identifier')}
               name="username"
               autoComplete="username webauthn"
               autoCapitalize="none"
@@ -220,7 +220,7 @@ export function LoginPage() {
               data-testid="login-username"
             />
             <PasswordField
-              label="Mot de passe"
+              label={t('login.password')}
               name="password"
               autoComplete="current-password"
               enterKeyHint="go"
@@ -229,12 +229,12 @@ export function LoginPage() {
               data-testid="login-password"
             />
             <Button type="submit" size="lg" block loading={passwordLogin.isPending} data-testid="login-submit">
-              Se connecter
+              {t('login.submit')}
             </Button>
             <ForgotLink />
             {supported && (
               <Button variant="ghost" block onClick={() => switchMode('passkey')}>
-                Utiliser Face ID / une passkey
+                {t('login.usePasskey')}
               </Button>
             )}
           </form>
@@ -259,10 +259,10 @@ export function LoginPage() {
               testId="totp-input"
             />
             <Button type="submit" size="lg" block loading={totpLogin.isPending} disabled={code.length !== 6}>
-              Valider
+              {t('login.validate')}
             </Button>
             <Button variant="ghost" block onClick={() => switchMode('recovery')} data-testid="totp-use-recovery">
-              Utiliser un code de secours
+              {t('reauth.useRecovery')}
             </Button>
           </form>
         )}
@@ -272,7 +272,7 @@ export function LoginPage() {
             onSubmit={(e) => {
               e.preventDefault();
               if (!isCompleteRecoveryCode(recovery)) {
-                setError('Format attendu : XXXX-XXXX.');
+                setError(t('login.recoveryFormat'));
                 return;
               }
               submitCode({ recovery_code: recovery });
@@ -281,23 +281,23 @@ export function LoginPage() {
             noValidate
           >
             <Input
-              label="Code de secours"
+              label={t('reauth.recoveryCode')}
               value={recovery}
               onChange={(e) => setRecovery(normalizeRecoveryCode(e.target.value))}
               autoCapitalize="characters"
               autoCorrect="off"
               autoComplete="off"
               spellCheck={false}
-              placeholder="XXXX-XXXX"
+              placeholder={t('reauth.recoveryPlaceholder')}
               className="font-mono"
               autoFocus
               data-testid="recovery-input"
             />
             <Button type="submit" size="lg" block loading={totpLogin.isPending}>
-              Valider
+              {t('login.validate')}
             </Button>
             <Button variant="ghost" block onClick={() => switchMode('totp')}>
-              Utiliser le code de l’application
+              {t('reauth.useAppCode')}
             </Button>
           </form>
         )}
@@ -312,7 +312,7 @@ export function LoginPage() {
               switchMode('password');
             }}
           >
-            Recommencer
+            {t('login.restart')}
           </Button>
         )}
 
@@ -325,18 +325,19 @@ export function LoginPage() {
 
 /** « Créer un compte » (inscription ouverte) ou « J'ai un code d'invitation » (inscription sur invitation). */
 function SignupLink() {
+  const { t } = useTranslation('auth');
   const config = usePublicConfig();
   if (!config.data) return null;
   const open = config.data.signup_mode === 'open';
   return (
     <div className="flex flex-col items-center border-t border-divider pt-4">
-      <p className="text-sm text-muted">{open ? 'Pas encore de compte ?' : 'Inscriptions sur invitation.'}</p>
+      <p className="text-sm text-muted">{open ? t('login.noAccount') : t('login.inviteOnly')}</p>
       <Link
         to={open ? '/inscription' : '/inscription?invitation=1'}
         data-testid="signup-link"
         className="inline-flex min-h-touch items-center justify-center font-semibold text-accent"
       >
-        {open ? 'Créer un compte' : 'J’ai un code d’invitation'}
+        {open ? t('login.createAccount') : t('login.haveCode')}
       </Link>
     </div>
   );
@@ -344,14 +345,15 @@ function SignupLink() {
 
 /** « Mot de passe oublié ? » si le serveur envoie des e-mails, sinon une indication simple. */
 function ForgotLink() {
+  const { t } = useTranslation('auth');
   const config = usePublicConfig();
   if (!config.data) return null;
   if (!config.data.emails_enabled) {
-    return <p className="text-center text-sm text-muted" data-testid="forgot-contact-admin">En cas d’oubli, contactez l’administrateur.</p>;
+    return <p className="text-center text-sm text-muted" data-testid="forgot-contact-admin">{t('login.contactAdmin')}</p>;
   }
   return (
     <Link to="/mot-de-passe-oublie" data-testid="forgot-link" className="inline-flex min-h-touch items-center justify-center font-semibold text-accent">
-      Mot de passe oublié ?
+      {t('login.forgot')}
     </Link>
   );
 }

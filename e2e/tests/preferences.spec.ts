@@ -35,6 +35,8 @@ async function resetPreferences(page: Page, patch: Partial<UserPreferences> = {}
       timezone: 'Europe/Zurich',
       theme: 'dark',
       comfort: false,
+      unit_system: 'metric',
+      energy_unit: 'kcal',
       meals: [
         { key: 'breakfast', label: null, enabled: true, share: 0.25 },
         { key: 'lunch', label: null, enabled: true, share: 0.35 },
@@ -231,17 +233,20 @@ test('fuseau de l’utilisateur : la pesée du jour est datée dans son fuseau, 
   await expect.poll(async () => (await serverPreferences(page)).timezone).toBe('Europe/Zurich');
 });
 
-test('unités : choix impérial / kJ masqué (« bientôt ») ; un compte en impérial reste affiché en métrique', async ({ page }) => {
+test('unités : choix impérial + kJ dans les préférences, appliqué tout de suite et enregistré', async ({ page }) => {
   await openPreferences(page);
-  await expect(page.getByTestId('pref-units-soon')).toBeVisible();
-  await expect(page.getByTestId('pref-units-imperial')).toHaveCount(0);
-  await expect(page.getByTestId('pref-energy-kj')).toHaveCount(0);
-  // Préférence posée par l'API : l'interface reste en kg / kcal tant que le choix est masqué.
-  await resetPreferences(page, { unit_system: 'imperial', energy_unit: 'kj' });
-  await page.goto('/');
+  await expect(page.getByTestId('pref-units-metric')).toHaveAttribute('aria-checked', 'true');
+  await page.getByTestId('pref-units-imperial').click();
+  await page.getByTestId('pref-energy-kj').click();
+  await expect.poll(async () => {
+    const p = await serverPreferences(page);
+    return `${p.unit_system}/${p.energy_unit}`;
+  }).toBe('imperial/kj');
+  await page.getByTestId('nav-today').click();
   await expect(page.getByTestId('today-weight')).toBeVisible();
-  await expect(page.getByText('lb', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('kg', { exact: true }).first()).toBeVisible();
-  await expect(page.getByText(/kJ/)).toHaveCount(0);
+  await expect(page.getByText('lb', { exact: true }).first()).toBeVisible();
+  await expect(page.getByText(/kJ/).first()).toBeVisible();
+  await expect(page.getByTestId('water-add-250')).toContainText('fl oz');
+  await expect(page.getByText(/\d\s?(kg|kcal|ml)\b/)).toHaveCount(0);
   await resetPreferences(page, { unit_system: 'metric', energy_unit: 'kcal' });
 });

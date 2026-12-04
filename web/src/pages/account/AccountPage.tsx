@@ -1,3 +1,5 @@
+import i18n, { lazyTexts } from '../../i18n';
+import { useTranslation } from 'react-i18next';
 import { useEffect, useState, type FormEvent } from 'react';
 import { errorMessage } from '../../api/client';
 import { useMe } from '../../api/hooks';
@@ -6,25 +8,26 @@ import { BottomSheet, Button, Card, ErrorState, Input, PageHeader, PageSpinner, 
 import { EmailChangeForm } from '../../components/account/EmailChangeForm';
 import { usePublicConfig, useResendVerification } from '../../api/public';
 import { cn } from '../../lib/cn';
-import { displayNameError, DISPLAY_NAME_RULES } from '../../lib/accountRules';
+import { displayNameError, RULES } from '../../lib/accountRules';
 import { ROLE_LABELS } from '../../lib/audit';
 import { formatDay } from '../../lib/datetime';
 
-const EMAIL_TEXTS = {
-  title: 'Adresse e-mail',
-  verified: 'Vérifiée',
-  unverified: 'Non vérifiée',
-  none: 'Aucune adresse e-mail. Ajoutez-en une pour pouvoir réinitialiser votre mot de passe en cas d’oubli.',
-  unverifiedHint: 'Ouvrez le lien reçu par e-mail pour confirmer cette adresse.',
-  change: 'Changer d’adresse',
-  add: 'Ajouter une adresse e-mail',
-  resend: 'Renvoyer l’e-mail de vérification',
-  resent: 'E-mail de vérification renvoyé.',
-  sent: (email: string) => `Lien de vérification envoyé à ${email}.`,
-} as const;
+const EMAIL_TEXTS = lazyTexts(() => ({
+  title: i18n.t('auth:accountEmail.title'),
+  verified: i18n.t('auth:accountEmail.verified'),
+  unverified: i18n.t('auth:accountEmail.unverified'),
+  none: i18n.t('auth:accountEmail.none'),
+  unverifiedHint: i18n.t('auth:accountEmail.unverifiedHint'),
+  change: i18n.t('auth:accountEmail.change'),
+  add: i18n.t('auth:accountEmail.add'),
+  resend: i18n.t('auth:accountEmail.resend'),
+  resent: i18n.t('auth:accountEmail.resent'),
+  sent: (email: string) => i18n.t('auth:accountEmail.sent', { email }),
+}));
 
 /** `/profil/compte` : e-mail, nom affiché (modifiable), nom d'utilisateur, rôle. */
 export function AccountPage() {
+  const { t } = useTranslation(['auth', 'common']);
   const me = useMe();
   const toast = useToast();
   const update = useUpdateAccount();
@@ -44,7 +47,7 @@ export function AccountPage() {
   if (me.isError || !user) {
     return (
       <>
-        <PageHeader title="Mon compte" back />
+        <PageHeader title={t('account.title')} back />
         <ErrorState error={me.error} onRetry={() => void me.refetch()} />
       </>
     );
@@ -58,29 +61,29 @@ export function AccountPage() {
     update.mutate(
       { display_name: name.trim() },
       {
-        onSuccess: () => toast.show('Nom affiché enregistré.', { variant: 'success' }),
+        onSuccess: () => toast.show(t('account.nameSaved'), { variant: 'success' }),
         onError: (x) => setError(errorMessage(x)),
       },
     );
   };
 
-  const rows: Array<[string, string]> = [
-    ['Nom d’utilisateur', user.username],
-    ['Rôle', ROLE_LABELS[user.role]],
-    ['Membre depuis', formatDay(user.created_at)],
+  const rows: Array<{ key: string; label: string; value: string }> = [
+    { key: 'username', label: t('account.username'), value: user.username },
+    { key: 'role', label: t('account.role'), value: ROLE_LABELS[user.role] },
+    { key: 'since', label: t('account.since'), value: formatDay(user.created_at) },
   ];
 
   return (
     <>
-      <PageHeader title="Mon compte" back />
-      <div className="flex flex-col gap-4">
-        <Card title="Identité">
+      <PageHeader title={t('account.title')} back />
+      <div className="flex flex-col gap-4 pb-4">
+        <Card title={t('account.identity')}>
           <dl className="flex flex-col gap-3">
-            {rows.map(([k, v]) => (
-              <div key={k} className="flex items-baseline justify-between gap-3">
-                <dt className="text-sm text-muted">{k}</dt>
-                <dd className="truncate font-medium" data-testid={k === 'Nom d’utilisateur' ? 'account-username' : undefined}>
-                  {v}
+            {rows.map((r) => (
+              <div key={r.key} className="flex flex-wrap items-baseline justify-between gap-x-3">
+                <dt className="text-sm text-muted">{r.label}</dt>
+                <dd className="min-w-0 break-words font-medium" data-testid={r.key === 'username' ? 'account-username' : undefined}>
+                  {r.value}
                 </dd>
               </div>
             ))}
@@ -134,20 +137,20 @@ export function AccountPage() {
             </Button>
           </div>
         </Card>
-        <Card title="Nom affiché">
+        <Card title={t('account.displayName')}>
           <form onSubmit={onSubmit} className="flex flex-col gap-3" noValidate>
             <Input
-              label="Nom affiché"
+              label={t('account.displayName')}
               value={name}
               maxLength={40}
               autoComplete="nickname"
               onChange={(e) => setName(e.target.value)}
-              hint={DISPLAY_NAME_RULES}
+              hint={RULES.displayName}
               error={error}
               data-testid="account-display-name"
             />
             <Button type="submit" block loading={update.isPending} disabled={name.trim() === user.display_name} data-testid="account-save">
-              Enregistrer
+              {t('common:actions.save')}
             </Button>
           </form>
         </Card>

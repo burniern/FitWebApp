@@ -1,14 +1,17 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
-import type { ISODate, Meal } from '@shared/types';
+import type { ISODate, Meal, MealKey } from '@shared/types';
 import { useBatchLibrary, useBatchSlots, useLogSlot, useSkipSlot, type PlannedSlot } from '../../api/batch';
 import { errorMessage } from '../../api/client';
 import { formatGrams, formatKcal } from '../../lib/format';
-import { mealLabelOf } from '../../lib/batch';
+import { formatFoodMass, mealLabelOf } from '../../lib/batch';
+import { useMealLabel } from '../../lib/meals';
 import { toMealLabel } from '../../lib/nutrition';
 import { useToast } from '../Toast';
 import { Card } from '../Card';
+import { ResponsiveDialog } from '../ResponsiveDialog';
 import { IconCheck } from '../icons';
 
 /** Créneaux du plan de batch cooking pour un jour (statut « prévu » uniquement) + titres des recettes. */
@@ -30,11 +33,15 @@ function useSlotActions() {
   const skip = useSkipSlot();
   const onError = (e: unknown) => toast.show(errorMessage(e), { variant: 'error' });
   return {
-    log: (s: PlannedSlot, title: string) =>
-      log.mutate(s, {
-        onSuccess: () => toast.show(t('planned.added', { title, meal: toMealLabel(s.meal) }), { variant: 'success' }),
-        onError,
-      }),
+    /** `meal` : autre repas que celui prévu (prises supplémentaires des préférences comprises). */
+    log: (s: PlannedSlot, title: string, meal: MealKey = s.meal) =>
+      log.mutate(
+        { ...s, logMeal: meal },
+        {
+          onSuccess: () => toast.show(t('planned.added', { title, meal: toMealLabel(meal) }), { variant: 'success' }),
+          onError,
+        },
+      ),
     skip: (s: PlannedSlot) => skip.mutate(s, { onError }),
     busyId: (log.isPending ? log.variables?.id : undefined) ?? (skip.isPending ? skip.variables?.id : undefined),
   };
@@ -53,6 +60,7 @@ function PlannedRow({
 }) {
   const { t } = useTranslation('batch');
   const busy = actions.busyId === slot.id;
+  const [choosing, setChoosing] = useState(false);
   return (
     <li
       data-testid="planned-slot"
@@ -64,7 +72,7 @@ function PlannedRow({
           <span className="block truncate font-medium">{title}</span>
           <span className="block text-sm tabular-nums text-muted">
             {showMeal ? `${mealLabelOf(slot.meal)} · ` : ''}
-            {formatGrams(slot.portion_g, 0)} · {formatKcal(slot.nutrition.kcal)} · {t('planned.proteinShort', { value: formatGrams(slot.nutrition.protein_g, 0) })}
+            {formatFoodMass(slot.portion_g)} · {formatKcal(slot.nutrition.kcal)} · {t('planned.proteinShort', { value: formatGrams(slot.nutrition.protein_g, 0) })}
           </span>
         </span>
       </div>
@@ -90,7 +98,52 @@ function PlannedRow({
           {t('planned.skip')}
         </button>
       </div>
+      <button
+        type="button"
+        data-testid="planned-other-meal"
+        disabled={busy}
+        onClick={() => setChoosing(true)}
+        aria-label={t('planned.otherMealAria', { title })}
+        className="mt-1 inline-flex min-h-touch w-full items-center justify-center rounded-xl px-3 text-sm font-semibold text-accent active:bg-accent/10 disabled:opacity-60"
+      >
+        {t('planned.otherMeal')}
+      </button>
+      <ResponsiveDialog open={choosing} onClose={() => setChoosing(false)} title={t('planned.chooseMealTitle')}>
+        <MealChoice
+          current={slot.meal}
+          onPick={(meal) => {
+            setChoosing(false);
+            actions.log(slot, title, meal);
+          }}
+        />
+      </ResponsiveDialog>
     </li>
+  );
+}
+
+/** Liste des repas du journal (activés, prises supplémentaires comprises) pour noter le plat ailleurs. */
+function MealChoice({ current, onPick }: { current: MealKey; onPick: (meal: MealKey) => void }) {
+  const { t } = useTranslation('batch');
+  const mealName = useMealLabel();
+  return (
+    <div className="flex flex-col gap-2 px-4 pb-4">
+      <p className="text-sm text-muted">{t('planned.chooseMealText')}</p>
+      <ul className="flex flex-col gap-2">
+        {mealName.journal([current]).map((m) => (
+          <li key={m.key}>
+            <button
+              type="button"
+              data-testid={`planned-meal-${m.key}`}
+              onClick={() => onPick(m.key)}
+              className="flex min-h-touch-lg w-full items-center justify-between gap-2 break-words rounded-xl border border-border bg-surface2 px-4 text-start font-semibold active:bg-border/40"
+            >
+              <span className="min-w-0">{m.label}</span>
+              {m.key === current && <span className="shrink-0 text-sm font-normal text-muted">{t('planned.plannedMeal')}</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 

@@ -214,7 +214,7 @@ describe('Ajout d’aliments', () => {
     await user.type(screen.getByTestId('food-search-input'), 'pom');
     await waitFor(() => expect(screen.getByTestId('search-offline')).toBeInTheDocument(), { timeout: 3000 });
     expect(searchUrls).toEqual(['/api/foods/search?q=pom&limit=30']);
-    expect(screen.getByText('Open Food Facts indisponible, résultats locaux uniquement')).toBeInTheDocument();
+    expect(screen.getByText('Open Food Facts ne répond pas : seuls les aliments enregistrés ici sont proposés.')).toBeInTheDocument();
     const results = screen.getAllByTestId('food-result');
     expect(results).toHaveLength(2);
     expect(results[1]).toHaveTextContent('OFF');
@@ -223,7 +223,7 @@ describe('Ajout d’aliments', () => {
     const qty = await screen.findByTestId('qty-input');
     expect(qty).toHaveValue('150'); // portion par défaut
     expect(screen.getByTestId('qty-preview-kcal')).toHaveTextContent('78');
-    await user.click(screen.getByRole('button', { name: /200 g/ }));
+    await user.click(screen.getByRole('button', { name: /^200\sg$/ }));
     expect(screen.getByTestId('qty-preview-kcal')).toHaveTextContent('104');
     await user.clear(qty);
     await user.type(qty, '250');
@@ -296,7 +296,7 @@ describe('Ajout d’aliments', () => {
     expect(await screen.findByTestId('scan-problem')).toBeInTheDocument();
     await user.type(screen.getByTestId('barcode-manual-input'), '123');
     await user.click(screen.getByTestId('barcode-manual-submit'));
-    expect(screen.getByText('Code-barres invalide : 8 à 14 chiffres.')).toBeInTheDocument();
+    expect(screen.getByText('Code-barres incorrect : il faut 8 à 14 chiffres.')).toBeInTheDocument();
     await user.clear(screen.getByTestId('barcode-manual-input'));
     await user.type(screen.getByTestId('barcode-manual-input'), '7610000000001');
     await user.click(screen.getByTestId('barcode-manual-submit'));
@@ -326,7 +326,7 @@ describe('Ajout d’aliments', () => {
     await user.click(await screen.findByTestId('add-tab-scan'));
     await user.type(screen.getByTestId('barcode-manual-input'), '7610000000001');
     await user.click(screen.getByTestId('barcode-manual-submit'));
-    expect(await screen.findByTestId('scan-error')).toHaveTextContent('Open Food Facts est injoignable pour le moment.');
+    expect(await screen.findByTestId('scan-error')).toHaveTextContent('Open Food Facts ne répond pas pour le moment.');
     await user.click(screen.getByTestId('scan-error-create'));
     expect(screen.getByTestId('add-tab-manual')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('7610000000001')).toBeInTheDocument();
@@ -421,7 +421,7 @@ describe('Ajout d’aliments', () => {
   it.each([
     ['AI_UNRECOGNIZED', 422, /Aucun aliment reconnu.*plus nette/],
     ['AI_QUOTA', 429, /^Plus d’analyses cette semaine/],
-    ['AI_DISABLED', 503, /assistant photo n’est pas disponible.*recherche ou la saisie manuelle/],
+    ['AI_DISABLED', 503, /assistant photo n’est pas disponible.*recherche ou la saisie à la main/],
   ])('photo : erreur %s', async (code, status, message) => {
     mockApi({
       ...base(),
@@ -447,7 +447,7 @@ describe('Ajout d’aliments', () => {
       }),
     );
     await user.upload(screen.getByTestId('photo-input'), new File(['x'], 'p.jpg', { type: 'image/jpeg' }));
-    expect(await screen.findByTestId('photo-error')).toHaveTextContent('Pas de connexion réseau');
+    expect(await screen.findByTestId('photo-error')).toHaveTextContent('Pas de connexion Internet');
   });
 
   it('masque l’onglet Photo si l’IA est désactivée', async () => {

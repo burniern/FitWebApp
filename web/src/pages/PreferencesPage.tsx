@@ -7,7 +7,6 @@ import { Button, Card, Input, NumberField, PageHeader, SegmentedControl, Switch,
 import { IconPlus, IconTrash } from '../components/icons';
 import { EssentialDisplayFields, SELECT_CLASS } from '../components/profile/DisplayPreferences';
 import { getFormatLocale } from '../lib/format';
-import { UNIT_CHOICE_ENABLED } from '../lib/units';
 import { defaultMealLabel } from '../lib/meals';
 import { detectTimeZone, MAX_MEALS, MEAL_LABEL_MAX, nextCustomMealKey, usePreferences } from '../lib/preferences';
 
@@ -123,8 +122,6 @@ export function PreferencesPage() {
         <div className="flex flex-col gap-4">
           <Card title={t('preferences.sections.units')}>
             <div className="flex flex-col gap-4">
-              {UNIT_CHOICE_ENABLED ? (
-                <>
               <div className="flex flex-col gap-1.5">
                 <p className="text-sm font-medium text-muted">{t('preferences.units')}</p>
                 <SegmentedControl
@@ -153,12 +150,6 @@ export function PreferencesPage() {
                   ]}
                 />
               </div>
-                </>
-              ) : (
-                <p className="text-muted" data-testid="pref-units-soon">
-                  {t('preferences.unitsSoon')}
-                </p>
-              )}
             </div>
           </Card>
 
@@ -295,9 +286,6 @@ function MealsEditor({ prefs }: { prefs: UserPreferences }) {
           ? t('preferences.mealsTotal', { pct: roundedTotal })
           : t('preferences.mealsTotalAdjust', { pct: roundedTotal })}
       </p>
-      {draft.some((m) => m.key.startsWith('custom_')) && (
-        <p className="mt-1 text-sm text-muted">{t('preferences.customNotInJournal')}</p>
-      )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger">
           {error}

@@ -11,7 +11,6 @@ import { ResponsiveDialog } from '../components/ResponsiveDialog';
 import { UnitInput } from '../components/UnitInput';
 import { toastDuration } from '../components/Toast';
 import { todayISO } from '../lib/format';
-import { setUnitChoiceEnabledForTests } from '../lib/units';
 import { getPreferences, setPreferences } from '../lib/preferences';
 import { meFixture, preferencesFixture } from '../test/accountFixtures';
 import { mockMatchMedia } from '../test/matchMedia';
@@ -36,6 +35,7 @@ const DASHBOARD: Dashboard = {
   date: todayISO(),
   targets: { kcal: 2000, protein_g: 150, carbs_g: 250, fat_g: 70, fiber_g: 31, water_ml: 2500 },
   totals: { kcal: 500, protein_g: 40, carbs_g: 60, fat_g: 20, fiber_g: 8, sugars_g: null, sat_fat_g: null, salt_g: null, micros: {}, water_ml: 500 },
+  by_meal: { breakfast: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, lunch: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, dinner: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null }, snack: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null } },
   latest_weight: { id: 1, date: todayISO(), weight_kg: 80, note: null },
   weight_trend_7d_kg: null,
   active_workout: null,
@@ -278,19 +278,6 @@ describe('Aujourd’hui selon les unités', () => {
     expect(screen.getByTestId('targets-kcal')).toHaveTextContent(/8.368/);
     expect(screen.getByText('kJ restantes')).toBeInTheDocument();
     expect(screen.getByTestId('water-add-250')).toHaveTextContent('+8,5 fl oz');
-  });
-
-  it('choix des unités masqué : un compte en impérial + kJ (créé par l’API) reste affiché en métrique', async () => {
-    setUnitChoiceEnabledForTests(false);
-    setPreferences({ unit_system: 'metric' }); // réapplique les unités avec le choix fermé
-    routes(preferencesFixture({ unit_system: 'imperial', energy_unit: 'kj' }));
-    renderAt('/');
-    expect(await screen.findByTestId('today-weight')).toHaveTextContent('80');
-    expect(screen.queryByText('lb')).not.toBeInTheDocument();
-    expect(screen.getByTestId('targets-kcal')).toHaveTextContent(/2.000/);
-    expect(screen.getByTestId('water-add-250')).toHaveTextContent('+250 ml');
-    // La préférence du serveur est conservée (elle s'appliquera à l'ouverture du choix).
-    expect(getPreferences().unit_system).toBe('imperial');
   });
 
   it('noms de repas et langue venant du serveur (me.preferences) appliqués à la connexion', async () => {

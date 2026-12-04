@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { Program, ProgramDraft, ProgramGenerateRequest } from '@shared/types';
 import { errorMessage } from '../../../api/client';
+import i18n from '../../../i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import { queryKeys } from '../../../api/hooks';
 import { AiRemainingNote, AiUnavailablePanel, useAiFeature, type AiAlternative } from '../../../components/AiFeature';
@@ -10,15 +12,7 @@ import { useActivateProgram, useGenerateProgram, useSaveProgram } from '../../..
 import { BottomSheet, Button, Card, EmptyState, NumberField, PageHeader, Spinner, useToast } from '../../../components';
 import { IconPlus, IconSparkle, IconTraining } from '../../../components/icons';
 import { useOnlineStatus } from '../../../lib/useOnlineStatus';
-import {
-  aiErrorMessage,
-  EQUIPMENT_LABELS,
-  EQUIPMENTS,
-  GOAL_LABELS,
-  GOALS,
-  LEVEL_LABELS,
-  LEVELS,
-} from './labels';
+import { aiErrorMessage, equipmentLabel, EQUIPMENTS, goalLabel, GOALS, levelLabel, LEVELS } from './labels';
 import { cleanProgram, ProgramEditor, validateProgram } from './ProgramEditor';
 import { ChipGroup, LinkButton, LoadingBlock, STICKY_BOTTOM, TextArea } from './ui';
 
@@ -33,22 +27,23 @@ const DEFAULT_REQUEST: ProgramGenerateRequest = {
 
 /** Vérifie le formulaire de génération, null si valide. */
 export function validateGenerateRequest(r: ProgramGenerateRequest): string | null {
-  if (!Number.isInteger(r.days_per_week) || r.days_per_week < 2 || r.days_per_week > 6)
-    return 'Séances par semaine : entre 2 et 6.';
-  if (!Number.isInteger(r.session_minutes) || r.session_minutes < 30 || r.session_minutes > 120)
-    return 'Durée d’une séance : entre 30 et 120 minutes.';
-  if ((r.notes ?? '').length > 1000) return 'Remarques : 1000 caractères au maximum.';
+  if (!Number.isInteger(r.days_per_week) || r.days_per_week < 2 || r.days_per_week > 6) return i18n.t('training:generate.errors.days');
+  if (!Number.isInteger(r.session_minutes) || r.session_minutes < 30 || r.session_minutes > 120) return i18n.t('training:generate.errors.minutes');
+  if ((r.notes ?? '').length > 1000) return i18n.t('training:generate.errors.notes');
   return null;
 }
 
-/** Alternatives sans IA à la génération de programme. */
-export const PROGRAM_ALTERNATIVES: AiAlternative[] = [
-  { kind: 'builtin', label: 'Voir les programmes tout faits', icon: <IconTraining size={20} />, to: '/entrainement/programmes' },
-  { kind: 'custom', label: 'Créer mon programme', icon: <IconPlus size={20} />, to: '/entrainement/programmes/nouveau' },
-];
+/** Alternatives sans IA à la génération de programme (libellés dans la langue courante). */
+export function programAlternatives(): AiAlternative[] {
+  return [
+    { kind: 'builtin', label: i18n.t('training:generate.altBuiltin'), icon: <IconTraining size={20} />, to: '/entrainement/programmes' },
+    { kind: 'custom', label: i18n.t('training:generate.altCustom'), icon: <IconPlus size={20} />, to: '/entrainement/programmes/nouveau' },
+  ];
+}
 
 /** `/entrainement/programmes/generer` : formulaire → génération IA → brouillon éditable → enregistrement → activation. */
 export function ProgramGeneratePage() {
+  const { t } = useTranslation(['training', 'common']);
   const ai = useAiFeature('program');
   const qc = useQueryClient();
   const online = useOnlineStatus();
@@ -68,7 +63,7 @@ export function ProgramGeneratePage() {
   if (ai.visibility === 'loading') {
     return (
       <>
-        <PageHeader title="Programme IA" back />
+        <PageHeader title={t('generate.title')} back />
         <LoadingBlock />
       </>
     );
@@ -77,14 +72,14 @@ export function ProgramGeneratePage() {
   if (!draft && !generate.isPending && ai.visibility === 'hidden') {
     return (
       <>
-        <PageHeader title="Programme IA" back />
+        <PageHeader title={t('generate.title')} back />
         <EmptyState
           icon={<IconSparkle />}
-          title="Assistant indisponible"
-          description="Choisissez un programme tout fait ou créez le vôtre : tout fonctionne sans assistant."
+          title={t('generate.unavailableTitle')}
+          description={t('generate.unavailableText')}
           action={
             <div className="flex flex-col gap-2">
-              {PROGRAM_ALTERNATIVES.map((a) => (
+              {programAlternatives().map((a) => (
                 <LinkButton key={a.kind} to={a.to ?? '/'} data-testid={`ai-alternative-${a.kind}`}>
                   {a.icon}
                   {a.label}
@@ -99,8 +94,8 @@ export function ProgramGeneratePage() {
   if (!draft && !generate.isPending && ai.visibility === 'unavailable') {
     return (
       <>
-        <PageHeader title="Programme IA" back />
-        <AiUnavailablePanel state={ai} alternatives={PROGRAM_ALTERNATIVES} intro="Vous pouvez aussi :" />
+        <PageHeader title={t('generate.title')} back />
+        <AiUnavailablePanel state={ai} alternatives={programAlternatives()} intro={t('generate.alsoIntro')} />
       </>
     );
   }
@@ -144,15 +139,13 @@ export function ProgramGeneratePage() {
   if (generate.isPending) {
     return (
       <>
-        <PageHeader title="Programme IA" back />
+        <PageHeader title={t('generate.title')} back />
         <div className="flex flex-col items-center gap-4 px-6 py-16 text-center" role="status" aria-live="polite" data-testid="gen-loading">
           <span className="text-accent">
-            <Spinner size={48} label="Génération en cours" />
+            <Spinner size={48} label={t('generate.loadingAria')} />
           </span>
-          <h2 className="text-lg font-semibold">Création de votre programme…</h2>
-          <p className="max-w-xs text-sm text-muted">
-            L’IA compose les séances selon vos critères. Cela peut prendre 30 à 60 secondes : gardez l’application ouverte.
-          </p>
+          <h2 className="text-lg font-semibold">{t('generate.loadingTitle')}</h2>
+          <p className="max-w-xs text-sm text-muted">{t('generate.loadingText')}</p>
         </div>
       </>
     );
@@ -162,10 +155,10 @@ export function ProgramGeneratePage() {
   if (draft) {
     return (
       <>
-        <PageHeader title="Brouillon IA" subtitle="Relisez et ajustez avant d’enregistrer" back />
+        <PageHeader title={t('generate.draftTitle')} subtitle={t('generate.draftSubtitle')} back />
         <div className="flex flex-col gap-4 pb-4">
           {draft.rationale && (
-            <Card title="Pourquoi ce programme" data-testid="gen-rationale">
+            <Card title={t('generate.rationale')} data-testid="gen-rationale">
               <p className="whitespace-pre-line text-sm text-muted">{draft.rationale}</p>
             </Card>
           )}
@@ -176,7 +169,7 @@ export function ProgramGeneratePage() {
             </p>
           )}
           <Button variant="ghost" block onClick={() => setDraft(null)}>
-            Recommencer la génération
+            {t('generate.restart')}
           </Button>
           <Button
             size="lg"
@@ -187,13 +180,13 @@ export function ProgramGeneratePage() {
             className="sticky z-10 shadow-lg shadow-black/40"
             style={STICKY_BOTTOM}
           >
-            Enregistrer le programme
+            {t('generate.save')}
           </Button>
         </div>
         <BottomSheet
           open={saved !== null}
           onClose={goToSaved}
-          title="Programme enregistré"
+          title={t('programs.saved')}
           footer={
             <div className="flex flex-col gap-3 pb-3">
               <Button
@@ -205,22 +198,22 @@ export function ProgramGeneratePage() {
                   saved &&
                   activate.mutate(saved.id, {
                     onSuccess: () => {
-                      toast.show('Programme activé.', { variant: 'success' });
+                      toast.show(t('generate.activated'), { variant: 'success' });
                       goToSaved();
                     },
                     onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
                   })
                 }
               >
-                Activer maintenant
+                {t('generate.activateNow')}
               </Button>
               <Button variant="secondary" block onClick={goToSaved}>
-                Plus tard
+                {t('generate.later')}
               </Button>
             </div>
           }
         >
-          <p className="text-muted">Voulez-vous en faire votre programme actif ? Le prochain jour apparaîtra sur l’écran Entraînement.</p>
+          <p className="text-muted">{t('generate.activateText')}</p>
         </BottomSheet>
       </>
     );
@@ -229,50 +222,50 @@ export function ProgramGeneratePage() {
   // ── Formulaire ──
   return (
     <>
-      <PageHeader title="Programme IA" back />
+      <PageHeader title={t('generate.title')} back />
       <div className="flex flex-col gap-4 pb-4">
         <Card className="flex flex-col gap-4">
           <NumberField
-            label="Séances par semaine"
-            hint="Entre 2 et 6"
+            label={t('editor.perWeek')}
+            hint={t('generate.daysHint')}
             integer
             value={request.days_per_week}
             onChange={(v) => set({ days_per_week: v ?? 0 })}
             data-testid="gen-days"
           />
           <NumberField
-            label="Durée d’une séance"
-            hint="Entre 30 et 120 minutes"
+            label={t('generate.minutes')}
+            hint={t('generate.minutesHint')}
             integer
-            unit="min"
+            unit={t('generate.minUnit')}
             value={request.session_minutes}
             onChange={(v) => set({ session_minutes: v ?? 0 })}
             data-testid="gen-minutes"
           />
           <ChipGroup
-            label="Niveau"
-            options={LEVELS.map((l) => ({ value: l, label: LEVEL_LABELS[l] }))}
+            label={t('editor.level')}
+            options={LEVELS.map((l) => ({ value: l, label: levelLabel(l) }))}
             value={request.level}
             onToggle={(level) => set({ level })}
             testIdPrefix="gen-level"
           />
           <ChipGroup
-            label="Objectif"
-            options={GOALS.map((g) => ({ value: g, label: GOAL_LABELS[g] }))}
+            label={t('editor.goal')}
+            options={GOALS.map((g) => ({ value: g, label: goalLabel(g) }))}
             value={request.goal}
             onToggle={(goal) => set({ goal })}
             testIdPrefix="gen-goal"
           />
           <ChipGroup
-            label="Matériel"
-            options={EQUIPMENTS.map((e) => ({ value: e, label: EQUIPMENT_LABELS[e] }))}
+            label={t('exerciseCreate.equipment')}
+            options={EQUIPMENTS.map((e) => ({ value: e, label: equipmentLabel(e) }))}
             value={request.equipment}
             onToggle={(equipment) => set({ equipment })}
             testIdPrefix="gen-equipment"
           />
           <TextArea
-            label="Remarques (facultatif)"
-            placeholder="Blessures, exercices à éviter, préférences…"
+            label={t('generate.notes')}
+            placeholder={t('generate.notesPlaceholder')}
             maxLength={1000}
             value={request.notes ?? ''}
             onChange={(e) => set({ notes: e.target.value })}
@@ -284,7 +277,7 @@ export function ProgramGeneratePage() {
             {formError ?? aiQuotaErrorMessage(generate.error, 'program', ai.status) ?? aiErrorMessage(generate.error)}
           </p>
         )}
-        {!online && <p className="text-sm text-muted">Hors ligne : la génération nécessite une connexion.</p>}
+        {!online && <p className="text-sm text-muted">{t('generate.offline')}</p>}
         <AiRemainingNote state={ai} />
         <Button
           size="lg"
@@ -296,7 +289,8 @@ export function ProgramGeneratePage() {
           className="sticky z-10 shadow-lg shadow-black/40"
           style={STICKY_BOTTOM}
         >
-          Générer le programme
+          {t('generate.submit')}
+
         </Button>
       </div>
     </>

@@ -31,8 +31,8 @@
 - Rien.
 
 ## Limites connues
-- **i18next 25** : alerte modérée (GHSA-6jcc-5g8w-32mx) ; passage à i18next 27 prévu en phase 13.
-- Textes DE/IT/EN encore en français (phase 14) ; choix impérial/kJ masqué jusqu'à la fin de la phase 13.
+- Textes DE/IT/EN encore en français (phase 14).
+- Unités impériales / kJ : interface complète, mais le serveur, les **notifications push** et les e-mails restent en métrique (kcal, ml) jusqu'à la phase 14.
 - **Non testé sur un vrai iPhone ni sur le NAS** depuis l'environnement de développement : caméra, son du minuteur, wake lock, notifications iOS, Tailscale serve et Container Manager ont été vérifiés par simulation, par la documentation et par des tests Docker locaux. À valider lors de la première installation.
 - **Aucun appel réel à l'API Claude** pendant le développement (clé absente, appels toujours simulés) : la qualité des estimations photo et des programmes générés reste à juger à l'usage.
 - **WebKit headless** : deux E2E (rechargement de page hors ligne pendant une séance) sont exclus sous WebKit, `page.reload()` hors ligne y provoquant une erreur interne de Playwright ; ils passent sous Chromium.

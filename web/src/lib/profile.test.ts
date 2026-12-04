@@ -36,8 +36,8 @@ describe('validation du profil', () => {
 
   it('refuse des mesures aberrantes', () => {
     expect(validateBody({ ...valid, height_cm: 50, weight_kg: 400 })).toEqual({
-      height_cm: 'La taille doit être comprise entre 100 et 250 cm.',
-      weight_kg: 'Le poids doit être compris entre 30 et 300 kg.',
+      height_cm: 'La taille doit être comprise entre 100\u00a0cm et 250\u00a0cm.',
+      weight_kg: 'Le poids doit être compris entre 30\u00a0kg et 300\u00a0kg.',
     });
   });
 

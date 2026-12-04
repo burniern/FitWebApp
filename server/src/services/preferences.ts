@@ -6,7 +6,7 @@
  * rappels, limites quotidiennes).
  */
 import { z } from 'zod';
-import type { AppLocale, Meal, MealSlotPreference, ThemePreference, UnitSystem, UserPreferences } from '../../../shared/types';
+import type { AppLocale, Meal, MealKey, MealSlotPreference, ThemePreference, UnitSystem, UserPreferences } from '../../../shared/types';
 import { get, run, type Db } from '../db/index';
 import { defaultMealLabel, intlLocale, t } from './i18n';
 
@@ -96,7 +96,7 @@ export function fromLocaleTag(tag: string | null | undefined): { locale: AppLoca
 
 // ───────────── Validation ─────────────
 
-const CUSTOM_KEY_RE = /^custom_[1-9]\d{0,2}$/;
+export const CUSTOM_KEY_RE = /^custom_[1-9]\d{0,2}$/;
 // Caractères de contrôle et chevrons interdits dans les libellés.
 const LABEL_FORBIDDEN_RE = /[<>\p{Cc}\p{Cf}]/u;
 
@@ -262,6 +262,21 @@ export function savePreferences(db: Db, userId: number, p: UserPreferences, nowI
     p.donation_prompts ? 1 : 0,
     nowIso,
   );
+}
+
+/** Repas de l'utilisateur (préférences ; repas par défaut sans ligne). */
+export function userMeals(db: Db, userId: number): MealSlotPreference[] {
+  const row = get<{ meals: string }>(db, 'SELECT meals FROM user_preferences WHERE user_id = ?', userId);
+  return row ? parseMeals(row.meals) : defaultMeals();
+}
+
+/**
+ * Clé de repas autorisée pour le journal de l'utilisateur : un des 4 repas standard (toujours, même désactivé :
+ * les anciennes entrées restent modifiables) ou une prise supplémentaire `custom_<n>` présente dans ses préférences.
+ */
+export function isUserMealKey(db: Db, userId: number, key: string): key is MealKey {
+  if ((STANDARD_MEALS as readonly string[]).includes(key)) return true;
+  return CUSTOM_KEY_RE.test(key) && userMeals(db, userId).some((m) => m.key === key);
 }
 
 /** Fuseau horaire du compte (`fallback` = `config.tz` si aucune préférence valide). */

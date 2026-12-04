@@ -22,6 +22,7 @@ import type {
   WebAuthnJSON,
 } from '@shared/types';
 import { api, isApiError } from '../api/client';
+import i18n from '../i18n';
 
 /** Indirection injectable (tests : WebAuthn simulé). */
 export interface WebAuthnDriver {
@@ -72,9 +73,9 @@ export const cancelPasskeyCeremony = (): void => driver.cancel();
 
 // ───────────── Erreurs ─────────────
 
-export const PASSKEY_CANCELLED_MESSAGE = 'Opération annulée. Réessayez quand vous êtes prêt.';
-export const PASSKEY_UNSUPPORTED_MESSAGE =
-  'Cet appareil ou ce navigateur ne prend pas en charge les passkeys. Utilisez un mot de passe.';
+/** Messages dans la langue courante. */
+export const passkeyCancelledMessage = (): string => i18n.t('auth:passkeyErrors.cancelled');
+export const passkeyUnsupportedMessage = (): string => i18n.t('auth:passkeyErrors.unsupported');
 
 /** Nom d'erreur DOM ou code WebAuthnError. */
 function errorName(e: unknown): string | null {
@@ -99,23 +100,23 @@ export function passkeyErrorMessage(e: unknown): string {
   switch (name) {
     case 'ERROR_CEREMONY_ABORTED':
     case 'AbortError':
-      return PASSKEY_CANCELLED_MESSAGE;
+      return passkeyCancelledMessage();
     case 'NotAllowedError':
-      return 'Opération annulée ou délai dépassé. Réessayez.';
+      return i18n.t('auth:passkeyErrors.notAllowed');
     case 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED':
     case 'InvalidStateError':
-      return 'Une passkey de cet appareil est déjà enregistrée pour ce compte.';
+      return i18n.t('auth:passkeyErrors.already');
     case 'ERROR_AUTHENTICATOR_MISSING_DISCOVERABLE_CREDENTIAL_SUPPORT':
     case 'ERROR_AUTHENTICATOR_MISSING_USER_VERIFICATION_SUPPORT':
     case 'ERROR_AUTHENTICATOR_NO_SUPPORTED_PUBKEYCREDPARAMS_ALG':
     case 'NotSupportedError':
-      return 'Cet appareil n’est pas compatible avec les passkeys de FitWebApp (Face ID, Touch ID ou code de l’appareil requis).';
+      return i18n.t('auth:passkeyErrors.incompatible');
     case 'ERROR_INVALID_DOMAIN':
     case 'ERROR_INVALID_RP_ID':
     case 'SecurityError':
-      return 'Les passkeys ne fonctionnent qu’à l’adresse officielle de l’application, en HTTPS.';
+      return i18n.t('auth:passkeyErrors.domain');
     default:
-      return 'La passkey n’a pas pu être utilisée. Réessayez ou utilisez un mot de passe.';
+      return i18n.t('auth:passkeyErrors.generic');
   }
 }
 
@@ -170,6 +171,6 @@ export function defaultPasskeyName(userAgent: string = typeof navigator !== 'und
   if (/iPad/.test(userAgent)) return 'iPad';
   if (/Android/.test(userAgent)) return 'Android';
   if (/Macintosh|Mac OS X/.test(userAgent)) return 'Mac';
-  if (/Windows/.test(userAgent)) return 'PC Windows';
-  return 'Mon appareil';
+  if (/Windows/.test(userAgent)) return i18n.t('auth:passkeyErrors.windows');
+  return i18n.t('auth:passkeyErrors.myDevice');
 }

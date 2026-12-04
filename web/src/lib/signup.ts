@@ -5,19 +5,19 @@
 import { detectTimeZone, getPreferences, intlLocale } from './preferences';
 import type { PublicConfig, SignupRequest } from '@shared/types';
 import { assessPassword, displayNameError, normalizeUsername, usernameError } from './accountRules';
+import i18n, { lazyTexts } from '../i18n';
 
-export const SIGNUP_TEXTS = {
-  emailRequired: 'Indiquez votre adresse e-mail.',
-  emailInvalid: 'Adresse e-mail invalide.',
-  birthYearRequired: 'Indiquez votre année de naissance.',
-  birthYearInvalid: 'Année de naissance invalide.',
-  tooYoung: (minAge: number) =>
-    `FitWebApp est réservée aux personnes de ${minAge} ans et plus, car elle traite des données de santé.`,
-  inviteRequired: 'Saisissez votre code d’invitation.',
-  termsRequired: 'Acceptez les conditions d’utilisation et la politique de confidentialité pour continuer.',
-  healthRequired: 'Votre accord est nécessaire : sans lui, l’app ne peut pas enregistrer vos repas, votre poids ni vos séances.',
-  turnstileWaiting: 'Vérification anti-robots en cours… Réessayez dans un instant.',
-} as const;
+export const SIGNUP_TEXTS = lazyTexts(() => ({
+  emailRequired: i18n.t('auth:signupErrors.emailRequired'),
+  emailInvalid: i18n.t('auth:signupErrors.emailInvalid'),
+  birthYearRequired: i18n.t('auth:signupErrors.birthYearRequired'),
+  birthYearInvalid: i18n.t('auth:signupErrors.birthYearInvalid'),
+  tooYoung: (minAge: number) => i18n.t('auth:signupErrors.tooYoung', { n: minAge }),
+  inviteRequired: i18n.t('auth:signupErrors.inviteRequired'),
+  termsRequired: i18n.t('auth:signupErrors.termsRequired'),
+  healthRequired: i18n.t('auth:signupErrors.healthRequired'),
+  turnstileWaiting: i18n.t('auth:turnstile.waiting'),
+}));
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -97,9 +97,11 @@ export function buildSignupRequest(f: SignupForm, turnstileToken: string | null)
     birth_year: Number(f.birthYear.trim()),
     accept_terms: f.acceptTerms,
     consent_health_data: f.consentHealth,
-    // Langue choisie sur l'écran d'inscription (ou détectée) et fuseau de l'appareil (phase 12).
+    // Langue, thème et confort choisis sur l'écran d'inscription (ou détectés) et fuseau de l'appareil.
     locale: intlLocale(getPreferences()),
     timezone: detectTimeZone(),
+    theme: getPreferences().theme,
+    comfort: getPreferences().comfort,
   };
   if (f.method === 'password') body.password = f.password;
   const code = normalizeInviteCode(f.inviteCode);

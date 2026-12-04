@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useTranslation } from 'react-i18next';
 import type { EntryOrigin, Food } from '@shared/types';
 import { SEARCH_MIN_CHARS, useFavoriteFoods, useFoodSearch, useRecentFoods } from '../../api/foods';
 import { Button, EmptyState, ErrorState, Input, Spinner } from '../../components';
@@ -16,6 +17,7 @@ interface SearchTabProps {
 }
 
 export function SearchTab({ ctx, onManual }: SearchTabProps) {
+  const { t } = useTranslation('journal');
   const [text, setText] = useState('');
   const debounced = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS);
   const active = debounced.length >= SEARCH_MIN_CHARS;
@@ -34,8 +36,8 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
         autoComplete="off"
         autoCorrect="off"
         spellCheck={false}
-        placeholder="Rechercher un aliment, une marque…"
-        aria-label="Rechercher un aliment"
+        placeholder={t('search.placeholder')}
+        aria-label={t('search.label')}
         value={text}
         onChange={(e) => setText(e.target.value)}
         suffix={search.isFetching && active ? <Spinner size={18} /> : <IconSearch size={20} />}
@@ -45,12 +47,12 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
       {!active ? (
         <>
           {text.trim().length > 0 && (
-            <p className="px-1 text-sm text-muted">Tapez au moins {SEARCH_MIN_CHARS} caractères.</p>
+            <p className="px-1 text-sm text-muted">{t('search.minChars', { count: SEARCH_MIN_CHARS })}</p>
           )}
           <SuggestionLists onPick={pick} />
         </>
       ) : search.isError && !search.data ? (
-        <ErrorState error={search.error} onRetry={() => void search.refetch()} title="Recherche impossible" />
+        <ErrorState error={search.error} onRetry={() => void search.refetch()} title={t('search.error')} />
       ) : !search.data ? (
         <div className="flex justify-center py-10 text-accent">
           <Spinner size={32} />
@@ -64,21 +66,21 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
               className="flex items-center gap-2 rounded-xl border border-carbs/30 bg-carbs/10 px-3 py-2 text-sm text-carbs"
             >
               <IconCloudOff size={16} className="shrink-0" />
-              Open Food Facts indisponible, résultats locaux uniquement
+              {t('search.offline')}
             </p>
           )}
           {search.data.items.length === 0 ? (
             <EmptyState
-              title={`Aucun résultat pour « ${debounced} »`}
-              description="Vérifiez l’orthographe, essayez un terme plus général, scannez le code-barres ou saisissez l’aliment."
+              title={t('search.noResults', { query: debounced })}
+              description={t('search.noResultsHint')}
               action={
                 <Button variant="secondary" block onClick={() => onManual(debounced)}>
-                  Saisir manuellement
+                  {t('search.manual')}
                 </Button>
               }
             />
           ) : (
-            <ul className="-mx-3" aria-label="Résultats">
+            <ul className="-mx-3 lg:grid lg:grid-cols-2 lg:gap-x-2" aria-label={t('search.results')}>
               {search.data.items.map((f) => (
                 <FoodRow key={f.id} food={f} onSelect={pick('search')} />
               ))}
@@ -93,13 +95,14 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
         meal={ctx.meal}
         origin={selected?.origin ?? 'search'}
         onClose={() => setSelected(null)}
-        onAdded={(entry) => ctx.done(`« ${entry.name} » ajouté ${toMealLabel(ctx.meal)}.`)}
+        onAdded={(entry) => ctx.done(t('add.added', { name: entry.name, into: toMealLabel(ctx.meal) }))}
       />
     </div>
   );
 }
 
 function SuggestionLists({ onPick }: { onPick: (via: 'search' | 'favorite') => (food: Food) => void }) {
+  const { t } = useTranslation('journal');
   const recent = useRecentFoods();
   const favorites = useFavoriteFoods();
   const loading = recent.isPending || favorites.isPending;
@@ -120,8 +123,8 @@ function SuggestionLists({ onPick }: { onPick: (via: 'search' | 'favorite') => (
     return (
       <EmptyState
         icon={<IconSearch />}
-        title="Recherchez un aliment"
-        description="Base suisse des valeurs nutritives, Open Food Facts, vos aliments et recettes. Vos aliments récents et favoris apparaîtront ici."
+        title={t('search.emptyTitle')}
+        description={t('search.emptyText')}
       />
     );
   }
@@ -130,7 +133,7 @@ function SuggestionLists({ onPick }: { onPick: (via: 'search' | 'favorite') => (
       {favItems.length > 0 && (
         <section aria-labelledby="fav-title">
           <h2 id="fav-title" className="mb-1 px-1 text-sm font-semibold uppercase tracking-wide text-muted">
-            Favoris
+            {t('search.favorites')}
           </h2>
           <ul className="-mx-3">
             {favItems.map((f) => (
@@ -142,7 +145,7 @@ function SuggestionLists({ onPick }: { onPick: (via: 'search' | 'favorite') => (
       {recentItems.length > 0 && (
         <section aria-labelledby="recent-title">
           <h2 id="recent-title" className="mb-1 px-1 text-sm font-semibold uppercase tracking-wide text-muted">
-            Récents
+            {t('search.recent')}
           </h2>
           <ul className="-mx-3">
             {recentItems.map((f) => (

@@ -2,7 +2,7 @@ import { useTranslation } from 'react-i18next';
 import type { Food, FoodSource } from '@shared/types';
 import { cn } from '../../lib/cn';
 import { formatKcal } from '../../lib/format';
-import { SOURCE_LABELS } from '../../lib/nutrition';
+import { sourceLabel } from '../../lib/nutrition';
 import { IconStar } from './icons';
 
 const SOURCE_CLASSES: Record<FoodSource, string> = {
@@ -14,11 +14,12 @@ const SOURCE_CLASSES: Record<FoodSource, string> = {
 };
 
 export function SourceBadge({ source }: { source: FoodSource }) {
+  useTranslation('journal');
   return (
     <span
       className={cn('inline-flex shrink-0 items-center rounded-md border px-1.5 text-xs font-semibold', SOURCE_CLASSES[source])}
     >
-      {SOURCE_LABELS[source]}
+      {sourceLabel(source)}
     </span>
   );
 }
@@ -38,7 +39,7 @@ export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps
         type="button"
         data-testid={testId}
         onClick={() => onSelect(food)}
-        className="flex min-h-[60px] w-full items-center gap-3 rounded-xl px-3 py-2 text-start active:bg-surface2"
+        className="flex min-h-touch-lg w-full items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-surface2 active:bg-surface2"
       >
         <span className="flex min-w-0 flex-1 flex-col">
           <span className="flex items-center gap-1.5">

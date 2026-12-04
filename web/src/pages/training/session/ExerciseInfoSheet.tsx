@@ -1,3 +1,4 @@
+import { useTranslation } from 'react-i18next';
 import { errorMessage, isApiError } from '../../../api/client';
 import { BottomSheet, Spinner } from '../../../components';
 import { ExerciseThumb, labelOf, useExercise, useExerciseMeta } from '../../../components/training';
@@ -12,11 +13,12 @@ interface ExerciseInfoSheetProps {
 
 /** Fiche d'exercice : images en grand, muscles, consignes . */
 export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSheetProps) {
+  const { t } = useTranslation(['training', 'common']);
   const q = useExercise(exerciseId);
   const meta = useExerciseMeta();
 
   const ex = q.data;
-  const name = ex?.name ?? local?.name ?? 'Exercice';
+  const name = ex?.name ?? local?.name ?? t('exercise');
   const images = ex?.images ?? local?.images ?? [];
   const muscles = ex?.primary_muscles ?? local?.primary_muscles ?? [];
   const offline = isApiError(q.error) && q.error.code === 'NETWORK';
@@ -30,7 +32,7 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
               <img
                 key={src}
                 src={src}
-                alt={`${name} — position ${i + 1}`}
+                alt={t('info.imageAlt', { name, n: i + 1 })}
                 className="aspect-[4/3] w-[85%] shrink-0 snap-center rounded-xl bg-surface2 object-cover"
               />
             ))}
@@ -40,24 +42,24 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
         )}
         {muscles.length > 0 && (
           <p className="text-sm text-muted">
-            Muscles principaux : <span className="text-text">{muscles.map((m) => labelOf(meta.data?.muscles, m)).join(', ')}</span>
+            {t('info.primary')} <span className="text-text">{muscles.map((m) => labelOf(meta.data?.muscles, m)).join(', ')}</span>
             {ex?.secondary_muscles.length ? (
               <>
                 <br />
-                Secondaires : {ex.secondary_muscles.map((m) => labelOf(meta.data?.muscles, m)).join(', ')}
+                {t('info.secondary')} {ex.secondary_muscles.map((m) => labelOf(meta.data?.muscles, m)).join(', ')}
               </>
             ) : null}
           </p>
         )}
         <section>
-          <h3 className="mb-2 font-semibold">Consignes</h3>
+          <h3 className="mb-2 font-semibold">{t('info.instructions')}</h3>
           {q.isLoading ? (
             <Spinner />
           ) : q.isError ? (
-            <p className="text-sm text-muted">{offline ? 'Consignes indisponibles hors ligne.' : errorMessage(q.error)}</p>
+            <p className="text-sm text-muted">{offline ? t('info.offline') : errorMessage(q.error)}</p>
           ) : ex && ex.instructions.length > 0 ? (
             <>
-            {ex.instructions_lang === 'en' && <p className="mb-2 text-xs text-muted">Consignes d’origine en anglais.</p>}
+            {ex.instructions_lang === 'en' && <p className="mb-2 text-xs text-muted">{t('info.english')}</p>}
             <ol className="flex list-decimal flex-col gap-2 ps-5 text-[15px] leading-relaxed" lang={ex.instructions_lang}>
               {ex.instructions.map((line, i) => (
                 <li key={i}>{line}</li>
@@ -65,7 +67,8 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
             </ol>
             </>
           ) : (
-            <p className="text-sm text-muted">Aucune consigne pour cet exercice.</p>
+            <p className="text-sm text-muted">{t('info.none')}</p>
+
           )}
         </section>
       </div>

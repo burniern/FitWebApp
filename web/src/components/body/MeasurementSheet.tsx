@@ -4,12 +4,13 @@ import { useEffect, useState } from 'react';
 import type { MeasurementInput } from '@shared/types';
 import { errorMessage } from '../../api/client';
 import { useAddMeasurement } from '../../api/hooks';
-import { MEASUREMENT_FIELDS, type MeasurementKey } from '../../lib/body';
+import { MEASUREMENT_FIELDS, measurementLabel, type MeasurementKey } from '../../lib/body';
 import { todayISO } from '../../lib/format';
 import { BottomSheet } from '../BottomSheet';
 import { Button } from '../Button';
 import { Input } from '../Input';
 import { NumberField } from '../NumberField';
+import { UnitInput } from '../UnitInput';
 import { useToast } from '../Toast';
 
 type Values = Record<MeasurementKey, number | null>;
@@ -86,18 +87,30 @@ export function MeasurementSheet({ open, onClose }: { open: boolean; onClose: ()
           data-testid="measure-date"
         />
         <div className="grid grid-cols-2 gap-3">
-          {MEASUREMENT_FIELDS.map((f) => (
-            <NumberField
-              key={f.key}
-              label={f.label}
-              unit={f.unit}
-              decimals={1}
-              value={values[f.key]}
-              onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))}
-              error={errors[f.key]}
-              data-testid={`measure-${f.key}`}
-            />
-          ))}
+          {MEASUREMENT_FIELDS.map((f) =>
+            f.unit === 'cm' ? (
+              <UnitInput
+                key={f.key}
+                quantity="length"
+                label={measurementLabel(f.key)}
+                value={values[f.key]}
+                onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))}
+                error={errors[f.key]}
+                data-testid={`measure-${f.key}`}
+              />
+            ) : (
+              <NumberField
+                key={f.key}
+                label={measurementLabel(f.key)}
+                unit={f.unit}
+                decimals={1}
+                value={values[f.key]}
+                onChange={(v) => setValues((s) => ({ ...s, [f.key]: v }))}
+                error={errors[f.key]}
+                data-testid={`measure-${f.key}`}
+              />
+            ),
+          )}
         </div>
         {errors.form && (
           <p role="alert" className="text-sm text-danger">

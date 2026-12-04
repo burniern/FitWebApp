@@ -31,6 +31,7 @@ import type {
   Workout,
   WorkoutUpsert,
 } from '@shared/types';
+import i18n from '../i18n';
 import { api } from './client';
 import { fetchGearSafe, fetchLastCached, fetchSuggestions } from './coach';
 import { applySuggestion, defaultLocation } from '../lib/coach';
@@ -147,7 +148,7 @@ export async function prepareSession(
 
   const workout: Workout = {
     id: opts.workout?.id ?? newId(),
-    name: (opts.workout?.name ?? opts.name).trim() || 'Séance',
+    name: (opts.workout?.name ?? opts.name).trim() || i18n.t('training:session.defaultName'),
     status: 'active',
     started_at: iso,
     ended_at: null,

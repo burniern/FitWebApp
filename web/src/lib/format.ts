@@ -91,6 +91,8 @@ export const formatKcal = (v: number | null | undefined): string => formatQuanti
 export const formatGrams = (v: number | null | undefined, decimals = 1): string => withUnit(v, 'g', decimals);
 /** « 72,5 kg » ou « 159,8 lb » (1 décimale max). */
 export const formatKg = (v: number | null | undefined, decimals = 1): string => formatQuantity('weight', v, decimals);
+/** Portion d'aliment : « 150 g » ou « 5,3 oz ». */
+export const formatMass = (g: number | null | undefined, decimals?: number): string => formatQuantity('mass', g, decimals);
 /** « 250 ml » ou « 8,5 fl oz ». */
 export const formatMl = (v: number | null | undefined): string => formatQuantity('volume', v);
 /** « 180 cm » ou « 70,9 in » (mensurations). */

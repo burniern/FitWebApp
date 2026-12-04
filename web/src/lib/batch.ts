@@ -1,6 +1,7 @@
 /**
  * Batch cooking (phase 9, docs/BATCH_COOKING.md) : logique d'affichage pure et testée.
- * Aucune IA : le serveur lit les recettes importées par lien et calcule ; l'interface met en forme (fr-CH, métrique).
+ * Aucune IA : le serveur lit les recettes importées par lien et calcule ; l'interface met en forme (langue et unités
+ * de l'utilisateur ; stockage toujours en métrique).
  * Les textes venant des sites sont des données non fiables : toujours rendus comme texte (jamais de HTML).
  */
 import type {
@@ -17,18 +18,22 @@ import type {
   ShoppingItem,
 } from '@shared/types';
 import { AISLES, APPLIANCES, DEFAULT_RECIPE_SITES, MEALS } from '@shared/types';
+import i18n, { lazyTexts } from '../i18n';
 import { mealLabel } from './meals';
-import { formatNumber, formatShortDate, addDaysISO } from './format';
+import { formatGrams, formatNumber, formatQuantity as formatUnitQuantity, formatShortDate, addDaysISO } from './format';
+import { getUnitPreferences, gToOz, KG_PER_LB } from './units';
 
 // ───────────── Libellés ─────────────
 
-export const DIETS: ReadonlyArray<{ key: DietTag; label: string }> = [
-  { key: 'vegetarian', label: 'Végétarien' },
-  { key: 'vegan', label: 'Végétalien' },
-  { key: 'gluten_free', label: 'Sans gluten' },
-  { key: 'lactose_free', label: 'Sans lactose' },
-  { key: 'pork_free', label: 'Sans porc' },
-];
+const DIET_KEYS: readonly DietTag[] = ['vegetarian', 'vegan', 'gluten_free', 'lactose_free', 'pork_free'];
+export const DIETS: ReadonlyArray<{ key: DietTag; label: string }> = lazyTexts(() =>
+  DIET_KEYS.map((key) => ({ key, label: i18n.t(`batch:diets.${key}`) })),
+);
+
+/** Appareils (ordre du contrat) avec libellés traduits. */
+export const APPLIANCE_OPTIONS: ReadonlyArray<{ key: Appliance; label: string }> = lazyTexts(() =>
+  APPLIANCES.map((a) => ({ key: a.key, label: applianceLabel(a.key) })),
+);
 
 /** Sites de recettes autorisés (docs/BATCH_COOKING.md), domaine nu ou `www.`. */
 const SITE_LABELS: Record<string, string> = {
@@ -49,34 +54,32 @@ export const RECIPE_SITES: ReadonlyArray<{ domain: string; label: string }> = DE
 
 export const SITES_LIST_TEXT = RECIPE_SITES.map((s) => s.label).join(', ');
 
-export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = {
-  queued: 'En attente',
-  searching: 'Préparation',
-  fetching: 'Lecture des recettes',
-  computing: 'Calcul de la nutrition et du plan',
-  done: 'Prêt',
-  failed: 'Échec',
-};
+export const PLAN_STATUS_LABELS: Record<BatchPlanStatus, string> = lazyTexts(() => ({
+  queued: i18n.t('batch:status.queued'),
+  searching: i18n.t('batch:status.searching'),
+  fetching: i18n.t('batch:status.fetching'),
+  computing: i18n.t('batch:status.computing'),
+  done: i18n.t('batch:status.done'),
+  failed: i18n.t('batch:status.failed'),
+}));
 
 /** Étapes affichées pendant la génération (dans l'ordre). */
-export const PROGRESS_STEPS: ReadonlyArray<{ status: BatchPlanStatus; label: string }> = [
-  { status: 'queued', label: 'Mise en file' },
-  { status: 'fetching', label: 'Lecture de votre bibliothèque' },
-  { status: 'computing', label: 'Calcul de la nutrition et des portions' },
-  { status: 'done', label: 'Plan prêt' },
-];
+const STEP_KEYS = ['queued', 'fetching', 'computing', 'done'] as const;
+export const PROGRESS_STEPS: ReadonlyArray<{ status: BatchPlanStatus; label: string }> = lazyTexts(() =>
+  STEP_KEYS.map((status) => ({ status, label: i18n.t(`batch:steps.${status}`) })),
+);
 
-export const SLOT_STATUS_LABELS: Record<BatchMealSlot['status'], string> = {
-  planned: 'Prévu',
-  logged: 'Ajouté',
-  skipped: 'Ignoré',
-};
+export const SLOT_STATUS_LABELS: Record<BatchMealSlot['status'], string> = lazyTexts(() => ({
+  planned: i18n.t('batch:slot.planned'),
+  logged: i18n.t('batch:slot.logged'),
+  skipped: i18n.t('batch:slot.skipped'),
+}));
 
 export const isTerminalStatus = (s: BatchPlanStatus): boolean => s === 'done' || s === 'failed';
 
 export function stepState(step: BatchPlanStatus, current: BatchPlanStatus): 'done' | 'current' | 'todo' {
   if (current === 'done') return 'done';
-  const order = PROGRESS_STEPS.map((s) => s.status);
+  const order: BatchPlanStatus[] = [...STEP_KEYS];
   const i = order.indexOf(step);
   // Phase 10 : plus de recherche automatique ; un ancien statut « searching » équivaut à la lecture.
   const c = order.indexOf(current === 'searching' ? 'fetching' : current);
@@ -86,9 +89,10 @@ export function stepState(step: BatchPlanStatus, current: BatchPlanStatus): 'don
 }
 
 export const mealLabelOf = (meal: Meal): string => mealLabel(meal);
-export const applianceLabel = (a: Appliance): string => APPLIANCES.find((x) => x.key === a)?.label ?? a;
-export const aisleLabel = (a: Aisle): string => AISLES.find((x) => x.key === a)?.label ?? 'Autres';
-export const dietLabel = (d: DietTag): string => DIETS.find((x) => x.key === d)?.label ?? d;
+export const applianceLabel = (a: Appliance): string =>
+  APPLIANCES.some((x) => x.key === a) ? i18n.t(`batch:appliances.${a}`) : a;
+export const aisleLabel = (a: Aisle): string => i18n.t(`batch:aisles.${AISLES.some((x) => x.key === a) ? a : 'autres'}`);
+export const dietLabel = (d: DietTag): string => (DIET_KEYS.includes(d) ? i18n.t(`batch:diets.${d}`) : d);
 
 // ───────────── Durées, quantités, périodes ─────────────
 
@@ -96,39 +100,60 @@ export const dietLabel = (d: DietTag): string => DIETS.find((x) => x.key === d)?
 export function formatMinutes(total: number | null | undefined): string {
   if (total === null || total === undefined || !Number.isFinite(total) || total < 0) return '–';
   const m = Math.round(total);
-  if (m < 60) return `${m} min`;
+  if (m < 60) return i18n.t('batch:fmt.minutes', { m });
   const h = Math.floor(m / 60);
   const rest = m % 60;
-  return rest === 0 ? `${h} h` : `${h} h ${String(rest).padStart(2, '0')}`;
+  return rest === 0 ? i18n.t('batch:fmt.hours', { h }) : i18n.t('batch:fmt.hoursMinutes', { h, m: String(rest).padStart(2, '0') });
 }
 
 const PIECE_RE = /^pi[eè]ce(s|\(s\))?$/i;
 
-/** Quantité métrique fr-CH : 1250 g → « 1,25 kg », 1500 ml → « 1,5 l », 2 pièce → « 2 pièces ». */
+/** Masse d'aliment en impérial : onces sous la livre, livres au-delà. */
+function imperialMass(g: number): string {
+  const lbG = KG_PER_LB * 1000;
+  if (g >= lbG) return `${formatNumber(g / lbG, 2)} lb`;
+  const oz = gToOz(g);
+  return `${formatNumber(oz, oz < 10 ? 1 : 0)} oz`;
+}
+
+/** Portion d'aliment : « 350 g » (métrique) ou « 12 oz » (impérial). */
+export function formatFoodMass(g: number | null | undefined): string {
+  if (g === null || g === undefined || !Number.isFinite(g)) return formatGrams(g, 0);
+  return getUnitPreferences().system === 'imperial' ? imperialMass(g) : formatGrams(g, 0);
+}
+
+/**
+ * Quantité d'ingrédient (stockée en métrique) dans les unités de l'utilisateur : 1250 g → « 1,25 kg » ou « 2,76 lb »,
+ * 1500 ml → « 1,5 l » ou « 50,7 fl oz », 2 pièce → « 2 pièces ».
+ */
 export function formatQuantity(quantity: number | null | undefined, unit: string | null | undefined): string {
   if (quantity === null || quantity === undefined || !Number.isFinite(quantity) || quantity <= 0) {
     return unit && !PIECE_RE.test(unit) ? unit : '';
   }
   const u = (unit ?? '').trim();
   const small = (v: number) => formatNumber(v, v < 10 ? 1 : 0);
+  if (getUnitPreferences().system === 'imperial') {
+    if (u === 'g' || u === 'kg') return imperialMass(u === 'kg' ? quantity * 1000 : quantity);
+    if (u === 'ml' || u === 'l') return formatUnitQuantity('volume', u === 'l' ? quantity * 1000 : quantity, 1);
+  }
   if (u === 'g') return quantity >= 1000 ? `${formatNumber(quantity / 1000, 2)} kg` : `${small(quantity)} g`;
   if (u === 'kg') return quantity < 1 ? `${small(quantity * 1000)} g` : `${formatNumber(quantity, 2)} kg`;
   if (u === 'ml') return quantity >= 1000 ? `${formatNumber(quantity / 1000, 2)} l` : `${small(quantity)} ml`;
   if (u === 'l') return quantity < 1 ? `${small(quantity * 1000)} ml` : `${formatNumber(quantity, 2)} l`;
   if (u === '' || PIECE_RE.test(u)) {
     const n = formatNumber(quantity, 1);
-    return `${n} ${quantity > 1 ? 'pièces' : 'pièce'}`;
+    return i18n.t(quantity > 1 ? 'batch:fmt.pieces' : 'batch:fmt.piece', { n });
   }
   return `${formatNumber(quantity, 1)} ${u}`;
 }
 
 /** « du 7 déc. au 10 déc. » ou « le 7 déc. ». */
 export function formatPeriod(start: ISODate, days: number): string {
-  if (days <= 1) return `le ${formatShortDate(start)}`;
-  return `du ${formatShortDate(start)} au ${formatShortDate(addDaysISO(start, days - 1))}`;
+  if (days <= 1) return i18n.t('batch:fmt.periodOne', { date: formatShortDate(start) });
+  return i18n.t('batch:fmt.period', { start: formatShortDate(start), end: formatShortDate(addDaysISO(start, days - 1)) });
 }
 
-export const formatPercent = (ratio: number): string => `${formatNumber(Math.max(0, Math.min(1, ratio)) * 100, 0)} %`;
+export const formatPercent = (ratio: number): string => `${formatNumber(Math.max(0, Math.min(1, ratio)) * 100, 0)} %`;
 
 // ───────────── Objectifs par repas ─────────────
 
@@ -170,13 +195,13 @@ export function defaultBatchRequest(today: ISODate, appliances: Appliance[]): Ba
   };
 }
 
-/** Message d'erreur français ou null si la demande est valide. */
+/** Message d'erreur traduit ou null si la demande est valide. */
 export function validateBatchRequest(r: BatchPlanRequest): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.start_date)) return 'Choisissez une date de début.';
-  if (r.meals.length === 0) return 'Choisissez au moins un repas.';
-  if (r.days < LIMITS.days.min || r.days > LIMITS.days.max) return 'Le plan couvre de 1 à 7 jours.';
-  if (r.recipe_count < LIMITS.recipes.min || r.recipe_count > LIMITS.recipes.max) return 'Choisissez de 1 à 6 recettes.';
-  if (r.appliances.length === 0) return 'Sélectionnez au moins un appareil de cuisine.';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(r.start_date)) return i18n.t('batch:validation.startDate');
+  if (r.meals.length === 0) return i18n.t('batch:validation.meals');
+  if (r.days < LIMITS.days.min || r.days > LIMITS.days.max) return i18n.t('batch:validation.days', LIMITS.days);
+  if (r.recipe_count < LIMITS.recipes.min || r.recipe_count > LIMITS.recipes.max) return i18n.t('batch:validation.recipes', LIMITS.recipes);
+  if (r.appliances.length === 0) return i18n.t('batch:validation.appliances');
   return null;
 }
 
@@ -192,12 +217,12 @@ export function addTags(
     const tag = part.replace(/\s+/g, ' ').trim();
     if (!tag) continue;
     if (tag.length > limits.len) {
-      error = `Mot-clé trop long (${limits.len} caractères au maximum).`;
+      error = i18n.t('batch:validation.tagTooLong', { len: limits.len });
       continue;
     }
     if (out.some((t) => t.toLocaleLowerCase('fr-CH') === tag.toLocaleLowerCase('fr-CH'))) continue;
     if (out.length >= limits.max) {
-      error = `${limits.max} mots-clés au maximum.`;
+      error = i18n.t('batch:validation.tooManyTags', { max: limits.max });
       break;
     }
     out.push(tag);
@@ -259,14 +284,14 @@ export const shoppingItemText = (i: ShoppingItem): string => {
 };
 
 /** Texte partagé (Messages, Notes…) : articles restants par rayon. */
-export function shoppingShareText(items: readonly ShoppingItem[], order: readonly Aisle[], title = 'Liste des courses'): string {
+export function shoppingShareText(items: readonly ShoppingItem[], order: readonly Aisle[], title?: string): string {
   const remaining = items.filter((i) => !i.checked);
-  const lines = [title];
+  const lines = [title ?? i18n.t('batch:share.title')];
   for (const g of groupShopping(remaining, order)) {
     lines.push('', g.label);
     for (const i of g.items) lines.push(`- ${shoppingItemText(i)}`);
   }
-  if (remaining.length === 0) lines.push('', 'Tout est coché.');
+  if (remaining.length === 0) lines.push('', i18n.t('batch:share.allChecked'));
   return lines.join('\n');
 }
 
@@ -350,17 +375,17 @@ export function safeImageSrc(raw: string | null | undefined, hosts?: ReadonlyArr
 /** Vérifie une adresse à importer : https et site autorisé. Message d'erreur ou null. */
 export function checkImportUrl(raw: string): string | null {
   const t = raw.trim();
-  if (!t) return 'Collez l’adresse d’une recette.';
+  if (!t) return i18n.t('batch:import.empty');
   let u: URL;
   try {
     u = new URL(t);
   } catch {
-    return 'Adresse invalide. Collez le lien complet de la recette (https://…).';
+    return i18n.t('batch:import.invalid');
   }
-  if (u.protocol !== 'https:') return 'Seules les adresses sécurisées (https://) sont acceptées.';
+  if (u.protocol !== 'https:') return i18n.t('batch:import.https');
   const host = u.hostname.toLowerCase();
   if (!RECIPE_SITES.some((s) => host === s.domain || host === `www.${s.domain}`)) {
-    return `Ce site n’est pas pris en charge. Sites autorisés : ${SITES_LIST_TEXT}.`;
+    return i18n.t('batch:import.site', { sites: SITES_LIST_TEXT });
   }
   return null;
 }
@@ -395,5 +420,6 @@ export function servingsEquivalent(r: Pick<BatchRecipe, 'ingredients' | 'serving
 export function formatServingsEquivalent(n: number | null): string | null {
   if (n === null || !Number.isFinite(n)) return null;
   const rounded = Math.round(n * 10) / 10;
-  return `≈ ${formatNumber(rounded, 1)} portion${rounded >= 2 ? 's' : ''} du site`;
+  // Pluriel à partir de 2 (« 1,5 portion »), comme en français, quelle que soit la règle de la langue.
+  return i18n.t('batch:fmt.servingsEq', { count: rounded >= 2 ? 2 : 1, n: formatNumber(rounded, 1) });
 }

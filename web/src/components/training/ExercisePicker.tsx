@@ -113,7 +113,7 @@ export function ExercisePicker({ open, onClose, onSelect, title }: ExercisePicke
               >
                 <ExerciseThumb src={ex.images[0]} name={ex.name} size={52} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{ex.name}</span>
+                  <span className="block break-words font-semibold">{ex.name}</span>
                   <span className="block truncate text-sm text-muted">
                     {ex.primary_muscles.map((m) => labelOf(meta.data?.muscles, m)).join(', ') || '—'}
                     {ex.equipment ? ` · ${labelOf(meta.data?.equipment, ex.equipment)}` : ''}

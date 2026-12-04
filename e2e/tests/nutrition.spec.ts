@@ -182,12 +182,12 @@ test.describe('Nutrition', () => {
     await page.getByTestId('add-tab-scan').click();
     await page.getByTestId('barcode-manual-input').fill('123');
     await page.getByTestId('barcode-manual-submit').click();
-    await expect(page.getByText('Code-barres invalide : 8 à 14 chiffres.')).toBeVisible();
+    await expect(page.getByText('Code-barres incorrect : il faut 8 à 14 chiffres.')).toBeVisible();
 
     await page.getByTestId('barcode-manual-input').fill('7610000000001');
     await page.getByTestId('barcode-manual-submit').click();
     const error = page.getByTestId('scan-error');
-    await expect(error).toContainText('Open Food Facts est injoignable pour le moment.');
+    await expect(error).toContainText('Open Food Facts ne répond pas pour le moment.');
 
     await page.getByTestId('scan-error-create').click();
     await expect(page.getByTestId('add-tab-manual')).toHaveAttribute('aria-selected', 'true');
@@ -223,7 +223,7 @@ test.describe('Nutrition', () => {
     const health = await (await page.request.get('/api/health')).json();
     expect(health.aiEnabled).toBe(false);
     await page.goto('/journal/ajouter');
-    await expect(page.getByRole('tablist', { name: 'Mode d’ajout' }).getByRole('tab')).toHaveCount(4);
+    await expect(page.getByRole('tablist', { name: 'Façon d’ajouter' }).getByRole('tab')).toHaveCount(4);
     await expect(page.getByTestId('add-tab-photo')).toHaveCount(0);
   });
 });

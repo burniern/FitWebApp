@@ -3,7 +3,8 @@
  */
 import type { LastPerformance, TemplateExercise, Workout, WorkoutSet, WorkoutUpsert } from '@shared/types';
 import { volume } from '@shared/training';
-import { formatNumber } from './format';
+import i18n from '../i18n';
+import { weightText } from './weight';
 
 export const DEFAULT_REST_S = 90;
 export const DEFAULT_NEW_EXERCISE_SETS = 3;
@@ -241,12 +242,12 @@ export function stepReps(reps: number | null, delta: number): number {
   return Math.max(0, Math.min(1000, (reps ?? 0) + delta));
 }
 
-const kg = (v: number) => `${formatNumber(v, 2)} kg`;
+const kg = (v: number) => weightText(v);
 
-/** « 60 kg × 8 », « 8 reps », « — ». */
+/** « 60 kg × 8 », « 8 rép. », « — » (charge dans l'unité de l'utilisateur). */
 export function formatSetValue(s: { reps: number | null; weight_kg: number | null } | null | undefined): string {
   if (!s || (s.reps === null && s.weight_kg === null)) return '—';
-  if (s.weight_kg === null) return `${s.reps} reps`;
+  if (s.weight_kg === null) return i18n.t('training:set.repsOnly', { count: s.reps ?? 0 });
   if (s.reps === null) return kg(s.weight_kg);
   return `${kg(s.weight_kg)} × ${s.reps}`;
 }
@@ -259,7 +260,9 @@ export function formatLastPerformance(last: LastPerformance | null | undefined):
   const first = list[0]!;
   const same = list.every((s) => s.reps === first.reps && s.weight_kg === first.weight_kg);
   if (same && first.reps !== null) {
-    return first.weight_kg !== null ? `${list.length} × ${first.reps} à ${kg(first.weight_kg)}` : `${list.length} × ${first.reps}`;
+    return first.weight_kg !== null
+      ? i18n.t('training:set.lastSame', { sets: list.length, reps: first.reps, weight: kg(first.weight_kg) })
+      : `${list.length} × ${first.reps}`;
   }
   return list.map(formatSetValue).join(', ');
 }
@@ -286,7 +289,7 @@ export function toUpsert(w: Workout): WorkoutUpsert {
   const notes = w.notes?.trim() ? w.notes.trim().slice(0, 2000) : null;
   return {
     id: w.id,
-    name: w.name.trim().slice(0, 100) || 'Séance',
+    name: w.name.trim().slice(0, 100) || i18n.t('training:session.defaultName'),
     status: w.status,
     started_at: w.started_at,
     ended_at: w.ended_at,

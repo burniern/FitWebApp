@@ -4,6 +4,8 @@
  */
 import type { GymEquipment, GymEquipmentConfig, GymEquipmentInput, GymEquipmentKind, PlatePair } from '@shared/types';
 import { r3, rangeWeights } from '@shared/coach';
+import i18n from '../i18n';
+import { weightText } from './weight';
 
 export interface PlateDraft {
   kg: number | null;
@@ -31,21 +33,18 @@ export interface EquipmentDraft {
   exerciseIds: string[];
 }
 
-export const DEFAULT_NAMES: Record<GymEquipmentKind, string> = {
-  dumbbells: 'Haltères',
-  barbell: 'Barre olympique',
-  machine: 'Machine',
-  kettlebells: 'Kettlebells',
-  bands: 'Élastiques',
-  bodyweight: 'Poids du corps',
-};
+/** Nom proposé pour un nouvel équipement (langue courante ; enregistré tel quel, modifiable). */
+export const defaultName = (kind: GymEquipmentKind): string => i18n.t(`coach:gear.defaultNames.${kind}`);
 
 /** Choix rapides du poids de barre : olympique, femme, EZ. */
-export const BAR_PRESETS: ReadonlyArray<{ kg: number; label: string }> = [
-  { kg: 20, label: 'Olympique 20 kg' },
-  { kg: 15, label: 'Femme 15 kg' },
-  { kg: 10, label: 'EZ 10 kg' },
+export const BAR_PRESETS: ReadonlyArray<{ kg: number; key: 'olympic' | 'women' | 'ez' }> = [
+  { kg: 20, key: 'olympic' },
+  { kg: 15, key: 'women' },
+  { kg: 10, key: 'ez' },
 ];
+/** « Olympique 20 kg » (unité de l'utilisateur). */
+export const barPresetLabel = (b: { kg: number; key: 'olympic' | 'women' | 'ez' }): string =>
+  i18n.t(`coach:gear.barPresets.${b.key}`, { weight: weightText(b.kg) });
 
 export const DEFAULT_BAR_PLATES: PlatePair[] = [
   { kg: 20, pairs: 2 },
@@ -66,7 +65,7 @@ export function newDraft(kind: GymEquipmentKind): EquipmentDraft {
   const base: EquipmentDraft = {
     id: null,
     kind,
-    name: DEFAULT_NAMES[kind],
+    name: defaultName(kind),
     dumbbellMode: 'fixed',
     weights: [],
     from: 2,
@@ -90,7 +89,7 @@ export function newDraft(kind: GymEquipmentKind): EquipmentDraft {
     case 'kettlebells':
       return { ...base, weights: [8, 12, 16, 20, 24] };
     case 'bands':
-      return { ...base, levels: ['Légère', 'Moyenne', 'Forte'] };
+      return { ...base, levels: [i18n.t('coach:gear.bandLevels.light'), i18n.t('coach:gear.bandLevels.medium'), i18n.t('coach:gear.bandLevels.heavy')] };
     default:
       return base;
   }
@@ -131,11 +130,11 @@ function platesOf(plates: PlateDraft[]): PlatePair[] | string {
   const out: PlatePair[] = [];
   for (const p of plates) {
     if (p.kg === null && p.pairs === null) continue;
-    if (p.kg === null || !(p.kg > 0)) return 'Indiquez le poids de chaque disque.';
-    if (p.pairs === null || !Number.isInteger(p.pairs) || p.pairs < 1 || p.pairs > 20) return 'Nombre de paires : de 1 à 20.';
+    if (p.kg === null || !(p.kg > 0)) return i18n.t('coach:gear.errors.plateWeight');
+    if (p.pairs === null || !Number.isInteger(p.pairs) || p.pairs < 1 || p.pairs > 20) return i18n.t('coach:gear.errors.platePairs');
     out.push({ kg: r3(p.kg), pairs: p.pairs });
   }
-  if (out.length > 20) return '20 sortes de disques au maximum.';
+  if (out.length > 20) return i18n.t('coach:gear.errors.plateKinds');
   return out;
 }
 
@@ -145,37 +144,37 @@ export function draftConfig(d: EquipmentDraft): GymEquipmentConfig | string {
     case 'dumbbells': {
       if (d.dumbbellMode === 'fixed') {
         const w = sortUniq(d.weights);
-        if (w.length === 0) return 'Ajoutez au moins un poids d’haltère.';
-        if (w.length > 100) return '100 poids d’haltères au maximum.';
+        if (w.length === 0) return i18n.t('coach:gear.errors.dumbbellNone');
+        if (w.length > 100) return i18n.t('coach:gear.errors.dumbbellMax');
         return { kind: 'dumbbells', mode: 'fixed', weights_kg: w };
       }
-      if (d.handle === null || d.handle < 0 || d.handle > 50) return 'Poids de la poignée : de 0 à 50 kg.';
+      if (d.handle === null || d.handle < 0 || d.handle > 50) return i18n.t('coach:gear.errors.handle', { max: weightText(50) });
       const plates = platesOf(d.plates);
       if (typeof plates === 'string') return plates;
       return { kind: 'dumbbells', mode: 'adjustable', handle_kg: r3(d.handle), plates_kg: plates };
     }
     case 'barbell': {
-      if (d.bar === null || d.bar < 0 || d.bar > 50) return 'Poids de la barre : de 0 à 50 kg.';
+      if (d.bar === null || d.bar < 0 || d.bar > 50) return i18n.t('coach:gear.errors.bar', { max: weightText(50) });
       const plates = platesOf(d.plates);
       if (typeof plates === 'string') return plates;
       return { kind: 'barbell', bar_kg: r3(d.bar), plates_kg: plates };
     }
     case 'machine': {
-      if (d.machineStep === null || !(d.machineStep > 0)) return 'Indiquez le pas de la machine (ex. 5 kg).';
-      if (d.machineMin === null || d.machineMin < 0) return 'Indiquez la charge minimale.';
-      if (d.machineMax === null || d.machineMax < d.machineMin) return 'Le maximum doit être supérieur ou égal au minimum.';
-      if ((d.machineMax - d.machineMin) / d.machineStep > 2000) return 'Pas trop petit pour cet écart minimum–maximum.';
-      if (d.micro !== null && (d.micro < 0.25 || d.micro > 10)) return 'Micro-plaque : de 0,25 à 10 kg.';
+      if (d.machineStep === null || !(d.machineStep > 0)) return i18n.t('coach:gear.errors.machineStep', { example: weightText(5) });
+      if (d.machineMin === null || d.machineMin < 0) return i18n.t('coach:gear.errors.machineMin');
+      if (d.machineMax === null || d.machineMax < d.machineMin) return i18n.t('coach:gear.errors.machineMax');
+      if ((d.machineMax - d.machineMin) / d.machineStep > 2000) return i18n.t('coach:gear.errors.machineRange');
+      if (d.micro !== null && (d.micro < 0.25 || d.micro > 10)) return i18n.t('coach:gear.errors.micro', { min: weightText(0.25), max: weightText(10) });
       return { kind: 'machine', step_kg: r3(d.machineStep), min_kg: r3(d.machineMin), max_kg: r3(d.machineMax), micro_kg: d.micro !== null ? r3(d.micro) : null };
     }
     case 'kettlebells': {
       const w = sortUniq(d.weights);
-      if (w.length === 0) return 'Ajoutez au moins un kettlebell.';
+      if (w.length === 0) return i18n.t('coach:gear.errors.kettlebellNone');
       return { kind: 'kettlebells', weights_kg: w };
     }
     case 'bands': {
       const levels = d.levels.map((l) => l.trim()).filter(Boolean);
-      if (levels.length === 0) return 'Ajoutez au moins un niveau d’élastique.';
+      if (levels.length === 0) return i18n.t('coach:gear.errors.bandNone');
       return { kind: 'bands', levels };
     }
     case 'bodyweight':
@@ -186,7 +185,7 @@ export function draftConfig(d: EquipmentDraft): GymEquipmentConfig | string {
 /** Corps de `POST/PUT /api/coach/equipment`, ou message d'erreur. */
 export function draftToInput(d: EquipmentDraft, locationId: number): GymEquipmentInput | string {
   const name = d.name.trim();
-  if (!name) return 'Donnez un nom à cet équipement.';
+  if (!name) return i18n.t('coach:gear.errors.name');
   const cfg = draftConfig(d);
   if (typeof cfg === 'string') return cfg;
   return { ...cfg, location_id: locationId, name: name.slice(0, 80) };

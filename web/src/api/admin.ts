@@ -10,6 +10,7 @@ import type {
   ResetLinkResponse,
 } from '@shared/types';
 import { api } from './client';
+import i18n, { lazyTexts } from '../i18n';
 import { queryKeys } from './hooks';
 
 export const adminKeys = {
@@ -112,9 +113,9 @@ export function invitationStatus(inv: InvitationInfo, now: number = Date.now()):
   return 'pending';
 }
 
-export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = {
-  pending: 'En attente',
-  used: 'Utilisée',
-  expired: 'Expirée',
-  revoked: 'Révoquée',
-};
+export const INVITATION_STATUS_LABELS: Record<InvitationStatus, string> = lazyTexts(() => ({
+  pending: i18n.t('admin:invite.status.pending'),
+  used: i18n.t('admin:invite.status.used'),
+  expired: i18n.t('admin:invite.status.expired'),
+  revoked: i18n.t('admin:invite.status.revoked'),
+}));

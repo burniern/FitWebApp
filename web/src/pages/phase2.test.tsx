@@ -99,7 +99,7 @@ describe('Onboarding', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'Votre gabarit' })).toBeInTheDocument();
     await user.type(screen.getByTestId('onb-height'), '20');
     await user.click(screen.getByTestId('onb-next'));
-    expect(screen.getByText('La taille doit être comprise entre 100 et 250 cm.')).toBeInTheDocument();
+    expect(screen.getByText(/La taille doit être comprise entre 100.cm et 250.cm/)).toBeInTheDocument();
     await user.clear(screen.getByTestId('onb-height'));
     await user.type(screen.getByTestId('onb-height'), '168');
     await user.type(screen.getByTestId('onb-weight'), '64,5');
@@ -247,7 +247,7 @@ describe('Objectifs manuels', () => {
     expect(screen.getByTestId('manual-pct-protein_g')).toHaveTextContent('30');
     expect(screen.getByTestId('manual-pct-carbs_g')).toHaveTextContent('40');
     expect(screen.getByTestId('manual-pct-fat_g')).toHaveTextContent('27');
-    expect(screen.getByTestId('manual-split')).toHaveTextContent(`Macros : ${formatNumber(1940, 0)}`);
+    expect(screen.getByTestId('manual-split')).toHaveTextContent(`Les macros font ${formatNumber(1940, 0)}`);
     expect(screen.getByTestId('manual-diff')).toHaveTextContent('60 kcal de moins');
 
     await user.click(screen.getByTestId('profile-save'));

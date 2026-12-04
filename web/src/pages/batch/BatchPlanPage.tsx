@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { Aisle, BatchPlan, BatchRecipe } from '@shared/types';
 import { useBatchPlan, useDeletePlan, useKitchen, useReplaceRecipe, useToggleShopping } from '../../api/batch';
 import { errorMessage } from '../../api/client';
@@ -14,11 +15,13 @@ import {
   SegmentedControl,
   Switch,
   useToast,
+  useWideLayout,
 } from '../../components';
 import { RecipeView } from '../../components/batch/RecipeView';
 import { IconCheck, IconShare, IconTrash } from '../../components/icons';
 import { cn } from '../../lib/cn';
 import {
+  formatFoodMass,
   formatPeriod,
   formatQuantity,
   formatServingsEquivalent,
@@ -36,19 +39,17 @@ import {
 } from '../../lib/batch';
 import { getWatchedPlan, setWatchedPlan } from '../../lib/batchWatch';
 import { formatDate, formatGrams, formatKcal, formatNumber } from '../../lib/format';
+import i18n from '../../i18n';
+import { useBreakpoint } from '../../lib/useBreakpoint';
 import { useOnlineStatus } from '../../lib/useOnlineStatus';
 
 type Tab = 'plan' | 'recipes' | 'shopping' | 'session';
-const TABS: ReadonlyArray<{ value: Tab; label: string }> = [
-  { value: 'plan', label: 'Plan' },
-  { value: 'recipes', label: 'Recettes' },
-  { value: 'shopping', label: 'Courses' },
-  { value: 'session', label: 'Session' },
-];
-const isTab = (v: string | null): v is Tab => TABS.some((t) => t.value === v);
+const TAB_KEYS: readonly Tab[] = ['plan', 'recipes', 'shopping', 'session'];
+const isTab = (v: string | null): v is Tab => TAB_KEYS.includes(v as Tab);
 
 /** `/nutrition/batch/:id` : suivi de génération puis plan (Plan · Recettes · Courses · Session). */
 export function BatchPlanPage() {
+  const { t } = useTranslation('batch');
   const params = useParams();
   const id = Number(params.id);
   const valid = Number.isInteger(id) && id > 0;
@@ -64,12 +65,14 @@ export function BatchPlanPage() {
     if (status && isTerminalStatus(status) && getWatchedPlan() === id) setWatchedPlan(null);
   }, [status, id]);
 
-  const title = plan.data ? formatPeriod(plan.data.request.start_date, plan.data.request.days) : 'Plan';
+  const title = plan.data ? formatPeriod(plan.data.request.start_date, plan.data.request.days) : t('plan.fallback');
+  // PC : plan et liste des courses côte à côte (mise en page large).
+  useWideLayout(plan.data?.status === 'done');
 
   return (
     <>
       <PageHeader
-        title="Batch cooking"
+        title={t('home.title')}
         subtitle={plan.data ? <span className="first-letter:uppercase">{title}</span> : undefined}
         back
         action={
@@ -77,8 +80,8 @@ export function BatchPlanPage() {
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              aria-label="Supprimer ce plan"
-              className="-me-2 flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted active:bg-surface2"
+              aria-label={t('plan.delete')}
+              className="-me-2 flex min-h-touch min-w-touch items-center justify-center rounded-full text-muted hover:bg-surface2 active:bg-surface2"
             >
               <IconTrash size={22} />
             </button>
@@ -86,7 +89,7 @@ export function BatchPlanPage() {
         }
       />
       {!valid ? (
-        <EmptyState title="Plan introuvable" />
+        <EmptyState title={t('plan.notFound')} />
       ) : plan.isPending ? (
         <PageSpinner />
       ) : plan.isError ? (
@@ -100,15 +103,15 @@ export function BatchPlanPage() {
       )}
       <ConfirmSheet
         open={confirmDelete}
-        title="Supprimer ce plan ?"
-        message="Le plan, sa liste des courses et les repas prévus non confirmés seront supprimés. Les entrées déjà ajoutées au journal restent."
+        title={t('plan.deleteTitle')}
+        message={t('plan.deleteText')}
         loading={del.isPending}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() =>
           del.mutate(id, {
             onSuccess: () => {
               setConfirmDelete(false);
-              toast.show('Plan supprimé.', { variant: 'success' });
+              toast.show(t('plan.deleted'), { variant: 'success' });
               navigate('/nutrition/batch', { replace: true });
             },
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
@@ -120,16 +123,17 @@ export function BatchPlanPage() {
 }
 
 function ProgressView({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   const pct = Math.max(0, Math.min(100, Math.round(plan.progress)));
   return (
-    <div className="flex flex-col gap-4" data-testid="batch-progress">
+    <div className="mx-auto flex w-full max-w-content flex-col gap-4" data-testid="batch-progress">
       <Card>
         <p className="text-sm text-muted">{PLAN_STATUS_LABELS[plan.status]}</p>
-        <p className="text-4xl font-bold tabular-nums text-accent">{formatNumber(pct, 0)} %</p>
+        <p className="text-4xl font-bold tabular-nums text-accent">{formatNumber(pct, 0)}\u00a0%</p>
         <div
           className="mt-3 h-3 overflow-hidden rounded-full bg-surface2"
           role="progressbar"
-          aria-label="Progression de la génération"
+          aria-label={t('plan.progressAria')}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={pct}
@@ -159,39 +163,37 @@ function ProgressView({ plan }: { plan: BatchPlan }) {
                 </span>
                 <span className={cn(st === 'current' && 'font-semibold')}>
                   {s.label}
-                  <span className="sr-only">{st === 'done' ? ' (terminé)' : st === 'current' ? ' (en cours)' : ''}</span>
+                  <span className="sr-only">{st === 'done' ? t('plan.stepDone') : st === 'current' ? t('plan.stepCurrent') : ''}</span>
                 </span>
               </li>
             );
           })}
         </ol>
       </Card>
-      <p className="px-1 text-sm text-muted">
-        Le plan est composé à partir de votre bibliothèque : comptez quelques instants. Vous pouvez quitter cet écran, vous
-        serez prévenu à la fin.
-      </p>
+      <p className="px-1 text-sm text-muted">{t('plan.progressHint')}</p>
       <Link
         to="/nutrition/batch"
-        className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border bg-surface2 px-5 font-semibold active:bg-border"
+        className="inline-flex min-h-touch items-center justify-center rounded-xl border border-border bg-surface2 px-5 font-semibold hover:bg-border active:bg-border"
       >
-        Retour aux plans
+        {t('plan.backToPlans')}
       </Link>
     </div>
   );
 }
 
 function FailedView({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   return (
-    <div className="flex flex-col gap-4" data-testid="batch-failed">
+    <div className="mx-auto flex w-full max-w-content flex-col gap-4" data-testid="batch-failed">
       <EmptyState
-        title="La génération a échoué"
-        description={plan.message ?? 'Aucune recette ne correspond à ces critères. Essayez d’élargir vos choix.'}
+        title={t('plan.failed')}
+        description={plan.message ?? t('plan.failedText')}
         action={
           <Link
             to="/nutrition/batch/nouveau"
             className="inline-flex min-h-touch w-full items-center justify-center rounded-xl bg-accent-fill px-5 font-semibold text-on-accent"
           >
-            Nouveau plan
+            {t('home.new')}
           </Link>
         }
       />
@@ -202,20 +204,52 @@ function FailedView({ plan }: { plan: BatchPlan }) {
 }
 
 function PlanTabs({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   const [params, setParams] = useSearchParams();
+  // PC (≥ 1024 px) : « Plan » et « Courses » sont réunis en deux colonnes côte à côte.
+  const sideBySide = useBreakpoint() === 'desktop';
   const raw = params.get('onglet');
-  const tab: Tab = isTab(raw) ? raw : 'plan';
-  const setTab = (t: Tab) => setParams(t === 'plan' ? {} : { onglet: t }, { replace: true });
+  const requested: Tab = isTab(raw) ? raw : 'plan';
+  const tab: Tab = sideBySide && requested === 'shopping' ? 'plan' : requested;
+  const setTab = (next: Tab) => setParams(next === 'plan' ? {} : { onglet: next }, { replace: true });
+  const options = TAB_KEYS.filter((k) => !(sideBySide && k === 'shopping')).map((value) => ({
+    value,
+    label: sideBySide && value === 'plan' ? t('plan.tabs.planShopping') : t(`plan.tabs.${value}`),
+  }));
 
   return (
     <div className="flex flex-col gap-4 pb-4">
-      <div className="sticky z-10 -mx-4 bg-bg/90 px-4 py-1 backdrop-blur" style={{ top: 'calc(var(--safe-top) + 72px)' }}>
-        <SegmentedControl options={TABS} value={tab} onChange={setTab} ariaLabel="Sections du plan" testIdPrefix="batch-tab" size="sm" />
+      <div
+        className="sticky z-10 -mx-4 bg-bg/90 px-4 py-1 backdrop-blur lg:mx-auto lg:w-full lg:max-w-xl"
+        style={{ top: 'calc(var(--safe-top) + 72px)' }}
+      >
+        <SegmentedControl options={options} value={tab} onChange={setTab} ariaLabel={t('plan.sections')} testIdPrefix="batch-tab" size="sm" />
       </div>
-      {tab === 'plan' && <PlanTab plan={plan} />}
-      {tab === 'recipes' && <RecipesTab plan={plan} />}
+      {tab === 'plan' &&
+        (sideBySide ? (
+          <div className="grid grid-cols-2 items-start gap-6" data-testid="batch-plan-shopping">
+            <div className="flex min-w-0 flex-col gap-4">
+              <PlanTab plan={plan} />
+            </div>
+            <div className="sticky flex min-w-0 flex-col gap-4" style={{ top: 'calc(var(--safe-top) + 136px)' }}>
+              <h2 className="text-lg font-semibold">{t('plan.shoppingTitle')}</h2>
+              <ShoppingTab plan={plan} />
+            </div>
+          </div>
+        ) : (
+          <PlanTab plan={plan} />
+        ))}
+      {tab === 'recipes' && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2 lg:items-start">
+          <RecipesTab plan={plan} />
+        </div>
+      )}
       {tab === 'shopping' && <ShoppingTab plan={plan} />}
-      {tab === 'session' && <SessionTab plan={plan} />}
+      {tab === 'session' && (
+        <div className="mx-auto flex w-full max-w-content flex-col gap-4">
+          <SessionTab plan={plan} />
+        </div>
+      )}
     </div>
   );
 }
@@ -223,6 +257,7 @@ function PlanTabs({ plan }: { plan: BatchPlan }) {
 // ───────────── Plan ─────────────
 
 function PlanTab({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   const recipes = useMemo(() => new Map(plan.recipes.map((r) => [r.id, r])), [plan.recipes]);
   const days = slotsByDay(plan.slots);
   const targetMeals = Object.entries(plan.targets_per_meal) as Array<[keyof BatchPlan['targets_per_meal'], { kcal: number; protein_g: number }]>;
@@ -231,13 +266,14 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
     <>
       <Warnings plan={plan} />
       {targetMeals.length > 0 && (
-        <Card title="Objectif par repas">
+        <Card title={t('plan.targetPerMeal')}>
           <ul className="flex flex-col gap-1 text-sm tabular-nums">
-            {targetMeals.map(([meal, t]) => (
-              <li key={meal} className="flex justify-between">
+            {targetMeals.map(([meal, target]) => (
+              <li key={meal} className="flex flex-wrap justify-between gap-x-2">
                 <span>{mealLabelOf(meal)}</span>
                 <span>
-                  {formatKcal(t.kcal)} · <span className="text-protein">P {formatNumber(t.protein_g, 0)} g</span>
+                  {formatKcal(target.kcal)} ·{' '}
+                  <span className="text-protein">{t('plan.proteinShort', { value: formatGrams(target.protein_g, 0) })}</span>
                 </span>
               </li>
             ))}
@@ -245,7 +281,7 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
         </Card>
       )}
       {days.length === 0 ? (
-        <EmptyState title="Aucun repas planifié" />
+        <EmptyState title={t('plan.noMeal')} />
       ) : (
         days.map((d) => (
           <section key={d.date} aria-label={formatDate(d.date)} className="rounded-2xl border border-divider bg-surface">
@@ -258,10 +294,10 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
                   <li key={s.id} data-testid="batch-plan-item" className="flex items-center gap-3 px-4 py-3">
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-semibold uppercase tracking-wide text-muted">{mealLabelOf(s.meal)}</span>
-                      <span className="block font-medium">{r?.title ?? 'Recette'}</span>
+                      <span className="block break-words font-medium">{r?.title ?? t('plan.recipe')}</span>
                       <span className="block text-sm tabular-nums text-muted">
-                        {formatGrams(s.portion_g, 0)} · <span className="text-text">{formatKcal(s.nutrition.kcal)}</span> ·{' '}
-                        <span className="text-protein">P {formatNumber(s.nutrition.protein_g, 0)} g</span>
+                        {formatFoodMass(s.portion_g)} · <span className="text-text">{formatKcal(s.nutrition.kcal)}</span> ·{' '}
+                        <span className="text-protein">{t('plan.proteinShort', { value: formatGrams(s.nutrition.protein_g, 0) })}</span>
                       </span>
                       {equiv && (
                         <span className="block text-xs text-muted" data-testid="batch-plan-item-servings">
@@ -293,10 +329,11 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
 }
 
 function Warnings({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   if (plan.warnings.length === 0) return null;
   return (
-    <div role="note" className="rounded-2xl border border-carbs/40 bg-carbs/10 p-4" data-testid="batch-warnings">
-      <p className="mb-1 font-semibold text-carbs">À savoir</p>
+    <div role="note" className="rounded-2xl border border-carbs/40 bg-carbs/10 p-4" data-testid="batch-warnings" data-server-text="">
+      <p className="mb-1 font-semibold text-carbs">{t('plan.goodToKnow')}</p>
       <ul className="list-disc ps-5 text-sm">
         {plan.warnings.map((w, i) => (
           <li key={i}>{w}</li>
@@ -307,14 +344,15 @@ function Warnings({ plan }: { plan: BatchPlan }) {
 }
 
 function Sources({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   if (plan.sources_used.length === 0) return null;
   return (
-    <Card title="Sources consultées">
+    <Card title={t('plan.sources')}>
       <ul className="flex flex-col gap-1 text-sm" data-testid="batch-sources">
         {plan.sources_used.map((s, i) => (
           <li key={i} className="flex flex-wrap items-baseline gap-x-2">
             <span className="font-medium">{s.site}</span>
-            <span className={s.ok ? 'text-accent' : 'text-carbs'}>{s.ok ? 'consulté' : 'indisponible'}</span>
+            <span className={s.ok ? 'text-accent' : 'text-carbs'}>{s.ok ? t('plan.consulted') : t('plan.unavailable')}</span>
             {s.message && <span className="w-full text-muted">{s.message}</span>}
           </li>
         ))}
@@ -326,12 +364,13 @@ function Sources({ plan }: { plan: BatchPlan }) {
 // ───────────── Recettes ─────────────
 
 function RecipesTab({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   const toast = useToast();
   const replace = useReplaceRecipe(plan.id);
   const [replacing, setReplacing] = useState<BatchRecipe | null>(null);
   const portionOf = (r: BatchRecipe) => plan.slots.find((s) => s.batch_recipe_id === r.id)?.portion_g ?? null;
 
-  if (plan.recipes.length === 0) return <EmptyState title="Aucune recette dans ce plan" />;
+  if (plan.recipes.length === 0) return <EmptyState title={t('plan.noRecipe')} />;
   return (
     <>
       {plan.recipes.map((r) => (
@@ -341,16 +380,16 @@ function RecipesTab({ plan }: { plan: BatchPlan }) {
           portionG={portionOf(r)}
           actions={
             <Button variant="secondary" block onClick={() => setReplacing(r)} data-testid="batch-recipe-replace">
-              Remplacer cette recette
+              {t('plan.replace')}
             </Button>
           }
         />
       ))}
       <ConfirmSheet
         open={replacing !== null}
-        title="Remplacer cette recette ?"
-        message={replacing ? `« ${replacing.title} » sera remplacée par une autre recette compatible de votre bibliothèque ; les portions et la liste des courses seront recalculées.` : undefined}
-        confirmLabel="Remplacer"
+        title={t('plan.replaceTitle')}
+        message={replacing ? t('plan.replaceText', { title: replacing.title }) : undefined}
+        confirmLabel={t('plan.replaceConfirm')}
         loading={replace.isPending}
         onClose={() => setReplacing(null)}
         onConfirm={() => {
@@ -358,7 +397,7 @@ function RecipesTab({ plan }: { plan: BatchPlan }) {
           replace.mutate(replacing.id, {
             onSuccess: () => {
               setReplacing(null);
-              toast.show('Choix d’une autre recette…');
+              toast.show(t('plan.replacing'));
             },
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
           });
@@ -382,6 +421,7 @@ function useAisleOrder(plan: BatchPlan): Aisle[] {
 }
 
 function ShoppingTab({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   const toast = useToast();
   const online = useOnlineStatus();
   const order = useAisleOrder(plan);
@@ -392,10 +432,14 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
   const groups = groupShopping(visible, order);
 
   const onShare = async () => {
-    const text = shoppingShareText(plan.shopping, order, `Liste des courses — batch cooking ${formatPeriod(plan.request.start_date, plan.request.days)}`);
+    const text = shoppingShareText(
+      plan.shopping,
+      order,
+      i18n.t('batch:share.planTitle', { period: formatPeriod(plan.request.start_date, plan.request.days) }),
+    );
     if (typeof navigator.share === 'function') {
       try {
-        await navigator.share({ title: 'Liste des courses', text });
+        await navigator.share({ title: t('share.title'), text });
         return;
       } catch (e) {
         if (e instanceof DOMException && e.name === 'AbortError') return; // partage annulé
@@ -403,36 +447,36 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
     }
     try {
       await navigator.clipboard.writeText(text);
-      toast.show('Liste copiée dans le presse-papiers.', { variant: 'success' });
+      toast.show(t('plan.copied'), { variant: 'success' });
     } catch {
-      toast.show('Impossible de partager ou de copier la liste sur cet appareil.', { variant: 'error' });
+      toast.show(t('plan.shareFailed'), { variant: 'error' });
     }
   };
 
-  if (plan.shopping.length === 0) return <EmptyState title="Liste des courses vide" />;
+  if (plan.shopping.length === 0) return <EmptyState title={t('plan.shoppingEmpty')} />;
 
   return (
     <>
-      <div className="flex items-center gap-3">
-        <p className="flex-1 text-lg font-semibold tabular-nums" data-testid="shopping-remaining" aria-live="polite">
-          {remaining === 0 ? 'Tout est coché' : `${formatNumber(remaining, 0)} article${remaining > 1 ? 's' : ''} restant${remaining > 1 ? 's' : ''}`}
-          <span className="whitespace-nowrap text-sm font-normal text-muted">{' '}sur {formatNumber(plan.shopping.length, 0)}</span>
+      <div className="flex flex-wrap items-center gap-3">
+        <p className="min-w-0 flex-1 text-lg font-semibold tabular-nums" data-testid="shopping-remaining" aria-live="polite">
+          {remaining === 0 ? t('plan.allChecked') : t('plan.remaining', { count: remaining, n: formatNumber(remaining, 0) })}
+          <span className="whitespace-nowrap text-sm font-normal text-muted"> {t('plan.outOf', { n: formatNumber(plan.shopping.length, 0) })}</span>
         </p>
         <Button variant="secondary" icon={<IconShare size={20} />} onClick={() => void onShare()} data-testid="shopping-share">
-          Partager
+          {t('plan.share')}
         </Button>
       </div>
       <div className="flex items-center gap-3">
-        <span className="flex-1">Masquer les articles cochés</span>
-        <Switch checked={hideChecked} onChange={setHideChecked} label="Masquer les articles cochés" data-testid="shopping-hide-checked" />
+        <span className="flex-1">{t('plan.hideChecked')}</span>
+        <Switch checked={hideChecked} onChange={setHideChecked} label={t('plan.hideChecked')} data-testid="shopping-hide-checked" />
       </div>
       {!online && (
         <p role="status" className="rounded-xl bg-carbs/10 p-3 text-sm text-carbs" data-testid="shopping-offline">
-          Hors ligne : vos coches sont enregistrées sur l’iPhone et seront synchronisées au retour du réseau.
+          {t('plan.offline')}
         </p>
       )}
       {groups.length === 0 ? (
-        <EmptyState title="Tout est dans le panier" description="Désactivez « Masquer les articles cochés » pour revoir la liste." />
+        <EmptyState title={t('plan.basketFull')} description={t('plan.basketFullText')} />
       ) : (
         groups.map((g) => (
           <section key={g.aisle} aria-labelledby={`aisle-${g.aisle}`} className="rounded-2xl border border-divider bg-surface">
@@ -442,7 +486,7 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
             <ul className="divide-y divide-divider">
               {g.items.map((i) => (
                 <li key={i.key} data-testid="shopping-item">
-                  <label className="flex min-h-touch-lg cursor-pointer items-center gap-3 px-4 py-2 active:bg-surface2">
+                  <label className="flex min-h-touch-lg cursor-pointer items-center gap-3 px-4 py-2 hover:bg-surface2 active:bg-surface2">
                     <input
                       type="checkbox"
                       className="peer sr-only"
@@ -464,7 +508,7 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
                     >
                       {i.checked && <IconCheck size={16} />}
                     </span>
-                    <span className={cn('min-w-0 flex-1', i.checked && 'text-muted line-through')}>{i.label}</span>
+                    <span className={cn('min-w-0 flex-1 break-words', i.checked && 'text-muted line-through')}>{i.label}</span>
                     <span className={cn('shrink-0 tabular-nums', i.checked ? 'text-muted' : 'font-semibold')}>
                       {formatQuantity(i.quantity, i.unit)}
                     </span>
@@ -482,25 +526,26 @@ function ShoppingTab({ plan }: { plan: BatchPlan }) {
 // ───────────── Session ─────────────
 
 function SessionTab({ plan }: { plan: BatchPlan }) {
+  const { t } = useTranslation('batch');
   const [mode, setMode] = useState<'order' | 'recipe'>('order');
   const titles = new Map(plan.recipes.map((r) => [r.id, r.title]));
-  if (plan.session_steps.length === 0) return <EmptyState title="Pas d’ordre de préparation" />;
+  if (plan.session_steps.length === 0) return <EmptyState title={t('plan.noSession')} />;
   return (
     <>
       <SegmentedControl
         kind="radio"
         options={[
-          { value: 'order', label: 'Ordre conseillé' },
-          { value: 'recipe', label: 'Par recette' },
+          { value: 'order', label: t('plan.order') },
+          { value: 'recipe', label: t('plan.byRecipe') },
         ]}
         value={mode}
         onChange={setMode}
-        ariaLabel="Affichage de la session"
+        ariaLabel={t('plan.sessionView')}
         testIdPrefix="batch-session-mode"
         size="sm"
       />
       {mode === 'order' ? (
-        <Card title="Ordre conseillé">
+        <Card title={t('plan.order')}>
           <ol className="flex flex-col gap-3" data-testid="batch-session-steps">
             {plan.session_steps.map((s, i) => (
               <li key={i} className="flex gap-3">
@@ -508,7 +553,7 @@ function SessionTab({ plan }: { plan: BatchPlan }) {
                   {i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block text-xs font-semibold uppercase tracking-wide text-muted">{titles.get(s.recipe_id) ?? 'Recette'}</span>
+                  <span className="block text-xs font-semibold uppercase tracking-wide text-muted">{titles.get(s.recipe_id) ?? t('plan.recipe')}</span>
                   <span className="block whitespace-pre-line">{s.text}</span>
                 </span>
               </li>
@@ -532,7 +577,7 @@ function SessionTab({ plan }: { plan: BatchPlan }) {
             </Card>
           ))
       )}
-      <p className="px-1 text-sm text-muted">Ordre proposé par des règles simples (cuissons longues et four d’abord) ; les recettes ne sont pas modifiées.</p>
+      <p className="px-1 text-sm text-muted">{t('plan.sessionHint')}</p>
     </>
   );
 }

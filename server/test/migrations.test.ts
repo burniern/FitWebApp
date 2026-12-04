@@ -80,7 +80,7 @@ function legacyDb() {
 describe('migration 006 (multi-utilisateur) sur une base existante', () => {
   it('rattache toutes les données à l’utilisateur n° 1, catalogue partagé, intégrité des clés étrangères', () => {
     const { db, ids } = legacyDb();
-    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql', '010_coach.sql', '011_preferences.sql']);
+    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql', '010_coach.sql', '011_preferences.sql', '012_custom_meals.sql']);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
@@ -297,7 +297,7 @@ describe('migration 009 (lancement public)', () => {
     run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at) VALUES (2, 'chef', 'Chef', 'admin', 'active', 'h', 'x', 'x'), (3, 'bob', 'Bob', 'user', 'pending', 'h', 'x', 'x'), (4, 'adj', 'Adj', 'admin', 'active', NULL, 'x', 'x')");
     run(db, "INSERT INTO ai_usage (user_id, kind, model, input_tokens, output_tokens, created_at) VALUES (3, 'photo', 'm', 1, 2, 'x')");
     run(db, "INSERT INTO auth_sessions (id, public_id, user_id, created_at, last_seen_at, expires_at, idle_expires_at, auth_method, restricted) VALUES ('s', 'p', 3, 'x', 'x', 'z', 'z', 'password_totp', 1)");
-    expect(migrate(db)).toEqual(['009_public_launch.sql', '010_coach.sql', '011_preferences.sql']);
+    expect(migrate(db)).toEqual(['009_public_launch.sql', '010_coach.sql', '011_preferences.sql', '012_custom_meals.sql']);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'SELECT id, role, status FROM users ORDER BY id')).toEqual([
@@ -331,7 +331,7 @@ describe('migration 011 (préférences)', () => {
     migrate(db, all10.filter((m) => m.version <= 10));
     run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at, locale) VALUES (2, 'bob', 'Bob', 'user', 'active', 'h', 'x', 'x', 'de-CH')");
     run(db, "INSERT INTO reminders (user_id, kind, label, time) VALUES (2, 'meal', 'Petit-déjeuner', '08:00'), (2, 'meal', 'Dîner', '12:30'), (2, 'meal', 'Souper', '19:30'), (2, 'meal', 'Goûter', '16:00'), (2, 'water', 'Dîner', '12:00')");
-    expect(migrate(db)).toEqual(['011_preferences.sql']);
+    expect(migrate(db)).toEqual(['011_preferences.sql', '012_custom_meals.sql']);
     const rows = all<Record<string, unknown>>(db, 'SELECT * FROM user_preferences ORDER BY user_id');
     expect(rows.map((r) => r.user_id)).toEqual([1, 2]);
     expect(rows[1]).toMatchObject({
@@ -361,5 +361,89 @@ describe('migration 011 (préférences)', () => {
     expect(() => run(db, "UPDATE user_preferences SET locale = 'es' WHERE user_id = 2")).toThrow(/CHECK/);
     run(db, 'DELETE FROM users WHERE id = 2');
     expect(all(db, 'SELECT user_id FROM user_preferences')).toEqual([{ user_id: 1 }]);
+  });
+});
+
+describe('migration 012 (prises supplémentaires dans le journal)', () => {
+  it('conserve les entrées et favoris, accepte custom_<n>, refuse les autres clés', () => {
+    const db = openDb(':memory:');
+    migrate(db, loadMigrations().filter((m) => m.version <= 11));
+    run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at) VALUES (2, 'bob', 'Bob', 'user', 'active', 'h', 'x', 'x')");
+    run(db, "INSERT INTO diary_entries (id, user_id, date, meal, name, quantity_g, kcal, per100, origin, created_at) VALUES (7, 2, '2026-12-01', 'lunch', 'Riz', 100, 130, '{}', 'manual', 'x')");
+    run(db, "INSERT INTO meal_favorites (id, user_id, name, meal, items, created_at) VALUES (3, 2, 'Midi', 'lunch', '[]', 'x')");
+    expect(() =>
+      run(db, "INSERT INTO diary_entries (user_id, date, meal, name, quantity_g, per100, origin, created_at) VALUES (2, '2026-12-01', 'custom_1', 'X', 1, '{}', 'manual', 'x')"),
+    ).toThrow(/CHECK/);
+    expect(migrate(db)).toEqual(['012_custom_meals.sql']);
+    expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
+    expect(get(db, 'SELECT id, user_id, meal, kcal FROM diary_entries')).toEqual({ id: 7, user_id: 2, meal: 'lunch', kcal: 130 });
+    expect(get(db, 'SELECT id, meal FROM meal_favorites')).toEqual({ id: 3, meal: 'lunch' });
+    run(db, "INSERT INTO diary_entries (user_id, date, meal, name, quantity_g, per100, origin, created_at) VALUES (2, '2026-12-01', 'custom_12', 'X', 1, '{}', 'manual', 'x')");
+    run(db, "UPDATE meal_favorites SET meal = 'custom_2' WHERE id = 3");
+    for (const bad of ['brunch', 'custom_', 'custom_0', 'custom_1a', 'custom_12345']) {
+      expect(() => run(db, 'UPDATE diary_entries SET meal = ? WHERE id = 7', bad), bad).toThrow(/CHECK/);
+    }
+    expect(
+      all(db, "SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name IN ('diary_entries', 'meal_favorites') ORDER BY name"),
+    ).toEqual([{ name: 'idx_diary_entries_food' }, { name: 'idx_diary_entries_user_date' }, { name: 'idx_meal_favorites_user' }]);
+    run(db, 'DELETE FROM users WHERE id = 2');
+    expect(all(db, 'SELECT id FROM diary_entries')).toEqual([]);
+  });
+});
+
+describe('migration 012 sur une base peuplée (plusieurs comptes, aliments, batch cooking)', () => {
+  it('lignes identiques, clés étrangères entrantes et sortantes intactes, schéma des autres tables inchangé', () => {
+    const db = openDb(':memory:');
+    migrate(db, loadMigrations().filter((m) => m.version <= 11));
+    run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at) VALUES (2, 'bob', 'Bob', 'user', 'active', 'h', 'x', 'x'), (3, 'eve', 'Eve', 'user', 'active', 'h', 'x', 'x')");
+    run(db, "INSERT INTO foods (id, user_id, source, name, kcal, created_at, updated_at) VALUES (900, 2, 'custom', 'Pain', 250, 'x', 'x')");
+    const meals = ['breakfast', 'lunch', 'dinner', 'snack'];
+    for (let i = 1; i <= 40; i++) {
+      run(
+        db,
+        "INSERT INTO diary_entries (id, user_id, date, meal, food_id, name, quantity_g, kcal, protein_g, carbs_g, fat_g, fiber_g, sugars_g, sat_fat_g, salt_g, micros, per100, origin, created_at) VALUES (?, ?, '2026-12-01', ?, ?, ?, ?, ?, 1.5, 2.5, 3.5, NULL, 0.5, NULL, 0.01, '{\"vit_c_mg\":3}', '{\"kcal\":250}', 'manual', ?)",
+        i * 3,
+        i % 2 === 0 ? 2 : 3,
+        meals[i % 4]!,
+        i % 5 === 0 ? 900 : null,
+        `Aliment ${i}`,
+        i * 10,
+        i * 25,
+        `2026-12-01T08:${String(i).padStart(2, '0')}:00Z`,
+      );
+    }
+    run(db, "INSERT INTO meal_favorites (id, user_id, name, meal, items, created_at) VALUES (5, 2, 'Midi', 'lunch', '[{\"x\":1}]', 'x'), (6, 3, 'Libre', NULL, '[]', 'x')");
+    run(db, "INSERT INTO batch_plans (id, user_id, status, request, seed, created_at, updated_at) VALUES (1, 2, 'done', '{}', 1, 'x', 'x')");
+    run(db, "INSERT INTO batch_library (id, user_id, origin, title, source_url, source_site, per100, created_at, updated_at) VALUES (1, 2, 'import', 'Curry', 'https://e.x/c', 'e.x', '{}', 'x', 'x')");
+    run(db, "INSERT INTO batch_slots (id, user_id, plan_id, date, meal, batch_recipe_id, portion_g, nutrition, status, logged_entry_id) VALUES (1, 2, 1, '2026-12-01', 'lunch', 1, 350, '{}', 'logged', 6), (2, 2, 1, '2026-12-02', 'dinner', 1, 350, '{}', 'logged', 12)");
+    const before = {
+      entries: all(db, 'SELECT * FROM diary_entries ORDER BY id'),
+      favorites: all(db, 'SELECT * FROM meal_favorites ORDER BY id'),
+      slots: all(db, 'SELECT * FROM batch_slots ORDER BY id'),
+      otherSchema: all(db, "SELECT name, sql FROM sqlite_master WHERE tbl_name NOT IN ('diary_entries', 'meal_favorites', 'schema_migrations') ORDER BY name"),
+    };
+
+    expect(migrate(db)).toEqual(['012_custom_meals.sql']);
+    expect(all(db, 'SELECT * FROM diary_entries ORDER BY id')).toEqual(before.entries);
+    expect(all(db, 'SELECT * FROM meal_favorites ORDER BY id')).toEqual(before.favorites);
+    expect(all(db, 'SELECT * FROM batch_slots ORDER BY id')).toEqual(before.slots);
+    expect(all(db, "SELECT name, sql FROM sqlite_master WHERE tbl_name NOT IN ('diary_entries', 'meal_favorites', 'schema_migrations') ORDER BY name")).toEqual(before.otherSchema);
+    expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
+    expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
+    expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
+    // batch_slots → diary_entries : ON DELETE SET NULL toujours actif sur la table recréée.
+    run(db, 'DELETE FROM diary_entries WHERE id = 6');
+    expect(get(db, 'SELECT logged_entry_id FROM batch_slots WHERE id = 1')).toEqual({ logged_entry_id: null });
+    // diary_entries → foods : ON DELETE SET NULL ; → users : ON DELETE CASCADE.
+    run(db, 'DELETE FROM foods WHERE id = 900');
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM diary_entries WHERE food_id IS NOT NULL')?.n).toBe(0);
+    run(db, 'DELETE FROM users WHERE id = 3');
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM diary_entries WHERE user_id = 3')?.n).toBe(0);
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM meal_favorites WHERE user_id = 3')?.n).toBe(0);
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM diary_entries WHERE user_id = 2')?.n).toBe(19);
+    // Le plan de requête utilise toujours l'index (user_id, date, meal).
+    const plan = all<{ detail: string }>(db, "EXPLAIN QUERY PLAN SELECT * FROM diary_entries WHERE user_id = 2 AND date = '2026-12-01'");
+    expect(plan.map((p) => p.detail).join(' ')).toMatch(/idx_diary_entries_user_date/);
   });
 });

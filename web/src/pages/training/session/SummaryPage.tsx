@@ -1,21 +1,19 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import type { FinishWorkoutResponse, Workout } from '@shared/types';
 import { api, errorMessage } from '../../../api/client';
 import { trainingKeys, useSaveTemplate } from '../../../api/training';
 import { BottomSheet, Button, ErrorState, Input, PageSpinner, useToast } from '../../../components';
 import { ExerciseThumb, useExercise } from '../../../components/training';
-import { formatDuration, formatNumber } from '../../../lib/format';
+import { formatDuration } from '../../../lib/format';
+import { volumeText, weightText } from '../../../lib/weight';
 import { exerciseOutcome, nextTargetText } from '../../../lib/coach';
 import { formatSetValue, groupByExercise, templateFromWorkout, workoutStats } from '../../../lib/workoutLogic';
 import { useWorkoutStore, workoutStore, type CompletedSummary, type ExerciseInfo } from '../../../lib/workoutStore';
 
-const RECORD_LABEL: Record<FinishWorkoutResponse['records'][number]['kind'], string> = {
-  weight: 'Charge max',
-  e1rm: '1RM estimé',
-  volume: 'Volume',
-};
+type RecordKind = FinishWorkoutResponse['records'][number]['kind'];
 
 function TrophyIcon({ size = 24 }: { size?: number }) {
   return (
@@ -26,12 +24,14 @@ function TrophyIcon({ size = 24 }: { size?: number }) {
 }
 
 function ExerciseName({ id, info }: { id: string; info?: ExerciseInfo }) {
+  const { t } = useTranslation(['training', 'common']);
   const q = useExercise(info ? null : id);
-  return <>{info?.name ?? q.data?.name ?? 'Exercice'}</>;
+  return <>{info?.name ?? q.data?.name ?? t('exercise')}</>;
 }
 
 /** Récapitulatif d'une séance terminée (depuis l'état local, sinon le serveur). */
 export function SummaryPage() {
+  const { t } = useTranslation(['training', 'common']);
   const { id = '' } = useParams<{ id: string }>();
   const { summary, loaded } = useWorkoutStore();
   const local = summary && summary.workout.id === id ? summary : null;
@@ -46,13 +46,14 @@ export function SummaryPage() {
   if (remote.isError)
     return (
       <main className="mx-auto max-w-lg px-4">
-        <ErrorState error={remote.error} onRetry={() => void remote.refetch()} title="Séance introuvable" />
+        <ErrorState error={remote.error} onRetry={() => void remote.refetch()} title={t('summary.notFound')} />
       </main>
     );
   return <SummaryView data={{ workout: remote.data, exercises: {}, plan: {}, response: null, pending: false }} />;
 }
 
 function SummaryView({ data }: { data: CompletedSummary }) {
+  const { t } = useTranslation(['training', 'common']);
   const navigate = useNavigate();
   const { workout, response } = data;
   const [saveOpen, setSaveOpen] = useState(false);
@@ -70,21 +71,21 @@ function SummaryView({ data }: { data: CompletedSummary }) {
   const blocks = groupByExercise(workout.sets);
 
   return (
-    <div className="mx-auto min-h-[100dvh] max-w-lg px-4 pb-safe">
+    <div className="mx-auto min-h-[100dvh] max-w-lg px-4 pb-safe lg:max-w-3xl">
       <header className="pb-4 pt-6 text-center">
         <div className="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-accent/15 text-accent">
           <TrophyIcon size={32} />
         </div>
-        <h1 className="text-2xl font-bold">Séance terminée</h1>
+        <h1 className="text-2xl font-bold">{t('summary.title')}</h1>
         <p className="text-muted">{workout.name}</p>
       </header>
 
-      <dl className="grid grid-cols-2 gap-2">
+      <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {[
-          { label: 'Durée', value: duration !== null ? formatDuration(duration) : '–', testid: 'summary-duration' },
-          { label: 'Volume', value: `${formatNumber(volumeKg, 0)} kg`, testid: 'summary-volume' },
-          { label: 'Séries', value: String(response?.summary.set_count ?? stats.done_sets), testid: 'summary-sets' },
-          { label: 'Exercices', value: String(response?.summary.exercise_count ?? stats.exercise_count), testid: 'summary-exercises' },
+          { label: t('stats.duration'), value: duration !== null ? formatDuration(duration) : '–', testid: 'summary-duration' },
+          { label: t('stats.volume'), value: volumeText(volumeKg), testid: 'summary-volume' },
+          { label: t('stats.sets'), value: String(response?.summary.set_count ?? stats.done_sets), testid: 'summary-sets' },
+          { label: t('stats.exercises'), value: String(response?.summary.exercise_count ?? stats.exercise_count), testid: 'summary-exercises' },
         ].map((s) => (
           <div key={s.label} className="rounded-2xl bg-surface p-4">
             <dt className="text-sm text-muted">{s.label}</dt>
@@ -98,11 +99,11 @@ function SummaryView({ data }: { data: CompletedSummary }) {
       {data.error && (
         <div role="alert" className="mt-4 flex flex-col gap-3 rounded-2xl border border-danger/40 bg-danger/10 p-4" data-testid="summary-error">
           <p className="text-sm">
-            <span className="font-semibold text-danger">La séance n’a pas pu être enregistrée.</span>{' '}
+            <span className="font-semibold text-danger">{t('summary.saveFailed')}</span>{' '}
             <span className="text-muted">{data.error}</span>
           </p>
           <Button variant="secondary" block loading={retrying} onClick={retry} data-testid="summary-retry">
-            Réessayer
+            {t('common:actions.retry')}
           </Button>
         </div>
       )}
@@ -112,14 +113,14 @@ function SummaryView({ data }: { data: CompletedSummary }) {
           <span className="text-accent">
             <TrophyIcon size={20} />
           </span>
-          Records personnels
+          {t('summary.records')}
         </h2>
         {data.error ? (
-          <p className="text-sm text-muted">Les records seront calculés une fois la séance enregistrée.</p>
+          <p className="text-sm text-muted">{t('summary.recordsAfterSave')}</p>
         ) : data.pending ? (
-          <p className="text-sm text-muted">Séance en attente d’envoi : les records seront calculés au retour du réseau.</p>
+          <p className="text-sm text-muted">{t('summary.recordsPending')}</p>
         ) : records.length === 0 ? (
-          <p className="text-sm text-muted">Pas de nouveau record cette fois-ci. Continuez comme ça !</p>
+          <p className="text-sm text-muted">{t('summary.noRecord')}</p>
         ) : (
           <ul className="flex flex-col gap-2">
             {records.map((r) => (
@@ -128,10 +129,10 @@ function SummaryView({ data }: { data: CompletedSummary }) {
                   <TrophyIcon />
                 </span>
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">{r.exercise_name}</span>
-                  <span className="block text-sm text-muted">{RECORD_LABEL[r.kind]}</span>
+                  <span className="block break-words font-semibold">{r.exercise_name}</span>
+                  <span className="block text-sm text-muted">{t(`records.${r.kind satisfies RecordKind}`)}</span>
                 </span>
-                <span className="text-lg font-bold tabular-nums text-accent">{formatNumber(r.value, 1)} kg</span>
+                <span className="text-lg font-bold tabular-nums text-accent">{r.kind === 'volume' ? volumeText(r.value) : weightText(r.value)}</span>
               </li>
             ))}
           </ul>
@@ -140,7 +141,7 @@ function SummaryView({ data }: { data: CompletedSummary }) {
 
       {blocks.length > 0 && (
         <section className="mt-4 flex flex-col gap-2">
-          <h2 className="font-semibold">Exercices</h2>
+          <h2 className="font-semibold">{t('stats.exercises')}</h2>
           {blocks.map((b) => {
             const info = data.exercises[b.exercise_id];
             const done = b.sets.filter((s) => s.done);
@@ -157,13 +158,15 @@ function SummaryView({ data }: { data: CompletedSummary }) {
             });
             return (
               <div key={`${b.order}-${b.exercise_id}`} className="flex items-start gap-3 rounded-2xl bg-surface p-3" data-testid="summary-exercise">
-                <ExerciseThumb src={info?.images[0]} name={info?.name ?? 'Exercice'} size={44} />
+                <ExerciseThumb src={info?.images[0]} name={info?.name ?? t('exercise')} size={44} />
                 <div className="min-w-0 flex-1">
-                  <p className="truncate font-semibold">
+                  <p className="break-words font-semibold">
                     <ExerciseName id={b.exercise_id} info={info} />
                   </p>
                   <p className="text-sm tabular-nums text-muted">
-                    {done.length ? done.map((s) => (s.is_warmup ? `W ${formatSetValue(s)}` : formatSetValue(s))).join(' · ') : 'Aucune série validée'}
+                    {done.length
+                      ? done.map((s) => (s.is_warmup ? t('summary.warmupSet', { value: formatSetValue(s) }) : formatSetValue(s))).join(' · ')
+                      : t('summary.noSetDone')}
                   </p>
                   {outcome.progress && (
                     <p className="text-sm font-medium" data-testid="summary-progress">
@@ -185,11 +188,11 @@ function SummaryView({ data }: { data: CompletedSummary }) {
       <div className="sticky bottom-0 mt-6 flex flex-col gap-2 bg-bg pb-4 pt-2">
         {blocks.length > 0 && (
           <Button variant="secondary" block onClick={() => setSaveOpen(true)} data-testid="summary-save-template">
-            Enregistrer comme modèle
+            {t('saveTemplate.title')}
           </Button>
         )}
         <Button size="lg" block onClick={() => navigate('/entrainement', { replace: true })} data-testid="summary-done">
-          Terminé
+          {t('summary.done')}
         </Button>
       </div>
 
@@ -199,6 +202,7 @@ function SummaryView({ data }: { data: CompletedSummary }) {
 }
 
 function SaveTemplateSheet({ open, onClose, data }: { open: boolean; onClose: () => void; data: CompletedSummary }) {
+  const { t } = useTranslation(['training', 'common']);
   const [name, setName] = useState(data.workout.name);
   const toast = useToast();
   const save = useSaveTemplate();
@@ -209,7 +213,7 @@ function SaveTemplateSheet({ open, onClose, data }: { open: boolean; onClose: ()
       { input: { name: name.trim().slice(0, 100), notes: data.workout.notes, exercises } },
       {
         onSuccess: () => {
-          toast.show('Modèle enregistré.', { variant: 'success' });
+          toast.show(t('saveTemplate.saved'), { variant: 'success' });
           onClose();
         },
       },
@@ -219,18 +223,19 @@ function SaveTemplateSheet({ open, onClose, data }: { open: boolean; onClose: ()
     <BottomSheet
       open={open}
       onClose={onClose}
-      title="Enregistrer comme modèle"
+      title={t('saveTemplate.title')}
       footer={
         <div className="pb-3">
           <Button block loading={save.isPending} disabled={!name.trim()} onClick={submit} data-testid="template-save">
-            Enregistrer
+            {t('common:actions.save')}
           </Button>
         </div>
       }
     >
       <div className="flex flex-col gap-3">
-        <Input label="Nom du modèle" value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
-        <p className="text-sm text-muted">Les exercices, le nombre de séries et les répétitions réalisées seront repris.</p>
+        <Input label={t('saveTemplate.name')} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} />
+        <p className="text-sm text-muted">{t('saveTemplate.hint')}</p>
+
         {save.isError && (
           <p role="alert" className="text-sm text-danger">
             {errorMessage(save.error)}

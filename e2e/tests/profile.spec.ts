@@ -94,7 +94,7 @@ test.describe('Profil et suivi corporel', () => {
     await expect(list.getByRole('listitem').first()).toContainText("Aujourd'hui");
     await expect(list.getByRole('listitem').first()).toContainText('79,4');
     await expect(list.getByText('avant les vacances')).toBeVisible();
-    await expect(page.getByRole('img', { name: 'Graphique de l’évolution du poids' })).toBeVisible();
+    await expect(page.getByRole('img', { name: /^Graphique du poids/ })).toBeVisible();
 
     // Contrat : tableau nu trié par date croissante.
     const weights = (await (await page.request.get('/api/weights')).json()) as Array<{ date: string; weight_kg: number }>;

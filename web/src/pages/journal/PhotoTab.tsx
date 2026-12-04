@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import i18n from '../../i18n';
 import type { Macros, PhotoAnalysis, PhotoAnalysisItem } from '@shared/types';
 import { useAddEntries } from '../../api/diary';
 import { useAnalyzePhoto } from '../../api/foods';
 import { errorMessage, isApiError } from '../../api/client';
-import { Button, Input, NumberField, Spinner } from '../../components';
-import { IconPlus, IconTrash } from '../../components/icons';
+import { Button, Input, NumberField, Spinner, UnitInput } from '../../components';
+import { IconJournal, IconPlus, IconTrash } from '../../components/icons';
 import { IconCamera, MacroLine } from '../../components/food';
 import { cn } from '../../lib/cn';
 import { formatKcal } from '../../lib/format';
@@ -22,16 +24,16 @@ export function photoErrorMessage(e: unknown): string {
   if (isApiError(e)) {
     switch (e.code) {
       case 'AI_DISABLED':
-        return 'L’assistant photo n’est pas disponible pour le moment. Utilisez la recherche ou la saisie manuelle.';
+        return i18n.t('journal:photo.errors.disabled');
       case 'AI_UNRECOGNIZED':
-        return 'Aucun aliment reconnu sur la photo. Réessayez avec une photo plus nette, prise plus près du plat.';
+        return i18n.t('journal:photo.errors.unrecognized');
       case 'AI_QUOTA':
-        return 'L’assistant photo fait une pause. Utilisez la recherche ou la saisie manuelle.';
+        return i18n.t('journal:photo.errors.quota');
       case 'NETWORK':
-        return 'Pas de connexion réseau : l’analyse photo nécessite d’être en ligne.';
+        return i18n.t('journal:photo.errors.network');
       case 'AI_ERROR':
         // Message précis du serveur (clé refusée, service indisponible, réponse invalide…).
-        return e.message || 'L’analyse a échoué. Réessayez dans un instant.';
+        return e.message || i18n.t('journal:photo.errors.failed');
       default:
         return e.message;
     }
@@ -47,10 +49,10 @@ export interface EditableItem {
   confidence: PhotoAnalysisItem['confidence'] | null;
 }
 
-const CONFIDENCE: Record<PhotoAnalysisItem['confidence'], { label: string; cls: string }> = {
-  high: { label: 'Confiance élevée', cls: 'border-accent/40 text-accent' },
-  medium: { label: 'Confiance moyenne', cls: 'border-carbs/40 text-carbs' },
-  low: { label: 'Confiance faible', cls: 'border-danger/40 text-danger' },
+const CONFIDENCE_CLASSES: Record<PhotoAnalysisItem['confidence'], string> = {
+  high: 'border-accent/40 text-accent',
+  medium: 'border-carbs/40 text-carbs',
+  low: 'border-danger/40 text-danger',
 };
 
 let nextKey = 1;
@@ -66,13 +68,14 @@ export function toEditable(analysis: PhotoAnalysis): EditableItem[] {
 }
 
 function itemError(it: EditableItem): string | null {
-  if (!it.name.trim()) return 'Nom obligatoire.';
+  if (!it.name.trim()) return i18n.t('journal:photo.nameRequired');
   return quantityError(it.quantity_g) ?? per100Error(it.per100);
 }
 
 type Phase = 'idle' | 'compressing' | 'analyzing' | 'result';
 
-export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
+export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeatureState; onManual: () => void }) {
+  const { t } = useTranslation(['journal', 'common']);
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
@@ -152,10 +155,7 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
         origin: 'photo' as const,
       })),
       {
-        onSuccess: (created) =>
-          ctx.done(
-            `${created.length} aliment${created.length > 1 ? 's' : ''} ajouté${created.length > 1 ? 's' : ''} ${toMealLabel(ctx.meal)}.`,
-          ),
+        onSuccess: (created) => ctx.done(t('add.addedCount', { count: created.length, into: toMealLabel(ctx.meal) })),
       },
     );
   };
@@ -170,37 +170,34 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
         accept="image/*"
         className="sr-only"
         tabIndex={-1}
-        aria-label="Photo du repas"
+        aria-label={t('photo.input')}
         data-testid="photo-input"
         onChange={(e) => void onFile(e.target.files?.[0])}
       />
 
       {previewUrl ? (
         <div className="relative overflow-hidden rounded-2xl bg-surface2">
-          <img src={previewUrl} alt="Photo du repas" className={cn('max-h-72 w-full object-cover', busy && 'opacity-50')} />
+          <img src={previewUrl} alt={t('photo.input')} className={cn('max-h-72 w-full object-cover', busy && 'opacity-50')} />
           {busy && (
             <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-center" role="status">
               <Spinner size={36} className="text-accent" />
-              <p className="font-semibold">Analyse en cours…</p>
-              <p className="px-6 text-sm text-muted">Cela prend généralement 10 à 30 secondes.</p>
+              <p className="font-semibold">{t('photo.analyzing')}</p>
+              <p className="px-6 text-sm text-muted">{t('photo.duration')}</p>
             </div>
           )}
         </div>
       ) : busy ? (
         <div className="flex flex-col items-center gap-2 py-10 text-center" role="status">
           <Spinner size={36} className="text-accent" />
-          <p className="font-semibold">{phase === 'compressing' ? 'Préparation de la photo…' : 'Analyse en cours…'}</p>
+          <p className="font-semibold">{phase === 'compressing' ? t('photo.preparing') : t('photo.analyzing')}</p>
         </div>
       ) : (
         <div className="flex flex-col items-center gap-3 rounded-2xl border border-dashed border-border px-6 py-10 text-center">
           <span className="flex h-14 w-14 items-center justify-center rounded-full bg-surface2 text-accent">
             <IconCamera />
           </span>
-          <p className="font-semibold">Photographiez votre assiette</p>
-          <p className="text-sm text-muted">
-            L’assistant (IA) estime les aliments et les quantités ; vous pourrez tout corriger avant l’ajout. La photo n’est
-            pas conservée.
-          </p>
+          <p className="font-semibold">{t('photo.introTitle')}</p>
+          <p className="text-sm text-muted">{t('photo.introText')}</p>
         </div>
       )}
 
@@ -221,7 +218,13 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
           onClick={() => inputRef.current?.click()}
           data-testid="photo-pick"
         >
-          {previewUrl ? 'Changer de photo' : 'Prendre ou choisir une photo'}
+          {previewUrl ? t('photo.change') : t('photo.pick')}
+        </Button>
+      )}
+
+      {!busy && phase !== 'result' && (
+        <Button variant="ghost" block icon={<IconJournal size={20} />} onClick={onManual} data-testid="photo-manual">
+          {t('photo.manualInstead')}
         </Button>
       )}
 
@@ -229,7 +232,7 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
         <>
           <div>
             <p className="mb-1 inline-flex items-center gap-1 rounded-md border border-border px-1.5 text-xs font-semibold text-muted">
-              Estimation par IA — à vérifier
+              {t('photo.aiBadge')}
             </p>
             <p className="font-semibold">{analysis.description}</p>
             {analysis.notes && <p className="mt-1 text-sm text-muted">{analysis.notes}</p>}
@@ -244,8 +247,8 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
                   <div className="flex items-start gap-2">
                     <Input
                       className="flex-1"
-                      aria-label="Nom de l’aliment"
-                      placeholder="Nom de l’aliment"
+                      aria-label={t('photo.itemName')}
+                      placeholder={t('photo.itemName')}
                       value={it.name}
                       onChange={(e) => update(it.key, { name: e.target.value })}
                       data-testid="photo-item-name"
@@ -253,7 +256,7 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
                     <button
                       type="button"
                       onClick={() => setItems((cur) => cur.filter((x) => x.key !== it.key))}
-                      aria-label={`Retirer ${it.name || 'cet aliment'}`}
+                      aria-label={t('photo.remove', { name: it.name || t('photo.thisItem') })}
                       data-testid="photo-item-remove"
                       className="flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full text-muted active:bg-surface2"
                     >
@@ -262,51 +265,50 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
                   </div>
                   <div className="flex items-center gap-2">
                     {it.confidence && (
-                      <span className={cn('rounded-md border px-1.5 text-xs font-semibold', CONFIDENCE[it.confidence].cls)}>
-                        {CONFIDENCE[it.confidence].label}
+                      <span className={cn('rounded-md border px-1.5 text-xs font-semibold', CONFIDENCE_CLASSES[it.confidence])}>
+                        {t(`photo.confidence.${it.confidence}`)}
                       </span>
                     )}
                     <span className="ms-auto text-sm tabular-nums" data-testid="photo-item-kcal">
                       {p ? formatKcal(p.kcal) : '–'}
                     </span>
                   </div>
-                  <NumberField
-                    label="Quantité"
+                  <UnitInput
+                    quantity="mass"
+                    label={t('food.quantity')}
                     value={it.quantity_g}
                     onChange={(v) => update(it.key, { quantity_g: v })}
-                    unit="g"
-                    decimals={1}
                     data-testid="photo-item-qty"
                   />
-                  <p className="-mb-1 text-sm font-semibold text-muted">Valeurs pour 100 g</p>
+                  <p className="-mb-1 text-sm font-semibold text-muted">{t('photo.per100')}</p>
                   <div className="grid grid-cols-2 gap-2">
-                    <NumberField
-                      label="Énergie"
+                    <UnitInput
+                      quantity="energy"
+                      label={t('nutrients.energy')}
                       value={it.per100.kcal}
                       onChange={(v) => update(it.key, { per100: { kcal: v ?? 0 } })}
-                      unit="kcal"
                       decimals={1}
                       data-testid="photo-item-kcal100"
                     />
                     <NumberField
-                      label="Protéines"
+                      label={t('common:macros.protein')}
                       value={it.per100.protein_g}
                       onChange={(v) => update(it.key, { per100: { protein_g: v ?? 0 } })}
-                      unit="g"
+                      unit={t('common:units.g')}
                       decimals={1}
                     />
                     <NumberField
-                      label="Glucides"
+                      label={t('common:macros.carbs')}
                       value={it.per100.carbs_g}
                       onChange={(v) => update(it.key, { per100: { carbs_g: v ?? 0 } })}
-                      unit="g"
+                      unit={t('common:units.g')}
                       decimals={1}
                     />
                     <NumberField
-                      label="Lipides"
+                      label={t('common:macros.fat')}
                       value={it.per100.fat_g}
                       onChange={(v) => update(it.key, { per100: { fat_g: v ?? 0 } })}
-                      unit="g"
+                      unit={t('common:units.g')}
                       decimals={1}
                     />
                   </div>
@@ -321,11 +323,11 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
           </ul>
 
           <Button variant="ghost" block icon={<IconPlus size={20} />} onClick={addManualItem} data-testid="photo-add-item">
-            Ajouter un aliment
+            {t('photo.addItem')}
           </Button>
 
           <div className="rounded-xl bg-surface2 p-4" aria-live="polite">
-            <p className="text-sm text-muted">Total</p>
+            <p className="text-sm text-muted">{t('photo.total')}</p>
             <p className="text-3xl font-bold tabular-nums" data-testid="photo-total-kcal">
               {formatKcal(totals.kcal)}
             </p>
@@ -339,11 +341,11 @@ export function PhotoTab({ ctx, ai }: { ctx: AddContext; ai: AiFeatureState }) {
           )}
           {submitted && items.length === 0 && (
             <p role="alert" className="text-sm text-danger">
-              Ajoutez au moins un aliment.
+              {t('photo.atLeastOne')}
             </p>
           )}
           <Button size="lg" block onClick={submit} loading={addAll.isPending} data-testid="photo-submit">
-            Tout ajouter {toMealLabel(ctx.meal)}
+            {t('photo.submit', { into: toMealLabel(ctx.meal) })}
           </Button>
         </>
       )}

@@ -1,6 +1,6 @@
-import { setPreferences, usePreferences } from '../../lib/preferences';
-import { LanguageSelect } from '../../components/profile/DisplayPreferences';
+import i18n, { lazyTexts } from '../../i18n';
 import { useRef, useState, type FormEvent } from 'react';
+import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import type { PublicConfig } from '@shared/types';
 import { errorMessage, isApiError } from '../../api/client';
@@ -11,7 +11,7 @@ import { Button, Input, PageSpinner } from '../../components';
 import { CredentialChoice } from '../../components/account/CredentialChoice';
 import { ConsentCheckbox, HealthConsentLabel, TermsLabel } from '../../components/account/ConsentCheckbox';
 import { TurnstileWidget } from '../../components/account/TurnstileWidget';
-import { DISPLAY_NAME_RULES, normalizeUsername, USERNAME_RULES } from '../../lib/accountRules';
+import { normalizeUsername, RULES } from '../../lib/accountRules';
 import { passkeysSupported } from '../../lib/passkey';
 import {
   buildSignupRequest,
@@ -27,30 +27,31 @@ import { PublicShell } from '../../components/account/PublicShell';
 
 export const CHECK_EMAIL_PATH = '/inscription/e-mail';
 
-const TEXTS = {
-  title: 'Créer un compte',
-  subtitle: 'Gratuit, sans publicité.',
-  inviteTitle: 'Inscription sur invitation',
-  inviteSubtitle: 'Les inscriptions sont pour l’instant réservées aux personnes invitées.',
-  email: 'Adresse e-mail',
-  emailHint: 'Pour vérifier votre compte et vous aider si vous oubliez votre mot de passe.',
-  emailHintNoMail: 'Pour vous contacter au sujet de votre compte. En cas d’oubli du mot de passe, contactez l’administrateur.',
-  username: 'Nom d’utilisateur',
-  displayName: 'Nom affiché',
-  birthYear: 'Année de naissance',
-  birthYearHint: (min: number) => `L’app est réservée aux ${min} ans et plus.`,
-  inviteCode: 'Code d’invitation',
-  inviteToggle: 'J’ai un code d’invitation',
-  passwordDescription: 'Un mot de passe d’au moins 12 caractères. Vous pourrez ajouter une double authentification ensuite.',
-  submit: 'Créer mon compte',
-  haveAccount: 'Déjà un compte ? Se connecter',
-  configError: 'Impossible de charger la page d’inscription.',
-  retry: 'Réessayer',
-  nextPasskey: 'Étape suivante : création de votre passkey avec Face ID.',
-} as const;
+const TEXTS = lazyTexts(() => ({
+  title: i18n.t('auth:signup.title'),
+  subtitle: i18n.t('auth:signup.subtitle'),
+  inviteTitle: i18n.t('auth:signup.inviteTitle'),
+  inviteSubtitle: i18n.t('auth:signup.inviteSubtitle'),
+  email: i18n.t('auth:signup.email'),
+  emailHint: i18n.t('auth:signup.emailHint'),
+  emailHintNoMail: i18n.t('auth:signup.emailHintNoMail'),
+  username: i18n.t('auth:signup.username'),
+  displayName: i18n.t('auth:signup.displayName'),
+  birthYear: i18n.t('auth:signup.birthYear'),
+  birthYearHint: (min: number) => i18n.t('auth:signup.birthYearHint', { min }),
+  inviteCode: i18n.t('auth:signup.inviteCode'),
+  inviteToggle: i18n.t('auth:signup.inviteToggle'),
+  passwordDescription: i18n.t('auth:signup.passwordDescription'),
+  submit: i18n.t('auth:signup.submit'),
+  haveAccount: i18n.t('auth:signup.haveAccount'),
+  configError: i18n.t('auth:signup.configError'),
+  retry: i18n.t('auth:signup.retry'),
+  nextPasskey: i18n.t('auth:signup.nextPasskey'),
+}));
 
 /** `/inscription` : inscription libre ou sur code d'invitation (selon `PublicConfig.signup_mode`). */
 export function SignupPage() {
+  useTranslation('auth');
   const me = useMe();
   const config = usePublicConfig();
   const submitted = useRef(false);
@@ -73,8 +74,8 @@ export function SignupPage() {
 }
 
 function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmitted: () => void }) {
+  useTranslation('auth');
   const navigate = useNavigate();
-  const prefs = usePreferences();
   const [params] = useSearchParams();
   const startSession = useStartSession();
   const signup = useSignup();
@@ -130,10 +131,9 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
     <PublicShell
       title={inviteOnly ? TEXTS.inviteTitle : TEXTS.title}
       subtitle={inviteOnly ? TEXTS.inviteSubtitle : TEXTS.subtitle}
+      display
     >
       <form onSubmit={onSubmit} className="flex flex-col gap-4 pb-4" noValidate>
-        {/* Langue de l'interface (appliquée tout de suite, transmise à l'inscription). */}
-        <LanguageSelect id="signup-locale" value={prefs.locale} onChange={(locale) => setPreferences({ locale })} />
         <Input
           label={TEXTS.email}
           type="email"
@@ -158,7 +158,7 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
           spellCheck={false}
           value={form.username}
           onChange={(e) => set('username', e.target.value.toLowerCase())}
-          hint={USERNAME_RULES}
+          hint={RULES.username}
           error={errors.username}
           data-testid="signup-username"
         />
@@ -169,7 +169,7 @@ function SignupFormView({ config, onSubmitted }: { config: PublicConfig; onSubmi
           maxLength={40}
           value={form.displayName}
           onChange={(e) => set('displayName', e.target.value)}
-          hint={DISPLAY_NAME_RULES}
+          hint={RULES.displayName}
           error={errors.displayName}
           data-testid="signup-display-name"
         />

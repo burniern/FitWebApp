@@ -3,10 +3,11 @@ import { useState, type ReactNode } from 'react';
 import type { BatchIngredient, BatchRecipe } from '@shared/types';
 import { scaleMacros } from '@shared/nutrition';
 import { cn } from '../../lib/cn';
-import { formatGrams, formatKcal, formatNumber } from '../../lib/format';
+import { formatKcal, formatNumber } from '../../lib/format';
 import {
   applianceLabel,
   crossCheck,
+  formatFoodMass,
   formatMinutes,
   formatPercent,
   formatQuantity,
@@ -94,7 +95,7 @@ export function RecipeView({ recipe: r, portionG, actions, headingLevel = 3 }: R
             </div>
             {portion && portionG ? (
               <div data-testid="batch-recipe-portion">
-                <p className="text-xs text-muted">{t('recipe.myPortion', { portion: formatGrams(portionG, 0) })}</p>
+                <p className="text-xs text-muted">{t('recipe.myPortion', { portion: formatFoodMass(portionG) })}</p>
                 <p className="text-lg font-bold tabular-nums text-accent">{formatKcal(portion.kcal)}</p>
                 <MacroLine protein={portion.protein_g} carbs={portion.carbs_g} fat={portion.fat_g} className="gap-x-2" />
                 {equiv && <p className="mt-1 text-xs text-muted">{equiv}</p>}
@@ -155,7 +156,8 @@ function IngredientRow({ ing }: { ing: BatchIngredient }) {
   const linked = ing.food_id !== null && ing.food_name;
   return (
     <li className="py-2">
-      <p>{ing.original}</p>
+      {/* Texte d’origine du site (contenu, non traduit ni converti) ; la quantité convertie suit. */}
+      <p data-original="">{ing.original}</p>
       <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-sm text-muted">
         {linked ? (
           <>

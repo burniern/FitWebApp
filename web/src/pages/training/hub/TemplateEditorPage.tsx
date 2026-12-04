@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { useTranslation } from 'react-i18next';
 import type { WorkoutTemplateInput } from '@shared/types';
 import { errorMessage } from '../../../api/client';
+import i18n from '../../../i18n';
 import { useDeleteTemplate, useSaveTemplate, useTemplate } from '../../../api/training';
 import { Button, Card, ConfirmSheet, EmptyState, ErrorState, Input, PageHeader, useToast } from '../../../components';
 import { ExerciseListEditor } from './ExerciseListEditor';
@@ -16,12 +18,13 @@ interface TemplateForm {
 }
 
 export function validateTemplate(f: TemplateForm): string | null {
-  if (!f.name.trim()) return 'Donnez un nom au modèle.';
+  if (!f.name.trim()) return i18n.t('training:templates.errors.name');
   return validateExercises(f.exercises);
 }
 
 /** `/entrainement/modeles/nouveau` et `/entrainement/modeles/:id` : création / modification d'un modèle. */
 export function TemplateEditorPage() {
+  const { t } = useTranslation(['training', 'common']);
   const { id: rawId } = useParams();
   const id = rawId === undefined ? null : Number(rawId);
   const editing = id !== null && Number.isInteger(id) && id > 0;
@@ -43,8 +46,8 @@ export function TemplateEditorPage() {
     }
   }, [editing, form, template.data]);
 
-  const title = editing ? 'Modifier le modèle' : 'Nouveau modèle';
-  if (id !== null && !editing) return <EmptyState title="Modèle introuvable" />;
+  const title = editing ? t('templates.editTitle') : t('templates.new');
+  if (id !== null && !editing) return <EmptyState title={t('templates.notFound')} />;
   if (editing && template.isError) {
     return (
       <>
@@ -78,7 +81,7 @@ export function TemplateEditorPage() {
       },
       {
         onSuccess: () => {
-          toast.show('Modèle enregistré.', { variant: 'success' });
+          toast.show(t('saveTemplate.saved'), { variant: 'success' });
           navigate('/entrainement/modeles', { replace: true });
         },
         onError: (e) => setError(errorMessage(e)),
@@ -92,21 +95,21 @@ export function TemplateEditorPage() {
       <div className="flex flex-col gap-4 pb-4">
         <Card className="flex flex-col gap-3">
           <Input
-            label="Nom"
+            label={t('templates.name')}
             value={form.name}
             maxLength={100}
-            placeholder="Ex. Haut du corps"
+            placeholder={t('templates.namePlaceholder')}
             onChange={(e) => change({ name: e.target.value })}
             data-testid="template-name"
           />
           <TextArea
-            label="Notes (facultatif)"
+            label={t('templates.notes')}
             value={form.notes}
             maxLength={2000}
             onChange={(e) => change({ notes: e.target.value })}
           />
         </Card>
-        <Card title="Exercices">
+        <Card title={t('stats.exercises')}>
           <ExerciseListEditor
             value={form.exercises}
             onChange={(exercises) => change({ exercises })}
@@ -126,12 +129,12 @@ export function TemplateEditorPage() {
             onClick={() => template.data && start({ kind: 'template', template: template.data })}
             data-testid="template-start"
           >
-            Démarrer ce modèle
+            {t('templates.startThis')}
           </Button>
         )}
         {editing && (
           <Button variant="danger" block onClick={() => setConfirmDelete(true)} data-testid="template-delete">
-            Supprimer le modèle
+            {t('templates.delete')}
           </Button>
         )}
         <Button
@@ -143,12 +146,12 @@ export function TemplateEditorPage() {
           className="sticky z-10 shadow-lg shadow-black/40"
           style={STICKY_BOTTOM}
         >
-          Enregistrer
+          {t('common:actions.save')}
         </Button>
       </div>
       <ConfirmSheet
         open={confirmDelete}
-        title="Supprimer ce modèle ?"
+        title={t('templates.deleteTitle')}
         loading={remove.isPending}
         onClose={() => setConfirmDelete(false)}
         onConfirm={() =>
@@ -156,7 +159,8 @@ export function TemplateEditorPage() {
           remove.mutate(id, {
             onSuccess: () => {
               setConfirmDelete(false);
-              toast.show('Modèle supprimé.');
+              toast.show(t('templates.deleted'));
+
               navigate('/entrainement/modeles', { replace: true });
             },
             onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),

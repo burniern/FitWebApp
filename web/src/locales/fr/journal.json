@@ -1,4 +1,5 @@
 {
+  "title": "Journal",
   "food": {
     "per100": "{{kcal}} pour 100 g",
     "per100Short": "pour 100 g",
@@ -12,6 +13,331 @@
     "addTo": "Ajouter {{meal}}",
     "cameraPreview": "Aperçu de la caméra",
     "scanHint": "Placez le code-barres dans le cadre",
-    "cameraOpening": "Ouverture de la caméra…"
+    "cameraOpening": "Ouverture de la caméra…",
+    "serving": "1 portion",
+    "sources": {
+      "swiss": "Suisse",
+      "off": "OFF",
+      "custom": "Perso",
+      "recipe": "Recette",
+      "ai": "IA"
+    }
+  },
+  "more": {
+    "show": "Plus d’options",
+    "hide": "Moins d’options"
+  },
+  "date": {
+    "prev": "Jour précédent",
+    "next": "Jour suivant",
+    "pick": "Choisir une autre date (actuellement : {{day}})"
+  },
+  "day": {
+    "summaryTitle": "Résumé du jour",
+    "consumed": "Mangé",
+    "ofTarget": "/ {{target}} {{unit}}",
+    "remaining": "restantes",
+    "over": "de trop",
+    "energyAria": "Énergie mangée par rapport à l’objectif",
+    "energyValue": "{{value}} sur {{target}}",
+    "noTargets": "Indiquez vos objectifs pour voir ce qu’il vous reste.",
+    "setTargets": "Définir mes objectifs"
+  },
+  "links": {
+    "details": "Détails nutritionnels",
+    "batchTitle": "Batch cooking",
+    "batchText": "Préparez vos repas de la semaine avec de vraies recettes"
+  },
+  "meal": {
+    "add": "Ajouter",
+    "addAria": "Ajouter un aliment : {{meal}}",
+    "options": "Options : {{meal}}"
+  },
+  "water": {
+    "title": "Eau",
+    "addAria": "Ajouter {{amount}} d’eau",
+    "removeAria": "Supprimer {{amount}} d’eau ({{time}})",
+    "listAria": "Eau ajoutée aujourd’hui"
+  },
+  "entry": {
+    "meal": "Repas",
+    "quantity": "Quantité",
+    "save": "Enregistrer",
+    "delete": "Supprimer du journal",
+    "updated": "Entrée modifiée.",
+    "deleted": "« {{name}} » supprimé du journal."
+  },
+  "menu": {
+    "defaultName": "{{meal}} du {{day}}",
+    "empty": "Ce repas est vide : ajoutez d’abord des aliments.",
+    "toFavorite": "Enregistrer ce repas en favori",
+    "copy": "Copier vers…",
+    "favoriteName": "Nom du repas favori",
+    "favoriteItems_one": "{{count}} aliment sera enregistré avec sa quantité.",
+    "favoriteItems_other": "{{count}} aliments seront enregistrés avec leurs quantités.",
+    "saveFavorite": "Enregistrer le favori",
+    "favoriteSaved": "Repas favori « {{name}} » enregistré.",
+    "date": "Date",
+    "targetMeal": "Repas de destination",
+    "copySubmit_one": "Copier {{count}} aliment",
+    "copySubmit_other": "Copier {{count}} aliments",
+    "copied_one": "{{count}} aliment copié ({{meal}}, {{day}}).",
+    "copied_other": "{{count}} aliments copiés ({{meal}}, {{day}})."
+  },
+  "add": {
+    "title": "Ajouter {{into}}",
+    "subtitle": "{{meal}} · {{day}}",
+    "close": "Fermer",
+    "tablist": "Façon d’ajouter",
+    "unavailable": "Indisponible pour le moment",
+    "tabs": {
+      "search": "Rechercher",
+      "scan": "Scanner",
+      "manual": "À la main",
+      "favorites": "Favoris",
+      "photo": "Photo",
+      "more": "Plus"
+    },
+    "moreTitle": "Autres façons d’ajouter",
+    "alternatives": {
+      "search": "Rechercher un aliment",
+      "scan": "Scanner un code-barres",
+      "manual": "Saisir à la main",
+      "favorites": "Choisir un repas favori"
+    },
+    "added": "« {{name}} » ajouté {{into}}.",
+    "addedCount_one": "{{count}} aliment ajouté {{into}}.",
+    "addedCount_other": "{{count}} aliments ajoutés {{into}}."
+  },
+  "search": {
+    "label": "Rechercher un aliment",
+    "placeholder": "Un aliment, une marque…",
+    "minChars_one": "Tapez au moins {{count}} caractère.",
+    "minChars_other": "Tapez au moins {{count}} caractères.",
+    "error": "Recherche impossible",
+    "offline": "Open Food Facts ne répond pas : seuls les aliments enregistrés ici sont proposés.",
+    "noResults": "Aucun résultat pour « {{query}} »",
+    "noResultsHint": "Vérifiez l’orthographe, essayez un mot plus simple, scannez le code-barres ou saisissez l’aliment à la main.",
+    "manual": "Saisir à la main",
+    "results": "Résultats",
+    "emptyTitle": "Cherchez un aliment",
+    "emptyText": "Base suisse des valeurs nutritives, Open Food Facts, vos aliments et vos recettes. Vos aliments récents et favoris apparaîtront ici.",
+    "favorites": "Favoris",
+    "recent": "Récents"
+  },
+  "scan": {
+    "problems": {
+      "denied": "L’accès à la caméra est refusé. Sur iPhone : Réglages › Safari › Caméra › « Autoriser » (ou « Demander »), puis rouvrez cette page. Vous pouvez aussi taper le code ci-dessous.",
+      "insecure": "La caméra ne fonctionne que si l’application est ouverte en HTTPS. En attendant, tapez le code ci-dessous.",
+      "no-camera": "Aucune caméra sur cet appareil. Tapez le code-barres ci-dessous.",
+      "error": "Impossible d’ouvrir la caméra. Fermez les autres applications qui l’utilisent, ou tapez le code ci-dessous."
+    },
+    "upstream": "Open Food Facts ne répond pas pour le moment. Réessayez plus tard ou saisissez l’aliment à la main.",
+    "offline": "Pas de connexion Internet : impossible de rechercher ce code-barres.",
+    "invalid": "Code-barres incorrect : il faut 8 à 14 chiffres.",
+    "retryCamera": "Réessayer la caméra",
+    "looking": "Recherche du code {{code}}…",
+    "notFoundTitle": "Produit introuvable",
+    "notFoundText": "Le code {{code}} n’est ni dans vos aliments ni sur Open Food Facts. Créez l’aliment à partir de l’étiquette : il sera reconnu au prochain scan.",
+    "create": "Créer cet aliment",
+    "retry": "Réessayer",
+    "manual": "Saisir l’aliment à la main",
+    "another": "Scanner un autre code",
+    "manualLabel": "Ou tapez le code-barres",
+    "search": "Chercher"
+  },
+  "favorites": {
+    "emptyTitle": "Aucun favori pour l’instant",
+    "emptyText": "Dans le journal, touchez « … » à côté d’un repas pour l’enregistrer en favori. Vos recettes (Profil › Mes recettes) apparaissent aussi ici.",
+    "meals": "Repas favoris",
+    "noMeals": "Aucun repas favori.",
+    "recipes": "Recettes",
+    "noRecipes": "Aucune recette.",
+    "recipeLine_one": "{{servings}} portion · {{kcal}} par portion",
+    "recipeLine_other": "{{servings}} portions · {{kcal}} par portion",
+    "mealLine_one": "{{count}} aliment · {{kcal}}",
+    "mealLine_other": "{{count}} aliments · {{kcal}}",
+    "loadingRecipe": "Chargement de la recette…"
+  },
+  "manual": {
+    "name": "Nom",
+    "nameRequired": "Indiquez le nom de l’aliment.",
+    "kcalRequired": "Indiquez l’énergie (calories).",
+    "brand": "Marque (facultatif)",
+    "quantity": "Quantité mangée",
+    "basis": "Les valeurs saisies sont",
+    "basisQuantity": "Pour la quantité",
+    "basisPer100": "Pour 100 g",
+    "per100": "pour 100 g",
+    "perQuantity": "pour la quantité",
+    "energy": "Énergie ({{per}})",
+    "showDetails": "Fibres, sucres, graisses saturées, sel…",
+    "hideDetails": "Masquer les détails",
+    "barcodeIntro": "Nouvel aliment pour le code-barres",
+    "barcodeHint": "Recopiez les valeurs de l’étiquette.",
+    "saveAsFood": "Enregistrer comme aliment personnel",
+    "saveAsFoodHint": "Vous le retrouverez ensuite dans la recherche.",
+    "saveAsFoodHintScan": "Vous le retrouverez ensuite dans la recherche et au scan.",
+    "previewFor": "Pour {{qty}}",
+    "previewForQuantity": "Pour la quantité"
+  },
+  "quick": {
+    "title": "Ajout rapide",
+    "text": "Seulement l’énergie ({{unit}}), sans détail : par exemple un repas pris à l’extérieur.",
+    "label": "Énergie à ajouter",
+    "required": "Indiquez une valeur supérieure à 0.",
+    "max": "Maximum {{max}}.",
+    "entryName": "Ajout rapide",
+    "added": "{{energy}} ajoutées {{into}}."
+  },
+  "nutrients": {
+    "energy": "Énergie",
+    "sugars": "dont sucres",
+    "satFat": "dont acides gras saturés",
+    "satFatShort": "Graisses saturées",
+    "salt": "Sel"
+  },
+  "photo": {
+    "errors": {
+      "disabled": "L’assistant photo n’est pas disponible pour le moment. Utilisez la recherche ou la saisie à la main.",
+      "unrecognized": "Aucun aliment reconnu sur la photo. Réessayez avec une photo plus nette, prise plus près de l’assiette.",
+      "quota": "L’assistant photo fait une pause. Utilisez la recherche ou la saisie à la main.",
+      "network": "Pas de connexion Internet : l’analyse de la photo a besoin d’Internet.",
+      "failed": "L’analyse n’a pas abouti. Réessayez dans un instant."
+    },
+    "nameRequired": "Nom obligatoire.",
+    "input": "Photo du repas",
+    "introTitle": "Photographiez votre assiette",
+    "introText": "L’assistant (IA) estime les aliments et les quantités ; vous pourrez tout corriger avant l’ajout. La photo n’est pas conservée.",
+    "preparing": "Préparation de la photo…",
+    "analyzing": "Analyse en cours…",
+    "duration": "Cela prend en général 10 à 30 secondes.",
+    "pick": "Prendre ou choisir une photo",
+    "change": "Changer de photo",
+    "manualInstead": "Saisir à la main plutôt",
+    "aiBadge": "Estimation par IA — à vérifier",
+    "itemName": "Nom de l’aliment",
+    "thisItem": "cet aliment",
+    "remove": "Retirer {{name}}",
+    "confidence": {
+      "high": "Confiance élevée",
+      "medium": "Confiance moyenne",
+      "low": "Confiance faible"
+    },
+    "per100": "Valeurs pour 100 g",
+    "addItem": "Ajouter un aliment",
+    "total": "Total",
+    "atLeastOne": "Ajoutez au moins un aliment.",
+    "submit": "Tout ajouter {{into}}"
+  },
+  "details": {
+    "title": "Détails nutritionnels",
+    "emptyTitle": "Aucun aliment ce jour-là",
+    "emptyText": "Ajoutez des aliments au journal pour voir le détail.",
+    "nutrients": "Nutriments",
+    "micros": "Vitamines et minéraux",
+    "note": "Les totaux ne comptent que les aliments dont la valeur est connue (« – » : aucune donnée). Les produits Open Food Facts et les saisies à la main donnent rarement les vitamines et minéraux."
+  },
+  "micros": {
+    "cholesterol_mg": "Cholestérol",
+    "sodium_mg": "Sodium",
+    "potassium_mg": "Potassium",
+    "calcium_mg": "Calcium",
+    "magnesium_mg": "Magnésium",
+    "phosphorus_mg": "Phosphore",
+    "iron_mg": "Fer",
+    "zinc_mg": "Zinc",
+    "iodine_ug": "Iode",
+    "vit_a_ug": "Vitamine A",
+    "vit_b1_mg": "Vitamine B1",
+    "vit_b2_mg": "Vitamine B2",
+    "vit_b6_mg": "Vitamine B6",
+    "vit_b12_ug": "Vitamine B12",
+    "niacin_mg": "Niacine (B3)",
+    "folate_ug": "Folates (B9)",
+    "pantothenic_mg": "Acide pantothénique (B5)",
+    "vit_c_mg": "Vitamine C",
+    "vit_d_ug": "Vitamine D",
+    "vit_e_mg": "Vitamine E",
+    "alcohol_g": "Alcool",
+    "water_g": "Eau (dans les aliments)"
+  },
+  "errors": {
+    "quantity": "Indiquez une quantité.",
+    "quantityPositive": "La quantité doit être supérieure à 0.",
+    "quantityMax": "Quantité : maximum {{max}}.",
+    "negative": "Les valeurs ne peuvent pas être négatives.",
+    "kcalMax": "Valeurs incohérentes : plus de {{max}} pour 100 g. Vérifiez la quantité.",
+    "nutrientMax": "Valeurs incohérentes : plus de 100 g de nutriment pour 100 g. Vérifiez la quantité."
+  },
+  "recipes": {
+    "title": "Mes recettes",
+    "recipe": "Recette",
+    "notFound": "Recette introuvable",
+    "emptyTitle": "Aucune recette",
+    "emptyText": "Composez une fois vos plats maison, puis ajoutez-les au journal en une portion.",
+    "servings_one": "{{servings}} portion",
+    "servings_other": "{{servings}} portions",
+    "ingredientsCount_one": "{{count}} ingrédient",
+    "ingredientsCount_other": "{{count}} ingrédients",
+    "perServing": "par portion",
+    "new": "Nouvelle recette",
+    "edit": "Modifier la recette",
+    "delete": "Supprimer la recette",
+    "name": "Nom",
+    "servingsLabel": "Nombre de portions",
+    "servingsUnit": "portions",
+    "notes": "Notes (facultatif)",
+    "notesPlaceholder": "Préparation, cuisson…",
+    "ingredients": "Ingrédients ({{count}})",
+    "ingredientQty": "Quantité de {{name}}",
+    "removeIngredient": "Retirer {{name}}",
+    "nutrition": "Valeurs nutritionnelles",
+    "save": "Enregistrer",
+    "saved": "Recette enregistrée.",
+    "deleted": "Recette supprimée.",
+    "confirmTitle": "Supprimer la recette ?",
+    "confirmText": "Les aliments déjà ajoutés au journal sont conservés.",
+    "totalWeight": "Poids total :",
+    "servingWeight": "1 portion ≈",
+    "nutrient": "Nutriment",
+    "perServingCol": "Par portion",
+    "per100Col": "Pour 100 g",
+    "errors": {
+      "name": "Indiquez un nom.",
+      "servings": "Le nombre de portions doit être supérieur à 0.",
+      "servingsMax": "Nombre de portions : maximum 100.",
+      "items": "Ajoutez au moins un ingrédient.",
+      "qty": "Indiquez une quantité supérieure à 0.",
+      "qtyMax": "Maximum {{max}}."
+    },
+    "search": {
+      "label": "Ajouter un ingrédient",
+      "placeholder": "Rechercher un aliment…",
+      "offline": "Open Food Facts ne répond pas : seuls les aliments enregistrés ici sont proposés.",
+      "noResults": "Aucun aliment trouvé pour « {{query}} »."
+    }
+  },
+  "mealFavorites": {
+    "title": "Mes repas favoris",
+    "emptyTitle": "Aucun repas favori",
+    "emptyText": "Depuis le journal, enregistrez un repas complet en favori pour le rajouter en un geste.",
+    "items_one": "{{count}} aliment",
+    "items_other": "{{count}} aliments",
+    "edit": "Modifier le repas favori",
+    "delete": "Supprimer le repas favori",
+    "name": "Nom",
+    "save": "Enregistrer",
+    "saved": "Repas favori enregistré.",
+    "deleted": "Repas favori supprimé.",
+    "remove": "Retirer {{name}}",
+    "total": "Total :",
+    "confirmTitle": "Supprimer ce repas favori ?",
+    "confirmText": "« {{name}} » sera supprimé. Votre journal ne change pas.",
+    "errors": {
+      "name": "Indiquez un nom.",
+      "empty": "Gardez au moins un aliment (ou supprimez le favori).",
+      "qty": "Chaque quantité doit être comprise entre 0 et {{max}}."
+    }
   }
 }
