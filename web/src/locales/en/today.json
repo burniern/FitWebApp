@@ -1,84 +1,83 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
-  "title": "Aujourd'hui",
-  "addMeal": "Ajouter un repas",
+  "title": "Today",
+  "addMeal": "Add a meal",
   "noTargets": {
-    "title": "Objectifs du jour",
-    "text": "Configurez votre profil pour calculer vos objectifs de calories, de macronutriments et d’eau.",
-    "consumed": "Consommé aujourd’hui :",
-    "setup": "Configurer mon profil"
+    "title": "Today’s targets",
+    "text": "Set up your profile to calculate your calorie, macronutrient and water targets.",
+    "consumed": "Consumed today:",
+    "setup": "Set up my profile"
   },
   "weight": {
-    "title": "Poids",
-    "add": "Pesée",
-    "seeTrend": "Voir l’évolution du poids",
-    "over7Days": "sur 7 jours",
-    "none": "Aucune pesée pour l’instant."
+    "title": "Weight",
+    "add": "Weigh-in",
+    "seeTrend": "See weight trend",
+    "over7Days": "over 7 days",
+    "none": "No weigh-ins yet."
   },
   "calories": {
-    "ariaOver": "Objectif dépassé de {{value}} {{unit}}",
-    "ariaRemaining": "{{value}} {{unit}} restantes sur {{target}}",
-    "over": "{{unit}} de trop",
-    "remaining": "{{unit}} restantes",
-    "ofTarget": "sur {{target}}",
-    "consumed": "Consommé",
-    "target": "Objectif"
+    "ariaOver": "Target exceeded by {{value}} {{unit}}",
+    "ariaRemaining": "{{value}} {{unit}} left of {{target}}",
+    "over": "{{unit}} over",
+    "remaining": "{{unit}} left",
+    "ofTarget": "of {{target}}",
+    "consumed": "Consumed",
+    "target": "Target"
   },
   "water": {
-    "title": "Eau",
-    "added": "{{amount}} d’eau ajoutés.",
-    "notSaved": "Eau non enregistrée : {{error}}",
-    "drunk": "Eau bue",
-    "addAria": "Ajouter {{amount}} d’eau"
+    "title": "Water",
+    "added": "{{amount}} of water added.",
+    "notSaved": "Water not saved: {{error}}",
+    "drunk": "Water drunk",
+    "addAria": "Add {{amount}} of water"
   },
   "workout": {
-    "title": "Entraînement",
-    "thisWeek_one": "{{count}} séance cette semaine",
-    "thisWeek_other": "{{count}} séances cette semaine",
-    "inProgressSince": "En cours depuis {{time}}",
-    "sets_one": "{{count}} série",
-    "sets_other": "{{count}} séries",
-    "resume": "Reprendre la séance",
-    "next": "Prochaine séance : {{day}}",
-    "startThis": "Démarrer cette séance",
-    "start": "Démarrer une séance"
+    "title": "Training",
+    "thisWeek_one": "{{count}} workout this week",
+    "thisWeek_other": "{{count}} workouts this week",
+    "inProgressSince": "In progress since {{time}}",
+    "sets_one": "{{count}} set",
+    "sets_other": "{{count}} sets",
+    "resume": "Resume workout",
+    "next": "Next workout: {{day}}",
+    "startThis": "Start this workout",
+    "start": "Start a workout"
   },
   "meals": {
-    "title": "Par repas",
-    "addAria": "Ajouter un aliment : {{meal}}"
+    "title": "By meal",
+    "addAria": "Add a food: {{meal}}"
   },
   "goals": {
-    "title": "Profil et objectifs",
-    "you": "Vous",
-    "body": "Taille et poids",
-    "activity": "Activité",
-    "goal": "Objectif",
-    "targets": "Objectifs nutritionnels",
-    "mode": "Mode des objectifs",
+    "title": "Profile and targets",
+    "you": "About you",
+    "body": "Height and weight",
+    "activity": "Activity",
+    "goal": "Goal",
+    "targets": "Nutrition targets",
+    "mode": "Target mode",
     "modes": {
-      "auto": "Calculés pour moi",
-      "manual": "Je les choisis"
+      "auto": "Calculated for me",
+      "manual": "I choose them"
     },
-    "previewError": "Calcul impossible",
-    "recomputing": "Nouveau calcul…",
-    "incomplete": "Complétez votre profil pour calculer vos objectifs.",
-    "invalid": "Certains champs sont incomplets ou incorrects.",
-    "saved": "Profil et objectifs enregistrés.",
-    "save": "Enregistrer",
+    "previewError": "Unable to calculate",
+    "recomputing": "Recalculating…",
+    "incomplete": "Complete your profile to calculate your targets.",
+    "invalid": "Some fields are incomplete or incorrect.",
+    "saved": "Profile and targets saved.",
+    "save": "Save",
     "fields": {
-      "kcal": "Énergie",
-      "protein_g": "Protéines",
-      "carbs_g": "Glucides",
-      "fat_g": "Lipides",
-      "fiber_g": "Fibres",
-      "water_ml": "Eau"
+      "kcal": "Energy",
+      "protein_g": "Protein",
+      "carbs_g": "Carbohydrates",
+      "fat_g": "Fat",
+      "fiber_g": "Fibre",
+      "water_ml": "Water"
     },
-    "computed": "Calculé : {{value}}",
-    "split": "Répartition de l’énergie",
-    "pct": "{{name}} {{pct}} %",
-    "macroEnergy": "Les macros font {{energy}} ({{perGramCarbs}}/g pour les protéines et les glucides, {{perGramFat}}/g pour les lipides).",
-    "macrosUnder": "Les macros font {{energy}} de moins que l’objectif.",
-    "macrosOver": "Les macros dépassent l’objectif de {{energy}}.",
-    "reset": "Reprendre les valeurs calculées"
+    "computed": "Calculated: {{value}}",
+    "split": "Energy split",
+    "pct": "{{name}} {{pct}}%",
+    "macroEnergy": "The macros provide {{energy}} ({{perGramCarbs}}/g for protein and carbohydrates, {{perGramFat}}/g for fat).",
+    "macrosUnder": "The macros provide {{energy}} less than the target.",
+    "macrosOver": "The macros exceed the target by {{energy}}.",
+    "reset": "Restore calculated values"
   }
 }

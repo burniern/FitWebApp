@@ -1,20 +1,19 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
-  "sessionExpired": "Session expirée, veuillez vous reconnecter.",
-  "csrf": "Requête refusée par la protection de sécurité. Rechargez la page puis réessayez.",
-  "accessDenied": "Accès refusé par la protection d’accès (Cloudflare Access). Rechargez la page pour vous identifier à nouveau.",
-  "reauthCancelled": "Cette action nécessite de confirmer votre identité.",
-  "network": "Pas de connexion réseau",
-  "unexpected": "Une erreur inattendue est survenue.",
-  "rateLimitedIn": "Trop de tentatives, réessayez dans {{minutes}} min.",
+  "sessionExpired": "Sessione scaduta, effettui di nuovo l’accesso.",
+  "csrf": "Richiesta rifiutata dalla protezione di sicurezza. Ricarichi la pagina e riprovi.",
+  "accessDenied": "Accesso negato dalla protezione di accesso (Cloudflare Access). Ricarichi la pagina per identificarsi di nuovo.",
+  "reauthCancelled": "Questa azione richiede la conferma della Sua identità.",
+  "network": "Nessuna connessione di rete",
+  "unexpected": "Si è verificato un errore imprevisto.",
+  "rateLimitedIn": "Troppi tentativi, riprovi tra {{minutes}} min.",
   "http": {
-    "400": "Requête invalide.",
-    "403": "Accès refusé.",
-    "404": "Élément introuvable.",
-    "409": "Conflit avec des données existantes.",
-    "413": "Fichier trop volumineux.",
-    "429": "Trop de tentatives, réessayez dans un moment.",
-    "503": "Service momentanément indisponible.",
-    "other": "Erreur du serveur ({{status}})."
+    "400": "Richiesta non valida.",
+    "403": "Accesso negato.",
+    "404": "Elemento non trovato.",
+    "409": "Conflitto con dati esistenti.",
+    "413": "File troppo grande.",
+    "429": "Troppi tentativi, riprovi tra qualche istante.",
+    "503": "Servizio momentaneamente non disponibile.",
+    "other": "Errore del server ({{status}})."
   }
 }
