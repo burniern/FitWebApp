@@ -26,9 +26,16 @@ describe('i18n', () => {
     render(<Probe />);
     await act(() => setUiLanguage('en'));
     expect(i18n.hasResourceBundle('en', 'common')).toBe(true);
-    // Fichiers EN encore en français (phase 14) sauf les noms de repas, déjà traduits.
     expect(i18n.t('common:meals.lunch')).toBe('Lunch');
-    expect(screen.getByRole('heading')).toHaveTextContent("Aujourd'hui");
+    expect(screen.getByRole('heading')).toHaveTextContent('Today');
+    await act(() => setUiLanguage('it'));
+    expect(screen.getByRole('heading')).toHaveTextContent('Oggi');
+    expect(i18n.t('today:workout.thisWeek', { count: 1 })).toBe('1 sessione questa settimana');
+    expect(i18n.t('today:workout.thisWeek', { count: 4 })).toBe('4 sessioni questa settimana');
+    await act(() => setUiLanguage('en'));
+    expect(i18n.t('today:workout.thisWeek', { count: 1 })).toBe('1 workout this week');
+    expect(i18n.t('today:workout.thisWeek', { count: 2 })).toBe('2 workouts this week');
+    await act(() => setUiLanguage('fr'));
   });
 
   it('repli sur le français pour une clé absente de la langue', async () => {

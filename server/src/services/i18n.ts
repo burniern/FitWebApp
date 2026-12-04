@@ -66,12 +66,128 @@ const FR = {
 
 export type MessageKey = keyof typeof FR;
 
+/** Toutes les clés (référence : le français), pour les tests de complétude des catalogues. */
+export const MESSAGE_KEYS = Object.keys(FR) as MessageKey[];
+
 type Catalog = Readonly<Partial<Record<MessageKey, string>>>;
 
 /** Catalogues DE/IT/EN : à compléter en phase 14 (repli sur le français pour toute clé absente). */
 const DE: Catalog = {};
-const IT: Catalog = {};
-const EN: Catalog = {};
+/** Italien : vouvoiement de politesse « Lei » (comme le français), compréhensible au Tessin. */
+const IT: Catalog = {
+  'mail.greeting': 'Buongiorno {name},',
+  'mail.signature': 'Il team di FitWebApp',
+  'mail.ignore': 'Se non ha fatto Lei questa richiesta, ignori semplicemente questo messaggio.',
+  'mail.link_validity': 'Questo link è valido {hours} ora/e e può essere usato una sola volta.',
+  'mail.footer': 'Questa e-mail è stata inviata automaticamente da FitWebApp ({url}). La preghiamo di non rispondere.',
+
+  'mail.verify.subject': 'Confermi il Suo indirizzo e-mail',
+  'mail.verify.intro': 'Benvenuto/a su FitWebApp! Per confermare il Suo indirizzo e-mail, apra il link qui sotto:',
+  'mail.verify.button': 'Conferma il mio indirizzo',
+  'mail.verify.after': 'Finché il Suo indirizzo non è confermato, le funzioni di intelligenza artificiale restano disattivate.',
+
+  'mail.reset.subject': 'Reimpostazione della Sua password',
+  'mail.reset.intro': 'È stata richiesta la reimpostazione della password del Suo account «{username}». Per scegliere una nuova password, apra il link qui sotto:',
+  'mail.reset.by_admin': 'Questa reimpostazione è stata richiesta dall’amministrazione di FitWebApp, su Sua richiesta.',
+  'mail.reset.button': 'Scegli una nuova password',
+  'mail.reset.after': 'Tutte le Sue sessioni verranno chiuse. L’eventuale 2FA resterà richiesta all’accesso.',
+
+  'mail.change.subject': 'Confermi il Suo nuovo indirizzo e-mail',
+  'mail.change.intro': 'Ha chiesto di usare questo indirizzo per il Suo account FitWebApp «{username}». Per confermarlo, apra il link qui sotto:',
+  'mail.change.button': 'Conferma questo indirizzo',
+
+  'mail.changed.subject': 'Il Suo indirizzo e-mail è stato modificato',
+  'mail.changed.intro': 'L’indirizzo e-mail del Suo account FitWebApp «{username}» è appena stato sostituito da un altro indirizzo.',
+  'mail.changed.after': 'Se non ha fatto Lei questa modifica, reimposti la password e contatti l’amministrazione.',
+
+  'mail.login.subject': 'Nuovo accesso al Suo account',
+  'mail.login.intro': 'È stato effettuato un nuovo accesso al Suo account FitWebApp «{username}» il {date} (indirizzo IP {ip}).',
+  'mail.login.after': 'Se era Lei, non deve fare nulla. Altrimenti, cambi la password e chiuda le altre sessioni in «Il mio account».',
+
+  'mail.exists.subject': 'Tentativo di iscrizione con il Suo indirizzo',
+  'mail.exists.intro': 'Qualcuno ha tentato di creare un account FitWebApp con il Suo indirizzo e-mail, che è già associato a un account.',
+  'mail.exists.after': 'Se era Lei, acceda con il Suo account esistente o usi «Password dimenticata». Altrimenti, ignori questo messaggio: non è stato creato alcun account.',
+
+  'push.test.title': 'FitWebApp',
+  'push.test.body': 'Notifiche attivate ✅',
+  'push.rest.title': 'Recupero finito 💪',
+  'push.rest.body': 'Tocca alla serie successiva!',
+  'push.rest.body_exercise': 'Tocca alla serie successiva: {exercise}',
+  'push.meal.body': 'Si ricordi di registrare il Suo pasto.',
+  'push.meal.remaining': 'Le restano {energy} oggi.',
+  'push.meal.over': 'Obiettivo superato di {energy} oggi.',
+  'push.water.title': 'Idratazione 💧',
+  'push.water.progress': 'Ha bevuto {drunk} ml su {target} ml.',
+  'push.water.today': 'Oggi ha bevuto {drunk} ml. Si ricordi di bere.',
+  'push.workout.next': 'In programma: {day} ({program}).',
+  'push.workout.default': 'È l’ora della Sua sessione di allenamento!',
+  'push.batch.ready.title': 'Batch cooking pronto',
+  'push.batch.ready.body': 'Il Suo piano di {count} ricetta/e è pronto: {titles}.',
+  'push.batch.failed.title': 'Batch cooking',
+  'push.batch.failed.body': 'La generazione del piano non è riuscita. Apra il piano per saperne di più.',
+
+  'reminder.water': 'Acqua',
+  'reminder.workout': 'Sessione di allenamento',
+  'meal.custom': 'Pasto {n}',
+};
+
+/** Anglais britannique (programme, colour, litre…), ton neutre. */
+const EN: Catalog = {
+  'mail.greeting': 'Hello {name},',
+  'mail.signature': 'The FitWebApp team',
+  'mail.ignore': 'If you did not make this request, simply ignore this message.',
+  'mail.link_validity': 'This link is valid for {hours} hour(s) and can only be used once.',
+  'mail.footer': 'This email was sent automatically by FitWebApp ({url}). Please do not reply.',
+
+  'mail.verify.subject': 'Confirm your email address',
+  'mail.verify.intro': 'Welcome to FitWebApp! To confirm your email address, open the link below:',
+  'mail.verify.button': 'Confirm my address',
+  'mail.verify.after': 'Until your address is confirmed, the artificial intelligence features remain switched off.',
+
+  'mail.reset.subject': 'Resetting your password',
+  'mail.reset.intro': 'A password reset has been requested for your account “{username}”. To choose a new password, open the link below:',
+  'mail.reset.by_admin': 'This reset was requested by the FitWebApp administrators, at your request.',
+  'mail.reset.button': 'Choose a new password',
+  'mail.reset.after': 'All your sessions will be closed. If you use 2FA, it will still be required when you sign in.',
+
+  'mail.change.subject': 'Confirm your new email address',
+  'mail.change.intro': 'You asked to use this address for your FitWebApp account “{username}”. To confirm it, open the link below:',
+  'mail.change.button': 'Confirm this address',
+
+  'mail.changed.subject': 'Your email address has been changed',
+  'mail.changed.intro': 'The email address of your FitWebApp account “{username}” has just been replaced by another address.',
+  'mail.changed.after': 'If you did not make this change, reset your password and contact the administrators.',
+
+  'mail.login.subject': 'New sign-in to your account',
+  'mail.login.intro': 'There was a new sign-in to your FitWebApp account “{username}” on {date} (IP address {ip}).',
+  'mail.login.after': 'If this was you, there is nothing to do. Otherwise, change your password and sign out your other sessions in “My account”.',
+
+  'mail.exists.subject': 'Sign-up attempt with your address',
+  'mail.exists.intro': 'Someone tried to create a FitWebApp account with your email address, which is already linked to an account.',
+  'mail.exists.after': 'If this was you, sign in with your existing account or use “Forgotten your password?”. Otherwise, ignore this message: no account has been created.',
+
+  'push.test.title': 'FitWebApp',
+  'push.test.body': 'Notifications turned on ✅',
+  'push.rest.title': 'Rest over 💪',
+  'push.rest.body': 'Time for your next set!',
+  'push.rest.body_exercise': 'Time for your next set: {exercise}',
+  'push.meal.body': 'Remember to log your meal.',
+  'push.meal.remaining': 'You have {energy} left today.',
+  'push.meal.over': 'Target exceeded by {energy} today.',
+  'push.water.title': 'Hydration 💧',
+  'push.water.progress': 'You have drunk {drunk} ml of {target} ml.',
+  'push.water.today': 'You have drunk {drunk} ml today. Remember to drink.',
+  'push.workout.next': 'On the programme: {day} ({program}).',
+  'push.workout.default': 'Time for your workout!',
+  'push.batch.ready.title': 'Batch cooking ready',
+  'push.batch.ready.body': 'Your plan with {count} recipe(s) is ready: {titles}.',
+  'push.batch.failed.title': 'Batch cooking',
+  'push.batch.failed.body': 'The plan could not be generated. Open the plan to find out more.',
+
+  'reminder.water': 'Water',
+  'reminder.workout': 'Workout',
+  'meal.custom': 'Meal {n}',
+};
 
 const CATALOGS: Readonly<Record<AppLocale, Catalog>> = { fr: FR, de: DE, it: IT, en: EN };
 
