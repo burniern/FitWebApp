@@ -13,7 +13,7 @@ interface ExerciseInfoSheetProps {
 
 /** Fiche d'exercice : images en grand, muscles, consignes . */
 export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSheetProps) {
-  const { t } = useTranslation(['training', 'common']);
+  const { t, i18n } = useTranslation(['training', 'common']);
   const q = useExercise(exerciseId);
   const meta = useExerciseMeta();
 
@@ -59,7 +59,7 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
             <p className="text-sm text-muted">{offline ? t('info.offline') : errorMessage(q.error)}</p>
           ) : ex && ex.instructions.length > 0 ? (
             <>
-            {ex.instructions_lang === 'en' && <p className="mb-2 text-xs text-muted">{t('info.english')}</p>}
+            {ex.instructions_lang === 'en' && i18n.language !== 'en' && <p className="mb-2 text-xs text-muted">{t('info.english')}</p>}
             <ol className="flex list-decimal flex-col gap-2 ps-5 text-[15px] leading-relaxed" lang={ex.instructions_lang}>
               {ex.instructions.map((line, i) => (
                 <li key={i}>{line}</li>

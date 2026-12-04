@@ -21,6 +21,7 @@ import { RecipeView } from '../../components/batch/RecipeView';
 import { IconCheck, IconShare, IconTrash } from '../../components/icons';
 import { cn } from '../../lib/cn';
 import {
+  batchWarningText,
   formatFoodMass,
   formatPeriod,
   formatQuantity,
@@ -330,12 +331,14 @@ function PlanTab({ plan }: { plan: BatchPlan }) {
 
 function Warnings({ plan }: { plan: BatchPlan }) {
   const { t } = useTranslation('batch');
-  if (plan.warnings.length === 0) return null;
+  // Codes traduits (phase 14) ; repli sur les textes français si le serveur ne les fournit pas.
+  const items = plan.warning_codes?.length ? plan.warning_codes.map(batchWarningText) : plan.warnings;
+  if (items.length === 0) return null;
   return (
-    <div role="note" className="rounded-2xl border border-carbs/40 bg-carbs/10 p-4" data-testid="batch-warnings" data-server-text="">
+    <div role="note" className="rounded-2xl border border-carbs/40 bg-carbs/10 p-4" data-testid="batch-warnings">
       <p className="mb-1 font-semibold text-carbs">{t('plan.goodToKnow')}</p>
       <ul className="list-disc ps-5 text-sm">
-        {plan.warnings.map((w, i) => (
+        {items.map((w, i) => (
           <li key={i}>{w}</li>
         ))}
       </ul>

@@ -8,6 +8,7 @@ import type {
   Aisle,
   Appliance,
   BatchMealSlot,
+  BatchWarning,
   BatchPlanRequest,
   BatchPlanStatus,
   BatchRecipe,
@@ -20,7 +21,15 @@ import type {
 import { AISLES, APPLIANCES, DEFAULT_RECIPE_SITES, MEALS } from '@shared/types';
 import i18n, { lazyTexts } from '../i18n';
 import { mealLabel } from './meals';
-import { formatGrams, formatNumber, formatQuantity as formatUnitQuantity, formatShortDate, addDaysISO } from './format';
+import {
+  addDaysISO,
+  formatGrams,
+  formatKcal,
+  formatList,
+  formatNumber,
+  formatQuantity as formatUnitQuantity,
+  formatShortDate,
+} from './format';
 import { getUnitPreferences, gToOz, KG_PER_LB } from './units';
 
 // ───────────── Libellés ─────────────
@@ -422,4 +431,84 @@ export function formatServingsEquivalent(n: number | null): string | null {
   const rounded = Math.round(n * 10) / 10;
   // Pluriel à partir de 2 (« 1,5 portion »), comme en français, quelle que soit la règle de la langue.
   return i18n.t('batch:fmt.servingsEq', { count: rounded >= 2 ? 2 : 1, n: formatNumber(rounded, 1) });
+}
+
+// ───────────── Avertissements du plan (phase 14) ─────────────
+
+const WARNING_KEYS: ReadonlySet<string> = new Set([
+  'default_targets',
+  'recipes_needed',
+  'session_too_long',
+  'no_recipe_for_group',
+  'few_recipes_for_group',
+  'no_other_recipe',
+  'partial_nutrition',
+  'estimated_weights',
+  'site_kcal_gap',
+  'portion_clamped',
+  'rejected',
+]);
+const REASON_KEYS: ReadonlySet<string> = new Set([
+  'not_storable',
+  'diet',
+  'contains',
+  'too_long',
+  'missing_appliance',
+  'uncertain_nutrition',
+  'unknown_energy',
+]);
+const GROUP_KEYS: ReadonlySet<string> = new Set(['breakfast', 'main', 'snack']);
+const MEAL_KEYS: ReadonlySet<string> = new Set(MEALS.map((m) => m.key));
+
+const toNumber = (v: string | number | undefined): number | null => {
+  if (v === undefined || v === '') return null;
+  const n = typeof v === 'number' ? v : Number(v);
+  return Number.isFinite(n) ? n : null;
+};
+
+/**
+ * Traduction d'une clé dynamique de l'espace `server`. Les types d'i18next lisent « _x » comme un suffixe de
+ * contexte (`few_recipes_for_group` → `few` + contexte) : la clé est vérifiée à l'exécution (WARNING_KEYS…).
+ */
+const tServer = (key: string, values: Record<string, string>): string => i18n.t(key as 'server:batch.quoted', { replace: values });
+
+function reasonText(r: NonNullable<BatchWarning['reasons']>[number]): string {
+  const label = REASON_KEYS.has(r.key)
+    ? tServer(`server:batch.reasons.${r.key}`, {
+        diet: typeof r.params.diet === 'string' ? dietLabel(r.params.diet as DietTag) : '',
+        term: String(r.params.term ?? ''),
+      })
+    : String(r.params.text ?? '');
+  return i18n.t('server:batch.reasonCount', { reason: label, count: formatNumber(r.count, 0) });
+}
+
+/**
+ * Texte d'un avertissement du plan dans la langue et les unités de l'utilisateur (masses et énergie converties).
+ * Clé inconnue (ancien plan, texte libre) : texte français d'origine.
+ */
+export function batchWarningText(w: BatchWarning): string {
+  if (!WARNING_KEYS.has(w.key)) return w.text;
+  const p = w.params;
+  const values: Record<string, string> = {};
+  for (const [name, raw] of Object.entries(p)) values[name] = typeof raw === 'number' ? formatNumber(raw, 0) : raw;
+  for (const name of ['kcal', 'site_kcal', 'target'] as const) {
+    const v = toNumber(p[name]);
+    if (v !== null) values[name] = formatKcal(v);
+  }
+  const grams = toNumber(p.grams);
+  if (grams !== null) values.grams = formatFoodMass(grams);
+  const minutes = toNumber(p.minutes);
+  if (minutes !== null) values.minutes = formatMinutes(minutes);
+  if (typeof p.group === 'string' && GROUP_KEYS.has(p.group)) {
+    values.group = i18n.t(`server:batch.groups.${p.group as 'main'}`);
+  }
+  if (typeof p.meal === 'string' && MEAL_KEYS.has(p.meal)) values.meal = mealLabel(p.meal as Meal);
+  if (w.key === 'default_targets') {
+    // Objectifs par défaut du serveur (batchService) : 2000 kcal, 100 g de protéines par jour.
+    values.kcal = formatKcal(2000);
+    values.protein = formatGrams(100, 0);
+  }
+  if (w.titles) values.titles = formatList(w.titles.map((text) => i18n.t('server:batch.quoted', { text })));
+  if (w.reasons) values.reasons = formatList(w.reasons.map(reasonText));
+  return tServer(`server:batch.warnings.${w.key}`, values);
 }

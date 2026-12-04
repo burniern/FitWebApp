@@ -338,7 +338,7 @@ function CoachCard({ exercise, equipmentId }: { exercise: Exercise; equipmentId:
 
 /** `/entrainement/exercices/:id` : fiche exercice (images, muscles, consignes, progression, records) ; 2 colonnes sur PC. */
 export function ExerciseDetailPage() {
-  const { t } = useTranslation(['training', 'common']);
+  const { t, i18n } = useTranslation(['training', 'common']);
   const { id } = useParams();
   const exercise = useExercise(id);
   const meta = useExerciseMeta();
@@ -402,7 +402,7 @@ export function ExerciseDetailPage() {
               <p className="text-sm text-muted">{t('detail.noInstructions')}</p>
             ) : (
               <>
-                {ex.instructions_lang === 'en' && (
+                {ex.instructions_lang === 'en' && i18n.language !== 'en' && (
                   <p className="mb-2 text-sm text-muted" data-testid="exercise-instructions-en">
                     {t('info.english')}
                   </p>
