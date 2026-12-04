@@ -39,7 +39,7 @@
     "regionHint": "Bestimmt die Namen der Mahlzeiten und die Formate (Datum, Zahlen).",
     "timezone": "Zeitzone",
     "useDeviceTimezone": "Zeitzone dieses Geräts verwenden ({{tz}})",
-    "units": "Masssystem",
+    "units": "Einheitensystem",
     "metric": "Metrisch (kg, cm, ml)",
     "imperial": "Imperial (lb, in, fl oz)",
     "energy": "Energie",
