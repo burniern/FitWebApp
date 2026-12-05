@@ -52,10 +52,15 @@ LABEL org.opencontainers.image.title="FitWebApp" \
 # tzdata : fuseau horaire système (rappels à l'heure de Zurich) ;
 # ca-certificates : appels HTTPS (Anthropic, Open Food Facts, GitHub).
 # upgrade : correctifs de sécurité Debian publiés après l'image de base (scan Trivy bloquant).
+# Durcissement (phase 16) : npm, npx, corepack et yarn sont retirés de l'image d'exécution (seul « node » est
+# utilisé : serveur et dist/cli.js) : moins d'outils exploitables dans le conteneur et moins de dépendances
+# analysées par Trivy (la taille de l'image ne change pas, ces fichiers restent dans les couches de base).
 RUN apt-get update \
  && apt-get upgrade -y --no-install-recommends \
  && apt-get install -y --no-install-recommends tzdata ca-certificates \
- && rm -rf /var/lib/apt/lists/*
+ && rm -rf /var/lib/apt/lists/* \
+ && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-* \
+ && rm -f /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg
 
 ENV NODE_ENV=production \
     APP_VERSION=${APP_VERSION} \
@@ -84,6 +89,10 @@ EXPOSE 3000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=60s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+
+# Arrêt propre : SIGTERM → fin des requêtes en cours, point de contrôle WAL, fermeture de la base (20 s au plus,
+# server/src/services/lifecycle.ts). Le conteneur doit laisser au moins 30 s (stop_grace_period du compose).
+STOPSIGNAL SIGTERM
 
 ENTRYPOINT ["/usr/local/bin/fitwebapp-entrypoint.sh"]
 CMD ["node", "--disable-warning=ExperimentalWarning", "dist/index.js"]

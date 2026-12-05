@@ -72,7 +72,9 @@ services:
     stop_grace_period: 30s
     # Mémoire : ~50 Mo au repos, davantage lors de l'envoi d'une photo de repas ou d'un calcul
     # scrypt (128 Mo par connexion par mot de passe, 2 au plus en parallèle). 512 Mo laissent
-    # une marge tout en protégeant le NAS en cas de fuite.
+    # une marge tout en protégeant le NAS en cas de fuite. Tests de charge (docs/PERFORMANCE.md) : jusqu'à
+    # ~490 Mo sous 50 clients simultanés sans erreur (Node adapte son tas à la limite) ; passer à 768m si
+    # plusieurs centaines d'utilisateurs actifs.
     mem_limit: 512m
     logging:
       driver: json-file
