@@ -79,6 +79,24 @@ L'application fonctionne déjà sans les étapes facultatives (marquées *facult
 
 Puis `sudo chmod 600 .env tunnel.env litestream.env` et *Construire*.
 
+**Variables remplies plus loin** : `RESEND_API_KEY`, `MAIL_FROM` (étape 6) ; `TURNSTILE_*` (7) ; `ANTHROPIC_API_KEY`, `AI_MONTHLY_BUDGET_CHF` (8) ; `STRIPE_*` (9) ; `DONATION_*` (10) ; `COMPOSE_PROFILES` (11) ; `HEALTHCHECK_*` (12) ; `LEGAL_VERSION` (14).
+
+**Variables à laisser commentées (valeur par défaut adaptée)** — chacune est décrite dans `.env.example` ; ne les touchez que pour la raison indiquée :
+
+| Variable | Défaut | À changer seulement si… |
+|---|---|---|
+| `CF_ACCESS_EXEMPT_CIDRS` | vide | Cloudflare Access est réactivé (cas non prévu) |
+| `EXTRA_ORIGINS` | vide | vous utilisez l'accès de secours Tailscale (README § 7.2) |
+| `TRUSTED_PROXIES` | fixé par `docker-compose.yml` | jamais (la valeur du compose est prioritaire) |
+| `SIGNUP_DAILY_LIMIT` | 50 | vague d'inscriptions légitimes bloquée |
+| `AI_DAILY_LIMIT`, `USD_CHF_RATE`, `AI_PRICES`, `CLAUDE_MODEL_*` | 40, 0.9, tarifs actuels | tarifs ou taux de change modifiés |
+| `SUPPORTER_MONTHS`, `EUR_CHF_RATE` | 3, 0.95 | autre durée du statut « Soutien » (aussi réglable dans l'app) |
+| `BACKUP_RETENTION_DAYS` | 14 | rétention locale différente (adaptez alors les pages légales, étape 14) |
+| `HEALTHCHECK_PING_INTERVAL_MIN` | 5 | période du check Healthchecks.io différente |
+| `RECIPE_SITES`, `BATCH_DAILY_LIMIT`, `BATCH_AUTO_SEARCH` | liste suisse/francophone, 10, `false` | autres sites de recettes |
+| `OFF_BASE_URL`, `OFF_SEARCH_URL`, `OFF_USER_AGENT`, `EXERCISE_IMAGES_URL` | services publics officiels | jamais en usage normal |
+| `PORT`, `DATA_DIR`, `TZ`, `LOG_LEVEL`, `NODE_ENV`, `WEB_DIST_DIR`, `APP_VERSION` | fixés par l'image | `LOG_LEVEL=debug` le temps d'un diagnostic |
+
 **Vérification** : journal de `fitwebapp` sans « Configuration invalide » ; `sudo docker exec fitwebapp node -e "fetch('http://127.0.0.1:3000/api/health/ready').then(r=>r.text()).then(console.log)"` affiche `"database":"ok","migrations":"ok"`.
 
 ## 5. Premier compte super admin
@@ -197,11 +215,11 @@ Puis `sudo chmod 600 .env tunnel.env litestream.env` et *Construire*.
 
 ## 16. Test avec des seniors
 
-**Quoi** : 3 à 5 personnes de 60 à 80 ans, sur leur propre téléphone, sans aide : s'inscrire avec un code d'invitation, installer l'app sur l'écran d'accueil, noter un repas, faire une séance proposée par le coach, activer le mode « grand confort ». Observez sans intervenir, notez où elles hésitent.
+**Quoi** : suivez [TEST_SENIORS.md](TEST_SENIORS.md) (recrutement, tâches, grille d'observation, questionnaire SUS). En résumé : 5 à 8 personnes de 60 à 80 ans, idéalement sur leur propre iPhone, sans aide : s'inscrire avec un code d'invitation, installer l'app sur l'écran d'accueil, noter un repas, faire une séance, activer le mode « grand confort ». Observez sans intervenir, notez où elles hésitent.
 
-**Où** : en personne, 30 à 45 minutes par personne.
+**Où** : en personne, environ 45 minutes par personne.
 
-**Vérification** : chaque parcours terminé sans aide par au moins 4 personnes sur 5 ; corrections faites pour les blocages relevés.
+**Vérification** : aucun problème « bloquant » restant (TEST_SENIORS.md § 7) ; une *issue* `test-seniors` par problème ; résumé (participants, SUS moyen, taux de réussite) ajouté à `docs/PROGRESS.md` ; corrections faites, puis contre-test avec 3 nouvelles personnes sur les tâches en échec.
 
 ## 17. Ouverture
 

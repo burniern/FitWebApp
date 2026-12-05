@@ -26,6 +26,8 @@
 # Codes de sortie : 0 succès, 1 échec, 2 utilisation incorrecte.
 # =============================================================================
 set -eu
+# pipefail quand le shell le connaît (bash et ash de Synology, dash récent) ; sinon ignoré (POSIX sh).
+(set -o pipefail) 2>/dev/null && set -o pipefail
 
 MODE=""
 TIMESTAMP=""
@@ -162,7 +164,7 @@ if [ "$ASSUME_YES" -ne 1 ]; then
 fi
 
 SERVICES="fitwebapp"
-if $DC config --services 2>/dev/null | grep -qx litestream; then SERVICES="litestream fitwebapp"; fi
+if $DC config --services 2>/dev/null | grep -x litestream >/dev/null; then SERVICES="litestream fitwebapp"; fi
 info "Arrêt de : $SERVICES"
 # shellcheck disable=SC2086
 $DC stop $SERVICES

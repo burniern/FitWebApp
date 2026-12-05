@@ -22,6 +22,8 @@
 # Prérequis : Docker avec Compose v2, accès aux images litestream/litestream et rclone/rclone.
 # =============================================================================
 set -eu
+# pipefail quand le shell le connaît (bash et ash de Synology, dash récent) ; sinon ignoré (POSIX sh).
+(set -o pipefail) 2>/dev/null && set -o pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 RCLONE_IMAGE="rclone/rclone:1.76.0"
@@ -201,7 +203,7 @@ log "4. Arrêt propre de l'application (SIGTERM) …"
 $DC stop fitwebapp >/dev/null 2>&1
 CODE="$(docker inspect -f '{{.State.ExitCode}}' fitwebapp)"
 [ "$CODE" = "0" ] || fail "code de sortie $CODE après SIGTERM"
-$DC logs fitwebapp 2>/dev/null | grep -q "arrêt terminé" || fail "message d'arrêt propre absent du journal"
+$DC logs fitwebapp 2>/dev/null | grep "arrêt terminé" >/dev/null || fail "message d'arrêt propre absent du journal"
 log "   code 0, « Base fermée, arrêt terminé » journalisé"
 
 # --- 5. Sinistre puis restauration réelle ---------------------------------------

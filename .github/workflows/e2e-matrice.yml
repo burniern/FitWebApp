@@ -1,7 +1,7 @@
 # Matrice E2E complète de la qualité visible (phase 16)
 #
 # Projection :
-#  - à CHAQUE push, le workflow CI (ci.yml, job e2e, `npm run e2e`) exécute déjà le projet Playwright « qualite »
+#  - à CHAQUE push, le workflow CI (ci.yml, job « E2E Chromium », `--project=qualite`) exécute déjà le projet Playwright « qualite »
 #    en mode SOUS-ENSEMBLE : 7 combinaisons représentatives (chaque largeur, langue, thème et le grand confort au
 #    moins une fois), axe-core en clair / sombre / confort, zoom 200 %, mouvement réduit, clavier, focus visible ;
 #  - ce workflow exécute la matrice COMPLÈTE (E2E_MATRIX=full) : 390 / 820 / 1180 / 1440 px × fr / de / it / en ×
