@@ -30,6 +30,8 @@ import { programRoutes } from './routes/programs';
 import { publicRoutes } from './routes/public';
 import { signupRoutes } from './routes/signup';
 import { superadminRoutes } from './routes/superadmin';
+import { supportRoutes } from './routes/support';
+import { webhookRoutes } from './routes/webhooks';
 import { pushRoutes } from './routes/push';
 import { reminderRoutes } from './routes/reminders';
 import { templateRoutes } from './routes/templates';
@@ -137,6 +139,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(adminRoutes);
   await app.register(superadminRoutes);
   await app.register(publicRoutes);
+  await app.register(supportRoutes);
+  await app.register(webhookRoutes);
   await app.register(profileRoutes);
   await app.register(bodyRoutes);
   await app.register(foodRoutes);

@@ -51,6 +51,8 @@ export const PUBLIC_ROUTES = new Set([
   '/api/auth/email/verify',
   '/api/auth/password/forgot',
   '/api/auth/password/reset',
+  // Phase 15 : webhook Stripe (authentifié par la signature Stripe-Signature, routes/webhooks.ts).
+  '/api/webhooks/stripe',
 ]);
 
 /** Routes permises à une session restreinte (configuration de la 2FA). */

@@ -27,6 +27,8 @@ const PUBLIC = new Set([
   'POST /api/auth/email/verify',
   'POST /api/auth/password/forgot',
   'POST /api/auth/password/reset',
+  // Phase 15 : webhook Stripe, authentifié par sa signature (test/donations.test.ts).
+  'POST /api/webhooks/stripe',
 ]);
 
 function concrete(path: string): string {

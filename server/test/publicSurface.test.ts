@@ -230,7 +230,7 @@ describe('consentement : aucune route oubliée', () => {
     await ctx.app.ready();
     const cookie = await createUserWithSession(ctx.app, { consent: false, reauth: true });
     const routes = registeredRoutes(ctx.app).filter((r) => r.path.startsWith('/api') && r.method !== 'HEAD');
-    const PUBLIC = /^(GET \/api\/health|POST \/api\/auth\/(login|login\/totp|passkey\/login\/(options|verify)|signup|email\/verify|password\/(forgot|reset))|GET \/api\/invitations\/:token|POST \/api\/invitations\/accept|GET \/api\/reset\/:token|POST \/api\/reset\/accept|GET \/api\/public\/config)$/;
+    const PUBLIC = /^(GET \/api\/health|POST \/api\/auth\/(login|login\/totp|passkey\/login\/(options|verify)|signup|email\/verify|password\/(forgot|reset))|GET \/api\/invitations\/:token|POST \/api\/invitations\/accept|GET \/api\/reset\/:token|POST \/api\/reset\/accept|GET \/api\/public\/config|POST \/api\/webhooks\/stripe)$/;
     const leaks: string[] = [];
     let checked = 0;
     for (const r of routes) {

@@ -1,6 +1,6 @@
 /**
  * Réglages de la plateforme (super admin) : mode d'inscription, coupures de l'IA, budget mensuel, quotas IA par
- * palier, liens de dons. Stockés en JSON dans `platform_settings` (une ligne par clé) ; valeurs initiales issues de
+ * palier, liens de dons, durée du statut « Soutien » et coûts fixes mensuels (phase 15). Stockés en JSON dans `platform_settings` (une ligne par clé) ; valeurs initiales issues de
  * la configuration (variables d'environnement) tant qu'elles n'ont pas été modifiées.
  */
 import { z } from 'zod';
@@ -26,6 +26,8 @@ export function defaultSettings(config: Config): PlatformSettings {
     ai_monthly_budget_chf: config.aiMonthlyBudgetChf,
     quotas: structuredClone(DEFAULT_QUOTAS),
     donation_links: config.donationLinks.map((l) => ({ ...l })),
+    supporter_months: config.supporterMonthsDefault,
+    hosting_cost_chf: 0,
   };
 }
 
@@ -64,8 +66,27 @@ export const settingsSchema = z
           .strict(),
       )
       .max(6, 'Six liens de dons au maximum.'),
+    supporter_months: z
+      .number({ error: 'Durée du statut « Soutien » : nombre entier de mois attendu.' })
+      .int('Durée du statut « Soutien » : nombre entier de mois attendu.')
+      .min(1, 'Durée du statut « Soutien » : 1 à 24 mois.')
+      .max(24, 'Durée du statut « Soutien » : 1 à 24 mois.'),
+    hosting_cost_chf: z
+      .number({ error: 'Coûts mensuels : nombre attendu.' })
+      .min(0, 'Coûts mensuels : minimum 0 CHF.')
+      .max(100000, 'Coûts mensuels : maximum 100 000 CHF.')
+      .refine(Number.isFinite),
   })
   .strict();
+
+/**
+ * Entrée de PUT /api/superadmin/settings : les réglages de la phase 15 sont facultatifs (valeur courante conservée),
+ * pour rester compatible avec un client antérieur.
+ */
+export const settingsInputSchema = settingsSchema.extend({
+  supporter_months: settingsSchema.shape.supporter_months.optional(),
+  hosting_cost_chf: settingsSchema.shape.hosting_cost_chf.optional(),
+});
 
 const KEYS = Object.keys(settingsSchema.shape) as Array<keyof PlatformSettings>;
 

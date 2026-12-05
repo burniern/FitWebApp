@@ -58,6 +58,8 @@ const FR = {
   'push.batch.ready.body': 'Votre plan de {count} recette(s) est prêt : {titles}.',
   'push.batch.failed.title': 'Batch cooking',
   'push.batch.failed.body': 'La génération du plan n’a pas abouti. Ouvrez le plan pour en savoir plus.',
+  'push.donation.title': 'Merci pour votre don 💚',
+  'push.donation.body': 'Votre statut « Soutien » est actif. Merci de faire vivre FitWebApp !',
 
   'reminder.water': 'Eau',
   'reminder.workout': 'Séance d’entraînement',
@@ -124,6 +126,8 @@ const DE: Catalog = {
   'push.batch.ready.body': 'Ihr Plan mit {count} Rezept(en) ist bereit: {titles}.',
   'push.batch.failed.title': 'Batch-Cooking',
   'push.batch.failed.body': 'Der Plan konnte nicht erstellt werden. Öffnen Sie den Plan, um mehr zu erfahren.',
+  'push.donation.title': 'Danke für Ihre Spende 💚',
+  'push.donation.body': 'Ihr Status «Supporter» ist aktiv. Danke, dass Sie FitWebApp unterstützen!',
 
   'reminder.water': 'Wasser',
   'reminder.workout': 'Training',
@@ -181,6 +185,8 @@ const IT: Catalog = {
   'push.batch.ready.body': 'Il Suo piano di {count} ricetta/e è pronto: {titles}.',
   'push.batch.failed.title': 'Batch cooking',
   'push.batch.failed.body': 'La generazione del piano non è riuscita. Apra il piano per saperne di più.',
+  'push.donation.title': 'Grazie per la Sua donazione 💚',
+  'push.donation.body': 'Il Suo stato «Supporter» è attivo. Grazie per sostenere FitWebApp!',
 
   'reminder.water': 'Acqua',
   'reminder.workout': 'Sessione di allenamento',
@@ -239,6 +245,8 @@ const EN: Catalog = {
   'push.batch.ready.body': 'Your plan with {count} recipe(s) is ready: {titles}.',
   'push.batch.failed.title': 'Batch cooking',
   'push.batch.failed.body': 'The plan could not be generated. Open the plan to find out more.',
+  'push.donation.title': 'Thank you for your donation 💚',
+  'push.donation.body': 'Your “Supporter” status is active. Thank you for keeping FitWebApp going!',
 
   'reminder.water': 'Water',
   'reminder.workout': 'Workout',

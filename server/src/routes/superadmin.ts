@@ -10,8 +10,17 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { AdminUser, InviteCodeInfo, PlatformHealth, PlatformHealthKey, PlatformSettings, PlatformStats } from '../../../shared/types';
-import { all, get, run } from '../db/index';
+import type {
+  AdminDonation,
+  AdminUser,
+  DonationStats,
+  InviteCodeInfo,
+  PlatformHealth,
+  PlatformHealthKey,
+  PlatformSettings,
+  PlatformStats,
+} from '../../../shared/types';
+import { all, get, run, transaction } from '../db/index';
 import { AppError, notFound } from '../errors';
 import { currentUser, requireRecentReauth } from '../plugins/auth';
 import { aiCallsThisMonth, aiMonthCostChf, periodBounds } from '../services/aiQuota';
@@ -22,7 +31,17 @@ import { ADMIN_RESET_HOURS, createEmailToken, resetPasswordUrl } from '../servic
 import { createInviteCode, listInviteCodes, toInviteCodeInfo } from '../services/inviteCodes';
 import { deliver, emailsSentSince, recipientFor } from '../services/mailDelivery';
 import { emailsEnabled } from '../services/mailer';
-import { getSettings, saveSettings, settingsSchema } from '../services/platformSettings';
+import {
+  adminDonation,
+  donationStats,
+  getDonation,
+  insertDonation,
+  listAdminDonations,
+  refreshAllSupporters,
+  refreshSupporter,
+  stripeLinkUrl,
+} from '../services/donations';
+import { getSettings, saveSettings, settingsInputSchema } from '../services/platformSettings';
 import { getUserRow, toAdminUser, type UserRow } from '../services/users';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -49,6 +68,40 @@ const inviteCodeSchema = z
   })
   .strict();
 const emptySchema = z.object({}).strict();
+const donationIdParams = z.object({ id: z.coerce.number().int().positive() }).strict();
+const donationUserParams = z.object({ id: z.coerce.number().int().positive(), userId: z.coerce.number().int().positive() }).strict();
+const donationsQuerySchema = z
+  .object({
+    status: z.enum(['completed', 'refunded', 'cancelled']).optional(),
+    unlinked: z.enum(['true', 'false']).optional(),
+    user: z.coerce.number().int().positive().optional(),
+    before: z.coerce.number().int().positive().optional(),
+    limit: z.coerce.number().int().min(1).max(200).default(100),
+  })
+  .strict();
+const manualDonationSchema = z
+  .object({
+    source: z.enum(['twint', 'paypal', 'manual'], { error: 'Moyen de paiement : TWINT, PayPal ou autre.' }),
+    amount_cents: z
+      .number({ error: 'Montant : nombre entier de centimes attendu.' })
+      .int('Montant : nombre entier de centimes attendu.')
+      .min(1, 'Montant : 0,01 à 100 000.')
+      .max(10_000_000, 'Montant : 0,01 à 100 000.'),
+    currency: z.enum(['CHF', 'EUR', 'USD'], { error: 'Devise : CHF, EUR ou USD.' }),
+    donated_on: z
+      .string()
+      .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date du don : format AAAA-MM-JJ attendu.')
+      .refine((d) => !Number.isNaN(Date.parse(`${d}T00:00:00Z`)), 'Date du don : format AAAA-MM-JJ attendu.')
+      .optional(),
+    external_ref: z
+      .string()
+      .trim()
+      .max(100, 'Référence : 100 caractères au maximum.')
+      .regex(/^[\w .:/#-]*$/, 'Référence : lettres, chiffres et . : / # - _ uniquement.')
+      .nullable()
+      .optional(),
+  })
+  .strict();
 
 /** Ajoute `months` mois civils à une date (UTC). */
 function addMonths(d: Date, months: number): Date {
@@ -77,17 +130,33 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/superadmin/settings', async (): Promise<PlatformSettings> => getSettings(db, app.deps.config));
 
   app.put('/api/superadmin/settings', async (request): Promise<PlatformSettings> => {
-    const body = settingsSchema.parse(request.body ?? {});
+    const input = settingsInputSchema.parse(request.body ?? {});
     const actor = currentUser(request);
     const before = getSettings(db, app.deps.config);
+    const body: PlatformSettings = {
+      ...input,
+      supporter_months: input.supporter_months ?? before.supporter_months,
+      hosting_cost_chf: input.hosting_cost_chf ?? before.hosting_cost_chf,
+    };
     const now = app.deps.now();
-    saveSettings(db, body, now.toISOString(), actor.id);
+    transaction(db, () => {
+      saveSettings(db, body, now.toISOString(), actor.id);
+      // Durée du statut modifiée : statut recalculé pour tous les donateurs.
+      if (body.supporter_months !== before.supporter_months) refreshAllSupporters(db, app.deps.config, now.toISOString());
+    });
     const changed = (Object.keys(body) as Array<keyof PlatformSettings>).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(body[k]));
     audit(db, now, {
       event: 'platform_settings_changed',
       actorId: actor.id,
       ip: request.clientIp,
-      details: { changed: changed.join(',') || 'aucun', signup_mode: body.signup_mode, ai_enabled: body.ai_enabled, ai_free_enabled: body.ai_free_enabled, budget_chf: body.ai_monthly_budget_chf },
+      details: {
+        changed: changed.join(',') || 'aucun',
+        signup_mode: body.signup_mode,
+        ai_enabled: body.ai_enabled,
+        ai_free_enabled: body.ai_free_enabled,
+        budget_chf: body.ai_monthly_budget_chf,
+        supporter_months: body.supporter_months,
+      },
     });
     return getSettings(db, app.deps.config);
   });
@@ -156,9 +225,15 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
       {
         key: 'donations',
         active: settings.donation_links.length > 0,
-        message: settings.donation_links.length
-          ? `${settings.donation_links.length} lien(s) de don configuré(s).`
-          : 'Aucun lien de don : la page « Soutenir » affiche « bientôt disponible ».',
+        message:
+          (settings.donation_links.length
+            ? `${settings.donation_links.length} lien(s) de don configuré(s).`
+            : 'Aucun lien de don : la page « Soutenir » affiche « bientôt disponible ».') +
+          (config.stripeWebhookSecret === null
+            ? ' Webhook Stripe non configuré (STRIPE_WEBHOOK_SECRET absente) : dons reconnus à la main.'
+            : stripeLinkUrl(db, config) === null
+              ? ' Webhook Stripe configuré, mais aucun lien Stripe : ajoutez le lien de paiement.'
+              : ' Webhook Stripe actif : dons par carte reconnus automatiquement.'),
       },
       {
         key: 'ai',
@@ -224,30 +299,131 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
     return rows.map((u) => toAdminUser(app.deps, u));
   });
 
+  /**
+   * Compatibilité (phase 10) : statut « Soutien » de `months` mois. Depuis la phase 15, crée un don manuel sans
+   * montant (valable jusqu'à la date calculée comme avant) ; 0 annule tous les dons actifs du compte.
+   */
   app.post('/api/superadmin/users/:id/supporter', async (request): Promise<AdminUser> => {
     const { id } = userIdParams.parse(request.params);
     const { months } = supporterSchema.parse(request.body ?? {});
     const actor = currentUser(request);
     const target = findUser(id);
     const now = app.deps.now();
+    const iso = now.toISOString();
     let until: string | null = null;
-    if (months > 0) {
-      // Prolonge un statut en cours, sinon part de maintenant.
-      const current = target.supporter_until ? Date.parse(target.supporter_until) : NaN;
-      const from = Number.isFinite(current) && current > now.getTime() ? new Date(current) : now;
-      until = addMonths(from, months).toISOString();
-      // Garde-fou : jamais plus de 24 mois devant soi.
-      if (Date.parse(until) - now.getTime() > 24 * MONTH_MS + 31 * DAY_MS) until = addMonths(now, 24).toISOString();
-    }
-    run(db, 'UPDATE users SET supporter_until = ?, updated_at = ? WHERE id = ?', until, now.toISOString(), target.id);
+    transaction(db, () => {
+      if (months > 0) {
+        // Prolonge un statut en cours, sinon part de maintenant.
+        const current = target.supporter_until ? Date.parse(target.supporter_until) : NaN;
+        const from = Number.isFinite(current) && current > now.getTime() ? new Date(current) : now;
+        let validUntil = addMonths(from, months).toISOString();
+        // Garde-fou : jamais plus de 24 mois devant soi.
+        if (Date.parse(validUntil) - now.getTime() > 24 * MONTH_MS + 31 * DAY_MS) validUntil = addMonths(now, 24).toISOString();
+        insertDonation(
+          db,
+          { userId: target.id, source: 'manual', amountCents: null, currency: 'CHF', externalRef: null, donatedAt: iso, validUntil, createdBy: actor.id },
+          iso,
+        );
+      } else {
+        run(db, "UPDATE donations SET status = 'cancelled', updated_at = ? WHERE user_id = ? AND status = 'completed'", iso, target.id);
+      }
+      until = refreshSupporter(db, app.deps.config, target.id, iso);
+      if (months === 0) run(db, 'UPDATE users SET supporter_until = NULL WHERE id = ?', target.id);
+    });
     audit(db, now, {
       event: 'supporter_changed',
       userId: target.id,
       actorId: actor.id,
       ip: request.clientIp,
-      details: { months, until },
+      details: { months, until: months === 0 ? null : until },
     });
     return toAdminUser(app.deps, getUserRow(db, target.id)!);
+  });
+
+  // ───────────── Dons (phase 15) ─────────────
+
+  app.get('/api/superadmin/donations', async (request): Promise<AdminDonation[]> => {
+    const q = donationsQuerySchema.parse(request.query ?? {});
+    return listAdminDonations(db, { status: q.status, unlinked: q.unlinked === 'true', user: q.user, before: q.before, limit: q.limit });
+  });
+
+  app.get('/api/superadmin/donations/stats', async (): Promise<DonationStats> => donationStats(db, app.deps.config, app.deps.now()));
+
+  app.post('/api/superadmin/users/:id/donations', async (request, reply): Promise<AdminDonation> => {
+    const { id } = userIdParams.parse(request.params);
+    const body = manualDonationSchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const target = findUser(id);
+    const now = app.deps.now();
+    const iso = now.toISOString();
+    const today = localDate(now, app.deps.config.tz);
+    const day = body.donated_on ?? today;
+    if (day > today) throw new AppError(400, 'VALIDATION', 'Date du don : pas dans le futur.');
+    if (Date.parse(`${day}T00:00:00Z`) < now.getTime() - 2 * 366 * DAY_MS) throw new AppError(400, 'VALIDATION', 'Date du don : deux ans au plus.');
+    const ref = body.external_ref ? body.external_ref : null;
+    const donation = transaction(db, () => {
+      const { row, created } = insertDonation(
+        db,
+        {
+          userId: target.id,
+          source: body.source,
+          amountCents: body.amount_cents,
+          currency: body.currency,
+          externalRef: ref,
+          donatedAt: day === today ? iso : `${day}T12:00:00.000Z`,
+          createdBy: actor.id,
+        },
+        iso,
+      );
+      if (!created) throw new AppError(409, 'CONFLICT', 'Cette référence de don est déjà enregistrée.');
+      refreshSupporter(db, app.deps.config, target.id, iso);
+      return row;
+    });
+    audit(db, now, {
+      event: 'donation_recorded',
+      userId: target.id,
+      actorId: actor.id,
+      ip: request.clientIp,
+      details: { donation: donation.id, source: donation.source, linked: true, amount_cents: donation.amount_cents, currency: donation.currency },
+    });
+    reply.status(201);
+    return adminDonation(db, donation.id)!;
+  });
+
+  app.post('/api/superadmin/donations/:id/cancel', async (request): Promise<AdminDonation> => {
+    const { id } = donationIdParams.parse(request.params);
+    emptySchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const row = getDonation(db, id);
+    if (!row) throw notFound('Don introuvable.');
+    if (row.status === 'refunded') throw new AppError(409, 'CONFLICT', 'Ce don a déjà été remboursé.');
+    if (row.status === 'completed') {
+      const now = app.deps.now();
+      transaction(db, () => {
+        run(db, "UPDATE donations SET status = 'cancelled', updated_at = ? WHERE id = ?", now.toISOString(), id);
+        if (row.user_id !== null) refreshSupporter(db, app.deps.config, row.user_id, now.toISOString());
+      });
+      audit(db, now, { event: 'donation_cancelled', userId: row.user_id, actorId: actor.id, ip: request.clientIp, details: { donation: id, source: row.source } });
+    }
+    return adminDonation(db, id)!;
+  });
+
+  app.put('/api/superadmin/donations/:id/user/:userId', async (request): Promise<AdminDonation> => {
+    const { id, userId } = donationUserParams.parse(request.params);
+    emptySchema.parse(request.body ?? {});
+    const actor = currentUser(request);
+    const row = getDonation(db, id);
+    if (!row) throw notFound('Don introuvable.');
+    const target = findUser(userId);
+    if (row.user_id === target.id) return adminDonation(db, id)!;
+    if (row.user_id !== null) throw new AppError(409, 'CONFLICT', 'Ce don est déjà rattaché à un compte.');
+    const now = app.deps.now();
+    transaction(db, () => {
+      run(db, 'UPDATE donations SET user_id = ?, account_deleted = 0, updated_at = ? WHERE id = ?', target.id, now.toISOString(), id);
+      refreshSupporter(db, app.deps.config, target.id, now.toISOString());
+    });
+    audit(db, now, { event: 'donation_linked', userId: target.id, actorId: actor.id, ip: request.clientIp, details: { donation: id, source: row.source } });
+    return adminDonation(db, id)!;
   });
 
   app.post('/api/superadmin/users/:id/reset-email', async (request, reply) => {

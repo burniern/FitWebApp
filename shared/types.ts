@@ -193,7 +193,12 @@ export type AuditEvent =
   | 'platform_settings_changed'
   | 'invite_code_created'
   | 'invite_code_revoked'
-  | 'account_purged'; // compte jamais vérifié supprimé après 7 jours
+  | 'account_purged' // compte jamais vérifié supprimé après 7 jours
+  // Phase 15 (dons)
+  | 'donation_recorded' // don enregistré (saisie manuelle ou webhook Stripe)
+  | 'donation_linked' // don non rattaché rattaché à un compte par le super admin
+  | 'donation_cancelled' // don annulé par le super admin (ne compte plus pour le statut)
+  | 'donation_refunded'; // remboursement Stripe reçu
 
 export interface AuditEntry {
   id: number;
@@ -1122,6 +1127,12 @@ export interface PublicConfig {
   min_age: number; // 18
   legal_version: string; // version des CGU/confidentialité à accepter
   donation_links: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
+  /**
+   * Phase 15 : reconnaissance automatique des dons Stripe (STRIPE_WEBHOOK_SECRET configuré ET lien Stripe présent).
+   * Si vrai, le bouton Stripe demande d'abord un lien personnel (POST /api/support/stripe-link) ; sinon il ouvre
+   * le lien tel quel et le don est reconnu à la main.
+   */
+  donations_auto: boolean;
   ai_enabled: boolean;
   emails_enabled: boolean; // false tant que RESEND_API_KEY n'est pas configurée (aucune vérification exigée)
   /**
@@ -1179,6 +1190,13 @@ export interface PlatformSettings {
   ai_monthly_budget_chf: number; // coupe-circuit (défaut 30)
   quotas: Record<AiTier, Record<AiFeature, { limit: number; period: 'day' | 'week' | 'month' }>>;
   donation_links: PublicConfig['donation_links'];
+  /**
+   * Phase 15 : durée du statut « Soutien » après le dernier don, en mois (1..24, défaut SUPPORTER_MONTHS = 3).
+   * Facultatif en entrée de PUT (valeur courante conservée si absent), toujours présent en sortie.
+   */
+  supporter_months: number;
+  /** Phase 15 : coûts fixes mensuels (hébergement, nom de domaine…) en CHF, affichés en transparence. Facultatif en entrée. */
+  hosting_cost_chf: number;
 }
 /** GET /api/superadmin/stats */
 export interface PlatformStats {
@@ -1222,6 +1240,101 @@ export type PlatformHealth = Record<PlatformHealthKey, { ok: boolean; message: s
  * POST /api/superadmin/users/:id/reset-email → 204 (envoie un lien de réinitialisation par e-mail)
  * POST /api/superadmin/invite-codes { uses, expires_in_days } → { code } ; GET /api/superadmin/invite-codes ; DELETE …/:id
  * Les routes /api/admin/* existantes restent accessibles au superadmin.
+ */
+
+// ───────────────────────── Dons (phase 15, voir docs/DONS.md) ─────────────────────────
+
+/**
+ * Un don. Le statut « Soutien » est CALCULÉ : il court jusqu'à `valid_until` (si fixé : reprise des statuts
+ * manuels d'avant la phase 15, ou durée choisie avec l'ancienne route `…/supporter`) sinon jusqu'à
+ * `donated_at` + `supporter_months` (réglage plateforme), pour le plus tardif des dons `completed` du compte.
+ * Aucune donnée de carte ni adresse e-mail du payeur n'est stockée.
+ */
+export type DonationSource = 'stripe' | 'manual' | 'twint' | 'paypal';
+export type DonationStatus = 'completed' | 'refunded' | 'cancelled';
+export type DonationCurrency = 'CHF' | 'EUR' | 'USD';
+
+/** Don vu par son auteur (GET /api/support : les siens uniquement). */
+export interface UserDonation {
+  id: number;
+  source: DonationSource;
+  amount_cents: number | null; // null : statut repris d'avant la phase 15 (montant inconnu)
+  currency: string; // code ISO 4217 en majuscules
+  donated_at: ISODateTime;
+  status: DonationStatus;
+  /** Fin du statut « Soutien » apportée par ce don (null si annulé / remboursé). */
+  supporter_until: ISODateTime | null;
+}
+
+/** GET /api/support → état du soutien de l'utilisateur et transparence des coûts (agrégats anonymes). */
+export interface SupportOverview {
+  supporter_until: ISODateTime | null; // fin du statut (passée si expiré), null si aucun don
+  active: boolean;
+  supporter_months: number;
+  donations: UserDonation[]; // les siens uniquement, du plus récent au plus ancien
+  /** Mois civil courant (fuseau du serveur), montants en CHF arrondis au centime. */
+  costs: {
+    month: string; // YYYY-MM
+    ai_chf: number;
+    hosting_chf: number;
+    total_chf: number;
+    covered_chf: number; // dons reçus ce mois (CHF ; EUR et USD convertis au taux de la configuration)
+  };
+  /** Le bouton Stripe obtient un lien personnel (référence opaque) : voir PublicConfig.donations_auto. */
+  stripe_auto: boolean;
+}
+
+/** POST /api/support/stripe-link → lien Stripe Payment Link avec `client_reference_id` opaque (24 h). 404 si non configuré. */
+export interface StripeLinkResponse {
+  url: string;
+  expires_at: ISODateTime;
+}
+
+/** Don vu par le super admin (aucune donnée de santé ; nom du compte rattaché seulement). */
+export interface AdminDonation {
+  id: number;
+  user_id: number | null; // null : non rattaché (référence inconnue/expirée, ou compte supprimé)
+  username: string | null;
+  display_name: string | null;
+  account_deleted: boolean; // le compte rattaché a été supprimé (don conservé pour les totaux, anonymisé)
+  source: DonationSource;
+  amount_cents: number | null;
+  currency: string;
+  external_ref: string | null; // identifiant de session Stripe ou référence saisie (TWINT, PayPal)
+  donated_at: ISODateTime;
+  valid_until: ISODateTime | null;
+  status: DonationStatus;
+  created_by: number | null; // super admin auteur d'une saisie manuelle
+  created_at: ISODateTime;
+}
+
+/** POST /api/superadmin/users/:id/donations (saisie manuelle d'un don TWINT / PayPal / autre). */
+export interface ManualDonationRequest {
+  source: 'twint' | 'paypal' | 'manual';
+  amount_cents: number; // 1 .. 10 000 000
+  currency: DonationCurrency;
+  donated_on?: ISODate; // défaut : aujourd'hui ; ni futur, ni plus de 2 ans
+  external_ref?: string | null; // référence de la transaction (facultative, unique par source)
+}
+
+/** GET /api/superadmin/donations/stats */
+export interface DonationStats {
+  by_month: Array<{ month: string; count: number; total_chf: number }>; // 12 derniers mois (YYYY-MM), du plus ancien au plus récent
+  supporters_active: number;
+  unlinked: number; // dons « completed » à rattacher
+  total_chf_12m: number;
+}
+
+/** Routes des dons :
+ * GET  /api/support → SupportOverview                    POST /api/support/stripe-link → StripeLinkResponse
+ * POST /api/webhooks/stripe (public, signature Stripe-Signature, corps brut ≤ 64 Kio) → { received: true }
+ * GET  /api/superadmin/donations?status=&unlinked=true&user=&before= → AdminDonation[]
+ * GET  /api/superadmin/donations/stats → DonationStats
+ * POST /api/superadmin/users/:id/donations ManualDonationRequest → 201 AdminDonation
+ * POST /api/superadmin/donations/:id/cancel → AdminDonation
+ * PUT  /api/superadmin/donations/:id/user/:userId → AdminDonation (rattache un don non rattaché)
+ * POST /api/superadmin/users/:id/supporter { months } reste disponible (compatibilité) : crée un don manuel sans
+ * montant valable `months` mois ; 0 annule tous les dons actifs du compte.
  */
 
 // ───────────────────────── Coach (phase 11, voir docs/COACH.md — 100 % gratuit, sans IA) ─────────────────────────

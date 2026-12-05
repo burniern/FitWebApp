@@ -32,6 +32,7 @@ import type {
 } from '../../shared/types';
 import { all, get } from '../src/db/index';
 import { createInvitation } from '../src/services/invitations';
+import { insertDonation, refreshSupporter } from '../src/services/donations';
 import { createInviteCode } from '../src/services/inviteCodes';
 import { seedPrograms } from '../src/services/programs';
 import { tick } from '../src/services/scheduler';
@@ -90,6 +91,7 @@ interface Ids {
   user: number;
   invitation: number;
   inviteCode: number;
+  donation: number;
   plan: number;
   planRecipe: number;
   shoppingKey: string;
@@ -218,6 +220,14 @@ async function createResourcesOfA(): Promise<Ids> {
   const session = get<{ public_id: string }>(ctx.db, 'SELECT public_id FROM auth_sessions WHERE user_id = ?', uidA)!.public_id;
   const invitation = createInvitation(ctx.db, ctx.clock.now, { role: 'user', suggestedName: MARK }).row.id;
   const inviteCode = createInviteCode(ctx.db, ctx.config.encryptionKey, ctx.clock.now, { uses: 5, days: 7, createdBy: null }).row.id;
+  // Don de A (phase 15) : saisi en base, comme le ferait le super admin ou le webhook Stripe.
+  const nowIso = ctx.clock.now.toISOString();
+  const donation = insertDonation(
+    ctx.db,
+    { userId: uidA, source: 'twint', amountCents: 2500, currency: 'CHF', externalRef: `${MARK}-twint`, donatedAt: nowIso, createdBy: null },
+    nowIso,
+  ).row.id;
+  refreshSupporter(ctx.db, ctx.config, uidA, nowIso);
   // Batch cooking : cuisine, recette importée, plan généré (créneaux, courses).
   await ok(A('PUT', '/api/batch/kitchen', { appliances: ['oven', 'hob', 'blender'], aisle_order: [...AISLES_KEYS].reverse() }));
   const libraryRecipe = await ok<BatchRecipe>(A('POST', '/api/batch/library', { url: MARMITON_REAL }), 201);
@@ -252,6 +262,7 @@ async function createResourcesOfA(): Promise<Ids> {
     user: uidA,
     invitation,
     inviteCode,
+    donation,
     plan: plan.id,
     planRecipe: plan.recipes[0]!.id,
     shoppingKey: plan.shopping[0]!.key,
@@ -271,6 +282,7 @@ let SWISS_ID = 0;
 async function snapshotOfA(): Promise<Record<string, unknown>> {
   const urls = [
     '/api/profile',
+    '/api/support',
     '/api/weights',
     '/api/measurements',
     `/api/foods/${ids.food}`,
@@ -412,6 +424,13 @@ const MATRIX: Record<string, Attempt> = {
   'POST /api/superadmin/users/:id/supporter': { url: (i) => `/api/superadmin/users/${i.user}/supporter`, body: () => ({ months: 12 }) },
   'POST /api/superadmin/users/:id/reset-email': { url: (i) => `/api/superadmin/users/${i.user}/reset-email`, body: () => ({}) },
   'DELETE /api/superadmin/invite-codes/:id': { url: (i) => `/api/superadmin/invite-codes/${i.inviteCode}` },
+  // Dons (phase 15) : routes du super admin (404 pour B) ; « Mon soutien » n'a pas de paramètre (listes ci-dessous).
+  'POST /api/superadmin/users/:id/donations': {
+    url: (i) => `/api/superadmin/users/${i.user}/donations`,
+    body: () => ({ source: 'twint', amount_cents: 100, currency: 'CHF' }),
+  },
+  'POST /api/superadmin/donations/:id/cancel': { url: (i) => `/api/superadmin/donations/${i.donation}/cancel`, body: () => ({}) },
+  'PUT /api/superadmin/donations/:id/user/:userId': { url: (i) => `/api/superadmin/donations/${i.donation}/user/${i.user}`, body: () => ({}) },
   // Coach (phase 11).
   'PUT /api/coach/locations/:id': { url: (i) => `/api/coach/locations/${i.location}`, body: () => ({ name: 'Piraté', is_default: true }) },
   'DELETE /api/coach/locations/:id': { url: (i) => `/api/coach/locations/${i.location}` },
@@ -532,6 +551,9 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await getB('/api/profile')).toEqual({ profile: null });
     expect((await getB<MeResponse>('/api/auth/me')).onboarded).toBe(false);
     expect(await getB('/api/weights')).toEqual([]);
+    // Soutien (phase 15) : B ne voit ni les dons ni le statut de A (seulement les agrégats anonymes du mois).
+    const supportB = await getB<{ donations: unknown[]; supporter_until: string | null; active: boolean }>('/api/support');
+    expect(supportB).toMatchObject({ donations: [], supporter_until: null, active: false });
     expect(await getB('/api/measurements')).toEqual([]);
     expect(await getB('/api/foods/favorites')).toEqual([]);
     expect(await getB('/api/foods/recent')).toEqual([]);

@@ -125,6 +125,15 @@ export const ERROR_MESSAGES = {
   push_no_vapid: 'Notifications non configurées (clé VAPID absente).',
   push_no_device: 'Aucun appareil abonné aux notifications',
 
+  // ── Dons (phase 15) ──
+  donation_not_found: 'Don introuvable.',
+  donation_card_not_configured: 'Le don par carte n’est pas configuré.',
+  donation_ref_exists: 'Cette référence de don est déjà enregistrée.',
+  donation_already_refunded: 'Ce don a déjà été remboursé.',
+  donation_already_linked: 'Ce don est déjà rattaché à un compte.',
+  donation_date_future: 'Date du don : pas dans le futur.',
+  donation_date_too_old: 'Date du don : deux ans au plus.',
+
   // ── Requêtes ──
   csrf: 'Requête refusée par la protection anti-falsification (CSRF).',
   payload_too_large: 'Requête ou fichier trop volumineux.',
