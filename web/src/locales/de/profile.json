@@ -149,7 +149,61 @@
     "profileCardTitle": "Danke für Ihre Unterstützung!",
     "profileCardText": "Ihr Status «Supporter» ist aktiv bis {{date}}.",
     "profileCardClose": "Dankesnachricht schliessen",
-    "manual": "Ihr Status wird nach Eingang der Spende von Hand aktualisiert: Das kann einige Tage dauern."
+    "manual": "Spenden per TWINT und PayPal werden nach Eingang von Hand erfasst: Das kann einige Tage dauern.",
+    "mention": "Geben Sie bei TWINT und PayPal Ihren Benutzernamen {{username}} in der Spendennachricht an: So können wir Ihren Status aktivieren.",
+    "stripe": {
+      "auto": "Ihr Status «Supporter» wird nach der Zahlung automatisch aktiviert.",
+      "error": "Der Zahlungslink konnte nicht vorbereitet werden. Bitte versuchen Sie es gleich nochmals."
+    },
+    "twint": {
+      "qr": "QR-Code des TWINT-Spendenlinks",
+      "instructions": "Am Computer scannen Sie diesen Code mit der Kamera Ihres Telefons; am Telefon tippen Sie einfach auf die Schaltfläche."
+    },
+    "costs": {
+      "title": "Transparente Kosten",
+      "intro": "Was die App diesen Monat kostet und welcher Teil durch Spenden gedeckt ist (Gesamtbeträge, anonym).",
+      "ai": "KI-Assistent",
+      "hosting": "Hosting und Dienste",
+      "total": "Total des Monats",
+      "covered": "Durch Spenden gedeckt",
+      "meter": "Anteil der Monatskosten, der durch Spenden gedeckt ist",
+      "pct": "{{pct}} der Kosten gedeckt",
+      "month": "Monat {{month}}"
+    },
+    "mine": {
+      "title": "Meine Unterstützung",
+      "link": "Meine Unterstützung und Spenden ansehen",
+      "detailActive": "Aktiv bis {{date}}",
+      "detailExpired": "Beendet am {{date}}",
+      "detailNone": "Keine Spende",
+      "active": "Status «Supporter» aktiv bis {{date}}",
+      "expired": "Ihr Status «Supporter» endete am {{date}}.",
+      "none": "Für Ihr Konto ist noch keine Spende erfasst.",
+      "duration_one": "Der Status gilt {{count}} Monat nach jeder Spende. Er ist ein Dankeschön, ohne Leistungsgarantie.",
+      "duration_other": "Der Status gilt {{count}} Monate nach jeder Spende. Er ist ein Dankeschön, ohne Leistungsgarantie.",
+      "history": "Meine bisherigen Spenden",
+      "empty": "Ihre Spenden erscheinen hier.",
+      "legacy": "Status von Hand vergeben",
+      "until": "Supporter bis {{date}}",
+      "donate": "Spenden",
+      "statuses": {
+        "completed": "Erhalten",
+        "refunded": "Zurückerstattet",
+        "cancelled": "Storniert"
+      },
+      "sources": {
+        "stripe": "Kreditkarte",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Andere"
+      }
+    },
+    "reminder": {
+      "title": "Ihr Status «Supporter» endet bald",
+      "text": "Er endet am {{date}}. Danke für Ihre Hilfe! Eine neue Spende verlängert ihn, wenn Sie möchten.",
+      "action": "Erneut unterstützen",
+      "close": "Erinnerung schliessen"
+    }
   },
   "notifications": {
     "status": {

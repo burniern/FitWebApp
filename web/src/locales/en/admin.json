@@ -40,7 +40,11 @@
       "platform_settings_changed": "Platform settings changed",
       "invite_code_created": "Invitation code created",
       "invite_code_revoked": "Invitation code deleted",
-      "account_purged": "Unverified account deleted"
+      "account_purged": "Unverified account deleted",
+      "donation_recorded": "Donation recorded",
+      "donation_linked": "Donation linked to an account",
+      "donation_cancelled": "Donation cancelled",
+      "donation_refunded": "Donation refunded (Stripe)"
     },
     "methods": {
       "passkey": "Passkey",
@@ -84,7 +88,14 @@
       "ai_free_enabled": "Free AI on",
       "budget_chf": "AI budget (CHF)",
       "feature": "Feature",
-      "verified": "Verified"
+      "verified": "Verified",
+      "donation": "Donation no.",
+      "source": "Method",
+      "linked": "Linked",
+      "amount_cents": "Amount (cents)",
+      "currency": "Currency",
+      "previous": "Previous state",
+      "supporter_months": "Status duration (months)"
     },
     "values": {
       "method": {
@@ -141,7 +152,9 @@
       "ai_free_enabled": "free AI",
       "ai_monthly_budget_chf": "AI budget",
       "quotas": "AI quotas",
-      "donation_links": "donation links"
+      "donation_links": "donation links",
+      "supporter_months": "“Supporter” status duration",
+      "hosting_cost_chf": "fixed monthly costs"
     },
     "yes": "yes",
     "no": "no",
@@ -171,7 +184,9 @@
       "budget": "Monthly AI budget: between 0 and {{max}} CHF.",
       "quota": "Quota {{tier}} › {{feature}}: whole number between 0 and 1,000.",
       "linkLabel": "Each donation link must have a label.",
-      "linkUrl": "Donation link “{{label}}”: a valid https:// address is required."
+      "linkUrl": "Donation link “{{label}}”: a valid https:// address is required.",
+      "supporterMonths": "“Supporter” status duration: whole number from 1 to 24 months.",
+      "hostingCost": "Fixed monthly costs: between 0 and {{max}} CHF."
     },
     "codeStatus": {
       "active": "Active",
@@ -301,7 +316,8 @@
       "settings": "Settings",
       "users": "Users",
       "invites": "Invitation codes",
-      "audit": "Audit log"
+      "audit": "Audit log",
+      "donations": "Donations"
     },
     "configuration": "Configuration",
     "stats": {
@@ -349,7 +365,12 @@
       "linkLabel": "Button label",
       "linkUrl": "Address (https://)",
       "addLink": "Add a link",
-      "save": "Save settings"
+      "save": "Save settings",
+      "transparency": "Support and transparency",
+      "supporterMonths": "“Supporter” status duration (months)",
+      "supporterMonthsHint": "After the last donation, from 1 to 24 months. The change applies to all donations.",
+      "hostingCost": "Fixed monthly costs",
+      "hostingCostHint": "Hosting, domain name, emails… Shown on the Support page with the cost of AI."
     },
     "users": {
       "allStatuses": "All statuses",
@@ -367,24 +388,31 @@
     },
     "user": {
       "supportRemoved": "“Supporter” status removed.",
-      "supportGiven_one": "“Supporter” status granted for {{count}} month.",
-      "supportGiven_other": "“Supporter” status granted for {{count}} months.",
       "noEmail": "No email address",
       "verified": "verified",
       "unverified": "not verified",
       "supportTitle": "“Supporter” status",
       "activeUntil": "Active until {{date}}.",
       "noStatus": "No active status.",
-      "duration": "Duration",
-      "months_one": "{{count}} month",
-      "months_other": "{{count}} months",
-      "give": "Grant",
       "remove": "Remove “Supporter” status",
       "forgotTitle": "Forgotten password",
       "noEmails": "Emails are not set up: use “Reset” below; the link is shown on screen so that you can pass it on yourself. No password is visible to or set by you.",
       "sendHint": "Sends a reset link to the account’s email address. No password is visible to or set by you.",
       "send": "Send a link by email",
-      "sent": "Reset link sent by email."
+      "sent": "Reset link sent by email.",
+      "donationTitle": "Record a donation",
+      "donationHint": "TWINT, PayPal or other donation received by the association: “Supporter” status is calculated automatically.",
+      "source": "Payment method",
+      "amount": "Amount",
+      "currency": "Currency",
+      "date": "Donation date",
+      "reference": "Reference (optional)",
+      "referenceHint": "Transaction number, to avoid duplicates.",
+      "record": "Save the donation",
+      "recorded": "Donation saved: “Supporter” status updated.",
+      "amountInvalid": "Amount: between 0.01 and 100,000.",
+      "history": "Donations from this account",
+      "noDonations": "No donations recorded."
     },
     "codes": {
       "usesInvalid": "Number of uses: between 1 and 1,000.",
@@ -402,6 +430,51 @@
       "deleteTitle": "Delete this code?",
       "deleteText": "It can no longer be used to sign up.",
       "deleted": "Code deleted."
+    },
+    "donations": {
+      "total12": "Donations over 12 months",
+      "supporters": "Active supporters",
+      "unlinked": "Donations to link",
+      "byMonth": "Donations per month",
+      "chartAria": "Donations over the last 12 months, total {{total}}",
+      "monthTitle_one": "{{month}}: {{total}} ({{count}} donation)",
+      "monthTitle_other": "{{month}}: {{total}} ({{count}} donations)",
+      "filterLabel": "Show",
+      "filters": {
+        "all": "All donations",
+        "unlinked": "To link",
+        "completed": "Received",
+        "cancelled": "Cancelled",
+        "refunded": "Refunded"
+      },
+      "none": "No donations",
+      "noneText": "Donations entered by hand or received through Stripe will appear here.",
+      "unlinkedBadge": "Not linked",
+      "deletedAccount": "Account deleted",
+      "legacy": "Unknown amount (status carried over)",
+      "ref": "Ref. {{ref}}",
+      "until": "Supporter until {{date}}",
+      "cancel": "Cancel",
+      "cancelTitle": "Cancel this donation?",
+      "cancelText": "The donation will no longer count towards “Supporter” status. No refund is made.",
+      "cancelled": "Donation cancelled.",
+      "link": "Link",
+      "linkTitle": "Link the donation to an account",
+      "linkSearch": "Username or email",
+      "linkChoose": "Link to {{name}}",
+      "linked": "Donation linked to {{name}}.",
+      "linkNone": "No account found.",
+      "statuses": {
+        "completed": "Received",
+        "refunded": "Refunded",
+        "cancelled": "Cancelled"
+      },
+      "sources": {
+        "stripe": "Stripe",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Other"
+      }
     }
   }
 }

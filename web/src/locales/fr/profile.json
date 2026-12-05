@@ -149,7 +149,61 @@
     "profileCardTitle": "Merci pour votre soutien !",
     "profileCardText": "Votre statut « Soutien » est actif jusqu’au {{date}}.",
     "profileCardClose": "Fermer le message de remerciement",
-    "manual": "Votre statut est mis à jour à la main après réception du don : cela peut prendre quelques jours."
+    "manual": "Les dons TWINT et PayPal sont reconnus à la main après réception : cela peut prendre quelques jours.",
+    "mention": "Pour TWINT et PayPal, indiquez votre nom d’utilisateur {{username}} dans le message du don : nous pourrons ainsi activer votre statut.",
+    "stripe": {
+      "auto": "Votre statut « Soutien » est activé automatiquement après le paiement.",
+      "error": "Le lien de paiement n’a pas pu être préparé. Réessayez dans un instant."
+    },
+    "twint": {
+      "qr": "QR code du lien de don TWINT",
+      "instructions": "Sur ordinateur, scannez ce code avec l’appareil photo de votre téléphone ; sur téléphone, touchez simplement le bouton."
+    },
+    "costs": {
+      "title": "Transparence des coûts",
+      "intro": "Ce que coûte l’app ce mois-ci et la part couverte par les dons (montants globaux et anonymes).",
+      "ai": "Assistant IA",
+      "hosting": "Hébergement et services",
+      "total": "Total du mois",
+      "covered": "Couvert par les dons",
+      "meter": "Part des coûts du mois couverte par les dons",
+      "pct": "{{pct}} des coûts couverts",
+      "month": "Mois de {{month}}"
+    },
+    "mine": {
+      "title": "Mon soutien",
+      "link": "Voir mon soutien et mes dons",
+      "detailActive": "Actif jusqu’au {{date}}",
+      "detailExpired": "Terminé le {{date}}",
+      "detailNone": "Aucun don",
+      "active": "Statut « Soutien » actif jusqu’au {{date}}",
+      "expired": "Votre statut « Soutien » a pris fin le {{date}}.",
+      "none": "Aucun don n’est encore enregistré pour votre compte.",
+      "duration_one": "Le statut dure {{count}} mois après chaque don. C’est un remerciement, sans garantie de service.",
+      "duration_other": "Le statut dure {{count}} mois après chaque don. C’est un remerciement, sans garantie de service.",
+      "history": "Historique de mes dons",
+      "empty": "Vos dons apparaîtront ici.",
+      "legacy": "Statut attribué à la main",
+      "until": "Soutien jusqu’au {{date}}",
+      "donate": "Faire un don",
+      "statuses": {
+        "completed": "Reçu",
+        "refunded": "Remboursé",
+        "cancelled": "Annulé"
+      },
+      "sources": {
+        "stripe": "Carte bancaire",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Autre"
+      }
+    },
+    "reminder": {
+      "title": "Votre statut « Soutien » se termine bientôt",
+      "text": "Il prend fin le {{date}}. Merci pour votre aide ! Un nouveau don le prolonge, si vous le souhaitez.",
+      "action": "Soutenir à nouveau",
+      "close": "Fermer le rappel"
+    }
   },
   "notifications": {
     "status": {

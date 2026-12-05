@@ -1,7 +1,19 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { AdminUser, AiFeature, AiTier, InviteCodeInfo, PlatformSettings, PlatformStats, UserRole, UserStatus } from '@shared/types';
+import type {
+  AdminDonation,
+  AdminUser,
+  AiFeature,
+  AiTier,
+  DonationStats,
+  InviteCodeInfo,
+  ManualDonationRequest,
+  PlatformSettings,
+  PlatformStats,
+  UserRole,
+  UserStatus,
+} from '@shared/types';
 import { errorMessage } from '../../api/client';
 import { useMe } from '../../api/hooks';
 import {
@@ -12,9 +24,15 @@ import {
   usePlatformSettings,
   usePlatformStats,
   useSavePlatformSettings,
+  useCancelDonation,
+  useDonations,
+  useDonationStats,
+  useLinkDonation,
+  useRecordDonation,
   useSendResetEmail,
   useSetSupporter,
   useSuperUsers,
+  type DonationFilter,
   type SuperUserFilter,
 } from '../../api/superadmin';
 import {
@@ -37,8 +55,8 @@ import { IconPlus, IconTrash } from '../../components/icons';
 import { ROLE_LABELS } from '../../lib/audit';
 import { cn } from '../../lib/cn';
 import { formatAgo, formatDay, formatDateTime } from '../../lib/datetime';
-import { formatShortDate } from '../../lib/format';
-import { DONATION_KIND_LABELS, isSupporter } from '../../lib/support';
+import { formatShortDate, todayISO } from '../../lib/format';
+import { DONATION_KIND_LABELS, formatMonth, formatMoney, isSupporter } from '../../lib/support';
 import {
   budgetUsage,
   FEATURE_LABELS,
@@ -51,15 +69,14 @@ import {
   nfOne,
   PERIOD_LABELS,
   signupsTotal,
-  SUPPORTER_MONTHS,
   TIER_LABELS,
   validateSettings,
 } from '../../lib/superadmin';
 import { usePublicConfig } from '../../api/public';
 import { AdminError, AuditTab, Badge, durationLabel, SELECT, twoFactorSummary, UserActions, UsersList } from './AdminPage';
 
-type Tab = 'dashboard' | 'settings' | 'users' | 'invites' | 'audit';
-const TAB_KEYS: readonly Tab[] = ['dashboard', 'settings', 'users', 'invites', 'audit'];
+type Tab = 'dashboard' | 'settings' | 'users' | 'donations' | 'invites' | 'audit';
+const TAB_KEYS: readonly Tab[] = ['dashboard', 'settings', 'users', 'donations', 'invites', 'audit'];
 
 /** `/superadmin` : plateforme (statistiques agrégées, réglages, comptes, codes, audit). Aucune donnée de santé. */
 export function SuperAdminPage() {
@@ -106,6 +123,7 @@ export function SuperAdminPage() {
         {tab === 'dashboard' && <DashboardTab />}
         {tab === 'settings' && <SettingsTab />}
         {tab === 'users' && <UsersTab />}
+        {tab === 'donations' && <DonationsTab />}
         {tab === 'invites' && <InviteCodesTab />}
         {tab === 'audit' && <AuditTab />}
       </div>
@@ -434,6 +452,28 @@ function SettingsForm({ initial }: { initial: PlatformSettings }) {
         </div>
       </Card>
 
+      <Card title={t('sa.settings.transparency')}>
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+          <NumberField
+            label={t('sa.settings.supporterMonths')}
+            hint={t('sa.settings.supporterMonthsHint')}
+            integer
+            value={s.supporter_months}
+            onChange={(v) => set({ supporter_months: v ?? 0 })}
+            data-testid="sa-supporter-months"
+          />
+          <NumberField
+            label={t('sa.settings.hostingCost')}
+            hint={t('sa.settings.hostingCostHint')}
+            unit="CHF"
+            decimals={2}
+            value={s.hosting_cost_chf}
+            onChange={(v) => set({ hosting_cost_chf: v ?? 0 })}
+            data-testid="sa-hosting-cost"
+          />
+        </div>
+      </Card>
+
       {error && (
         <p role="alert" className="rounded-xl bg-danger/15 p-3 text-sm text-danger" data-testid="sa-settings-error">
           {error}
@@ -589,17 +629,16 @@ function SuperUserActions({ user }: { user: AdminUser }) {
   const supporter = useSetSupporter();
   const resetEmail = useSendResetEmail();
   const emailsEnabled = usePublicConfig().data?.emails_enabled;
-  const [months, setMonths] = useState<number>(3);
   const [error, setError] = useState<string | null>(null);
   const active = isSupporter(user);
 
-  const setSupport = (m: number) =>
+  const removeSupport = () =>
     supporter.mutate(
-      { id: user.id, months: m },
+      { id: user.id, months: 0 },
       {
         onSuccess: () => {
           setError(null);
-          toast.show(m === 0 ? t('sa.user.supportRemoved') : t('sa.user.supportGiven', { count: m }), { variant: 'success' });
+          toast.show(t('sa.user.supportRemoved'), { variant: 'success' });
         },
         onError: (e) => setError(errorMessage(e)),
       },
@@ -623,34 +662,10 @@ function SuperUserActions({ user }: { user: AdminUser }) {
         <p className="text-sm text-muted" data-testid="sa-user-supporter-status">
           {active && user.supporter_until ? t('sa.user.activeUntil', { date: formatDay(user.supporter_until) }) : t('sa.user.noStatus')}
         </p>
-        <div className="flex flex-wrap items-end gap-2">
-          <label className="flex min-w-[10rem] flex-1 flex-col gap-1.5">
-            <span className="text-sm font-medium text-muted">{t('sa.user.duration')}</span>
-            <select className={SELECT} value={months} onChange={(e) => setMonths(Number(e.target.value))} data-testid="sa-user-supporter-months">
-              {SUPPORTER_MONTHS.map((m) => (
-                <option key={m} value={m}>
-                  {t('sa.user.months', { count: m })}
-                </option>
-              ))}
-            </select>
-          </label>
-          <Button
-            variant="secondary"
-            loading={supporter.isPending && supporter.variables?.months !== 0}
-            onClick={() => setSupport(months)}
-            data-testid="sa-user-supporter"
-          >
-            {t('sa.user.give')}
-          </Button>
-        </div>
+        <UserDonations userId={user.id} />
+        <ManualDonationForm userId={user.id} onError={setError} />
         {active && (
-          <Button
-            variant="ghost"
-            block
-            loading={supporter.isPending && supporter.variables?.months === 0}
-            onClick={() => setSupport(0)}
-            data-testid="sa-user-supporter-remove"
-          >
+          <Button variant="ghost" block loading={supporter.isPending} onClick={removeSupport} data-testid="sa-user-supporter-remove">
             {t('sa.user.remove')}
           </Button>
         )}
@@ -813,5 +828,352 @@ function InviteCodesTab() {
         }
       />
     </div>
+  );
+}
+
+// ───────────── Dons (phase 15) ─────────────
+
+const SOURCES: ReadonlyArray<ManualDonationRequest['source']> = ['twint', 'paypal', 'manual'];
+const CURRENCIES: ReadonlyArray<ManualDonationRequest['currency']> = ['CHF', 'EUR', 'USD'];
+
+/** Saisie d'un don reçu par l'association (TWINT, PayPal, autre) : le statut est calculé par le serveur. */
+function ManualDonationForm({ userId, onError }: { userId: number; onError: (e: string | null) => void }) {
+  const { t } = useTranslation('admin');
+  const toast = useToast();
+  const record = useRecordDonation();
+  const today = todayISO();
+  const [source, setSource] = useState<ManualDonationRequest['source']>('twint');
+  const [amount, setAmount] = useState<number | null>(null);
+  const [currency, setCurrency] = useState<ManualDonationRequest['currency']>('CHF');
+  const [date, setDate] = useState(today);
+  const [ref, setRef] = useState('');
+
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (amount === null || !Number.isFinite(amount) || amount < 0.01 || amount > 100_000) {
+      onError(t('sa.user.amountInvalid'));
+      return;
+    }
+    record.mutate(
+      {
+        userId,
+        body: { source, amount_cents: Math.round(amount * 100), currency, donated_on: date || today, external_ref: ref.trim() || null },
+      },
+      {
+        onSuccess: () => {
+          onError(null);
+          setAmount(null);
+          setRef('');
+          toast.show(t('sa.user.recorded'), { variant: 'success' });
+        },
+        onError: (x) => onError(errorMessage(x)),
+      },
+    );
+  };
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-xl bg-surface2 p-3" noValidate data-testid="sa-donation-form">
+      <div>
+        <p className="font-semibold">{t('sa.user.donationTitle')}</p>
+        <p className="text-sm text-muted">{t('sa.user.donationHint')}</p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-2">
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-muted">{t('sa.user.source')}</span>
+          <select className={SELECT} value={source} onChange={(e) => setSource(e.target.value as typeof source)} data-testid="sa-donation-source">
+            {SOURCES.map((k) => (
+              <option key={k} value={k}>
+                {t(`sa.donations.sources.${k}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1.5">
+          <span className="text-sm font-medium text-muted">{t('sa.user.currency')}</span>
+          <select className={SELECT} value={currency} onChange={(e) => setCurrency(e.target.value as typeof currency)} data-testid="sa-donation-currency">
+            {CURRENCIES.map((c) => (
+              <option key={c} value={c}>
+                {c}
+              </option>
+            ))}
+          </select>
+        </label>
+        <NumberField label={t('sa.user.amount')} unit={currency} decimals={2} value={amount} onChange={setAmount} data-testid="sa-donation-amount" />
+        <Input label={t('sa.user.date')} type="date" max={today} value={date} onChange={(e) => setDate(e.target.value)} data-testid="sa-donation-date" />
+      </div>
+      <Input
+        label={t('sa.user.reference')}
+        hint={t('sa.user.referenceHint')}
+        autoCapitalize="none"
+        autoCorrect="off"
+        spellCheck={false}
+        maxLength={100}
+        value={ref}
+        onChange={(e) => setRef(e.target.value)}
+        data-testid="sa-donation-ref"
+      />
+      <Button type="submit" block loading={record.isPending} data-testid="sa-donation-record">
+        {t('sa.user.record')}
+      </Button>
+    </form>
+  );
+}
+
+function UserDonations({ userId }: { userId: number }) {
+  const { t } = useTranslation('admin');
+  const list = useDonations({ view: 'all', user: userId });
+  if (list.isPending) return <Loading />;
+  if (list.isError) return <AdminError error={list.error} onRetry={() => void list.refetch()} />;
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm font-medium text-muted">{t('sa.user.history')}</p>
+      {list.data.length === 0 ? (
+        <p className="text-sm text-muted">{t('sa.user.noDonations')}</p>
+      ) : (
+        <ul className="flex flex-col divide-y divide-divider" data-testid="sa-user-donations">
+          {list.data.map((d) => (
+            <li key={d.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+              <span className="tabular-nums">
+                <span className="font-semibold">{formatMoney(d.amount_cents, d.currency) ?? t('sa.donations.legacy')}</span>{' '}
+                <span className="text-muted">
+                  · {t(`sa.donations.sources.${d.source}`)} · {formatDay(d.donated_at)}
+                </span>
+              </span>
+              <DonationStatusBadge status={d.status} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function DonationStatusBadge({ status }: { status: AdminDonation['status'] }) {
+  const { t } = useTranslation('admin');
+  return <Badge tone={status === 'completed' ? 'ok' : status === 'refunded' ? 'warn' : 'muted'}>{t(`sa.donations.statuses.${status}`)}</Badge>;
+}
+
+const DONATION_VIEWS: ReadonlyArray<DonationFilter['view']> = ['all', 'unlinked', 'completed', 'cancelled', 'refunded'];
+
+function DonationsTab() {
+  const { t } = useTranslation(['admin', 'common']);
+  const toast = useToast();
+  const stats = useDonationStats();
+  const [view, setView] = useState<DonationFilter['view']>('all');
+  const list = useDonations({ view });
+  const cancel = useCancelDonation();
+  const [cancelling, setCancelling] = useState<AdminDonation | null>(null);
+  const [linking, setLinking] = useState<AdminDonation | null>(null);
+
+  return (
+    <div className="flex flex-col gap-4" data-testid="sa-donations">
+      {stats.isPending ? (
+        <Loading />
+      ) : stats.isError ? (
+        <AdminError error={stats.error} onRetry={() => void stats.refetch()} />
+      ) : (
+        <>
+          <div className="grid grid-cols-1 gap-3 min-[400px]:grid-cols-3">
+            <Stat label={t('sa.donations.total12')} value={nfCHF.format(stats.data.total_chf_12m)} testId="sa-donations-total" />
+            <Stat label={t('sa.donations.supporters')} value={nfInt.format(stats.data.supporters_active)} testId="sa-donations-supporters" />
+            <Stat label={t('sa.donations.unlinked')} value={nfInt.format(stats.data.unlinked)} testId="sa-donations-unlinked" />
+          </div>
+          <DonationsChart stats={stats.data} />
+        </>
+      )}
+
+      <label className="flex flex-col gap-1.5 sm:max-w-xs">
+        <span className="text-sm font-medium text-muted">{t('sa.donations.filterLabel')}</span>
+        <select className={SELECT} value={view} onChange={(e) => setView(e.target.value as DonationFilter['view'])} data-testid="sa-donations-filter">
+          {DONATION_VIEWS.map((v) => (
+            <option key={v} value={v}>
+              {t(`sa.donations.filters.${v}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      {list.isPending ? (
+        <Loading />
+      ) : list.isError ? (
+        <AdminError error={list.error} onRetry={() => void list.refetch()} />
+      ) : list.data.length === 0 ? (
+        <EmptyState title={t('sa.donations.none')} description={t('sa.donations.noneText')} />
+      ) : (
+        <ul className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+          {list.data.map((d) => (
+            <li key={d.id} data-testid="sa-donation-item" data-status={d.status}>
+              <Card className="h-full">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div className="min-w-0 text-sm">
+                    <p className="text-lg font-bold tabular-nums">{formatMoney(d.amount_cents, d.currency) ?? t('sa.donations.legacy')}</p>
+                    <p className="text-muted">
+                      {t(`sa.donations.sources.${d.source}`)} · {formatDay(d.donated_at)}
+                    </p>
+                    {d.user_id !== null ? (
+                      <p className="break-words font-medium">
+                        {d.display_name} <span className="text-muted">@{d.username}</span>
+                      </p>
+                    ) : (
+                      <p className="mt-1">
+                        <Badge tone={d.account_deleted ? 'muted' : 'warn'}>
+                          {d.account_deleted ? t('sa.donations.deletedAccount') : t('sa.donations.unlinkedBadge')}
+                        </Badge>
+                      </p>
+                    )}
+                    {d.valid_until && <p className="text-muted">{t('sa.donations.until', { date: formatDay(d.valid_until) })}</p>}
+                    {d.external_ref && <p className="break-all text-xs text-muted">{t('sa.donations.ref', { ref: d.external_ref })}</p>}
+                  </div>
+                  <DonationStatusBadge status={d.status} />
+                </div>
+                {(d.status === 'completed' || (d.user_id === null && !d.account_deleted)) && (
+                  <div className="mt-3 grid grid-cols-1 gap-2 min-[360px]:grid-cols-2">
+                    {d.user_id === null && !d.account_deleted && (
+                      <Button variant="secondary" onClick={() => setLinking(d)} data-testid="sa-donation-link">
+                        {t('sa.donations.link')}
+                      </Button>
+                    )}
+                    {d.status === 'completed' && (
+                      <Button variant="danger" onClick={() => setCancelling(d)} data-testid="sa-donation-cancel">
+                        {t('sa.donations.cancel')}
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </Card>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      <ConfirmSheet
+        open={cancelling !== null}
+        title={t('sa.donations.cancelTitle')}
+        message={t('sa.donations.cancelText')}
+        loading={cancel.isPending}
+        onClose={() => setCancelling(null)}
+        onConfirm={() =>
+          cancelling &&
+          cancel.mutate(cancelling.id, {
+            onSuccess: () => {
+              setCancelling(null);
+              toast.show(t('sa.donations.cancelled'), { variant: 'success' });
+            },
+            onError: (e) => {
+              setCancelling(null);
+              toast.show(errorMessage(e), { variant: 'error' });
+            },
+          })
+        }
+      />
+      <LinkDonationSheet donation={linking} onClose={() => setLinking(null)} />
+    </div>
+  );
+}
+
+function DonationsChart({ stats }: { stats: DonationStats }) {
+  const { t } = useTranslation('admin');
+  const max = Math.max(1, ...stats.by_month.map((m) => m.total_chf));
+  return (
+    <Card title={t('sa.donations.byMonth')}>
+      <div
+        className="flex h-28 items-end gap-1"
+        role="img"
+        aria-label={t('sa.donations.chartAria', { total: nfCHF.format(stats.total_chf_12m) })}
+        data-testid="sa-donations-chart"
+      >
+        {stats.by_month.map((m) => (
+          <div
+            key={m.month}
+            title={t('sa.donations.monthTitle', { month: formatMonth(m.month), total: nfCHF.format(m.total_chf), count: m.count })}
+            className="flex-1 rounded-t bg-accent/80"
+            style={{ height: `${Math.max(2, (m.total_chf / max) * 100)}%`, opacity: m.total_chf === 0 ? 0.25 : 1 }}
+          />
+        ))}
+      </div>
+      {stats.by_month.length > 0 && (
+        <div className="mt-1 flex justify-between text-xs tabular-nums text-muted" aria-hidden="true">
+          <span>{formatMonth(stats.by_month[0]!.month)}</span>
+          <span>{formatMonth(stats.by_month[stats.by_month.length - 1]!.month)}</span>
+        </div>
+      )}
+    </Card>
+  );
+}
+
+/** Rattachement manuel d'un don non rattaché : recherche du compte (nom ou e-mail), compte cible dans l'URL. */
+function LinkDonationSheet({ donation, onClose }: { donation: AdminDonation | null; onClose: () => void }) {
+  const { t } = useTranslation('admin');
+  const toast = useToast();
+  const link = useLinkDonation();
+  const [query, setQuery] = useState('');
+  const [filter, setFilter] = useState<SuperUserFilter>({ q: '', status: '', role: '' });
+  const users = useSuperUsers(filter);
+  const results = filter.q ? (users.data ?? []) : [];
+  return (
+    <BottomSheet open={donation !== null} onClose={onClose} title={t('sa.donations.linkTitle')}>
+      {donation && (
+        <div className="flex flex-col gap-3">
+          <p className="font-semibold tabular-nums">
+            {formatMoney(donation.amount_cents, donation.currency) ?? t('sa.donations.legacy')} · {formatDay(donation.donated_at)}
+          </p>
+          <form
+            role="search"
+            className="flex items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault();
+              setFilter({ q: query.trim(), status: '', role: '' });
+            }}
+          >
+            <Input
+              label={t('sa.donations.linkSearch')}
+              type="search"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              className="flex-1"
+              data-testid="sa-donation-link-search"
+            />
+            <Button type="submit" variant="secondary">
+              {t('sa.users.searchButton')}
+            </Button>
+          </form>
+          {filter.q && users.isPending ? (
+            <Loading />
+          ) : filter.q && results.length === 0 ? (
+            <p className="text-sm text-muted">{t('sa.donations.linkNone')}</p>
+          ) : (
+            <ul className="flex flex-col gap-2">
+              {results.map((u) => (
+                <li key={u.id}>
+                  <Button
+                    variant="secondary"
+                    block
+                    loading={link.isPending && link.variables?.userId === u.id}
+                    onClick={() =>
+                      link.mutate(
+                        { id: donation.id, userId: u.id },
+                        {
+                          onSuccess: () => {
+                            toast.show(t('sa.donations.linked', { name: u.display_name }), { variant: 'success' });
+                            onClose();
+                          },
+                          onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
+                        },
+                      )
+                    }
+                    data-testid="sa-donation-link-choose"
+                  >
+                    {t('sa.donations.linkChoose', { name: `${u.display_name} (@${u.username})` })}
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </BottomSheet>
   );
 }

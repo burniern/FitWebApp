@@ -9,7 +9,18 @@ import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast, useWideLayout } from '../components';
 import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShield, IconTraining, IconSliders } from '../components/icons';
 import { isAdminRole, ROLE_LABELS } from '../lib/audit';
-import { dismissThanks, isSupporter, isThanksDismissed, SUPPORT_TEXTS } from '../lib/support';
+import {
+  dismissReminder,
+  dismissThanks,
+  isReminderDismissed,
+  isSupporter,
+  isThanksDismissed,
+  MY_SUPPORT_TEXTS,
+  shouldShowExpiryReminder,
+  supportRowDetail,
+  SUPPORT_TEXTS,
+} from '../lib/support';
+import { formatDay } from '../lib/datetime';
 import { formatGrams, formatKcal, formatMl, formatQuantity } from '../lib/format';
 import { PUSH_STATUS_LABELS } from '../lib/push';
 import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
@@ -38,7 +49,9 @@ export function ProfilePage() {
       <PageHeader title={t('common:nav.profile')} />
       <div className="grid grid-cols-1 gap-4 pb-4 lg:grid-cols-2 lg:items-start">
         <div className="flex flex-col gap-4">
-          {user && isSupporter(user) && user.supporter_until && <SupporterThanks until={user.supporter_until} />}
+          {user && isSupporter(user) && user.supporter_until && (
+            <SupporterCard until={user.supporter_until} prompts={me.data?.preferences?.donation_prompts ?? true} />
+          )}
           <Card title={t('page.myProfile')}>
             {profile.isPending ? (
               <div className="flex justify-center py-6 text-accent">
@@ -100,7 +113,22 @@ export function ProfilePage() {
           )}
 
           <nav aria-label={t('page.supportNav')} className="overflow-hidden rounded-2xl border border-divider bg-surface">
-            <RowLink to="/soutenir" icon={<IconHeart size={22} />} label={SUPPORT_TEXTS.title} detail={t('page.donations')} testId="support-link" />
+            <ul className="divide-y divide-divider">
+              <li>
+                <RowLink to="/soutenir" icon={<IconHeart size={22} />} label={SUPPORT_TEXTS.title} detail={t('page.donations')} testId="support-link" />
+              </li>
+              {user && (
+                <li>
+                  <RowLink
+                    to="/profil/soutien"
+                    icon={<IconHeart size={22} />}
+                    label={MY_SUPPORT_TEXTS.title}
+                    detail={supportRowDetail(user.supporter_until)}
+                    testId="my-support-link"
+                  />
+                </li>
+              )}
+            </ul>
           </nav>
         </div>
 
@@ -176,6 +204,44 @@ export function ProfilePage() {
         </div>
       </div>
     </>
+  );
+}
+
+/**
+ * Statut actif : rappel discret 14 jours avant la fin (préférence `donation_prompts`, affichée par défaut), sinon
+ * carte de remerciement. Les deux sont fermables (jamais de pop-up) et réapparaissent pour une nouvelle période.
+ */
+function SupporterCard({ until, prompts }: { until: string; prompts: boolean }) {
+  return shouldShowExpiryReminder(until, prompts) && !isReminderDismissed(until) ? <ExpiryReminder until={until} /> : <SupporterThanks until={until} />;
+}
+
+function ExpiryReminder({ until }: { until: string }) {
+  const { t } = useTranslation('profile');
+  const [hidden, setHidden] = useState(false);
+  if (hidden) return <SupporterThanks until={until} />;
+  return (
+    <div className="flex items-start gap-3 rounded-2xl border border-carbs/40 bg-carbs/10 p-4" data-testid="supporter-reminder">
+      <IconHeart className="mt-0.5 shrink-0 text-accent" />
+      <div className="min-w-0 flex-1">
+        <p className="font-semibold">{t('support.reminder.title')}</p>
+        <p className="text-sm">{t('support.reminder.text', { date: formatDay(until) })}</p>
+        <Link to="/soutenir" className="mt-2 inline-flex min-h-touch items-center font-semibold text-accent underline" data-testid="supporter-reminder-action">
+          {t('support.reminder.action')}
+        </Link>
+      </div>
+      <button
+        type="button"
+        aria-label={t('support.reminder.close')}
+        onClick={() => {
+          dismissReminder(until);
+          setHidden(true);
+        }}
+        className="-me-2 -mt-2 flex min-h-touch min-w-touch shrink-0 items-center justify-center rounded-full active:bg-surface2"
+        data-testid="supporter-reminder-close"
+      >
+        <IconClose size={20} />
+      </button>
+    </div>
   );
 }
 

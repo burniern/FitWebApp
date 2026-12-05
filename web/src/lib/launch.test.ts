@@ -93,6 +93,8 @@ describe('super admin', () => {
       supporter: { photo: { limit: 10, period: 'day' }, program: { limit: 4, period: 'month' } },
     },
     donation_links: [{ kind: 'twint', label: 'TWINT', url: 'https://pay.example' }],
+    supporter_months: 3,
+    hosting_cost_chf: 10,
   };
 
   it('valide les réglages', () => {

@@ -53,6 +53,7 @@ const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.For
 const EmailResetPage = lazy(() => emailPages().then((m) => ({ default: m.EmailResetPage })));
 const LegalPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then((m) => ({ default: m.SupportPage })));
+const MySupportPage = lazy(() => import('./pages/account/MySupportPage').then((m) => ({ default: m.MySupportPage })));
 
 const lazyPage = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
 
@@ -169,6 +170,7 @@ export function AppRoutes() {
           <Route path="/admin" element={lazyPage(<AdminPage />)} />
           <Route path="/superadmin" element={lazyPage(<SuperAdminPage />)} />
           <Route path="/soutenir" element={lazyPage(<SupportPage />)} />
+          <Route path="/profil/soutien" element={lazyPage(<MySupportPage />)} />
         </Route>
        </Route>
       </Route>
