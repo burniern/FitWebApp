@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { Food, FoodSource, Macros, MicroKey, Micros } from '../../../shared/types';
+import type { AppLocale, Food, FoodSource, Macros, MicroKey, Micros } from '../../../shared/types';
 import { MICRONUTRIENTS } from '../../../shared/types';
 import { all, get, run, type Db } from '../db/index';
 
@@ -111,8 +111,54 @@ export interface FoodBaseRow {
   sat_fat_g: number | null;
   salt_g: number | null;
   micros: string;
+  /** Noms, catégories et synonymes par langue (JSON `FoodI18n`, migration 013) ; NULL pour un aliment personnel. */
+  i18n: string | null;
   created_at: string;
   updated_at: string;
+}
+
+/** Textes d'un aliment du catalogue dans une langue. */
+export interface FoodLangText {
+  name: string;
+  category?: string | null;
+  synonyms?: string | null;
+}
+/** Textes par langue (base suisse : 4 langues officielles ; Open Food Facts : `product_name_<langue>`). */
+export type FoodI18n = Partial<Record<AppLocale, FoodLangText>>;
+
+const LOCALES: readonly AppLocale[] = ['fr', 'de', 'it', 'en'];
+
+/** Lecture tolérante de la colonne `i18n` (JSON invalide ou inattendu → objet vide). */
+export function parseFoodI18n(json: string | null | undefined): FoodI18n {
+  if (!json) return {};
+  try {
+    const v = JSON.parse(json) as unknown;
+    if (typeof v !== 'object' || v === null) return {};
+    const out: FoodI18n = {};
+    for (const lang of LOCALES) {
+      const t = (v as Record<string, unknown>)[lang];
+      if (typeof t !== 'object' || t === null) continue;
+      const { name, category, synonyms } = t as Record<string, unknown>;
+      if (typeof name !== 'string' || !name.trim()) continue;
+      out[lang] = {
+        name,
+        category: typeof category === 'string' ? category : null,
+        synonyms: typeof synonyms === 'string' ? synonyms : null,
+      };
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+/** Nom et catégorie affichés dans la langue de l'utilisateur, avec repli sur les valeurs de référence. */
+export function localizedFoodText(
+  r: Pick<FoodBaseRow, 'name' | 'category' | 'i18n'>,
+  lang: AppLocale,
+): { name: string; category: string | null } {
+  const t = parseFoodI18n(r.i18n)[lang];
+  return { name: t?.name ?? r.name, category: t?.category ?? r.category };
 }
 
 /** Ligne `foods` vue par un utilisateur : avec ses préférences (user_food_stats). */
@@ -147,15 +193,20 @@ export function parseMicros(json: string | null | undefined): Micros {
   }
 }
 
-export function rowToFood(r: FoodBaseRow & { favorite?: number }): Food {
+/**
+ * Ligne → DTO. `lang` : langue de l'utilisateur ; le nom et la catégorie suivent cette langue quand le catalogue la
+ * fournit (base suisse, Open Food Facts), sinon le nom de référence (`foods.name`).
+ */
+export function rowToFood(r: FoodBaseRow & { favorite?: number }, lang: AppLocale = 'fr'): Food {
+  const text = localizedFoodText(r, lang);
   return {
     id: r.id,
     source: r.source,
     source_id: r.source_id,
     barcode: r.barcode,
-    name: r.name,
+    name: text.name,
     brand: r.brand,
-    category: r.category,
+    category: text.category,
     serving_g: r.serving_g,
     serving_label: r.serving_label,
     kcal: r.kcal,
@@ -176,9 +227,9 @@ export function getFoodRow(db: Db, userId: number, id: number): FoodRow | undefi
   return get<FoodRow>(db, `${FOOD_SELECT} WHERE f.id = ? AND ${VISIBLE}`, userId, id, userId);
 }
 
-export function getFood(db: Db, userId: number, id: number): Food | undefined {
+export function getFood(db: Db, userId: number, id: number, lang: AppLocale = 'fr'): Food | undefined {
   const r = getFoodRow(db, userId, id);
-  return r ? rowToFood(r) : undefined;
+  return r ? rowToFood(r, lang) : undefined;
 }
 
 /** Applique les favoris de l'utilisateur à des aliments du catalogue (résultats Open Food Facts). */
@@ -225,17 +276,20 @@ export interface FoodData extends Macros {
   serving_g: number | null;
   serving_label: string | null;
   micros: Micros;
+  /** Textes par langue (catalogue) ; absent ou null pour un aliment personnel. */
+  i18n?: FoodI18n | null;
 }
 
 const DATA_COLUMNS = [
   'barcode', 'name', 'brand', 'category', 'serving_g', 'serving_label',
-  'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugars_g', 'sat_fat_g', 'salt_g', 'micros',
+  'kcal', 'protein_g', 'carbs_g', 'fat_g', 'fiber_g', 'sugars_g', 'sat_fat_g', 'salt_g', 'micros', 'i18n',
 ] as const;
 
 function dataValues(d: FoodData): Array<string | number | null> {
+  const i18n = d.i18n && Object.keys(d.i18n).length ? JSON.stringify(d.i18n) : null;
   return [
     d.barcode, d.name, d.brand, d.category, d.serving_g, d.serving_label,
-    d.kcal, d.protein_g, d.carbs_g, d.fat_g, d.fiber_g, d.sugars_g, d.sat_fat_g, d.salt_g, JSON.stringify(d.micros),
+    d.kcal, d.protein_g, d.carbs_g, d.fat_g, d.fiber_g, d.sugars_g, d.sat_fat_g, d.salt_g, JSON.stringify(d.micros), i18n,
   ];
 }
 
@@ -329,14 +383,24 @@ export function markFoodUsed(db: Db, userId: number, id: number, nowIso: string)
 
 // ───────────── Recherche locale (FTS5) ─────────────
 
+/** Ligatures et lettres sans équivalent accentué, ramenées à leur graphie de base (« ß » → « ss », « œ » → « oe »). */
+function unligature(s: string): string {
+  return s.replace(/ß/g, 'ss').replace(/ẞ/g, 'SS').replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE');
+}
+
+/** Translittération allemande des trémas (« Käse » → « Kaese ») : la recherche « kaese » trouve « Käse ». */
+export function umlautToDigraph(s: string): string {
+  return s.replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/Ä/g, 'Ae').replace(/Ö/g, 'Oe').replace(/Ü/g, 'Ue');
+}
+
 /**
  * Construit une requête FTS5 : chaque mot devient un préfixe (« pom » → "pom"*), tous les mots requis.
  * Les caractères spéciaux sont retirés (pas d'injection de syntaxe FTS). Les accents sont gérés par le
- * tokenizer (remove_diacritics 2), appliqué aussi aux termes de la requête.
+ * tokenizer (remove_diacritics 2), appliqué aussi aux termes de la requête ; « ß », « œ » et « æ » sont ramenés à
+ * « ss », « oe » et « ae » (les index portent aussi ces graphies : colonne `extra`, migration 013).
  */
 export function ftsQuery(q: string): string | null {
-  const tokens = q
-    .normalize('NFC')
+  const tokens = unligature(q.normalize('NFC'))
     .toLowerCase()
     .split(/[^\p{L}\p{N}]+/u)
     .filter((t) => t.length > 0)
@@ -350,16 +414,58 @@ export function fold(s: string): string {
   return s.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 }
 
+/** Repli de recherche : sans accents, ligatures développées (« Straße » → « strasse », « Œuf » → « oeuf »). */
+export function searchFold(s: string): string {
+  return fold(unligature(s.normalize('NFC')));
+}
+
+const WORD_SPLIT = /[^\p{L}\p{N}]+/u;
+
+/** Mots d'un nom sous ses deux graphies (« Käse » → « kase » et « kaese »). */
+export function nameWords(name: string): { all: string[]; first: string[] } {
+  const a = searchFold(name).split(WORD_SPLIT).filter(Boolean);
+  const b = searchFold(umlautToDigraph(name.normalize('NFC'))).split(WORD_SPLIT).filter(Boolean);
+  return { all: [...new Set([...a, ...b])], first: [...new Set([a[0] ?? '', b[0] ?? ''])].filter(Boolean) };
+}
+
+/** Termes d'une requête (repliés comme les noms). */
+export function queryTerms(q: string): string[] {
+  return searchFold(q).split(WORD_SPLIT).filter(Boolean).slice(0, 8);
+}
+
+/**
+ * Proximité d'un nom avec la recherche : 0 = premier mot identique au premier terme, 1 = premier mot commençant par
+ * le premier terme, 2 = tous les termes présents ailleurs dans le nom ; `null` = le nom ne contient pas tous les
+ * termes (résultat trouvé par une autre langue, la marque, la catégorie ou un synonyme).
+ */
+export function nameTier(name: string, terms: string[]): number | null {
+  if (terms.length === 0) return null;
+  const words = nameWords(name);
+  if (!terms.every((t) => words.all.some((w) => w.startsWith(t)))) return null;
+  const first = terms[0]!;
+  if (words.first.includes(first)) return 0;
+  if (words.first.some((w) => w.startsWith(first))) return 1;
+  return 2;
+}
+
 /** Nombre maximal de candidats FTS reclassés en mémoire. */
 const SEARCH_CANDIDATES = 200;
 
+/** Pondérations bm25 des colonnes de foods_fts (name, brand, category, name_fr, name_de, name_it, name_en, extra). */
+function foodBm25Weights(lang: AppLocale): string {
+  const w = (l: AppLocale) => (l === lang ? 10 : 4);
+  return [6, 3, 1, w('fr'), w('de'), w('it'), w('en'), 2].map((n) => n.toFixed(1)).join(', ');
+}
+
 /**
- * Recherche locale : favoris, puis aliments les plus utilisés, puis pertinence. La pertinence combine
- * un bonus quand le premier mot du nom est le premier mot cherché (« Pomme, crue » avant « Pommes chips »
- * pour « pomme »), puis les aliments de référence avant le cache Open Food Facts, puis le rang bm25 (nom
- * pondéré), puis la longueur du nom.
+ * Recherche locale dans toutes les langues du catalogue (noms fr/de/it/en, marque, catégories, synonymes ; sans
+ * accents, « ß » = « ss », « ä » = « ae »). Classement : favoris, puis aliments les plus utilisés, puis les aliments
+ * dont le nom **dans la langue de l'utilisateur** contient la recherche (premier mot identique, puis premier mot
+ * commençant par le premier terme, puis ailleurs), puis ceux trouvés par une autre langue ou un synonyme ; à
+ * égalité, les aliments de référence (base suisse, perso, recettes) avant le cache Open Food Facts, puis le rang bm25
+ * (langue de l'utilisateur pondérée), puis la longueur du nom.
  */
-export function searchLocalFoods(db: Db, userId: number, q: string, limit: number): Food[] {
+export function searchLocalFoods(db: Db, userId: number, q: string, limit: number, lang: AppLocale = 'fr'): Food[] {
   const match = ftsQuery(q);
   if (!match) return [];
   // Catalogue partagé + aliments de l'utilisateur uniquement ; favoris et compteurs de l'utilisateur.
@@ -370,27 +476,24 @@ export function searchLocalFoods(db: Db, userId: number, q: string, limit: numbe
        JOIN foods f ON f.id = foods_fts.rowid
        LEFT JOIN user_food_stats s ON s.food_id = f.id AND s.user_id = ?
       WHERE foods_fts MATCH ? AND ${VISIBLE}
-      ORDER BY favorite DESC, use_count DESC, bm25(foods_fts, 10.0, 3.0, 1.0) ASC, length(f.name) ASC, f.id ASC
+      ORDER BY favorite DESC, use_count DESC, bm25(foods_fts, ${foodBm25Weights(lang)}) ASC, length(f.name) ASC, f.id ASC
       LIMIT ?`,
     userId,
     match,
     userId,
     Math.max(limit, SEARCH_CANDIDATES),
   );
-  const first = fold(q).split(/[^\p{L}\p{N}]+/u).find(Boolean) ?? '';
-  const tier = (name: string): number => {
-    const words = fold(name).split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-    if (words[0] === first) return 0;
-    if (words[0]?.startsWith(first)) return 1;
-    return 2;
-  };
+  const terms = queryTerms(q);
   return rows
-    .map((r, i) => ({ r, i, t: tier(r.name), off: r.source === 'off' ? 1 : 0 }))
+    .map((r, i) => {
+      const food = rowToFood(r, lang);
+      return { r, food, i, t: nameTier(food.name, terms) ?? 3, off: r.source === 'off' ? 1 : 0 };
+    })
     // À pertinence égale, les aliments de référence (base suisse, perso, recettes) passent avant le cache OFF.
     .sort(
       (a, b) =>
         b.r.favorite - a.r.favorite || b.r.use_count - a.r.use_count || a.t - b.t || a.off - b.off || a.i - b.i,
     )
     .slice(0, limit)
-    .map((x) => rowToFood(x.r));
+    .map((x) => x.food);
 }

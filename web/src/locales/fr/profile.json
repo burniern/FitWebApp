@@ -33,7 +33,7 @@
       "other": "Divers"
     },
     "language": "Langue",
-    "languageHint": "Les traductions allemande, italienne et anglaise arrivent bientôt ; les textes non traduits restent en français.",
+    "languageHint": "Les textes pas encore traduits s’affichent en français.",
     "pseudo": "Pseudo-langue de test (en-XA, développement)",
     "region": "Pays",
     "regionHint": "Sert aux noms des repas et aux formats (dates, nombres).",

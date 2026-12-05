@@ -169,8 +169,13 @@ foods(id INTEGER PK, source TEXT /*swiss|off|custom|recipe|ai*/, source_id TEXT,
       kcal, protein_g, carbs_g, fat_g, fiber_g, sugars_g, sat_fat_g, salt_g REAL,  -- /100 g
       micros TEXT /*JSON {cle: valeur pour 100 g}, voir shared/types.ts MICRONUTRIENTS*/,
       user_id INTEGER NULL /*NULL : catalogue partagé (swiss, cache off) ; sinon aliment personnel*/,
+      i18n TEXT NULL /*phase 14 : JSON {fr|de|it|en: {name, category?, synonyms?}} (OSAV : 4 langues ; OFF : product_name_<l>)*/,
       created_at, updated_at)   -- favoris / compteurs : user_food_stats
-foods_fts(name, brand, category)  -- FTS5, tokenize 'unicode61 remove_diacritics 2', content=foods
+foods_fts(name, brand, category, name_fr, name_de, name_it, name_en, extra)
+      -- phase 14 (migration 013) : FTS5 sans contenu (content='', contentless_delete=1), tokenize
+      -- 'unicode61 remove_diacritics 2', alimentée par déclencheurs via la vue foods_fts_source ;
+      -- extra = catégories, synonymes et graphies sans tréma (ß→ss, ä→ae…) dans toutes les langues ;
+      -- poids bm25 : langue de l'utilisateur d'abord, puis tri JS (mot exact > préfixe > ailleurs)
 
 diary_entries(id INTEGER PK, date TEXT, meal TEXT /*breakfast|lunch|dinner|snack*/,
       food_id INTEGER NULL REFERENCES foods ON DELETE SET NULL, name TEXT, quantity_g REAL,
@@ -183,12 +188,12 @@ meal_favorites(id INTEGER PK, name TEXT, meal TEXT, items TEXT /*JSON MealItem[]
 recipes(id INTEGER PK, name TEXT, servings REAL, notes TEXT, items TEXT /*JSON MealItem[]*/,
         food_id INTEGER /*aliment source='recipe' synchronisé : 1 portion = serving_g*/, created_at, updated_at)
 
-exercises(id TEXT PK /*slug free-exercise-db ou custom-xxx*/, name_en, name_fr TEXT,
+exercises(id TEXT PK /*slug free-exercise-db ou custom-xxx*/, name_en, name_fr, name_de, name_it TEXT /*de/it : phase 14*/,
       category, level, force, mechanic, equipment TEXT,
       primary_muscles TEXT /*JSON*/, secondary_muscles TEXT /*JSON*/,
       instructions_en TEXT /*JSON string[]*/, instructions_fr TEXT NULL,
       images TEXT /*JSON chemins relatifs*/, custom INTEGER DEFAULT 0, user_id NULL /*propriétaire si custom*/)
-exercises_fts(name_fr, name_en, muscles)
+exercises_fts(exercise_id UNINDEXED, name_fr, name_en, name_de, name_it, muscles, extra)  -- phase 14 : muscles en 4 langues, prefix '2 3'
 
 programs(id INTEGER PK, name, description, source TEXT /*builtin|ai|custom*/, builtin_key TEXT UNIQUE,
          days_per_week INTEGER, level TEXT, goal TEXT, days TEXT /*JSON ProgramDay[]*/,
@@ -209,7 +214,9 @@ ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conser
 
 ## 6. API REST
 
-Préfixe `/api`, JSON. Authentification par cookie de session opaque (jeton 256 bits, seule son empreinte est en base) : `__Host-fw_session` (httpOnly, Secure, SameSite=Lax, Path=/) dès que `PUBLIC_URL` ou la requête est en HTTPS, `fw_session` en développement HTTP ; expiration d'inactivité 30 jours (prolongée à l'usage), absolue 90 jours ; détails dans `docs/SECURITE.md` §3. Toutes les routes exigent la session (401 sinon), sauf `/api/health`, la connexion (`/api/auth/login`, `/api/auth/login/totp`, `/api/auth/passkey/login/*`), les routes publiques d'invitation et de réinitialisation et, depuis la phase 10, `/api/public/config`, `/api/auth/signup`, `/api/auth/email/verify`, `/api/auth/password/forgot|reset`. Une session restreinte (admin/superadmin sans 2FA, ou compte sans aucun moyen de connexion) n'accède qu'à `/api/auth/me`, à la déconnexion, au consentement et à la configuration de la 2FA (403 `FORBIDDEN` sinon). Sans consentement à la version courante des CGU, seules les routes `/api/account*`, réauthentification, `/me`, déconnexion et renvoi du lien de vérification répondent (403 `CONSENT_REQUIRED` sinon). Toute méthode non sûre exige l'en-tête `X-FW-Requested-With: fitwebapp` (403 `CSRF`). Erreurs : `{ "error": { "code": "…", "message": "message en français" } }`.
+Préfixe `/api`, JSON. Authentification par cookie de session opaque (jeton 256 bits, seule son empreinte est en base) : `__Host-fw_session` (httpOnly, Secure, SameSite=Lax, Path=/) dès que `PUBLIC_URL` ou la requête est en HTTPS, `fw_session` en développement HTTP ; expiration d'inactivité 30 jours (prolongée à l'usage), absolue 90 jours ; détails dans `docs/SECURITE.md` §3. Toutes les routes exigent la session (401 sinon), sauf `/api/health`, la connexion (`/api/auth/login`, `/api/auth/login/totp`, `/api/auth/passkey/login/*`), les routes publiques d'invitation et de réinitialisation et, depuis la phase 10, `/api/public/config`, `/api/auth/signup`, `/api/auth/email/verify`, `/api/auth/password/forgot|reset`. Une session restreinte (admin/superadmin sans 2FA, ou compte sans aucun moyen de connexion) n'accède qu'à `/api/auth/me`, à la déconnexion, au consentement et à la configuration de la 2FA (403 `FORBIDDEN` sinon). Sans consentement à la version courante des CGU, seules les routes `/api/account*`, réauthentification, `/me`, déconnexion et renvoi du lien de vérification répondent (403 `CONSENT_REQUIRED` sinon). Toute méthode non sûre exige l'en-tête `X-FW-Requested-With: fitwebapp` (403 `CSRF`). Erreurs : `{ "error": { "code": "…", "message": "message en français", "key"?: "…", "params"?: {…} } }`. Phase 14 : `key` est une clé stable du catalogue `server/src/services/errorMessages.ts` (explicite via `AppError(…, i18n)` ou retrouvée d'après le texte français exact), `params` ses paramètres (`{{nom}}`) ; le client (`web/src/api/client.ts`, `serverErrorMessage`) traduit avec l'espace de noms `server` (`errors.<key>`), sinon, hors français, le libellé du code (`codes.<CODE>`), sinon affiche `message`. Un test garantit que le catalogue serveur est identique à `web/src/locales/fr/server.json`. Les erreurs de validation zod n'ont pas de clé (détail technique en français, libellé générique traduit).
+
+Langue des données (phase 14) : les noms d'aliments OSAV et OFF, d'exercices, les étiquettes (muscles, matériel, catégories), les programmes tout faits et le nom des lieux/séances du coach sont rendus dans la langue du compte (`user_preferences.locale`, `userLocale()`), recherche comprise. Les consignes d'exercices restent en anglais d'origine (`instructions_lang = 'en'`), sauf exercices personnels et anciennes consignes françaises (comptes en français). Avertissements d'un plan de batch : `BatchPlan.warnings` (textes français, inchangés) + `warning_codes` (`BatchWarning` : clé + paramètres métriques), traduits et convertis dans les unités de l'utilisateur par le client (`batchWarningText`, `web/src/lib/batch.ts`).
 
 Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris ressource d'un autre utilisateur, route admin pour un non-admin, jeton d'invitation invalide), `CONFLICT`, `CSRF`, `ACCESS_DENIED` (Cloudflare Access), `REAUTH_REQUIRED` (action sensible : réauthentification de moins de 10 min), `FORBIDDEN` (session restreinte), `CONSENT_REQUIRED` (CGU / consentement santé à accepter), `AI_DISABLED` (pas de clé, IA coupée, e-mail non vérifié), `AI_QUOTA` (quota du palier, plafond quotidien, budget mensuel, ou 429 Anthropic / crédit épuisé), `AI_UNRECOGNIZED` (photo sans aliment), `AI_ERROR`, `UPSTREAM_UNAVAILABLE` (OFF injoignable), `RATE_LIMITED`.
 
@@ -273,9 +280,9 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 
 | Donnée | Source | Licence | Intégration |
 |---|---|---|---|
-| Aliments génériques | Base de données suisse des valeurs nutritives V 7.1 (OSAV) | Gratuit, usage commercial permis, **mention de la source obligatoire** | Convertie en JSON (`server/src/seed/swiss-foods.json`) et importée au 1er démarrage. Mention dans « À propos ». |
-| Produits emballés | Open Food Facts (API v2) | ODbL (données) | Requêtes en ligne depuis le backend, résultat mis en cache dans `foods` (source `off`). Mention dans « À propos ». |
-| Exercices | free-exercise-db (yuhonas) | Unlicense (domaine public) | Métadonnées JSON embarquées (`server/src/seed/exercises.json`) ; noms traduits en français (`exercises-fr.json`) ; images téléchargées en tâche de fond au 1er démarrage vers `DATA_DIR/exercises` |
+| Aliments génériques | Base de données suisse des valeurs nutritives V 7.1 (OSAV) | Gratuit, usage commercial permis, **mention de la source obligatoire** | Convertie en JSON (`server/src/seed/swiss-foods.json`, `scripts/convert-swiss-foods.py`) et importée au 1er démarrage. Phase 14 : noms, synonymes et catégories en **4 langues** depuis les 4 fichiers officiels (naehrwertdaten.ch/{fr,de,it,en}/downloads, version 2026/07), téléchargés une fois au développement (aucun téléchargement en production) ; 1246/1246 aliments traduits. Mention dans « À propos ». |
+| Produits emballés | Open Food Facts (API v2) | ODbL (données) | Requêtes en ligne depuis le backend, résultat mis en cache dans `foods` (source `off`). Phase 14 : `lc` (produit) et `langs` (recherche) = langue de l'utilisateur, noms `product_name_{fr,de,it,en}` conservés dans `foods.i18n` (repli : `product_name`). Mention dans « À propos ». |
+| Exercices | free-exercise-db (yuhonas) | Unlicense (domaine public) | Métadonnées JSON embarquées (`server/src/seed/exercises.json`) ; noms traduits en français (`exercises-fr.json`), allemand (`exercises-de.json`) et italien (`exercises-it.json`, phase 14, 876/876, traduction rédigée à la main) ; étiquettes en 4 langues (`exercise-labels.json`) ; images téléchargées en tâche de fond au 1er démarrage vers `DATA_DIR/exercises` |
 
 ## 11. Intégration Claude (Anthropic)
 

@@ -15,7 +15,7 @@ import { scaleMacros, sumMacros } from '../../../shared/nutrition';
 import { all, get, run, type Db } from '../db/index';
 import { notFound } from '../errors';
 import { foodPer100, getFood, markFoodUsed, parseMicros } from './foods';
-import { userMeals } from './preferences';
+import { userLocale, userMeals } from './preferences';
 
 export const MEAL_ORDER: readonly Meal[] = ['breakfast', 'lunch', 'dinner', 'snack'];
 
@@ -195,7 +195,7 @@ export function insertEntry(db: Db, userId: number, v: EntryValues, nowIso: stri
  */
 export function createEntry(db: Db, userId: number, input: DiaryEntryInput, nowIso: string): DiaryEntry {
   if (input.food_id !== undefined && input.food_id !== null) {
-    const food = getFood(db, userId, input.food_id);
+    const food = getFood(db, userId, input.food_id, userLocale(db, userId));
     if (!food) throw notFound('Aliment introuvable.');
     return insertEntry(
       db,

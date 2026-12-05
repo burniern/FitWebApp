@@ -116,6 +116,25 @@ export function requestReauth(): Promise<boolean> {
   return pendingReauth;
 }
 
+/**
+ * Message d'une erreur du serveur dans la langue courante (espace `server`, phase 14) :
+ * 1. clé stable connue (`errors.<key>`, paramètres `{{nom}}`) ;
+ * 2. hors français, libellé générique du code (`codes.<CODE>`) ;
+ * 3. sinon le message français du serveur.
+ */
+export function serverErrorMessage(err: Pick<ApiError['error'], 'code' | 'message' | 'key' | 'params'>): string {
+  if (typeof err.key === 'string' && /^\w+$/.test(err.key)) {
+    const key = `server:errors.${err.key}`;
+    if (i18n.exists(key)) return i18n.t(key as 'server:errors.internal', { ...(err.params ?? {}) });
+  }
+  const lang = i18n.resolvedLanguage ?? i18n.language;
+  if (!lang.startsWith('fr') && /^[A-Z_]+$/.test(err.code)) {
+    const key = `server:codes.${err.code}`;
+    if (i18n.exists(key)) return i18n.t(key as 'server:codes.INTERNAL');
+  }
+  return err.message;
+}
+
 function isApiErrorBody(v: unknown): v is ApiError {
   if (typeof v !== 'object' || v === null || !('error' in v)) return false;
   const err = (v as { error: unknown }).error;
@@ -209,7 +228,7 @@ async function rawApi<T>(method: HttpMethod, path: string, body?: unknown, init?
     if (isApiErrorBody(data)) {
       const code = data.error.code as ClientErrorCode;
       if (code === 'CONSENT_REQUIRED') consentRequiredHandler();
-      let message = data.error.message;
+      let message = serverErrorMessage(data.error);
       if (code === 'CSRF') message = csrfMessage();
       else if (code === 'ACCESS_DENIED') message = accessDeniedMessage();
       else if (code === 'RATE_LIMITED' && retryAfter !== null) message = rateLimitMessage(retryAfter);

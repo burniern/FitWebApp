@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
-import type { Food, FoodSearchResponse } from '../../../shared/types';
+import type { AppLocale, Food, FoodSearchResponse } from '../../../shared/types';
 import { all, get, run, transaction } from '../db/index';
 import { AppError, badRequest, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
@@ -21,6 +21,7 @@ import {
   type FoodInputParsed,
   type FoodRow,
 } from '../services/foods';
+import { userLocale } from '../services/preferences';
 import { BARCODE_RE, lookupBarcode, searchOff, type OffDeps } from '../services/openFoodFacts';
 
 const searchQuerySchema = z.object({
@@ -68,7 +69,8 @@ function toFoodData(input: FoodInputParsed): FoodData {
 }
 
 export async function foodRoutes(app: FastifyInstance): Promise<void> {
-  const offDeps = (): OffDeps => ({
+  const offDeps = (lang: AppLocale): OffDeps => ({
+    lang,
     db: app.deps.db,
     fetch: app.deps.fetch,
     userAgent: app.deps.config.offUserAgent,
@@ -87,10 +89,11 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/foods/search', async (request): Promise<FoodSearchResponse> => {
     const { q, limit } = searchQuerySchema.parse(request.query ?? {});
     const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
     // OFF est lancé d'abord (réseau), la recherche locale (synchrone) s'exécute pendant l'attente.
     const online =
       q.length >= OFF_MIN_QUERY
-        ? searchOff(offDeps(), q).then(
+        ? searchOff(offDeps(lang), q).then(
             (items) => ({ items, ok: true }),
             (err: unknown) => {
               request.log.warn({ err }, 'Recherche Open Food Facts indisponible');
@@ -98,7 +101,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
             },
           )
         : Promise.resolve({ items: [] as Food[], ok: true });
-    const local = searchLocalFoods(app.deps.db, userId, q, limit);
+    const local = searchLocalFoods(app.deps.db, userId, q, limit, lang);
     const remote = await online;
 
     const seenIds = new Set(local.map((f) => f.id));
@@ -115,22 +118,28 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/api/foods/recent', async (request): Promise<Food[]> => {
     const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
     return all<FoodRow>(
       app.deps.db,
       `${FOOD_SELECT} WHERE s.last_used_at IS NOT NULL AND ${VISIBLE} ORDER BY s.last_used_at DESC, f.id DESC LIMIT 20`,
       userId,
       userId,
-    ).map(rowToFood);
+    ).map((r) => rowToFood(r, lang));
   });
 
   app.get('/api/foods/favorites', async (request): Promise<Food[]> => {
     const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
+    // Tri alphabétique sur le nom affiché (langue de l'utilisateur), pas sur le nom de référence.
+    const collator = new Intl.Collator(lang, { sensitivity: 'base' });
     return all<FoodRow>(
       app.deps.db,
       `${FOOD_SELECT} WHERE s.favorite = 1 AND ${VISIBLE} ORDER BY f.name COLLATE NOCASE, f.id`,
       userId,
       userId,
-    ).map(rowToFood);
+    )
+      .map((r) => rowToFood(r, lang))
+      .sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
   });
 
   app.get('/api/foods/barcode/:code', async (request): Promise<Food> => {
@@ -144,14 +153,15 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
       code,
       userId,
     );
-    if (own) return rowToFood(own);
-    const [food] = withUserFavorites(app.deps.db, userId, [await lookupBarcode(offDeps(), code)]);
+    if (own) return rowToFood(own, userLocale(app.deps.db, userId));
+    const [food] = withUserFavorites(app.deps.db, userId, [await lookupBarcode(offDeps(userLocale(app.deps.db, userId)), code)]);
     return food!;
   });
 
   app.get('/api/foods/:id', async (request): Promise<Food> => {
     const { id } = idParamSchema.parse(request.params);
-    return rowToFood(requireFood(userIdOf(request), id));
+    const userId = userIdOf(request);
+    return rowToFood(requireFood(userId, id), userLocale(app.deps.db, userId));
   });
 
   app.post('/api/foods', async (request, reply): Promise<Food> => {
@@ -161,7 +171,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     const id = transaction(db, () =>
       insertFood(db, userId, 'custom', toFoodData(input), input.favorite ?? false, app.deps.now().toISOString()),
     );
-    return reply.status(201).send(getFood(db, userId, id));
+    return reply.status(201).send(getFood(db, userId, id, userLocale(db, userId)));
   });
 
   /**
@@ -188,7 +198,7 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
       if (input.favorite !== undefined) setFoodFavorite(db, userId, id, input.favorite);
       return id;
     });
-    return getFood(db, userId, targetId)!;
+    return getFood(db, userId, targetId, userLocale(db, userId))!;
   });
 
   app.delete('/api/foods/:id', async (request, reply) => {
@@ -209,6 +219,6 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
     requireFood(userId, id);
     const { favorite } = favoriteSchema.parse(request.body ?? {});
     setFoodFavorite(app.deps.db, userId, id, favorite);
-    return getFood(app.deps.db, userId, id)!;
+    return getFood(app.deps.db, userId, id, userLocale(app.deps.db, userId))!;
   });
 }

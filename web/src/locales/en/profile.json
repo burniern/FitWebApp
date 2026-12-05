@@ -1,371 +1,370 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
   "fields": {
-    "sex": "Sexe",
-    "birthDate": "Date de naissance",
-    "height": "Taille",
+    "sex": "Sex",
+    "birthDate": "Date of birth",
+    "height": "Height",
     "heightPlaceholder": "175",
-    "weight": "Poids actuel",
-    "weightPlaceholder": "72,5",
-    "weightHint": "Il sera aussi enregistré comme pesée du jour.",
-    "activity": "Niveau d’activité",
-    "goal": "Objectif",
-    "rateLose": "Rythme de perte ({{unit}} par semaine)",
-    "rateGain": "Rythme de prise ({{unit}} par semaine)",
-    "rateLoseAria": "Rythme de perte",
-    "rateGainAria": "Rythme de prise",
-    "rateLoseTip": "{{amount}} par semaine est un bon compromis entre résultats et confort.",
-    "rateGainTip": "Une prise lente ({{amount}} par semaine) limite la prise de graisse."
+    "weight": "Current weight",
+    "weightPlaceholder": "72.5",
+    "weightHint": "It will also be saved as today’s weigh-in.",
+    "activity": "Activity level",
+    "goal": "Goal",
+    "rateLose": "Rate of loss ({{unit}} per week)",
+    "rateGain": "Rate of gain ({{unit}} per week)",
+    "rateLoseAria": "Rate of loss",
+    "rateGainAria": "Rate of gain",
+    "rateLoseTip": "{{amount}} per week is a good balance between results and comfort.",
+    "rateGainTip": "A slow gain ({{amount}} per week) limits fat gain."
   },
   "preview": {
-    "bmr": "Métabolisme de base",
-    "bmrHelp": "Ce que votre corps brûle au repos complet (BMR).",
-    "tdee": "Dépense totale",
-    "tdeeHelp": "Avec votre activité quotidienne (TDEE) : de quoi garder votre poids."
+    "bmr": "Basal metabolic rate",
+    "bmrHelp": "What your body burns at complete rest (BMR).",
+    "tdee": "Total expenditure",
+    "tdeeHelp": "Including your daily activity (TDEE): what you need to keep your weight."
   },
   "preferences": {
-    "title": "Préférences",
-    "subtitle": "Langue, affichage, unités et repas",
+    "title": "Preferences",
+    "subtitle": "Language, display, units and meals",
     "sections": {
-      "language": "Langue et région",
-      "display": "Affichage",
-      "units": "Unités",
-      "meals": "Repas",
-      "other": "Divers"
+      "language": "Language and region",
+      "display": "Display",
+      "units": "Units",
+      "meals": "Meals",
+      "other": "Other"
     },
-    "language": "Langue",
-    "languageHint": "Les traductions allemande, italienne et anglaise arrivent bientôt ; les textes non traduits restent en français.",
-    "pseudo": "Pseudo-langue de test (en-XA, développement)",
-    "region": "Pays",
-    "regionHint": "Sert aux noms des repas et aux formats (dates, nombres).",
-    "timezone": "Fuseau horaire",
-    "useDeviceTimezone": "Utiliser le fuseau de cet appareil ({{tz}})",
-    "units": "Système d’unités",
-    "metric": "Métrique (kg, cm, ml)",
-    "imperial": "Impérial (lb, in, fl oz)",
-    "energy": "Énergie",
+    "language": "Language",
+    "languageHint": "Any text not yet translated is shown in French.",
+    "pseudo": "Test pseudo-language (en-XA, development)",
+    "region": "Country",
+    "regionHint": "Used for meal names and formats (dates, numbers).",
+    "timezone": "Time zone",
+    "useDeviceTimezone": "Use this device’s time zone ({{tz}})",
+    "units": "Unit system",
+    "metric": "Metric (kg, cm, ml)",
+    "imperial": "Imperial (lb, in, fl oz)",
+    "energy": "Energy",
     "kcal": "kcal",
     "kj": "kJ",
-    "theme": "Thème",
-    "themeHint": "« Automatique » suit le réglage clair/sombre de l’appareil.",
-    "comfort": "Mode « grand confort »",
-    "comfortHint": "Texte plus grand, boutons plus larges, contraste renforcé, sans animation.",
-    "comfortPreviewTitle": "Aperçu",
-    "comfortPreviewText": "Il vous reste {{energy}} aujourd’hui.",
-    "comfortPreviewButton": "Ajouter un repas",
-    "mealsHint": "Renommez vos repas, désactivez ceux que vous ne prenez pas et répartissez votre objectif calorique.",
-    "mealName": "Nom du repas {{n}}",
-    "mealEnabled": "Repas « {{meal}} » activé",
-    "mealShare": "Part de l’objectif",
-    "mealRemove": "Supprimer « {{meal}} »",
-    "mealAdd": "Ajouter une prise",
-    "mealsSave": "Enregistrer les repas",
-    "mealsTotal": "Total : {{pct}} %",
-    "mealsTotalAdjust": "Total : {{pct}} % — les parts seront ajustées pour faire 100 %.",
-    "mealsAtLeastOne": "Activez au moins un repas.",
-    "mealsSaved": "Repas enregistrés.",
-    "donation": "Cartes de remerciement",
-    "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
-    "notSaved": "Préférence non enregistrée : {{error}}"
+    "theme": "Theme",
+    "themeHint": "“Auto” follows the device’s light/dark setting.",
+    "comfort": "“Extra comfort” mode",
+    "comfortHint": "Larger text, wider buttons, stronger contrast, no animations.",
+    "comfortPreviewTitle": "Preview",
+    "comfortPreviewText": "You have {{energy}} left today.",
+    "comfortPreviewButton": "Add a meal",
+    "mealsHint": "Rename your meals, turn off the ones you do not have and split your calorie target.",
+    "mealName": "Name of meal {{n}}",
+    "mealEnabled": "Meal “{{meal}}” turned on",
+    "mealShare": "Share of target",
+    "mealRemove": "Delete “{{meal}}”",
+    "mealAdd": "Add an eating occasion",
+    "mealsSave": "Save meals",
+    "mealsTotal": "Total: {{pct}}%",
+    "mealsTotalAdjust": "Total: {{pct}}% — the shares will be adjusted to make 100%.",
+    "mealsAtLeastOne": "Turn on at least one meal.",
+    "mealsSaved": "Meals saved.",
+    "donation": "Thank-you cards",
+    "donationHint": "Occasionally shows a card inviting you to support the app.",
+    "notSaved": "Preference not saved: {{error}}"
   },
   "onboardingDisplay": {
-    "title": "Affichage",
-    "hint": "Modifiable à tout moment dans Profil → Préférences."
+    "title": "Display",
+    "hint": "You can change this at any time in Profile → Preferences."
   },
   "options": {
     "sex": {
-      "male": "Homme",
-      "female": "Femme"
+      "male": "Male",
+      "female": "Female"
     },
     "activity": {
       "sedentary": {
-        "label": "Sédentaire",
-        "description": "Travail de bureau, peu de marche, pas de sport."
+        "label": "Sedentary",
+        "description": "Office work, little walking, no sport."
       },
       "light": {
-        "label": "Légèrement actif",
-        "description": "Marche quotidienne ou 1 à 3 séances de sport par semaine."
+        "label": "Lightly active",
+        "description": "Daily walking or 1 to 3 exercise sessions per week."
       },
       "moderate": {
-        "label": "Modérément actif",
-        "description": "3 à 5 séances par semaine ou travail debout."
+        "label": "Moderately active",
+        "description": "3 to 5 sessions per week or a job on your feet."
       },
       "active": {
-        "label": "Actif",
-        "description": "6 à 7 séances par semaine ou travail physique."
+        "label": "Active",
+        "description": "6 to 7 sessions per week or physical work."
       },
       "very_active": {
-        "label": "Très actif",
-        "description": "Entraînement intense quotidien, travail très physique ou sport de haut niveau."
+        "label": "Very active",
+        "description": "Intense daily training, very physical work or high-level sport."
       }
     },
     "goal": {
       "lose": {
-        "label": "Perdre du poids",
-        "description": "Déficit calorique, protéines élevées pour garder le muscle."
+        "label": "Lose weight",
+        "description": "Calorie deficit, high protein to keep muscle."
       },
       "maintain": {
-        "label": "Maintenir mon poids",
-        "description": "Manger autant que je dépense."
+        "label": "Maintain my weight",
+        "description": "Eat as much as I burn."
       },
       "gain": {
-        "label": "Prendre du muscle",
-        "description": "Léger surplus calorique pour progresser."
+        "label": "Build muscle",
+        "description": "Slight calorie surplus to make progress."
       }
     },
-    "perWeek": "{{value}} / semaine"
+    "perWeek": "{{value}} / week"
   },
   "validation": {
-    "sex": "Choisissez votre sexe (utilisé pour le calcul du métabolisme).",
-    "birthDate": "Indiquez votre date de naissance.",
-    "birthFuture": "La date de naissance ne peut pas être dans le futur.",
-    "ageMin": "Âge minimum : {{n}} ans.",
-    "ageMax": "Âge maximum : {{n}} ans.",
-    "height": "Indiquez votre taille.",
-    "heightRange": "La taille doit être comprise entre {{min}} et {{max}}.",
-    "weight": "Indiquez votre poids.",
-    "weightRange": "Le poids doit être compris entre {{min}} et {{max}}.",
-    "activity": "Choisissez votre niveau d’activité.",
-    "goal": "Choisissez votre objectif.",
-    "rateLose": "Choisissez un rythme de perte.",
-    "rateGain": "Choisissez un rythme de prise.",
-    "kcal": "Indiquez un objectif calorique.",
-    "required": "Valeur requise.",
-    "between": "Entre {{min}} et {{max}}."
+    "sex": "Choose your sex (used to calculate your metabolic rate).",
+    "birthDate": "Enter your date of birth.",
+    "birthFuture": "The date of birth cannot be in the future.",
+    "ageMin": "Minimum age: {{n}} years.",
+    "ageMax": "Maximum age: {{n}} years.",
+    "height": "Enter your height.",
+    "heightRange": "Height must be between {{min}} and {{max}}.",
+    "weight": "Enter your weight.",
+    "weightRange": "Weight must be between {{min}} and {{max}}.",
+    "activity": "Choose your activity level.",
+    "goal": "Choose your goal.",
+    "rateLose": "Choose a rate of loss.",
+    "rateGain": "Choose a rate of gain.",
+    "kcal": "Enter a calorie target.",
+    "required": "Value required.",
+    "between": "Between {{min}} and {{max}}."
   },
   "support": {
     "kinds": {
       "twint": "TWINT",
       "paypal": "PayPal",
-      "stripe": "Carte bancaire (Stripe)"
+      "stripe": "Bank card (Stripe)"
     },
-    "title": "Soutenir l’app",
-    "headline": "Gratuit pour tous, sans publicité, grâce aux dons.",
-    "intro": "FitWebApp est portée par une association. Vos dons paient l’hébergement, les e-mails et l’assistant IA, pour que l’app reste gratuite pour tout le monde.",
-    "thanks": "Remerciement discrétionnaire : les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie.",
-    "noLinks": "Les dons seront bientôt possibles. Merci de votre patience !",
-    "status": "Soutien jusqu’au {{date}}",
-    "statusThanks": "Merci pour votre soutien !",
-    "external": "S’ouvre sur le site du prestataire de paiement.",
-    "profileCardTitle": "Merci pour votre soutien !",
-    "profileCardText": "Votre statut « Soutien » est actif jusqu’au {{date}}.",
-    "profileCardClose": "Fermer le message de remerciement",
-    "manual": "Votre statut est mis à jour à la main après réception du don : cela peut prendre quelques jours."
+    "title": "Support the app",
+    "headline": "Free for everyone, with no adverts, thanks to donations.",
+    "intro": "FitWebApp is run by a non-profit association. Your donations pay for hosting, emails and the AI assistant, so that the app stays free for everyone.",
+    "thanks": "Discretionary thank-you: people who support the app usually receive more AI analyses for about 3 months, with no guarantee.",
+    "noLinks": "Donations will be possible soon. Thank you for your patience!",
+    "status": "Supporter until {{date}}",
+    "statusThanks": "Thank you for your support!",
+    "external": "Opens on the payment provider’s website.",
+    "profileCardTitle": "Thank you for your support!",
+    "profileCardText": "Your “Supporter” status is active until {{date}}.",
+    "profileCardClose": "Close the thank-you message",
+    "manual": "Your status is updated by hand once the donation has been received: this may take a few days."
   },
   "notifications": {
     "status": {
-      "unsupported": "Non disponible",
-      "iosNotInstalled": "Installer l’app d’abord",
-      "denied": "Refusées",
-      "off": "Désactivées",
-      "on": "Activées"
+      "unsupported": "Not available",
+      "iosNotInstalled": "Install the app first",
+      "denied": "Blocked",
+      "off": "Off",
+      "on": "On"
     },
     "errors": {
-      "incomplete": "Abonnement aux notifications incomplet, réessayez.",
-      "noServiceWorker": "Le service worker n’est pas disponible. Rechargez l’application et réessayez.",
-      "unsupported": "Les notifications ne sont pas prises en charge sur cet appareil.",
-      "denied": "Notifications refusées. Réactivez-les dans les réglages de l’appareil.",
-      "notGranted": "Autorisation non accordée : les notifications restent désactivées.",
-      "subscribeFailed": "Impossible de s’abonner aux notifications sur cet appareil."
+      "incomplete": "Notification subscription incomplete, please try again.",
+      "noServiceWorker": "The service worker is not available. Reload the app and try again.",
+      "unsupported": "Notifications are not supported on this device.",
+      "denied": "Notifications blocked. Turn them back on in the device settings.",
+      "notGranted": "Permission not granted: notifications remain off.",
+      "subscribeFailed": "Unable to subscribe to notifications on this device."
     }
   },
   "page": {
-    "myProfile": "Mon profil",
-    "notConfigured": "Votre profil n’est pas encore configuré.",
-    "configure": "Configurer mon profil",
-    "accountNav": "Compte",
-    "settingsNav": "Réglages",
-    "supportNav": "Soutenir",
-    "security": "Sécurité et connexion",
-    "platform": "Plateforme",
-    "goals": "Profil et objectifs",
-    "notifications": "Notifications et rappels",
-    "kitchen": "Ma cuisine",
-    "kitchenDetail": "Appareils, rayons",
-    "gearDetail": "Salles, haltères, barres, machines",
-    "favorites": "Mes repas favoris",
-    "about": "À propos et sources",
-    "donations": "Dons",
+    "myProfile": "My profile",
+    "notConfigured": "Your profile is not set up yet.",
+    "configure": "Set up my profile",
+    "accountNav": "Account",
+    "settingsNav": "Settings",
+    "supportNav": "Support",
+    "security": "Security and sign-in",
+    "platform": "Platform",
+    "goals": "Profile and targets",
+    "notifications": "Notifications and reminders",
+    "kitchen": "My kitchen",
+    "kitchenDetail": "Appliances, aisles",
+    "gearDetail": "Gyms, dumbbells, bars, machines",
+    "favorites": "My favourite meals",
+    "about": "About and sources",
+    "donations": "Donations",
     "version": "FitWebApp — version",
-    "logout": "Se déconnecter",
-    "age": "Âge",
-    "years_one": "{{count}} an",
-    "years_other": "{{count}} ans",
-    "weight": "Poids",
-    "activity": "Activité",
-    "targetsManual": "Objectifs manuels",
-    "targetsAuto": "Objectifs automatiques"
+    "logout": "Sign out",
+    "age": "Age",
+    "years_one": "{{count}} year",
+    "years_other": "{{count}} years",
+    "weight": "Weight",
+    "activity": "Activity",
+    "targetsManual": "Manual targets",
+    "targetsAuto": "Automatic targets"
   },
   "goals": {
-    "previewError": "Calcul impossible"
+    "previewError": "Unable to calculate"
   },
   "welcome": {
     "steps": {
       "about": {
-        "title": "Faisons connaissance",
-        "subtitle": "Pour estimer votre métabolisme."
+        "title": "Let’s get to know you",
+        "subtitle": "To estimate your metabolic rate."
       },
       "body": {
-        "title": "Votre gabarit",
-        "subtitle": "Taille et poids actuels."
+        "title": "Your build",
+        "subtitle": "Current height and weight."
       },
       "activity": {
-        "title": "Votre activité",
-        "subtitle": "En dehors des séances, comment bougez-vous ?"
+        "title": "Your activity",
+        "subtitle": "Outside your workouts, how much do you move?"
       },
       "goal": {
-        "title": "Votre objectif",
-        "subtitle": "Que souhaitez-vous atteindre ?"
+        "title": "Your goal",
+        "subtitle": "What would you like to achieve?"
       }
     },
-    "summaryTitle": "Vos objectifs",
-    "summarySubtitle": "Calculés à partir de vos réponses. Modifiables à tout moment dans Profil.",
-    "step": "Étape {{n}} sur {{total}}",
-    "summary": "Récapitulatif",
-    "badge": "Bienvenue",
-    "progress": "Progression de la configuration",
-    "finish": "C’est parti",
-    "saved": "Profil enregistré. Bienvenue !",
-    "computing": "Calcul de vos objectifs…",
-    "daily": "Objectif quotidien"
+    "summaryTitle": "Your targets",
+    "summarySubtitle": "Calculated from your answers. You can change them at any time in Profile.",
+    "step": "Step {{n}} of {{total}}",
+    "summary": "Summary",
+    "badge": "Welcome",
+    "progress": "Setup progress",
+    "finish": "Let’s go",
+    "saved": "Profile saved. Welcome!",
+    "computing": "Calculating your targets…",
+    "daily": "Daily target"
   },
   "about": {
-    "title": "À propos",
-    "tagline": "Suivi nutrition et entraînement, gratuit pour tous et sans publicité grâce aux dons.",
+    "title": "About",
+    "tagline": "Nutrition and training tracking, free for everyone and without adverts thanks to donations.",
     "version": "Version",
-    "sources": "Sources des données",
+    "sources": "Data sources",
     "items": {
       "foods": {
-        "title": "Aliments",
-        "text": "Source : Base de données suisse des valeurs nutritives, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), naehrwertdaten.ch"
+        "title": "Foods",
+        "text": "Source: Swiss Food Composition Database, Federal Food Safety and Veterinary Office (FSVO), naehrwertdaten.ch"
       },
       "products": {
-        "title": "Produits emballés",
-        "text": "Données produits : Open Food Facts, licence ODbL"
+        "title": "Packaged products",
+        "text": "Product data: Open Food Facts, ODbL licence"
       },
       "exercises": {
-        "title": "Exercices",
-        "text": "Exercices : free-exercise-db (domaine public, Unlicense)"
+        "title": "Exercises",
+        "text": "Exercises: free-exercise-db (public domain, Unlicense)"
       },
       "ai": {
-        "title": "Intelligence artificielle",
-        "text": "Assistant facultatif : analyse des photos de repas et proposition de programmes par Claude (Anthropic). Les résultats sont des estimations à vérifier."
+        "title": "Artificial intelligence",
+        "text": "Optional assistant: meal photo analysis and programme suggestions by Claude (Anthropic). The results are estimates and should be checked."
       }
     },
-    "disclaimer": "Les valeurs calculées (métabolisme, objectifs) sont des estimations et ne remplacent pas l’avis d’un professionnel de santé."
+    "disclaimer": "Calculated values (metabolic rate, targets) are estimates and do not replace the advice of a health professional."
   },
   "reminders": {
     "groups": {
-      "meal": "Repas",
-      "water": "Eau",
-      "workout": "Séances",
-      "custom": "Personnalisés"
+      "meal": "Meals",
+      "water": "Water",
+      "workout": "Workouts",
+      "custom": "Custom"
     },
     "kinds": {
-      "meal": "Repas",
-      "water": "Eau",
-      "workout": "Séance",
-      "custom": "Autre"
+      "meal": "Meal",
+      "water": "Water",
+      "workout": "Workout",
+      "custom": "Other"
     },
     "placeholders": {
-      "meal": "Ex. Dîner",
-      "water": "Ex. Boire un verre d’eau",
-      "workout": "Ex. Séance du jour",
-      "custom": "Ex. Peser"
+      "meal": "E.g. Lunch",
+      "water": "E.g. Drink a glass of water",
+      "workout": "E.g. Today’s workout",
+      "custom": "E.g. Weigh in"
     },
     "days": {
       "mon": {
-        "initial": "L",
-        "short": "Lun",
-        "long": "lundi"
+        "initial": "M",
+        "short": "Mon",
+        "long": "Monday"
       },
       "tue": {
-        "initial": "M",
-        "short": "Mar",
-        "long": "mardi"
+        "initial": "T",
+        "short": "Tue",
+        "long": "Tuesday"
       },
       "wed": {
-        "initial": "M",
-        "short": "Mer",
-        "long": "mercredi"
+        "initial": "W",
+        "short": "Wed",
+        "long": "Wednesday"
       },
       "thu": {
-        "initial": "J",
-        "short": "Jeu",
-        "long": "jeudi"
+        "initial": "T",
+        "short": "Thu",
+        "long": "Thursday"
       },
       "fri": {
-        "initial": "V",
-        "short": "Ven",
-        "long": "vendredi"
+        "initial": "F",
+        "short": "Fri",
+        "long": "Friday"
       },
       "sat": {
         "initial": "S",
-        "short": "Sam",
-        "long": "samedi"
+        "short": "Sat",
+        "long": "Saturday"
       },
       "sun": {
-        "initial": "D",
-        "short": "Dim",
-        "long": "dimanche"
+        "initial": "S",
+        "short": "Sun",
+        "long": "Sunday"
       }
     },
-    "noDay": "Aucun jour",
-    "everyDay": "Tous les jours",
-    "weekdays": "En semaine",
-    "weekend": "Le week-end",
-    "time": "{{h}} h {{m}}",
+    "noDay": "No days",
+    "everyDay": "Every day",
+    "weekdays": "Weekdays",
+    "weekend": "Weekends",
+    "time": "{{h}}:{{m}}",
     "errors": {
-      "labelRequired": "Libellé obligatoire.",
-      "labelTooLong": "Libellé : {{max}} caractères au maximum.",
-      "time": "Heure invalide.",
-      "days": "Choisissez au moins un jour."
+      "labelRequired": "Label required.",
+      "labelTooLong": "Label: {{max}} characters maximum.",
+      "time": "Invalid time.",
+      "days": "Choose at least one day."
     }
   },
   "notif": {
     "title": "Notifications",
     "statusText": {
-      "subscribed": "Activées sur cet appareil",
-      "notSubscribed": "Désactivées sur cet appareil",
-      "denied": "Refusées dans les réglages",
-      "iosNotInstalled": "Application non installée",
-      "unsupported": "Non prises en charge par ce navigateur"
+      "subscribed": "On for this device",
+      "notSubscribed": "Off for this device",
+      "denied": "Blocked in settings",
+      "iosNotInstalled": "App not installed",
+      "unsupported": "Not supported by this browser"
     },
-    "restTimer": "<strong>Minuteur de repos.</strong> La fin du repos est signalée par une notification (l’iPhone ne vibre pas depuis une web app).",
-    "enabled": "Notifications activées.",
-    "disabled": "Notifications désactivées sur cet appareil.",
-    "testSent": "Notification de test envoyée.",
-    "testFailed": "La notification n’a pas pu être envoyée. Désactivez puis réactivez les notifications.",
-    "thisDevice": "Sur cet appareil",
-    "installIntro": "Pour recevoir des notifications sur iPhone, installez d’abord l’application :",
-    "install1": "dans Safari, touchez le bouton <strong>Partager</strong> ;",
-    "install2": "choisissez <strong>Sur l’écran d’accueil</strong> ;",
-    "install3": "ouvrez FitWebApp depuis l’écran d’accueil, puis revenez ici (Profil › Notifications).",
-    "iosVersion": "iOS 16.4 ou plus récent est nécessaire.",
-    "deniedText": "Les notifications ont été refusées. Pour les réactiver, ouvrez <strong>Réglages › Notifications › FitWebApp</strong> et autorisez les notifications, puis revenez ici.",
-    "unsupportedText": "Ce navigateur ne permet pas les notifications Web Push. Elles nécessitent une connexion HTTPS et, sur iPhone, l’application installée sur l’écran d’accueil (iOS 16.4 ou plus récent).",
-    "enableText": "Activez les notifications pour recevoir la fin du repos pendant vos séances et vos rappels.",
-    "enable": "Activer les notifications",
-    "test": "Envoyer une notification de test",
-    "disable": "Désactiver",
-    "reminders": "Rappels",
-    "warning": "Les notifications ne sont pas activées sur cet appareil : les rappels ne seront pas reçus. Activez-les ci-dessus.",
-    "empty": "Aucun rappel",
-    "emptyText": "Ajoutez des rappels pour vos repas, l’hydratation ou vos séances.",
-    "edit": "Modifier le rappel {{label}} de {{time}}",
-    "toggle": "Rappel {{label}} de {{time}}",
-    "add": "Ajouter un rappel",
-    "added": "Rappel ajouté.",
-    "saved": "Rappel enregistré.",
-    "deleted": "Rappel supprimé.",
-    "new": "Nouveau rappel",
-    "editTitle": "Modifier le rappel",
+    "restTimer": "<strong>Rest timer.</strong> The end of your rest is signalled by a notification (an iPhone cannot vibrate from a web app).",
+    "enabled": "Notifications turned on.",
+    "disabled": "Notifications turned off on this device.",
+    "testSent": "Test notification sent.",
+    "testFailed": "The notification could not be sent. Turn notifications off and on again.",
+    "thisDevice": "On this device",
+    "installIntro": "To receive notifications on iPhone, first install the app:",
+    "install1": "in Safari, tap the <strong>Share</strong> button;",
+    "install2": "choose <strong>Add to Home Screen</strong>;",
+    "install3": "open FitWebApp from the Home Screen, then come back here (Profile › Notifications).",
+    "iosVersion": "iOS 16.4 or later is required.",
+    "deniedText": "Notifications have been blocked. To turn them back on, open <strong>Settings › Notifications › FitWebApp</strong> and allow notifications, then come back here.",
+    "unsupportedText": "This browser does not support Web Push notifications. They require an HTTPS connection and, on iPhone, the app installed on the Home Screen (iOS 16.4 or later).",
+    "enableText": "Turn on notifications to be told when your rest is over during workouts, and to get your reminders.",
+    "enable": "Turn on notifications",
+    "test": "Send a test notification",
+    "disable": "Turn off",
+    "reminders": "Reminders",
+    "warning": "Notifications are not turned on for this device: reminders will not be received. Turn them on above.",
+    "empty": "No reminders",
+    "emptyText": "Add reminders for your meals, hydration or workouts.",
+    "edit": "Edit the {{label}} reminder at {{time}}",
+    "toggle": "{{label}} reminder at {{time}}",
+    "add": "Add a reminder",
+    "added": "Reminder added.",
+    "saved": "Reminder saved.",
+    "deleted": "Reminder deleted.",
+    "new": "New reminder",
+    "editTitle": "Edit reminder",
     "type": "Type",
-    "typeAria": "Type de rappel",
-    "label": "Libellé",
-    "time": "Heure",
-    "days": "Jours · {{days}}",
-    "deleteTitle": "Supprimer ce rappel ?",
-    "deleteText": "« {{label}} » ne sera plus envoyé."
+    "typeAria": "Reminder type",
+    "label": "Label",
+    "time": "Time",
+    "days": "Days · {{days}}",
+    "deleteTitle": "Delete this reminder?",
+    "deleteText": "“{{label}}” will no longer be sent."
   }
 }

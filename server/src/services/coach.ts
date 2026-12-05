@@ -23,6 +23,7 @@ import {
 } from '../../../shared/coach';
 import { COACH_EQUIPMENT_NONE } from '../../../shared/types';
 import type {
+  AppLocale,
   CoachSessionRequest,
   CoachSessionResponse,
   CoachSuggestion,
@@ -43,8 +44,9 @@ import { notFound } from '../errors';
 import { COACH_STAPLES } from '../seed/coachStaples';
 import { BUILTIN_PROGRAMS } from '../seed/programs';
 import { localDate } from './dates';
-import { parseStringArray, rowToSummary, type ExerciseRow } from './exercises';
-import { getProgramRow, nextProgramDay, parseDays } from './programs';
+import { displayName, parseStringArray, rowToSummary, type ExerciseRow } from './exercises';
+import { userLocale } from './preferences';
+import { getProgramRow, localizeProgramTexts, nextProgramDay, parseDays } from './programs';
 
 // ───────────── Lieux ─────────────
 
@@ -79,6 +81,15 @@ interface LinkRow {
 
 /** Nom du lieu créé automatiquement à la première utilisation. */
 export const DEFAULT_LOCATION_NAME = 'Salle';
+/** Nom du lieu créé par défaut, dans la langue de l'utilisateur (modifiable ensuite). */
+export const DEFAULT_LOCATION_NAMES: Readonly<Record<AppLocale, string>> = { fr: DEFAULT_LOCATION_NAME, de: 'Fitnesscenter', it: 'Palestra', en: 'Gym' };
+/** Nom d'une séance proposée par le coach hors programme, selon la langue de l'utilisateur. */
+const COACH_SESSION_NAME: Readonly<Record<AppLocale, string>> = {
+  fr: 'Séance du coach',
+  de: 'Einheit vom Coach',
+  it: 'Seduta del coach',
+  en: 'Coach session',
+};
 export const MAX_LOCATIONS = 20;
 export const MAX_EQUIPMENT = 200;
 
@@ -99,7 +110,7 @@ export function ensureDefaultLocation(db: Db, userId: number, nowIso: string): n
       db,
       'INSERT INTO gym_locations (user_id, name, is_default, created_at, updated_at) VALUES (?, ?, 1, ?, ?)',
       userId,
-      DEFAULT_LOCATION_NAME,
+      DEFAULT_LOCATION_NAMES[userLocale(db, userId)],
       nowIso,
       nowIso,
     ).lastInsertRowid;
@@ -309,13 +320,13 @@ export function trainingProfile(db: Db, userId: number): TrainingProfile {
   const next = nextProgramDay(db, userId);
   const p = next ? getProgramRow(db, userId, next.program_id) : undefined;
   if (next && p) {
-    const days = parseDays(p.days);
+    const { name, days } = localizeProgramTexts(p, parseDays(p.days), userLocale(db, userId));
     const goal = (p.goal ?? 'general') as TrainingGoal;
     const level = (p.level ?? 'beginner') as ExerciseLevel;
     return {
       goal,
       level,
-      program: { id: p.id, name: p.name, goal, level, day_index: next.day_index, day: days[next.day_index]!, days },
+      program: { id: p.id, name, goal, level, day_index: next.day_index, day: days[next.day_index]!, days },
     };
   }
   const profileGoal = get<{ goal: string | null }>(db, 'SELECT goal FROM profile WHERE user_id = ?', userId)?.goal ?? null;
@@ -589,9 +600,14 @@ function candidateRows(db: Db, userId: number, extraIds: string[]): { rows: Exer
   return { rows, practiced, inPrograms };
 }
 
-const toCandidate = (r: ExerciseRow, practiced: Set<string>, inPrograms: Set<string>): CoachCandidate => ({
+const toCandidate = (
+  r: ExerciseRow,
+  practiced: Set<string>,
+  inPrograms: Set<string>,
+  lang: AppLocale,
+): CoachCandidate => ({
   id: r.id,
-  name: r.name_fr || r.name_en,
+  name: displayName(r, lang),
   equipment: r.equipment,
   mechanic: r.mechanic,
   force: r.force,
@@ -669,6 +685,7 @@ export function proposeSession(
   );
   const { hours, week } = recentLoad(db, userId, opts.now);
   const seed = req.seed ?? dailySeed(userId, localDate(opts.now, opts.tz));
+  const lang = userLocale(db, userId);
   const input: ComposeInput = {
     minutes: req.minutes,
     goal,
@@ -679,7 +696,7 @@ export function proposeSession(
     available_equipment: catalogEquipmentFor(kinds),
     hours_since_muscle: hours,
     week_sets: week,
-    candidates: rows.map((r) => toCandidate(r, practiced, inPrograms)),
+    candidates: rows.map((r) => toCandidate(r, practiced, inPrograms, lang)),
     seed,
   };
   const composed = program ? adaptProgramDay(program.day, input) : composeSession(input);
@@ -726,7 +743,7 @@ export function proposeSession(
       });
     }
     return {
-      exercise: rowToSummary(row, opts.dataDir),
+      exercise: rowToSummary(row, opts.dataDir, lang),
       pattern: e.pattern,
       compound: e.compound,
       sets: workSets,
@@ -741,7 +758,7 @@ export function proposeSession(
   return {
     workout: {
       id: workoutId,
-      name: program ? program.day.name : 'Séance du coach',
+      name: program ? program.day.name : COACH_SESSION_NAME[lang],
       status: 'active',
       started_at: opts.now.toISOString(),
       ended_at: null,

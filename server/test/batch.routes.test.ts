@@ -489,7 +489,12 @@ describe('limites et robustesse', () => {
     const res = await s.api('POST', '/api/batch/plans', PLAN);
     expect(res.statusCode).toBe(429);
     expect(res.json()).toEqual({
-      error: { code: 'RATE_LIMITED', message: 'Limite quotidienne de générations de batch cooking atteinte (2 par jour). Réessayez demain.' },
+      error: {
+        code: 'RATE_LIMITED',
+        message: 'Limite quotidienne de générations de batch cooking atteinte (2 par jour). Réessayez demain.',
+        key: 'batch_daily_limit',
+        params: { limit: 2 },
+      },
     });
     // Le lendemain (date locale), à nouveau permis.
     s.ctx.clock.now = new Date('2026-12-02T10:00:00Z');

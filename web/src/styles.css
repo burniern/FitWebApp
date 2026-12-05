@@ -121,6 +121,16 @@
   :root[data-comfort='true'] .border {
     border-width: 2px;
   }
+  /* Sélecteurs segmentés en grand confort : les options gardent leurs mots entiers et passent à la ligne
+     (2 rangées) plutôt que de couper « Gewich-t » ou « Mensurati-ons » (texte ×1,25 sur 390 px). */
+  :root[data-comfort='true'] [data-segmented] {
+    flex-wrap: wrap;
+  }
+  :root[data-comfort='true'] [data-segmented] > * {
+    flex: 1 1 auto;
+    overflow-wrap: normal;
+    word-break: normal;
+  }
   :root[data-comfort='true'] .border-t {
     border-top-width: 2px;
   }

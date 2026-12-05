@@ -186,7 +186,10 @@ describe('unités impériales', () => {
     await userEvent.tab();
     expect(input).toHaveValue('135');
     await userEvent.click(within(row).getByTestId('set-done'));
-    await waitFor(async () => expect((await lastPut(puts)).sets[0]).toMatchObject({ weight_kg: 61.235, done: true }));
+    // Synchro forcée : la synchro automatique attend 1 s sans modification (debounce du workoutStore), soit autant
+    // que le délai par défaut de waitFor — sous charge, la requête arrivait après l'échéance (test instable).
+    await act(() => workoutStore.flush());
+    expect((await lastPut(puts)).sets[0]).toMatchObject({ weight_kg: 61.235, done: true });
     expect(within(screen.getAllByTestId('set-row')[0]!).getByTestId('set-weight')).toHaveValue('135');
     // Série suivante (pré-remplie par le coach) toujours affichée en lb.
     expect(within(screen.getAllByTestId('set-row')[1]!).getByTestId('set-weight')).toHaveValue('132,5');

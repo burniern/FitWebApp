@@ -1,7 +1,9 @@
 /** Programmes d'entraînement : dépôt, conversion, import des programmes tout faits. */
-import type { Dashboard, ExerciseLevel, Program, ProgramDay, TrainingGoal } from '../../../shared/types';
+import type { AppLocale, Dashboard, ExerciseLevel, Program, ProgramDay, TrainingGoal } from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import { BUILTIN_PROGRAMS, type BuiltinProgram } from '../seed/programs';
+import { BUILTIN_NOTE_TEXTS, BUILTIN_PROGRAM_TEXTS } from '../seed/programsI18n';
+import { userLocale } from './preferences';
 
 /** Programme vu par un utilisateur : `active` et `next_day_index` viennent de user_program_state. */
 export interface ProgramRow {
@@ -37,28 +39,60 @@ const PROGRAM_SELECT = `SELECT p.*, COALESCE(st.active, 0) AS active, COALESCE(s
 /** Visibilité : programmes tout faits ou programmes de l'utilisateur. Un paramètre : userId. */
 const PROGRAM_VISIBLE = '(p.user_id IS NULL OR p.user_id = ?)';
 
-/** Prochain jour du programme actif de l'utilisateur, null s'il n'y en a pas. */
+const DAY_FALLBACK: Readonly<Record<AppLocale, string>> = { fr: 'Jour {n}', de: 'Tag {n}', it: 'Giorno {n}', en: 'Day {n}' };
+const dayFallback = (lang: AppLocale, idx: number) => DAY_FALLBACK[lang].replace('{n}', String(idx + 1));
+
+/**
+ * Textes d'un programme dans la langue de l'utilisateur : traduction des programmes tout faits (`seed/programsI18n.ts`)
+ * — nom, description, noms des séances et notes des exercices ; les programmes IA et personnels restent tels quels.
+ */
+export function localizeProgramTexts(
+  r: Pick<ProgramRow, 'source' | 'builtin_key' | 'name' | 'description'>,
+  days: ProgramDay[],
+  lang: AppLocale,
+): { name: string; description: string; days: ProgramDay[] } {
+  const t = r.source === 'builtin' && r.builtin_key && lang !== 'fr' ? BUILTIN_PROGRAM_TEXTS[r.builtin_key]?.[lang] : undefined;
+  if (!t || lang === 'fr') return { name: r.name, description: r.description, days };
+  return {
+    name: t.name,
+    description: t.description,
+    days: days.map((d, i) => ({
+      ...d,
+      name: t.days[i] ?? d.name,
+      exercises: d.exercises.map((e) => {
+        const note = e.notes ? BUILTIN_NOTE_TEXTS[e.notes]?.[lang] : undefined;
+        return note ? { ...e, notes: note } : e;
+      }),
+    })),
+  };
+}
+
+/** Prochain jour du programme actif de l'utilisateur (textes dans sa langue), null s'il n'y en a pas. */
 export function nextProgramDay(db: Db, userId: number): Dashboard['next_program_day'] {
-  const p = get<{ id: number; name: string; days: string; next_day_index: number }>(
+  const p = get<Pick<ProgramRow, 'id' | 'name' | 'description' | 'source' | 'builtin_key' | 'days' | 'next_day_index'>>(
     db,
-    `SELECT p.id, p.name, p.days, st.next_day_index FROM user_program_state st JOIN programs p ON p.id = st.program_id
+    `SELECT p.id, p.name, p.description, p.source, p.builtin_key, p.days, st.next_day_index
+       FROM user_program_state st JOIN programs p ON p.id = st.program_id
       WHERE st.user_id = ? AND st.active = 1 AND ${PROGRAM_VISIBLE} LIMIT 1`,
     userId,
     userId,
   );
   if (!p) return null;
-  const days = parseDays(p.days);
+  const lang = userLocale(db, userId);
+  const texts = localizeProgramTexts(p, parseDays(p.days), lang);
+  const days = texts.days;
   if (days.length === 0) return null;
   const idx = ((p.next_day_index % days.length) + days.length) % days.length;
-  return { program_id: p.id, program_name: p.name, day_index: idx, day_name: days[idx]?.name ?? `Jour ${idx + 1}` };
+  return { program_id: p.id, program_name: texts.name, day_index: idx, day_name: days[idx]?.name ?? dayFallback(lang, idx) };
 }
 
-export function rowToProgram(r: ProgramRow): Program {
-  const days = parseDays(r.days);
+export function rowToProgram(r: ProgramRow, lang: AppLocale = 'fr'): Program {
+  const texts = localizeProgramTexts(r, parseDays(r.days), lang);
+  const days = texts.days;
   return {
     id: r.id,
-    name: r.name,
-    description: r.description,
+    name: texts.name,
+    description: texts.description,
     source: r.source,
     days_per_week: r.days_per_week,
     level: (r.level ?? 'beginner') as ExerciseLevel,
@@ -83,7 +117,7 @@ export function listPrograms(db: Db, userId: number): Program[] {
       ORDER BY active DESC, CASE p.source WHEN 'builtin' THEN 1 ELSE 0 END, p.updated_at DESC, p.id`,
     userId,
     userId,
-  ).map(rowToProgram);
+  ).map((r) => rowToProgram(r, userLocale(db, userId)));
 }
 
 /** Active un programme pour l'utilisateur (un seul actif) en repartant du premier jour. */

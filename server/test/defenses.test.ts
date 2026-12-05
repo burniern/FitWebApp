@@ -34,7 +34,7 @@ describe('CSRF', () => {
     for (const headers of cases) {
       const r = await send(headers);
       expect(r.statusCode, JSON.stringify(headers)).toBe(403);
-      expect(errorOf(r)).toEqual({ code: 'CSRF', message: 'Requête refusée par la protection anti-falsification (CSRF).' });
+      expect(errorOf(r)).toEqual({ code: 'CSRF', message: 'Requête refusée par la protection anti-falsification (CSRF).', key: 'csrf' });
     }
     // Routes publiques aussi (connexion, invitation).
     expect((await send({}, '/api/auth/login')).statusCode).toBe(403);

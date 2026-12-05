@@ -17,6 +17,7 @@ import {
   sortName,
   type ExerciseRow,
 } from '../services/exercises';
+import { userLocale } from '../services/preferences';
 import { dateTimeSchema, exerciseIdSchema } from '../services/trainingSchemas';
 import { exerciseHistory, exerciseProgress, lastPerformance } from '../services/workouts';
 
@@ -84,14 +85,19 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/api/exercises', async (request): Promise<ExerciseSummary[]> => {
     const q = listQuerySchema.parse(request.query ?? {});
-    return searchExercises(app.deps.db, userIdOf(request), q).map((r) => rowToSummary(r, dataDir()));
+    const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
+    return searchExercises(app.deps.db, userId, { ...q, lang }).map((r) => rowToSummary(r, dataDir(), lang));
   });
 
-  app.get('/api/exercises/meta', async (): Promise<ExerciseMeta> => exerciseMeta());
+  app.get('/api/exercises/meta', async (request): Promise<ExerciseMeta> =>
+    exerciseMeta(userLocale(app.deps.db, userIdOf(request))),
+  );
 
   app.get('/api/exercises/:id', async (request): Promise<Exercise> => {
     const { id } = idParam.parse(request.params);
-    return rowToExercise(requireExercise(userIdOf(request), id), dataDir());
+    const userId = userIdOf(request);
+    return rowToExercise(requireExercise(userId, id), dataDir(), userLocale(app.deps.db, userId));
   });
 
   app.post('/api/exercises', async (request, reply) => {
@@ -124,7 +130,7 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
       sortName(input.name),
     );
     indexExercise(app.deps.db, row);
-    return reply.status(201).send(rowToExercise(requireExercise(userId, id), dataDir()));
+    return reply.status(201).send(rowToExercise(requireExercise(userId, id), dataDir(), userLocale(app.deps.db, userId)));
   });
 
   app.get('/api/exercises/:id/last', async (request, reply) => {
@@ -143,7 +149,7 @@ export async function exerciseRoutes(app: FastifyInstance): Promise<void> {
     const row = requireExercise(userId, id);
     const { equipment_id } = equipmentQuery.parse(request.query ?? {});
     if (equipment_id !== undefined) requireEquipment(app.deps.db, userId, equipment_id);
-    return exerciseProgress(app.deps.db, userId, id, displayName(row), equipment_id);
+    return exerciseProgress(app.deps.db, userId, id, displayName(row, userLocale(app.deps.db, userId)), equipment_id);
   });
 
   app.get('/api/exercises/:id/history', async (request): Promise<ExerciseHistoryPage> => {

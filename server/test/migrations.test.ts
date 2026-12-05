@@ -80,7 +80,7 @@ function legacyDb() {
 describe('migration 006 (multi-utilisateur) sur une base existante', () => {
   it('rattache toutes les données à l’utilisateur n° 1, catalogue partagé, intégrité des clés étrangères', () => {
     const { db, ids } = legacyDb();
-    expect(migrate(db)).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql', '010_coach.sql', '011_preferences.sql', '012_custom_meals.sql']);
+    expect(migrate(db, loadMigrations().filter((m) => m.version <= 12))).toEqual(['006_multi_user.sql', '007_auth.sql', '008_batch_cooking.sql', '009_public_launch.sql', '010_coach.sql', '011_preferences.sql', '012_custom_meals.sql']);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(all(db, 'PRAGMA integrity_check')).toEqual([{ integrity_check: 'ok' }]);
@@ -216,7 +216,7 @@ describe('migrations', () => {
     const db = openDb(':memory:');
     const first = migrate(db);
     expect(first[0]).toBe('001_initial.sql');
-    expect(migrate(db)).toEqual([]);
+    expect(migrate(db, loadMigrations().filter((m) => m.version <= 12))).toEqual([]);
     const versions = all<{ version: number }>(db, 'SELECT version FROM schema_migrations');
     expect(versions.map((v) => v.version)).toEqual(loadMigrations().map((m) => m.version));
     db.close();
@@ -297,7 +297,7 @@ describe('migration 009 (lancement public)', () => {
     run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at) VALUES (2, 'chef', 'Chef', 'admin', 'active', 'h', 'x', 'x'), (3, 'bob', 'Bob', 'user', 'pending', 'h', 'x', 'x'), (4, 'adj', 'Adj', 'admin', 'active', NULL, 'x', 'x')");
     run(db, "INSERT INTO ai_usage (user_id, kind, model, input_tokens, output_tokens, created_at) VALUES (3, 'photo', 'm', 1, 2, 'x')");
     run(db, "INSERT INTO auth_sessions (id, public_id, user_id, created_at, last_seen_at, expires_at, idle_expires_at, auth_method, restricted) VALUES ('s', 'p', 3, 'x', 'x', 'z', 'z', 'password_totp', 1)");
-    expect(migrate(db)).toEqual(['009_public_launch.sql', '010_coach.sql', '011_preferences.sql', '012_custom_meals.sql']);
+    expect(migrate(db, loadMigrations().filter((m) => m.version <= 12))).toEqual(['009_public_launch.sql', '010_coach.sql', '011_preferences.sql', '012_custom_meals.sql']);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(all(db, 'SELECT id, role, status FROM users ORDER BY id')).toEqual([
@@ -331,7 +331,7 @@ describe('migration 011 (préférences)', () => {
     migrate(db, all10.filter((m) => m.version <= 10));
     run(db, "INSERT INTO users (id, username, display_name, role, status, password_hash, created_at, updated_at, locale) VALUES (2, 'bob', 'Bob', 'user', 'active', 'h', 'x', 'x', 'de-CH')");
     run(db, "INSERT INTO reminders (user_id, kind, label, time) VALUES (2, 'meal', 'Petit-déjeuner', '08:00'), (2, 'meal', 'Dîner', '12:30'), (2, 'meal', 'Souper', '19:30'), (2, 'meal', 'Goûter', '16:00'), (2, 'water', 'Dîner', '12:00')");
-    expect(migrate(db)).toEqual(['011_preferences.sql', '012_custom_meals.sql']);
+    expect(migrate(db, loadMigrations().filter((m) => m.version <= 12))).toEqual(['011_preferences.sql', '012_custom_meals.sql']);
     const rows = all<Record<string, unknown>>(db, 'SELECT * FROM user_preferences ORDER BY user_id');
     expect(rows.map((r) => r.user_id)).toEqual([1, 2]);
     expect(rows[1]).toMatchObject({
@@ -374,7 +374,7 @@ describe('migration 012 (prises supplémentaires dans le journal)', () => {
     expect(() =>
       run(db, "INSERT INTO diary_entries (user_id, date, meal, name, quantity_g, per100, origin, created_at) VALUES (2, '2026-12-01', 'custom_1', 'X', 1, '{}', 'manual', 'x')"),
     ).toThrow(/CHECK/);
-    expect(migrate(db)).toEqual(['012_custom_meals.sql']);
+    expect(migrate(db, loadMigrations().filter((m) => m.version <= 12))).toEqual(['012_custom_meals.sql']);
     expect(all(db, 'PRAGMA foreign_key_check')).toEqual([]);
     expect(get<{ foreign_keys: number }>(db, 'PRAGMA foreign_keys')?.foreign_keys).toBe(1);
     expect(get(db, 'SELECT id, user_id, meal, kcal FROM diary_entries')).toEqual({ id: 7, user_id: 2, meal: 'lunch', kcal: 130 });
@@ -424,7 +424,7 @@ describe('migration 012 sur une base peuplée (plusieurs comptes, aliments, batc
       otherSchema: all(db, "SELECT name, sql FROM sqlite_master WHERE tbl_name NOT IN ('diary_entries', 'meal_favorites', 'schema_migrations') ORDER BY name"),
     };
 
-    expect(migrate(db)).toEqual(['012_custom_meals.sql']);
+    expect(migrate(db, loadMigrations().filter((m) => m.version <= 12))).toEqual(['012_custom_meals.sql']);
     expect(all(db, 'SELECT * FROM diary_entries ORDER BY id')).toEqual(before.entries);
     expect(all(db, 'SELECT * FROM meal_favorites ORDER BY id')).toEqual(before.favorites);
     expect(all(db, 'SELECT * FROM batch_slots ORDER BY id')).toEqual(before.slots);

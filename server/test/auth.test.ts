@@ -118,7 +118,7 @@ describe('connexion par mot de passe + TOTP', () => {
     const ticket2 = await passwordStep(ctx, alice);
     const reuse = await post(ctx, '/api/auth/login/totp', { ticket: ticket2, recovery_code: codes[0] });
     expect(reuse.statusCode).toBe(401);
-    expect(errorOf(reuse)).toEqual({ code: 'UNAUTHORIZED', message: 'Code incorrect.' });
+    expect(errorOf(reuse)).toEqual({ code: 'UNAUTHORIZED', message: 'Code incorrect.', key: 'code_incorrect' });
     expect(all(ctx.db, "SELECT event FROM audit_log WHERE event = 'recovery_code_used'")).toHaveLength(1);
   });
 
@@ -470,7 +470,7 @@ describe('réauthentification (mode sensible, 10 min)', () => {
     advance(ctx, 10 * 60_000 + 1); // mode sensible de la connexion expiré
     const exp = await ctx.app.inject({ url: '/api/account/export', cookies: { fw_session: cookie } });
     expect(exp.statusCode).toBe(403);
-    expect(errorOf(exp)).toEqual({ code: 'REAUTH_REQUIRED', message: 'Confirmez votre identité pour effectuer cette action.' });
+    expect(errorOf(exp)).toEqual({ code: 'REAUTH_REQUIRED', message: 'Confirmez votre identité pour effectuer cette action.', key: 'reauth_required' });
 
     const wrong = await post(ctx, '/api/auth/reauth', { password: 'faux-mot-de-passe', code: totpCode(ctx, alice.totpSecret!) }, { cookie });
     expect(wrong.statusCode).toBe(401);

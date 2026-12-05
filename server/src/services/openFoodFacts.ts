@@ -2,11 +2,11 @@
  * Open Food Facts (ODbL) : produit par code-barres (API v2) et recherche texte (search-a-licious).
  * `fetch` est injecté (simulé dans les tests). Résultats mis en cache dans `foods` (source 'off').
  */
-import type { Food, MicroKey, Micros } from '../../../shared/types';
+import type { AppLocale, Food, MicroKey, Micros } from '../../../shared/types';
 import { all, transaction, type Db } from '../db/index';
 import { AppError } from '../errors';
 import type { FetchFn } from '../types';
-import { getFoodBySource, rowToFood, upsertFoodBySource, type FoodBaseRow, type FoodData } from './foods';
+import { getFoodBySource, rowToFood, upsertFoodBySource, type FoodBaseRow, type FoodData, type FoodI18n } from './foods';
 
 const NON_METRIC_UNIT = /\b(oz|onces?|lbs?|pounds?|cups?|tasses?|tbsp|tsp|fl\.?)\b|°F/i;
 const grams = new Intl.NumberFormat('fr-CH', { maximumFractionDigits: 1 });
@@ -25,9 +25,12 @@ export const OFF_CACHE_DAYS = 30;
 /** Nombre de produits demandés à la recherche (chacun est ensuite lu via l'API produit s'il n'est pas en cache). */
 export const OFF_SEARCH_SIZE = 10;
 
+/** Langues de l'application dont le nom OFF (`product_name_<langue>`) est lu et mis en cache. */
+const OFF_LANGS: readonly AppLocale[] = ['fr', 'de', 'it', 'en'];
+
 const PRODUCT_FIELDS = [
-  'code', 'product_name', 'product_name_fr', 'generic_name_fr', 'brands', 'categories',
-  'serving_size', 'serving_quantity', 'nutriments',
+  'code', 'product_name', ...OFF_LANGS.map((l) => `product_name_${l}`), 'generic_name', 'generic_name_fr', 'brands',
+  'categories', 'serving_size', 'serving_quantity', 'nutriments',
 ].join(',');
 
 export const BARCODE_RE = /^\d{8,14}$/;
@@ -41,7 +44,14 @@ export interface OffDeps {
   baseUrl?: string;
   /** Point d'accès de recherche (config OFF_SEARCH_URL), par défaut OFF_SEARCH_URL. */
   searchUrl?: string;
+  /**
+   * Langue de l'utilisateur (défaut : fr) : langue de recherche (`langs`), paramètre `lc` de l'API produit et nom
+   * affiché (`product_name_<langue>`, repli sur `product_name`).
+   */
+  lang?: AppLocale;
 }
+
+const lang = (deps: OffDeps): AppLocale => deps.lang ?? 'fr';
 
 /** OFF n'a pas pu être interrogé (réseau, délai, 5xx, réponse illisible). */
 export class OffUnavailableError extends Error {
@@ -61,6 +71,10 @@ export interface OffProduct {
   code?: unknown;
   product_name?: unknown;
   product_name_fr?: unknown;
+  product_name_de?: unknown;
+  product_name_it?: unknown;
+  product_name_en?: unknown;
+  generic_name?: unknown;
   generic_name_fr?: unknown;
   brands?: unknown;
   categories?: unknown;
@@ -160,10 +174,23 @@ export function mapOffProduct(p: OffProduct, code: string): FoodData & { hasEner
   const servingQ = toNum(p.serving_quantity);
   const servingG = servingQ !== null && servingQ > 0 && servingQ <= 5000 ? r2(servingQ) : null;
   const servingSize = text(p.serving_size);
-  const name = text(p.product_name_fr) ?? text(p.product_name) ?? text(p.generic_name_fr) ?? `Produit ${code}`;
+  // Nom de référence : `product_name` (langue principale du produit), sinon le premier nom par langue disponible.
+  // Le nom affiché suit la langue de l'utilisateur (`i18n`, voir `rowToFood`), avec repli sur ce nom de référence.
+  const i18n: FoodI18n = {};
+  for (const lang of OFF_LANGS) {
+    const n = text(p[`product_name_${lang}`]);
+    if (n) i18n[lang] = { name: n.slice(0, 200) };
+  }
+  const name =
+    text(p.product_name) ??
+    OFF_LANGS.map((l) => i18n[l]?.name).find(Boolean) ??
+    text(p.generic_name) ??
+    text(p.generic_name_fr) ??
+    `Produit ${code}`;
   return {
     barcode: code,
     name: name.slice(0, 200),
+    i18n,
     brand: offBrand(p.brands),
     category: offCategory(p.categories),
     serving_g: servingG,
@@ -202,7 +229,7 @@ async function getJson(deps: OffDeps, url: string, signal: AbortSignal): Promise
 
 /** Lit un produit OFF : données, null si inconnu. Lève OffUnavailableError si OFF est injoignable. */
 export async function fetchOffProduct(deps: OffDeps, code: string, signal?: AbortSignal): Promise<OffProduct | null> {
-  const url = `${deps.baseUrl ?? OFF_BASE_URL}/api/v2/product/${code}.json?fields=${PRODUCT_FIELDS}`;
+  const url = `${deps.baseUrl ?? OFF_BASE_URL}/api/v2/product/${code}.json?fields=${PRODUCT_FIELDS}&lc=${lang(deps)}`;
   const { status, body } = await getJson(deps, url, signal ?? AbortSignal.timeout(OFF_TIMEOUT_MS));
   const b = (body ?? {}) as { status?: unknown; product?: unknown };
   if (status === 404 || b.status === 0 || b.status === '0') return null;
@@ -218,7 +245,7 @@ function isFresh(row: FoodBaseRow, now: Date): boolean {
 
 function cacheProduct(deps: OffDeps, code: string, data: FoodData): Food {
   upsertFoodBySource(deps.db, 'off', code, data, deps.now().toISOString());
-  return rowToFood(getFoodBySource(deps.db, 'off', code)!);
+  return rowToFood(getFoodBySource(deps.db, 'off', code)!, lang(deps));
 }
 
 /**
@@ -227,19 +254,19 @@ function cacheProduct(deps: OffDeps, code: string, data: FoodData): Food {
  */
 export async function lookupBarcode(deps: OffDeps, code: string): Promise<Food> {
   const cached = getFoodBySource(deps.db, 'off', code);
-  if (cached && isFresh(cached, deps.now())) return rowToFood(cached);
+  if (cached && isFresh(cached, deps.now())) return rowToFood(cached, lang(deps));
   let product: OffProduct | null;
   try {
     product = await fetchOffProduct(deps, code);
   } catch (err) {
     if (err instanceof OffUnavailableError) {
-      if (cached) return rowToFood(cached);
+      if (cached) return rowToFood(cached, lang(deps));
       throw offUnavailable();
     }
     throw err;
   }
   if (!product) {
-    if (cached) return rowToFood(cached);
+    if (cached) return rowToFood(cached, lang(deps));
     throw offNotFound();
   }
   const { hasEnergy: _ignored, ...data } = mapOffProduct(product, code);
@@ -261,7 +288,7 @@ export async function searchOff(deps: OffDeps, q: string, size = OFF_SEARCH_SIZE
   const params = new URLSearchParams({
     q: `${q} states_tags:"en:nutrition-facts-completed"`,
     page_size: String(size),
-    langs: 'fr',
+    langs: lang(deps),
     fields: 'code',
   });
   const { status, body } = await getJson(deps, `${deps.searchUrl ?? OFF_SEARCH_URL}?${params.toString()}`, signal);
@@ -315,7 +342,7 @@ export async function searchOff(deps: OffDeps, q: string, size = OFF_SEARCH_SIZE
     if (!row) continue;
     // Énergie nulle ou inconnue (produit scanné incomplet, données incohérentes) : exclu de la recherche.
     if (!(row.kcal > 0)) continue;
-    out.push(rowToFood(row));
+    out.push(rowToFood(row, lang(deps)));
   }
   return out;
 }

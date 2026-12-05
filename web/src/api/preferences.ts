@@ -55,7 +55,10 @@ export function useSavePreferences() {
       // Une réponse plus ancienne ne doit pas écraser un changement plus récent encore en cours.
       if (ctx.seq !== lastSeq) return;
       qc.setQueryData<MeResponse | null>(queryKeys.me, (m) => (m ? { ...m, preferences: saved } : m));
+      const languageChanged = ctx.keys.includes('locale') && ctx.previous.locale !== saved.locale;
       setPreferences(saved);
+      // Phase 14 : noms d'aliments, d'exercices et de programmes rédigés par le serveur dans la langue du compte.
+      if (languageChanged) void qc.invalidateQueries({ predicate: (q) => q.queryKey[0] !== queryKeys.me[0] });
     },
     onError: (_e, _patch, ctx) => {
       if (!ctx) return;

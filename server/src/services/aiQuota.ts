@@ -261,12 +261,18 @@ export function aiUnavailableError(s: AiFeatureStatus, feature: AiFeature, tz: s
         details,
       );
     default:
-      if (dailyCap) return new AppError(429, 'AI_QUOTA', `Quota quotidien d’analyses IA atteint (${s.limit}/jour).`, details);
+      if (dailyCap) {
+        return new AppError(429, 'AI_QUOTA', `Quota quotidien d’analyses IA atteint (${s.limit}/jour).`, details, {
+          key: 'ai_daily_cap',
+          params: { limit: s.limit },
+        });
+      }
       return new AppError(
         429,
         'AI_QUOTA',
         `Quota IA atteint (${s.limit} ${FEATURE_LABEL[feature]} par ${PERIOD_LABEL[s.period]}). Prochain renouvellement : ${formatDate(s.resets_at, tz, locale)}.`,
         details,
+        { key: `ai_quota_${feature}_${s.period}`, params: { limit: s.limit, date: formatDate(s.resets_at, tz, locale) } },
       );
   }
 }

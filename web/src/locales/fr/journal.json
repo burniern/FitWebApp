@@ -203,7 +203,8 @@
       "unrecognized": "Aucun aliment reconnu sur la photo. Réessayez avec une photo plus nette, prise plus près de l’assiette.",
       "quota": "L’assistant photo fait une pause. Utilisez la recherche ou la saisie à la main.",
       "network": "Pas de connexion Internet : l’analyse de la photo a besoin d’Internet.",
-      "failed": "L’analyse n’a pas abouti. Réessayez dans un instant."
+      "failed": "L’analyse n’a pas abouti. Réessayez dans un instant.",
+      "unreadable": "Impossible de lire cette photo. Essayez avec une autre image (JPEG ou PNG)."
     },
     "nameRequired": "Nom obligatoire.",
     "input": "Photo du repas",

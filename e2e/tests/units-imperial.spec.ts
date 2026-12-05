@@ -27,10 +27,10 @@ const tsx = resolve(e2eDir, '../server/node_modules/.bin/tsx');
 
 /** Texte visible de la page (contenu, feuilles, toasts) : chaque ligne qui contient une unité métrique. */
 async function metricLines(page: Page): Promise<string[]> {
-  // Exclus : texte d'origine d'un site de recettes (`data-original`, contenu et non interface) et messages rédigés
-  // par le serveur (`data-server-text`, avertissements du plan de batch : en métrique jusqu'à la phase 14).
+  // Exclu : texte d'origine d'un site de recettes (`data-original`, contenu et non interface). Depuis la phase 14,
+  // les avertissements du plan de batch sont des codes formatés par le client (unités de l'utilisateur).
   const text = await page.evaluate(() => {
-    const hidden = [...document.querySelectorAll<HTMLElement>('[data-original], [data-server-text]')];
+    const hidden = [...document.querySelectorAll<HTMLElement>('[data-original]')];
     for (const el of hidden) el.style.display = 'none';
     const t = document.body.innerText;
     for (const el of hidden) el.style.display = '';

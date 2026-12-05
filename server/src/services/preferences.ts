@@ -285,6 +285,12 @@ export function userTimeZone(db: Db, userId: number, fallback: string): string {
   return (row && canonicalTimeZone(row.timezone)) ?? canonicalTimeZone(fallback) ?? 'Europe/Zurich';
 }
 
+/** Langue du compte (catalogue : noms d'aliments et d'exercices, programmes, libellés) ; français par défaut. */
+export function userLocale(db: Db, userId: number): AppLocale {
+  const row = get<{ locale: string }>(db, 'SELECT locale FROM user_preferences WHERE user_id = ?', userId);
+  return (['fr', 'de', 'it', 'en'] as const).find((l) => l === row?.locale) ?? DEFAULT_LOCALE;
+}
+
 // ───────────── Repas ─────────────
 
 /** Nom affiché d'un repas : libellé personnalisé, sinon nom par défaut selon la langue et le pays. */

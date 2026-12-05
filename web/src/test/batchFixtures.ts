@@ -150,6 +150,11 @@ export function plan(over: Partial<BatchPlan> = {}): BatchPlan {
     ],
     targets_per_meal: { lunch: { kcal: 774, protein_g: 53 }, dinner: { kcal: 663, protein_g: 45 } },
     warnings: ['Une seule recette trouvée pour le souper : elle est répétée.'],
+    warning_codes: (over.warnings ?? ['Une seule recette trouvée pour le souper : elle est répétée.']).map((text) => ({
+      key: 'text' as const,
+      params: {},
+      text,
+    })),
     sources_used: [
       { site: 'marmiton.org', ok: true, message: null },
       { site: 'bettybossi.ch', ok: false, message: 'Recherche indisponible (import par lien uniquement).' },

@@ -271,7 +271,7 @@ describe('GET /api/foods/barcode/:code', () => {
     });
     expect(f.micros).toEqual({ sodium_mg: 42.8, calcium_mg: 120, vit_e_mg: 3.7, vit_d_ug: 2.5 });
     expect(calls[0]!.url).toBe(
-      `https://world.openfoodfacts.org/api/v2/product/${NUTELLA_CODE}.json?fields=code,product_name,product_name_fr,generic_name_fr,brands,categories,serving_size,serving_quantity,nutriments`,
+      `https://world.openfoodfacts.org/api/v2/product/${NUTELLA_CODE}.json?fields=code,product_name,product_name_fr,product_name_de,product_name_it,product_name_en,generic_name,generic_name_fr,brands,categories,serving_size,serving_quantity,nutriments&lc=fr`,
     );
     expect(calls[0]!.headers['user-agent']).toBe('FitWebApp/test');
 
