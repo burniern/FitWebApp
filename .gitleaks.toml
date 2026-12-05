@@ -32,3 +32,11 @@ regexes = [
   # Phase 10 (server/test/signup.test.ts) : mot de passe refusé car il contient le nom d'utilisateur « alice ».
   '''alice123456789''',
 ]
+
+[[allowlists]]
+description = "Secrets de webhook Stripe FICTIFS des tests (phase 15, server/test/donations.test.ts et e2e/tests/donations.spec.ts) : inventés pour signer des événements de test, jamais valides chez Stripe"
+regexTarget = "match"
+regexes = [
+  '''whsec_test_0123456789abcdefABCDEF''',
+  '''whsec_mauvais_secret_e2e''',
+]
