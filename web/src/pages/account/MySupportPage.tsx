@@ -86,7 +86,7 @@ function StatusCard({ until, months }: { until: string | null; months: number })
 function DonationRow({ d }: { d: UserDonation }) {
   const amount = formatMoney(d.amount_cents, d.currency);
   return (
-    <li className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3" data-testid="my-support-donation" data-status={d.status}>
+    <li className="flex items-start justify-between gap-3 py-3" data-testid="my-support-donation" data-status={d.status}>
       <div className="min-w-0">
         <p className="font-semibold tabular-nums">{amount ?? MY_SUPPORT_TEXTS.legacy}</p>
         <p className="text-sm text-muted">

@@ -47,6 +47,8 @@ interface ServerState {
   encryptionKey: string;
   publicUrl: string;
   bootstrapUrl: string | null;
+  /** Secret du webhook Stripe du serveur E2E (phase 15). */
+  stripeWebhookSecret: string;
 }
 
 export function baseUrl(): string {
