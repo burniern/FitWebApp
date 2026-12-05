@@ -143,7 +143,7 @@ function WeightCard({ dashboard, onAdd }: { dashboard: Dashboard; onAdd: () => v
       }
     >
       {latest ? (
-        <Link to="/progres" className="flex items-end justify-between gap-3 rounded-xl">
+        <Link to="/progres" className="flex flex-wrap items-end justify-between gap-3 rounded-xl">
           <div>
             <p className="flex items-baseline gap-1.5">
               <span className="text-4xl font-bold tabular-nums" data-testid="today-weight">

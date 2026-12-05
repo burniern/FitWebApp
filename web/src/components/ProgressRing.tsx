@@ -38,12 +38,14 @@ export function ProgressRing({
   const dash = c * Math.min(1, ratio);
   return (
     <div
-      className="relative inline-flex items-center justify-center"
-      style={{ width: size, height: size }}
+      className="relative inline-flex aspect-square max-w-full items-center justify-center [container-type:inline-size]"
+      // En rem (17 px = 1 rem par défaut) : l'anneau grandit avec la taille de texte du système (zoom 200 %)
+      // pour contenir son gros chiffre, sans dépasser la largeur disponible.
+      style={{ width: `min(${(size / 17).toFixed(3)}rem, 100%)` }}
       role="img"
       aria-label={ariaLabel ?? t('progress.valueOfMax', { value: formatNumber(value, 0), max: formatNumber(max, 0) })}
     >
-      <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+      <svg width="100%" height="100%" viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
         <circle cx={size / 2} cy={size / 2} r={r} fill="none" stroke={trackColor} className={trackColor ? undefined : 'stroke-divider'} strokeWidth={strokeWidth} />
         <circle
           cx={size / 2}
@@ -61,7 +63,7 @@ export function ProgressRing({
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
         {children ?? (
           <>
-            <span className="text-5xl font-bold leading-none tabular-nums">
+            <span className="text-[min(3rem,22cqi)] font-bold leading-none tabular-nums">
               {formatNumber(centerValue ?? value, 0)}
             </span>
             {label && <span className="mt-1 text-sm text-muted">{label}</span>}

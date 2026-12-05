@@ -30,7 +30,7 @@ export function MacroBar({ label, value, target, tone = 'accent', color, unit }:
   const pct = target && target > 0 ? Math.min(100, (value / target) * 100) : 0;
   return (
     <div className="flex flex-col gap-1.5">
-      <div className="flex items-baseline justify-between text-sm">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-2 text-sm">
         <span className="font-medium text-text">{label}</span>
         <span className="tabular-nums text-muted">
           <span className="font-semibold text-text">{formatNumber(value, 0)}</span>
