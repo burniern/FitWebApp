@@ -23,8 +23,8 @@ export function MealsCard({ date, byMeal }: { date: ISODate; byMeal: MealTotals 
         {meals.map((m) => {
           const kcal = (byMeal as Partial<Record<string, { kcal: number }>>)[m.key]?.kcal ?? 0;
           return (
-            <li key={m.key} className="flex min-h-touch-lg items-center gap-3">
-              <span className="min-w-0 flex-1 break-words">{m.label}</span>
+            <li key={m.key} className="flex min-h-touch-lg flex-wrap items-center gap-x-3">
+              <span className="min-w-[min(7rem,100%)] flex-1 break-words">{m.label}</span>
               <span className="shrink-0 tabular-nums text-muted" data-testid={`dash-meal-total-${m.key}`}>
                 {formatKcal(kcal)}
               </span>

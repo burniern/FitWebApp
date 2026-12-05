@@ -240,8 +240,8 @@ function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEd
       aria-labelledby={`meal-${meal}`}
       data-testid={`journal-meal-${meal}`}
     >
-      <header className="flex items-center gap-2 py-2 ps-4 pe-1">
-        <h2 id={`meal-${meal}`} className="min-w-0 flex-1 break-words text-base font-semibold">
+      <header className="flex flex-wrap items-center gap-x-2 py-2 ps-4 pe-1">
+        <h2 id={`meal-${meal}`} className="min-w-[min(7rem,100%)] flex-1 break-words text-base font-semibold">
           {label}
         </h2>
         <span className="shrink-0 tabular-nums text-muted" data-testid={`journal-meal-total-${meal}`}>
@@ -265,10 +265,10 @@ function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEd
                 type="button"
                 data-testid="journal-entry"
                 onClick={() => onEdit(e)}
-                className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-start hover:bg-surface2 active:bg-surface2"
+                className="flex min-h-touch-lg w-full flex-wrap items-center gap-x-3 px-4 py-2 text-start hover:bg-surface2 active:bg-surface2"
               >
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={comfort ? 'break-words' : 'truncate'}>{e.name}</span>
+                <span className="flex min-w-[min(7rem,100%)] flex-1 flex-col">
+                  <span className="break-words">{e.name}</span>
                   {e.origin !== 'quick' && <span className="text-sm tabular-nums text-muted">{formatMass(e.quantity_g)}</span>}
                 </span>
                 <span className="shrink-0 tabular-nums">{formatKcal(e.kcal)}</span>

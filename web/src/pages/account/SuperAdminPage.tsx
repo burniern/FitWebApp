@@ -144,7 +144,7 @@ function Loading() {
 function Stat({ label, value, testId }: { label: string; value: ReactNode; testId?: string }) {
   return (
     <div className="rounded-2xl border border-divider bg-surface p-3">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="hyphens-auto break-words text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 text-2xl font-bold tabular-nums" data-testid={testId}>
         {value}
       </p>

@@ -34,7 +34,7 @@ export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
           }
         >
           <span
-            className={`text-5xl font-bold leading-none tabular-nums ${over ? 'text-danger' : 'text-text'}`}
+            className={`text-[min(3rem,22cqi)] font-bold leading-none tabular-nums ${over ? 'text-danger' : 'text-text'}`}
             data-testid="dash-kcal-remaining"
           >
             {over ? `+${energy(-remaining)}` : energy(remaining)}
@@ -44,7 +44,7 @@ export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
           </span>
           <span className="mt-0.5 text-xs tabular-nums text-muted">{t('calories.ofTarget', { target: energy(targets.kcal) })}</span>
         </ProgressRing>
-        <dl className="mt-4 grid w-full grid-cols-2 gap-2 text-center">
+        <dl className="mt-4 grid w-full grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2 text-center">
           <div className="rounded-xl bg-surface2 px-3 py-2">
             <dt className="text-xs text-muted">{t('calories.consumed')}</dt>
             <dd className="text-lg font-semibold tabular-nums">
