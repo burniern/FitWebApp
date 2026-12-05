@@ -27,8 +27,8 @@ export function PageHeader({ title, subtitle, back, action }: PageHeaderProps) {
         </button>
       )}
       <div className="min-w-0 flex-1">
-        <h1 className="truncate text-2xl font-bold tracking-tight">{title}</h1>
-        {subtitle && <p className="truncate text-sm text-muted">{subtitle}</p>}
+        <h1 className="hyphens-auto break-words text-2xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="break-words text-sm text-muted">{subtitle}</p>}
       </div>
       {action}
     </header>

@@ -291,6 +291,8 @@ function ActiveSessionView({
   return (
     <div className={cn('mx-auto min-h-[100dvh] max-w-lg lg:max-w-5xl', timer ? (comfort ? 'pb-60' : 'pb-40') : 'pb-safe')}>
       <header className="sticky top-safe z-30 border-b border-divider bg-bg/95 px-3 pb-2 pt-1 backdrop-blur">
+        {/* Titre de l'écran pour les lecteurs d'écran (le nom reste modifiable dans le champ ci-dessous). */}
+        <h1 className="sr-only">{workout.name || t('session.defaultName')}</h1>
         <div className="flex items-center gap-1">
           <button
             type="button"
@@ -322,7 +324,7 @@ function ActiveSessionView({
           }}
           aria-label={t('session.nameAria')}
           data-testid="session-name"
-          className="h-12 min-w-0 flex-1 text-ellipsis rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
+          className="min-h-touch min-w-0 flex-1 text-ellipsis rounded-lg bg-transparent px-1 text-xl font-semibold text-text focus:bg-surface2 focus:outline-none"
         />
           <Button
             variant="secondary"
@@ -363,11 +365,6 @@ function ActiveSessionView({
             disabled={(locations.data?.length ?? 0) < 2}
             data-testid="session-location"
             className="flex min-h-touch items-center justify-between gap-3 rounded-xl border border-border bg-surface px-4 text-start disabled:opacity-100"
-            aria-label={
-              (locations.data?.length ?? 0) > 1
-                ? t('session.locationAriaChange', { name: location?.name ?? '—' })
-                : t('session.locationAria', { name: location?.name ?? '—' })
-            }
           >
             <span className="text-sm text-muted">{t('session.location')}</span>
             <span className="min-w-0 break-words font-semibold">{location?.name ?? '—'}</span>

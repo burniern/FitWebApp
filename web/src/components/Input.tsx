@@ -25,7 +25,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
       )}
       <div
         className={cn(
-          'flex min-h-touch items-center rounded-xl border bg-surface2 px-4 focus-within:border-accent',
+          'flex items-center rounded-xl border bg-surface2 px-4 focus-within:border-accent',
           error ? 'border-danger' : 'border-border',
         )}
       >
@@ -34,7 +34,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(function Input(
           id={inputId}
           aria-invalid={error ? true : undefined}
           aria-describedby={describedBy}
-          className="min-h-[46px] w-full min-w-0 bg-transparent text-base text-text placeholder:text-muted/70 focus:outline-none"
+          className="min-h-touch w-full min-w-0 bg-transparent text-base text-text placeholder:text-muted/70 focus:outline-none"
           {...rest}
         />
         {suffix && <span className="ms-2 shrink-0 text-muted">{suffix}</span>}

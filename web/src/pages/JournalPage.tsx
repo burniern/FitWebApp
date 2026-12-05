@@ -268,7 +268,7 @@ function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEd
                 className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-start hover:bg-surface2 active:bg-surface2"
               >
                 <span className="flex min-w-0 flex-1 flex-col">
-                  <span className={comfort ? 'break-words' : 'truncate'}>{e.name}</span>
+                  <span className="break-words">{e.name}</span>
                   {e.origin !== 'quick' && <span className="text-sm tabular-nums text-muted">{formatMass(e.quantity_g)}</span>}
                 </span>
                 <span className="shrink-0 tabular-nums">{formatKcal(e.kcal)}</span>

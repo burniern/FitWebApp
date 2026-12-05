@@ -71,12 +71,12 @@ export function ExerciseCard(p: ExerciseCardProps) {
           type="button"
           onClick={p.onShowInfo}
           className="flex min-h-touch-lg min-w-0 flex-1 items-center gap-3 text-start"
-          aria-label={t('session.infoAria', { name })}
         >
           <ExerciseThumb src={info?.images[0]} name={name} size={52} />
           <span className="min-w-0 flex-1">
             <span className="block break-words text-lg font-semibold leading-tight">{name}</span>
             <span className="block text-sm tabular-nums text-muted">{meta.join(' · ')}</span>
+            <span className="sr-only">{t('session.instructionsAndImages')}</span>
           </span>
         </button>
         <button

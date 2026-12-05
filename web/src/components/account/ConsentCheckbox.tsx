@@ -26,17 +26,20 @@ export function ConsentCheckbox({
           error ? 'border-danger' : 'border-transparent',
         )}
       >
-        <input
-          id={id}
-          type="checkbox"
-          checked={checked}
-          onChange={(e) => onChange(e.target.checked)}
-          aria-invalid={error ? true : undefined}
-          aria-describedby={error ? `${id}-error` : undefined}
-          className="mt-0.5 h-6 w-6 shrink-0 accent-accent"
-          data-testid={testId}
-        />
-        <label htmlFor={id} className="text-sm leading-relaxed">
+        {/* Case de 24 px dans une zone tactile de 48 px (56 px en confort) : le libellé englobant la rend cliquable. */}
+        <label htmlFor={id} className="-m-3 flex min-h-touch min-w-touch shrink-0 cursor-pointer items-center justify-center">
+          <input
+            id={id}
+            type="checkbox"
+            checked={checked}
+            onChange={(e) => onChange(e.target.checked)}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? `${id}-error` : undefined}
+            className="h-6 w-6 shrink-0 accent-accent"
+            data-testid={testId}
+          />
+        </label>
+        <label htmlFor={id} className="pt-0.5 text-sm leading-relaxed">
           {children}
         </label>
       </div>

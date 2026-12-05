@@ -42,13 +42,13 @@ export function FoodRow({ food, onSelect, testId = 'food-result' }: FoodRowProps
         className="flex min-h-touch-lg w-full items-center gap-3 rounded-xl px-3 py-2 text-start hover:bg-surface2 active:bg-surface2"
       >
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="flex items-center gap-1.5">
-            <span className="truncate font-medium">{food.name}</span>
-            {food.favorite && <IconStar size={14} filled className="shrink-0 text-accent" aria-label={t('food.favorite')} />}
+          <span className="flex items-start gap-1.5">
+            <span className="min-w-0 break-words font-medium">{food.name}</span>
+            {food.favorite && <IconStar size={14} filled className="mt-1 shrink-0 text-accent" aria-label={t('food.favorite')} />}
           </span>
-          <span className="flex items-center gap-2 text-sm text-muted">
+          <span className="flex flex-wrap items-center gap-x-2 text-sm text-muted">
             <SourceBadge source={food.source} />
-            {food.brand && <span className="truncate">{food.brand}</span>}
+            {food.brand && <span className="min-w-0 break-words">{food.brand}</span>}
           </span>
         </span>
         <span className="shrink-0 text-end text-sm tabular-nums text-muted">
