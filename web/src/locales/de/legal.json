@@ -10,227 +10,227 @@
     "conditions": {
       "title": "Nutzungsbedingungen",
       "short": "Nutzungsbedingungen",
-      "sections": [
-        {
+      "sections": {
+        "0": {
           "title": "1. Wer FitWebApp anbietet",
-          "paragraphs": [
-            "FitWebApp wird angeboten von {{association}}, {{address}} (nachfolgend «der Verein»).",
-            "Die App ist für alle kostenlos und werbefrei. Sie wird durch freiwillige Spenden finanziert."
-          ]
+          "paragraphs": {
+            "0": "FitWebApp wird angeboten von {{association}}, {{address}} (nachfolgend «der Verein»).",
+            "1": "Die App ist für alle kostenlos und werbefrei. Sie wird durch freiwillige Spenden finanziert."
+          }
         },
-        {
+        "1": {
           "title": "2. Wer die App nutzen darf",
-          "items": [
-            "Sie müssen mindestens 18 Jahre alt sein, da die App Gesundheitsdaten verarbeitet.",
-            "Ein Konto ist persönlich: Geben Sie Ihre Anmeldemittel nicht weiter.",
-            "Sie verpflichten sich, eine gültige E-Mail-Adresse anzugeben und diese aktuell zu halten."
-          ]
+          "items": {
+            "0": "Sie müssen mindestens 18 Jahre alt sein, da die App Gesundheitsdaten verarbeitet.",
+            "1": "Ein Konto ist persönlich: Geben Sie Ihre Anmeldemittel nicht weiter.",
+            "2": "Sie verpflichten sich, eine gültige E-Mail-Adresse anzugeben und diese aktuell zu halten."
+          }
         },
-        {
+        "2": {
           "title": "3. Was die App macht",
-          "paragraphs": [
-            "FitWebApp hilft Ihnen, Ihre Ernährung, Ihr Gewicht, Ihre Körpermasse und Ihre Trainings zu verfolgen. Die berechneten Werte (Kalorien, Ziele, Portionen) sind Schätzungen.",
-            "Die App ersetzt keine ärztliche Beratung (siehe medizinischen Hinweis)."
-          ]
+          "paragraphs": {
+            "0": "FitWebApp hilft Ihnen, Ihre Ernährung, Ihr Gewicht, Ihre Körpermasse und Ihre Trainings zu verfolgen. Die berechneten Werte (Kalorien, Ziele, Portionen) sind Schätzungen.",
+            "1": "Die App ersetzt keine ärztliche Beratung (siehe medizinischen Hinweis)."
+          }
         },
-        {
+        "3": {
           "title": "4. KI-Assistent (freiwillig)",
-          "items": [
-            "Einige Funktionen verwenden künstliche Intelligenz (Analyse von Mahlzeitenfotos, Programmvorschläge). Sie sind mit «KI» gekennzeichnet.",
-            "Die Ergebnisse der KI können falsch sein: Prüfen Sie sie, bevor Sie sie speichern.",
-            "Die KI ist ein Zusatz: Alle Funktionen der App sind auch ohne sie nutzbar.",
-            "Allen steht eine begrenzte Anzahl Analysen zur Verfügung. Der Verein kann diese Limiten anpassen oder die KI aussetzen, insbesondere um sein Budget einzuhalten."
-          ]
+          "items": {
+            "0": "Einige Funktionen verwenden künstliche Intelligenz (Analyse von Mahlzeitenfotos, Programmvorschläge). Sie sind mit «KI» gekennzeichnet.",
+            "1": "Die Ergebnisse der KI können falsch sein: Prüfen Sie sie, bevor Sie sie speichern.",
+            "2": "Die KI ist ein Zusatz: Alle Funktionen der App sind auch ohne sie nutzbar.",
+            "3": "Allen steht eine begrenzte Anzahl Analysen zur Verfügung. Der Verein kann diese Limiten anpassen oder die KI aussetzen, insbesondere um sein Budget einzuhalten."
+          }
         },
-        {
+        "4": {
           "title": "5. Spenden und Status «Supporter»",
-          "paragraphs": [
-            "Spenden sind freiwillig und stellen keinen Kauf einer Dienstleistung dar. Als freiwilliges Dankeschön erhalten Personen, die die App unterstützen, in der Regel während etwa 3 Monaten mehr KI-Analysen, ohne Garantie und ohne Rechtsanspruch."
-          ]
+          "paragraphs": {
+            "0": "Spenden sind freiwillig und stellen keinen Kauf einer Dienstleistung dar. Als freiwilliges Dankeschön erhalten Personen, die die App unterstützen, in der Regel während etwa 3 Monaten mehr KI-Analysen, ohne Garantie und ohne Rechtsanspruch."
+          }
         },
-        {
+        "5": {
           "title": "6. Verbotenes Verhalten",
-          "items": [
-            "Versuchen, auf Daten anderer Personen zuzugreifen oder Schutzmassnahmen zu umgehen.",
-            "Registrierungen oder Anfragen automatisieren oder den Dienst überlasten.",
-            "Die App für rechtswidrige Zwecke nutzen."
-          ]
+          "items": {
+            "0": "Versuchen, auf Daten anderer Personen zuzugreifen oder Schutzmassnahmen zu umgehen.",
+            "1": "Registrierungen oder Anfragen automatisieren oder den Dienst überlasten.",
+            "2": "Die App für rechtswidrige Zwecke nutzen."
+          }
         },
-        {
+        "6": {
           "title": "7. Verfügbarkeit und Haftung",
-          "paragraphs": [
-            "Der Verein bemüht sich um einen zuverlässigen Dienst, ohne Garantie einer ununterbrochenen Verfügbarkeit. Soweit gesetzlich zulässig, ist seine Haftung für indirekte Schäden und für Entscheidungen, die auf Grundlage der Schätzungen der App getroffen werden, ausgeschlossen."
-          ]
+          "paragraphs": {
+            "0": "Der Verein bemüht sich um einen zuverlässigen Dienst, ohne Garantie einer ununterbrochenen Verfügbarkeit. Soweit gesetzlich zulässig, ist seine Haftung für indirekte Schäden und für Entscheidungen, die auf Grundlage der Schätzungen der App getroffen werden, ausgeschlossen."
+          }
         },
-        {
+        "7": {
           "title": "8. Ende des Kontos",
-          "paragraphs": [
-            "Sie können Ihre Daten jederzeit unter Profil › Sicherheit exportieren und Ihr Konto löschen. Der Verein kann ein Konto bei Missbrauch deaktivieren."
-          ]
+          "paragraphs": {
+            "0": "Sie können Ihre Daten jederzeit unter Profil › Sicherheit exportieren und Ihr Konto löschen. Der Verein kann ein Konto bei Missbrauch deaktivieren."
+          }
         },
-        {
+        "8": {
           "title": "9. Änderungen und anwendbares Recht",
-          "paragraphs": [
-            "Bei einer wesentlichen Änderung dieser Bedingungen wird Ihre Zustimmung in der App erneut eingeholt.",
-            "Es gilt schweizerisches Recht. Gerichtsstand: [Sitz des Vereins], vorbehaltlich zwingender Gerichtsstände."
-          ]
+          "paragraphs": {
+            "0": "Bei einer wesentlichen Änderung dieser Bedingungen wird Ihre Zustimmung in der App erneut eingeholt.",
+            "1": "Es gilt schweizerisches Recht. Gerichtsstand: [Sitz des Vereins], vorbehaltlich zwingender Gerichtsstände."
+          }
         },
-        {
+        "9": {
           "title": "10. Kontakt",
-          "paragraphs": [
-            "Bei Fragen: {{contact}}."
-          ]
+          "paragraphs": {
+            "0": "Bei Fragen: {{contact}}."
+          }
         }
-      ]
+      }
     },
     "confidentialite": {
       "title": "Datenschutzerklärung",
       "short": "Datenschutz",
-      "sections": [
-        {
+      "sections": {
+        "0": {
           "title": "1. Verantwortliche Stelle",
-          "paragraphs": [
-            "{{association}}, {{address}}. Kontakt: {{contact}}."
-          ]
+          "paragraphs": {
+            "0": "{{association}}, {{address}}. Kontakt: {{contact}}."
+          }
         },
-        {
+        "1": {
           "title": "2. Bearbeitete Daten",
-          "items": [
-            "Konto: E-Mail-Adresse, Benutzername, Anzeigename, Geburtsjahr, Anmeldemittel (unumkehrbar verschlüsseltes Passwort, Passkeys).",
-            "Gesundheitsdaten: Mahlzeiten und Ernährung, Gewicht, Körpermasse, Profil (Geschlecht, Grösse, Aktivitätsniveau, Ziele), Trainings.",
-            "Technische Daten: Sicherheitsprotokoll (Anmeldungen, IP-Adresse, Gerätetyp), nötig zum Schutz Ihres Kontos.",
-            "An den Assistenten gesendete Mahlzeitenfotos: werden analysiert und danach nicht gespeichert."
-          ]
+          "items": {
+            "0": "Konto: E-Mail-Adresse, Benutzername, Anzeigename, Geburtsjahr, Anmeldemittel (unumkehrbar verschlüsseltes Passwort, Passkeys).",
+            "1": "Gesundheitsdaten: Mahlzeiten und Ernährung, Gewicht, Körpermasse, Profil (Geschlecht, Grösse, Aktivitätsniveau, Ziele), Trainings.",
+            "2": "Technische Daten: Sicherheitsprotokoll (Anmeldungen, IP-Adresse, Gerätetyp), nötig zum Schutz Ihres Kontos.",
+            "3": "An den Assistenten gesendete Mahlzeitenfotos: werden analysiert und danach nicht gespeichert."
+          }
         },
-        {
+        "2": {
           "title": "3. Gesundheitsdaten und Einwilligung",
-          "paragraphs": [
-            "Ihre Gesundheitsdaten sind besonders schützenswerte Personendaten. Wir bearbeiten sie nur mit Ihrer ausdrücklichen Einwilligung, die Sie bei der Registrierung erteilen, und nur, um Ihnen den Dienst zu erbringen (Verlauf, Berechnungen, Grafiken).",
-            "Sie können Ihre Einwilligung widerrufen, indem Sie Ihr Konto löschen; Ihre Daten werden dann gelöscht."
-          ]
+          "paragraphs": {
+            "0": "Ihre Gesundheitsdaten sind besonders schützenswerte Personendaten. Wir bearbeiten sie nur mit Ihrer ausdrücklichen Einwilligung, die Sie bei der Registrierung erteilen, und nur, um Ihnen den Dienst zu erbringen (Verlauf, Berechnungen, Grafiken).",
+            "1": "Sie können Ihre Einwilligung widerrufen, indem Sie Ihr Konto löschen; Ihre Daten werden dann gelöscht."
+          }
         },
-        {
+        "3": {
           "title": "4. Was wir nicht tun",
-          "items": [
-            "Kein Verkauf und keine Vermietung Ihrer Daten.",
-            "Keine Werbung, keine Werbe-Tracker.",
-            "Die Administratorinnen und Administratoren der Plattform haben keinen Zugriff auf Ihre Gesundheitsdaten; sie sehen nur Gesamtstatistiken."
-          ]
+          "items": {
+            "0": "Kein Verkauf und keine Vermietung Ihrer Daten.",
+            "1": "Keine Werbung, keine Werbe-Tracker.",
+            "2": "Die Administratorinnen und Administratoren der Plattform haben keinen Zugriff auf Ihre Gesundheitsdaten; sie sehen nur Gesamtstatistiken."
+          }
         },
-        {
+        "4": {
           "title": "5. Auftragsbearbeiter",
-          "paragraphs": [
-            "Einige Auftragsbearbeiter befinden sich ausserhalb der Schweiz und der EU. Die Übermittlungen sind durch geeignete Garantien abgesichert (z. B. Standardvertragsklauseln)."
-          ],
-          "items": [
-            "Anthropic (USA): Analyse von Mahlzeitenfotos und Programmvorschläge, nur wenn Sie den KI-Assistenten nutzen. Gemäss den kommerziellen Bedingungen von Anthropic werden die gesendeten Inhalte nicht zum Training der Modelle verwendet.",
-            "Resend: Versand der E-Mails (Bestätigung der Adresse, Zurücksetzen des Passworts).",
-            "Cloudflare: Schutz des Netzwerks und Prüfung zum Schutz vor Bots (Turnstile).",
-            "Hosting: [Hosting-Standort, z. B. Server in der Schweiz]."
-          ]
+          "paragraphs": {
+            "0": "Einige Auftragsbearbeiter befinden sich ausserhalb der Schweiz und der EU. Die Übermittlungen sind durch geeignete Garantien abgesichert (z. B. Standardvertragsklauseln)."
+          },
+          "items": {
+            "0": "Anthropic (USA): Analyse von Mahlzeitenfotos und Programmvorschläge, nur wenn Sie den KI-Assistenten nutzen. Gemäss den kommerziellen Bedingungen von Anthropic werden die gesendeten Inhalte nicht zum Training der Modelle verwendet.",
+            "1": "Resend: Versand der E-Mails (Bestätigung der Adresse, Zurücksetzen des Passworts).",
+            "2": "Cloudflare: Schutz des Netzwerks und Prüfung zum Schutz vor Bots (Turnstile).",
+            "3": "Hosting: [Hosting-Standort, z. B. Server in der Schweiz]."
+          }
         },
-        {
+        "5": {
           "title": "6. Aufbewahrungsdauer",
-          "paragraphs": [
-            "Ihre Daten werden aufbewahrt, solange Ihr Konto besteht. Das Sicherheitsprotokoll wird während [Dauer] aufbewahrt und danach gelöscht. Sicherungen werden nach [Dauer] gelöscht."
-          ]
+          "paragraphs": {
+            "0": "Ihre Daten werden aufbewahrt, solange Ihr Konto besteht. Das Sicherheitsprotokoll wird während [Dauer] aufbewahrt und danach gelöscht. Sicherungen werden nach [Dauer] gelöscht."
+          }
         },
-        {
+        "6": {
           "title": "7. Ihre Rechte",
-          "items": [
-            "Auskunft und Kopie: vollständiger Export unter Profil › Sicherheit.",
-            "Berichtigung: direkt in der App.",
-            "Löschung: Löschen des Kontos unter Profil › Sicherheit.",
-            "Widerspruch, Einschränkung, Datenübertragbarkeit, Widerruf der Einwilligung: Schreiben Sie uns.",
-            "Sie können sich auch an den Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) oder an die Behörde Ihres Landes wenden."
-          ]
+          "items": {
+            "0": "Auskunft und Kopie: vollständiger Export unter Profil › Sicherheit.",
+            "1": "Berichtigung: direkt in der App.",
+            "2": "Löschung: Löschen des Kontos unter Profil › Sicherheit.",
+            "3": "Widerspruch, Einschränkung, Datenübertragbarkeit, Widerruf der Einwilligung: Schreiben Sie uns.",
+            "4": "Sie können sich auch an den Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) oder an die Behörde Ihres Landes wenden."
+          }
         },
-        {
+        "7": {
           "title": "8. Sicherheit",
-          "paragraphs": [
-            "Verschlüsselte Verbindung (HTTPS), Passkeys, Zwei-Faktor-Authentifizierung möglich, unumkehrbar verschlüsselte Passwörter, strikte Trennung der Daten zwischen den Konten."
-          ]
+          "paragraphs": {
+            "0": "Verschlüsselte Verbindung (HTTPS), Passkeys, Zwei-Faktor-Authentifizierung möglich, unumkehrbar verschlüsselte Passwörter, strikte Trennung der Daten zwischen den Konten."
+          }
         },
-        {
+        "8": {
           "title": "9. Kontakt",
-          "paragraphs": [
-            "Um Ihre Rechte auszuüben: {{contact}}."
-          ]
+          "paragraphs": {
+            "0": "Um Ihre Rechte auszuüben: {{contact}}."
+          }
         }
-      ]
+      }
     },
     "mentions": {
       "title": "Impressum",
       "short": "Impressum",
-      "sections": [
-        {
+      "sections": {
+        "0": {
           "title": "Herausgeber",
-          "paragraphs": [
-            "{{association}}.",
-            "Adresse: {{address}}.",
-            "Kontakt: {{contact}}."
-          ]
+          "paragraphs": {
+            "0": "{{association}}.",
+            "1": "Adresse: {{address}}.",
+            "2": "Kontakt: {{contact}}."
+          }
         },
-        {
+        "1": {
           "title": "Verantwortlich für den Inhalt",
-          "paragraphs": [
-            "[Name der verantwortlichen Person, Funktion im Verein]."
-          ]
+          "paragraphs": {
+            "0": "[Name der verantwortlichen Person, Funktion im Verein]."
+          }
         },
-        {
+        "2": {
           "title": "Hosting",
-          "paragraphs": [
-            "[Name und Adresse des Hosting-Anbieters]."
-          ]
+          "paragraphs": {
+            "0": "[Name und Adresse des Hosting-Anbieters]."
+          }
         },
-        {
+        "3": {
           "title": "Datenquellen",
-          "items": [
-            "Schweizer Nährwertdatenbank (BLV), naehrwertdaten.ch.",
-            "Open Food Facts, Lizenz ODbL.",
-            "free-exercise-db (gemeinfrei).",
-            "Rezepte: Ursprungswebsites; Links und Fotos werden von diesen Websites angezeigt."
-          ]
+          "items": {
+            "0": "Schweizer Nährwertdatenbank (BLV), naehrwertdaten.ch.",
+            "1": "Open Food Facts, Lizenz ODbL.",
+            "2": "free-exercise-db (gemeinfrei).",
+            "3": "Rezepte: Ursprungswebsites; Links und Fotos werden von diesen Websites angezeigt."
+          }
         },
-        {
+        "4": {
           "title": "Vertretung in der EU",
-          "paragraphs": [
-            "[Zu bestimmen, falls die App für die Öffentlichkeit in der Europäischen Union geöffnet wird (Art. 27 DSGVO).]"
-          ]
+          "paragraphs": {
+            "0": "[Zu bestimmen, falls die App für die Öffentlichkeit in der Europäischen Union geöffnet wird (Art. 27 DSGVO).]"
+          }
         }
-      ]
+      }
     },
     "avertissement-medical": {
       "title": "Medizinischer Hinweis",
       "short": "Medizinischer Hinweis",
-      "sections": [
-        {
+      "sections": {
+        "0": {
           "title": "Kein Medizinprodukt",
-          "paragraphs": [
-            "FitWebApp ist ein Werkzeug zur persönlichen Selbstbeobachtung. Es ist kein Medizinprodukt und stellt keine Diagnosen."
-          ]
+          "paragraphs": {
+            "0": "FitWebApp ist ein Werkzeug zur persönlichen Selbstbeobachtung. Es ist kein Medizinprodukt und stellt keine Diagnosen."
+          }
         },
-        {
+        "1": {
           "title": "Schätzungen",
-          "paragraphs": [
-            "Kalorienbedarf, Ziele, Portionen und Nährwerte sind Schätzungen auf der Grundlage allgemeiner Formeln und Datenbanken. Die Ergebnisse des KI-Assistenten können Fehler enthalten."
-          ]
+          "paragraphs": {
+            "0": "Kalorienbedarf, Ziele, Portionen und Nährwerte sind Schätzungen auf der Grundlage allgemeiner Formeln und Datenbanken. Die Ergebnisse des KI-Assistenten können Fehler enthalten."
+          }
         },
-        {
+        "2": {
           "title": "Lassen Sie sich beraten",
-          "items": [
-            "Sprechen Sie mit einer Ärztin, einem Arzt oder einer Ernährungsberaterin bzw. einem Ernährungsberater, bevor Sie Ihre Ernährung stark umstellen oder mit einem intensiven Training beginnen.",
-            "Das ist besonders wichtig bei Schwangerschaft, chronischen Krankheiten, medizinischer Behandlung oder früheren Essstörungen.",
-            "Brechen Sie die Belastung ab und holen Sie Hilfe bei Schmerzen, Unwohlsein oder ungewöhnlicher Atemnot."
-          ]
+          "items": {
+            "0": "Sprechen Sie mit einer Ärztin, einem Arzt oder einer Ernährungsberaterin bzw. einem Ernährungsberater, bevor Sie Ihre Ernährung stark umstellen oder mit einem intensiven Training beginnen.",
+            "1": "Das ist besonders wichtig bei Schwangerschaft, chronischen Krankheiten, medizinischer Behandlung oder früheren Essstörungen.",
+            "2": "Brechen Sie die Belastung ab und holen Sie Hilfe bei Schmerzen, Unwohlsein oder ungewöhnlicher Atemnot."
+          }
         },
-        {
+        "3": {
           "title": "Notfall",
-          "paragraphs": [
-            "Im Notfall rufen Sie 144 (Schweiz) oder 112 an."
-          ]
+          "paragraphs": {
+            "0": "Im Notfall rufen Sie 144 (Schweiz) oder 112 an."
+          }
         }
-      ]
+      }
     }
   }
 }

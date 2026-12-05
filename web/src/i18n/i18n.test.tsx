@@ -12,6 +12,19 @@ function Probe() {
 }
 
 describe('i18n', () => {
+  it('changements rapprochés : la dernière langue demandée l’emporte (chargement à la demande plus lent)', async () => {
+    // Premier test du fichier : l'italien n'est pas encore chargé (chargement asynchrone, à la demande).
+    expect(i18n.hasResourceBundle('it', 'today')).toBe(false);
+    // Langue du navigateur (it, à charger) puis préférences du compte (fr, embarqué) aussitôt après.
+    await act(async () => {
+      const detected = setUiLanguage('it');
+      const account = setUiLanguage('fr');
+      await Promise.all([detected, account]);
+    });
+    expect(i18n.language).toBe('fr');
+    expect(i18n.t('today:title')).toBe("Aujourd'hui");
+  });
+
   it('français par défaut (tests), <html lang> suit la langue', async () => {
     expect(i18n.language).toBe('fr');
     render(<Probe />);
@@ -26,9 +39,16 @@ describe('i18n', () => {
     render(<Probe />);
     await act(() => setUiLanguage('en'));
     expect(i18n.hasResourceBundle('en', 'common')).toBe(true);
-    // Fichiers EN encore en français (phase 14) sauf les noms de repas, déjà traduits.
     expect(i18n.t('common:meals.lunch')).toBe('Lunch');
-    expect(screen.getByRole('heading')).toHaveTextContent("Aujourd'hui");
+    expect(screen.getByRole('heading')).toHaveTextContent('Today');
+    await act(() => setUiLanguage('it'));
+    expect(screen.getByRole('heading')).toHaveTextContent('Oggi');
+    expect(i18n.t('today:workout.thisWeek', { count: 1 })).toBe('1 sessione questa settimana');
+    expect(i18n.t('today:workout.thisWeek', { count: 4 })).toBe('4 sessioni questa settimana');
+    await act(() => setUiLanguage('en'));
+    expect(i18n.t('today:workout.thisWeek', { count: 1 })).toBe('1 workout this week');
+    expect(i18n.t('today:workout.thisWeek', { count: 2 })).toBe('2 workouts this week');
+    await act(() => setUiLanguage('fr'));
   });
 
   it('repli sur le français pour une clé absente de la langue', async () => {

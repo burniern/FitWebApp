@@ -1,84 +1,83 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
-  "title": "Aujourd'hui",
-  "addMeal": "Ajouter un repas",
+  "title": "Oggi",
+  "addMeal": "Aggiungi un pasto",
   "noTargets": {
-    "title": "Objectifs du jour",
-    "text": "Configurez votre profil pour calculer vos objectifs de calories, de macronutriments et d’eau.",
-    "consumed": "Consommé aujourd’hui :",
-    "setup": "Configurer mon profil"
+    "title": "Obiettivi del giorno",
+    "text": "Configuri il Suo profilo per calcolare gli obiettivi di calorie, macronutrienti e acqua.",
+    "consumed": "Consumato oggi:",
+    "setup": "Configura il mio profilo"
   },
   "weight": {
-    "title": "Poids",
-    "add": "Pesée",
-    "seeTrend": "Voir l’évolution du poids",
-    "over7Days": "sur 7 jours",
-    "none": "Aucune pesée pour l’instant."
+    "title": "Peso",
+    "add": "Pesata",
+    "seeTrend": "Vedi l’andamento del peso",
+    "over7Days": "in 7 giorni",
+    "none": "Ancora nessuna pesata."
   },
   "calories": {
-    "ariaOver": "Objectif dépassé de {{value}} {{unit}}",
-    "ariaRemaining": "{{value}} {{unit}} restantes sur {{target}}",
-    "over": "{{unit}} de trop",
-    "remaining": "{{unit}} restantes",
-    "ofTarget": "sur {{target}}",
-    "consumed": "Consommé",
-    "target": "Objectif"
+    "ariaOver": "Obiettivo superato di {{value}} {{unit}}",
+    "ariaRemaining": "{{value}} {{unit}} rimanenti su {{target}}",
+    "over": "{{unit}} in eccesso",
+    "remaining": "{{unit}} rimanenti",
+    "ofTarget": "su {{target}}",
+    "consumed": "Consumate",
+    "target": "Obiettivo"
   },
   "water": {
-    "title": "Eau",
-    "added": "{{amount}} d’eau ajoutés.",
-    "notSaved": "Eau non enregistrée : {{error}}",
-    "drunk": "Eau bue",
-    "addAria": "Ajouter {{amount}} d’eau"
+    "title": "Acqua",
+    "added": "{{amount}} di acqua aggiunti.",
+    "notSaved": "Acqua non registrata: {{error}}",
+    "drunk": "Acqua bevuta",
+    "addAria": "Aggiungi {{amount}} di acqua"
   },
   "workout": {
-    "title": "Entraînement",
-    "thisWeek_one": "{{count}} séance cette semaine",
-    "thisWeek_other": "{{count}} séances cette semaine",
-    "inProgressSince": "En cours depuis {{time}}",
-    "sets_one": "{{count}} série",
-    "sets_other": "{{count}} séries",
-    "resume": "Reprendre la séance",
-    "next": "Prochaine séance : {{day}}",
-    "startThis": "Démarrer cette séance",
-    "start": "Démarrer une séance"
+    "title": "Allenamento",
+    "thisWeek_one": "{{count}} sessione questa settimana",
+    "thisWeek_other": "{{count}} sessioni questa settimana",
+    "inProgressSince": "In corso dalle {{time}}",
+    "sets_one": "{{count}} serie",
+    "sets_other": "{{count}} serie",
+    "resume": "Riprendi la sessione",
+    "next": "Prossima sessione: {{day}}",
+    "startThis": "Inizia questa sessione",
+    "start": "Inizia una sessione"
   },
   "meals": {
-    "title": "Par repas",
-    "addAria": "Ajouter un aliment : {{meal}}"
+    "title": "Per pasto",
+    "addAria": "Aggiungi un alimento: {{meal}}"
   },
   "goals": {
-    "title": "Profil et objectifs",
-    "you": "Vous",
-    "body": "Taille et poids",
-    "activity": "Activité",
-    "goal": "Objectif",
-    "targets": "Objectifs nutritionnels",
-    "mode": "Mode des objectifs",
+    "title": "Profilo e obiettivi",
+    "you": "I Suoi dati",
+    "body": "Altezza e peso",
+    "activity": "Attività",
+    "goal": "Obiettivo",
+    "targets": "Obiettivi nutrizionali",
+    "mode": "Modalità degli obiettivi",
     "modes": {
-      "auto": "Calculés pour moi",
-      "manual": "Je les choisis"
+      "auto": "Calcolati per me",
+      "manual": "Li scelgo io"
     },
-    "previewError": "Calcul impossible",
-    "recomputing": "Nouveau calcul…",
-    "incomplete": "Complétez votre profil pour calculer vos objectifs.",
-    "invalid": "Certains champs sont incomplets ou incorrects.",
-    "saved": "Profil et objectifs enregistrés.",
-    "save": "Enregistrer",
+    "previewError": "Calcolo impossibile",
+    "recomputing": "Nuovo calcolo…",
+    "incomplete": "Completi il Suo profilo per calcolare i Suoi obiettivi.",
+    "invalid": "Alcuni campi sono incompleti o errati.",
+    "saved": "Profilo e obiettivi salvati.",
+    "save": "Salva",
     "fields": {
-      "kcal": "Énergie",
-      "protein_g": "Protéines",
-      "carbs_g": "Glucides",
-      "fat_g": "Lipides",
-      "fiber_g": "Fibres",
-      "water_ml": "Eau"
+      "kcal": "Energia",
+      "protein_g": "Proteine",
+      "carbs_g": "Carboidrati",
+      "fat_g": "Grassi",
+      "fiber_g": "Fibre",
+      "water_ml": "Acqua"
     },
-    "computed": "Calculé : {{value}}",
-    "split": "Répartition de l’énergie",
+    "computed": "Calcolato: {{value}}",
+    "split": "Ripartizione dell’energia",
     "pct": "{{name}} {{pct}} %",
-    "macroEnergy": "Les macros font {{energy}} ({{perGramCarbs}}/g pour les protéines et les glucides, {{perGramFat}}/g pour les lipides).",
-    "macrosUnder": "Les macros font {{energy}} de moins que l’objectif.",
-    "macrosOver": "Les macros dépassent l’objectif de {{energy}}.",
-    "reset": "Reprendre les valeurs calculées"
+    "macroEnergy": "I macronutrienti forniscono {{energy}} ({{perGramCarbs}}/g per proteine e carboidrati, {{perGramFat}}/g per i grassi).",
+    "macrosUnder": "I macronutrienti forniscono {{energy}} in meno rispetto all’obiettivo.",
+    "macrosOver": "I macronutrienti superano l’obiettivo di {{energy}}.",
+    "reset": "Ripristina i valori calcolati"
   }
 }

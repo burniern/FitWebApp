@@ -1,234 +1,233 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
-  "draftNotice": "Modèle à faire valider par un juriste. Ce texte n’est pas encore définitif.",
-  "updated": "Dernière mise à jour : {{date}}",
+  "draftNotice": "Template to be approved by a lawyer. This text is not yet final.",
+  "updated": "Last updated: {{date}}",
   "placeholders": {
-    "association": "[Nom de l’association], association au sens des articles 60 et suivants du Code civil suisse",
-    "contact": "[adresse e-mail de contact]",
-    "address": "[adresse postale de l’association]"
+    "association": "[Name of the association], an association within the meaning of Articles 60 et seq. of the Swiss Civil Code",
+    "contact": "[contact email address]",
+    "address": "[postal address of the association]"
   },
   "docs": {
     "conditions": {
-      "title": "Conditions d’utilisation",
-      "short": "Conditions",
+      "title": "Terms of use",
+      "short": "Terms",
       "sections": {
         "0": {
-          "title": "1. Qui propose FitWebApp",
+          "title": "1. Who provides FitWebApp",
           "paragraphs": {
-            "0": "FitWebApp est proposée par {{association}}, {{address}} (ci-après « l’association »).",
-            "1": "L’application est gratuite pour tout le monde, sans publicité. Elle est financée par des dons volontaires."
+            "0": "FitWebApp is provided by {{association}}, {{address}} (hereinafter “the association”).",
+            "1": "The app is free for everyone, with no adverts. It is funded by voluntary donations."
           }
         },
         "1": {
-          "title": "2. Qui peut utiliser l’application",
+          "title": "2. Who may use the app",
           "items": {
-            "0": "Vous devez avoir au moins 18 ans, car l’application traite des données de santé.",
-            "1": "Un compte est personnel : ne partagez pas vos moyens de connexion.",
-            "2": "Vous vous engagez à fournir une adresse e-mail valide et à la garder à jour."
+            "0": "You must be at least 18 years old, because the app processes health data.",
+            "1": "An account is personal: do not share your sign-in methods.",
+            "2": "You agree to provide a valid email address and to keep it up to date."
           }
         },
         "2": {
-          "title": "3. Ce que fait l’application",
+          "title": "3. What the app does",
           "paragraphs": {
-            "0": "FitWebApp vous aide à suivre votre alimentation, votre poids, vos mensurations et vos séances d’entraînement. Les valeurs calculées (calories, objectifs, portions) sont des estimations.",
-            "1": "L’application ne remplace pas un avis médical (voir l’avertissement médical)."
+            "0": "FitWebApp helps you track your diet, weight, body measurements and workouts. Calculated values (calories, targets, portions) are estimates.",
+            "1": "The app does not replace medical advice (see the medical disclaimer)."
           }
         },
         "3": {
-          "title": "4. Assistant IA (facultatif)",
+          "title": "4. AI assistant (optional)",
           "items": {
-            "0": "Certaines fonctions utilisent une intelligence artificielle (analyse de photos de repas, proposition de programmes). Elles sont signalées par la mention « IA ».",
-            "1": "Les résultats de l’IA peuvent être faux : vérifiez-les avant de les enregistrer.",
-            "2": "L’IA est un bonus : toutes les fonctions de l’app restent utilisables sans elle.",
-            "3": "Un nombre limité d’analyses est offert à chacun. L’association peut adapter ces limites ou suspendre l’IA, notamment pour respecter son budget."
+            "0": "Some features use artificial intelligence (meal photo analysis, programme suggestions). They are marked “AI”.",
+            "1": "AI results may be wrong: check them before saving them.",
+            "2": "AI is a bonus: all the app’s features remain usable without it.",
+            "3": "Each person is offered a limited number of analyses. The association may adjust these limits or suspend the AI, in particular to stay within its budget."
           }
         },
         "4": {
-          "title": "5. Dons et statut « Soutien »",
+          "title": "5. Donations and “Supporter” status",
           "paragraphs": {
-            "0": "Les dons sont libres et ne constituent pas l’achat d’un service. À titre de remerciement discrétionnaire, les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie ni droit acquis."
+            "0": "Donations are voluntary and do not constitute the purchase of a service. As a discretionary thank-you, people who support the app usually receive more AI analyses for about 3 months, with no guarantee or acquired right."
           }
         },
         "5": {
-          "title": "6. Comportements interdits",
+          "title": "6. Prohibited behaviour",
           "items": {
-            "0": "Tenter d’accéder aux données d’autres personnes ou de contourner les protections.",
-            "1": "Automatiser des inscriptions ou des requêtes, ou surcharger le service.",
-            "2": "Utiliser l’application à des fins illégales."
+            "0": "Attempting to access other people’s data or to get around the protections.",
+            "1": "Automating sign-ups or requests, or overloading the service.",
+            "2": "Using the app for unlawful purposes."
           }
         },
         "6": {
-          "title": "7. Disponibilité et responsabilité",
+          "title": "7. Availability and liability",
           "paragraphs": {
-            "0": "L’association fait de son mieux pour assurer un service fiable, sans garantie de disponibilité continue. Dans les limites permises par la loi, sa responsabilité est exclue pour les dommages indirects et pour les décisions prises sur la base des estimations de l’application."
+            "0": "The association does its best to provide a reliable service, without any guarantee of continuous availability. To the extent permitted by law, it accepts no liability for indirect damage or for decisions taken on the basis of the app’s estimates."
           }
         },
         "7": {
-          "title": "8. Fin du compte",
+          "title": "8. Closing your account",
           "paragraphs": {
-            "0": "Vous pouvez exporter vos données et supprimer votre compte à tout moment depuis Profil › Sécurité. L’association peut désactiver un compte en cas d’abus."
+            "0": "You can export your data and delete your account at any time from Profile › Security. The association may deactivate an account in the event of abuse."
           }
         },
         "8": {
-          "title": "9. Modifications et droit applicable",
+          "title": "9. Changes and applicable law",
           "paragraphs": {
-            "0": "En cas de modification importante de ces conditions, votre accord vous sera demandé à nouveau dans l’application.",
-            "1": "Le droit suisse est applicable. For : [siège de l’association], sous réserve des fors impératifs."
+            "0": "If these terms change significantly, you will be asked for your agreement again in the app.",
+            "1": "Swiss law applies. Place of jurisdiction: [registered office of the association], subject to mandatory places of jurisdiction."
           }
         },
         "9": {
           "title": "10. Contact",
           "paragraphs": {
-            "0": "Pour toute question : {{contact}}."
+            "0": "For any questions: {{contact}}."
           }
         }
       }
     },
     "confidentialite": {
-      "title": "Politique de confidentialité",
-      "short": "Confidentialité",
+      "title": "Privacy policy",
+      "short": "Privacy",
       "sections": {
         "0": {
-          "title": "1. Responsable du traitement",
+          "title": "1. Data controller",
           "paragraphs": {
-            "0": "{{association}}, {{address}}. Contact : {{contact}}."
+            "0": "{{association}}, {{address}}. Contact: {{contact}}."
           }
         },
         "1": {
-          "title": "2. Données traitées",
+          "title": "2. Data processed",
           "items": {
-            "0": "Compte : adresse e-mail, nom d’utilisateur, nom affiché, année de naissance, moyens de connexion (mot de passe chiffré de manière irréversible, passkeys).",
-            "1": "Données de santé : repas et nutrition, poids, mensurations, profil (sexe, taille, niveau d’activité, objectifs), séances d’entraînement.",
-            "2": "Données techniques : journal de sécurité (connexions, adresse IP, type d’appareil), nécessaire pour protéger votre compte.",
-            "3": "Photos de repas envoyées à l’assistant : analysées puis non conservées."
+            "0": "Account: email address, username, display name, year of birth, sign-in methods (password stored with irreversible encryption, passkeys).",
+            "1": "Health data: meals and nutrition, weight, body measurements, profile (sex, height, activity level, goals), workouts.",
+            "2": "Technical data: security log (sign-ins, IP address, device type), needed to protect your account.",
+            "3": "Meal photos sent to the assistant: analysed and then not kept."
           }
         },
         "2": {
-          "title": "3. Données de santé et consentement",
+          "title": "3. Health data and consent",
           "paragraphs": {
-            "0": "Vos données de santé sont des données sensibles. Nous les traitons uniquement avec votre consentement exprès, donné à l’inscription, et seulement pour vous fournir le service (suivi, calculs, graphiques).",
-            "1": "Vous pouvez retirer votre consentement en supprimant votre compte ; vos données sont alors effacées."
+            "0": "Your health data is sensitive data. We process it only with your explicit consent, given when you sign up, and only to provide you with the service (tracking, calculations, charts).",
+            "1": "You can withdraw your consent by deleting your account; your data is then erased."
           }
         },
         "3": {
-          "title": "4. Ce que nous ne faisons pas",
+          "title": "4. What we do not do",
           "items": {
-            "0": "Aucune vente ni location de vos données.",
-            "1": "Aucune publicité, aucun traceur publicitaire.",
-            "2": "Les administrateurs de la plateforme n’ont pas accès à vos données de santé ; ils ne voient que des statistiques globales."
+            "0": "No selling or renting of your data.",
+            "1": "No adverts, no advertising trackers.",
+            "2": "Platform administrators have no access to your health data; they only see overall statistics."
           }
         },
         "4": {
-          "title": "5. Sous-traitants",
+          "title": "5. Processors",
           "paragraphs": {
-            "0": "Certains sous-traitants sont situés hors de Suisse et de l’UE. Les transferts sont encadrés par des garanties appropriées (p. ex. clauses contractuelles types)."
+            "0": "Some processors are located outside Switzerland and the EU. Transfers are covered by appropriate safeguards (e.g. standard contractual clauses)."
           },
           "items": {
-            "0": "Anthropic (États-Unis) : analyse des photos de repas et proposition de programmes, uniquement quand vous utilisez l’assistant IA. Les contenus envoyés ne servent pas à entraîner les modèles selon les conditions commerciales d’Anthropic.",
-            "1": "Resend : envoi des e-mails (vérification d’adresse, réinitialisation du mot de passe).",
-            "2": "Cloudflare : protection du réseau et vérification anti-robots (Turnstile).",
-            "3": "Hébergement : [lieu d’hébergement, p. ex. serveur en Suisse]."
+            "0": "Anthropic (United States): meal photo analysis and programme suggestions, only when you use the AI assistant. Under Anthropic’s commercial terms, the content sent is not used to train the models.",
+            "1": "Resend: sending emails (address verification, password reset).",
+            "2": "Cloudflare: network protection and anti-robot check (Turnstile).",
+            "3": "Hosting: [hosting location, e.g. server in Switzerland]."
           }
         },
         "5": {
-          "title": "6. Durée de conservation",
+          "title": "6. Retention period",
           "paragraphs": {
-            "0": "Vos données sont conservées tant que votre compte existe. Le journal de sécurité est conservé [durée] puis supprimé. Les sauvegardes sont effacées après [durée]."
+            "0": "Your data is kept for as long as your account exists. The security log is kept for [period] and then deleted. Backups are erased after [period]."
           }
         },
         "6": {
-          "title": "7. Vos droits",
+          "title": "7. Your rights",
           "items": {
-            "0": "Accès et copie : export complet depuis Profil › Sécurité.",
-            "1": "Rectification : directement dans l’application.",
-            "2": "Effacement : suppression du compte depuis Profil › Sécurité.",
-            "3": "Opposition, limitation, portabilité, retrait du consentement : écrivez-nous.",
-            "4": "Vous pouvez aussi vous adresser au Préposé fédéral à la protection des données et à la transparence (PFPDT) ou à l’autorité de votre pays."
+            "0": "Access and copy: full export from Profile › Security.",
+            "1": "Correction: directly in the app.",
+            "2": "Erasure: delete your account from Profile › Security.",
+            "3": "Objection, restriction, portability, withdrawal of consent: write to us.",
+            "4": "You can also contact the Federal Data Protection and Information Commissioner (FDPIC) or the authority in your country."
           }
         },
         "7": {
-          "title": "8. Sécurité",
+          "title": "8. Security",
           "paragraphs": {
-            "0": "Connexion chiffrée (HTTPS), passkeys, double authentification possible, mots de passe chiffrés de manière irréversible, isolation stricte des données entre comptes."
+            "0": "Encrypted connection (HTTPS), passkeys, optional two-factor authentication (2FA), passwords stored with irreversible encryption, strict isolation of data between accounts."
           }
         },
         "8": {
           "title": "9. Contact",
           "paragraphs": {
-            "0": "Pour exercer vos droits : {{contact}}."
+            "0": "To exercise your rights: {{contact}}."
           }
         }
       }
     },
     "mentions": {
-      "title": "Mentions légales",
-      "short": "Mentions légales",
+      "title": "Legal notice",
+      "short": "Legal notice",
       "sections": {
         "0": {
-          "title": "Éditeur",
+          "title": "Publisher",
           "paragraphs": {
             "0": "{{association}}.",
-            "1": "Adresse : {{address}}.",
-            "2": "Contact : {{contact}}."
+            "1": "Address: {{address}}.",
+            "2": "Contact: {{contact}}."
           }
         },
         "1": {
-          "title": "Responsable de la publication",
+          "title": "Person responsible for publication",
           "paragraphs": {
-            "0": "[Nom de la personne responsable, fonction au sein de l’association]."
+            "0": "[Name of the person responsible, role within the association]."
           }
         },
         "2": {
-          "title": "Hébergement",
+          "title": "Hosting",
           "paragraphs": {
-            "0": "[Nom et adresse de l’hébergeur]."
+            "0": "[Name and address of the hosting provider]."
           }
         },
         "3": {
-          "title": "Sources des données",
+          "title": "Data sources",
           "items": {
-            "0": "Base de données suisse des valeurs nutritives (OSAV), naehrwertdaten.ch.",
-            "1": "Open Food Facts, licence ODbL.",
-            "2": "free-exercise-db (domaine public).",
-            "3": "Recettes : sites d’origine, liens et photos affichés depuis ces sites."
+            "0": "Swiss Food Composition Database (FSVO), naehrwertdaten.ch.",
+            "1": "Open Food Facts, ODbL licence.",
+            "2": "free-exercise-db (public domain).",
+            "3": "Recipes: original websites; links and photos displayed from these websites."
           }
         },
         "4": {
-          "title": "Représentant dans l’UE",
+          "title": "Representative in the EU",
           "paragraphs": {
-            "0": "[À désigner si l’application est ouverte au public de l’Union européenne (art. 27 RGPD).]"
+            "0": "[To be appointed if the app is open to the public in the European Union (Art. 27 GDPR).]"
           }
         }
       }
     },
     "avertissement-medical": {
-      "title": "Avertissement médical",
-      "short": "Avertissement médical",
+      "title": "Medical disclaimer",
+      "short": "Medical disclaimer",
       "sections": {
         "0": {
-          "title": "Pas un dispositif médical",
+          "title": "Not a medical device",
           "paragraphs": {
-            "0": "FitWebApp est un outil de suivi personnel. Ce n’est pas un dispositif médical et elle ne pose aucun diagnostic."
+            "0": "FitWebApp is a personal tracking tool. It is not a medical device and does not make any diagnosis."
           }
         },
         "1": {
-          "title": "Des estimations",
+          "title": "Estimates",
           "paragraphs": {
-            "0": "Les besoins caloriques, objectifs, portions et valeurs nutritionnelles sont des estimations basées sur des formules générales et des bases de données. Les résultats de l’assistant IA peuvent contenir des erreurs."
+            "0": "Calorie needs, targets, portions and nutritional values are estimates based on general formulas and databases. Results from the AI assistant may contain errors."
           }
         },
         "2": {
-          "title": "Demandez conseil",
+          "title": "Seek advice",
           "items": {
-            "0": "Consultez un médecin ou un·e diététicien·ne avant de changer fortement votre alimentation ou de commencer un entraînement intensif.",
-            "1": "C’est particulièrement important en cas de grossesse, de maladie chronique, de traitement médical ou d’antécédents de troubles alimentaires.",
-            "2": "Arrêtez l’effort et demandez de l’aide en cas de douleur, malaise ou essoufflement inhabituel."
+            "0": "Consult a doctor or a dietitian before making major changes to your diet or starting intensive training.",
+            "1": "This is particularly important in the case of pregnancy, chronic illness, medical treatment or a history of eating disorders.",
+            "2": "Stop exercising and seek help if you experience pain, feel unwell or are unusually short of breath."
           }
         },
         "3": {
-          "title": "Urgence",
+          "title": "Emergency",
           "paragraphs": {
-            "0": "En cas d’urgence, appelez le 144 (Suisse) ou le 112."
+            "0": "In an emergency, call 144 (Switzerland) or 112."
           }
         }
       }
