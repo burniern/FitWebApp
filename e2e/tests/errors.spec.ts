@@ -48,7 +48,7 @@ test.describe('Robustesse', () => {
     const unauth = await request.get('/api/profile');
     expect(unauth.status()).toBe(401);
     expect(await unauth.json()).toEqual({
-      error: { code: 'UNAUTHORIZED', message: 'Session absente ou expirée. Veuillez vous reconnecter.' },
+      error: { code: 'UNAUTHORIZED', message: 'Session absente ou expirée. Veuillez vous reconnecter.', key: 'session_expired' },
     });
   });
 
