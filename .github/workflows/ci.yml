@@ -87,11 +87,12 @@ jobs:
         working-directory: web
 
       # Outils de développement et de test aussi (test d'intrusion V1 : vitest/tinypool, workbox-build…).
-      - name: npm audit complet (server, web, e2e)
+      - name: npm audit complet (server, web, e2e, load)
         run: |
           npm audit --audit-level=high --prefix server
           npm audit --audit-level=high --prefix web
           npm audit --audit-level=high --prefix e2e
+          npm audit --audit-level=high --prefix load
 
   test:
     name: Tests, typecheck et build
@@ -126,12 +127,27 @@ jobs:
       - name: Build
         run: npm run build
 
-  e2e:
-    name: Tests E2E (Playwright, format iPhone, Chromium + WebKit)
+  # E2E découpés en deux jobs parallèles (phase 16) : ~14 min en série sur 4 cœurs (iphone 4,5 min, WebKit 5,3 min,
+  # qualité 3,2 min) plus l'installation, trop près du délai de 30 min. Chaque job démarre ses serveurs et ses
+  # bases vierges (e2e/playwright.config.ts) et n'exécute que ses projets.
+  e2e-moteurs:
+    name: E2E ${{ matrix.nom }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - nom: Chromium (iPhone, tablette, bureau, qualité)
+            cle: chromium
+            navigateurs: chromium
+            projets: --project=iphone --project=tablette --project=bureau --project=qualite
+          - nom: WebKit (iPhone)
+            cle: webkit
+            navigateurs: webkit
+            projets: --project=iphone-webkit
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -158,26 +174,45 @@ jobs:
       - name: Build (prérequis des E2E)
         run: npm run build
 
-      - name: Installer Chromium et WebKit pour Playwright
-        run: npx playwright install --with-deps chromium webkit
+      - name: Installer le navigateur pour Playwright
+        run: npx playwright install --with-deps ${{ matrix.navigateurs }}
         working-directory: e2e
 
-      # Projets « iphone » (Chromium) et « iphone-webkit » (WebKit), chacun avec son serveur et sa base
-      # vierge (voir e2e/playwright.config.ts). Un échec sous l'un OU l'autre moteur bloque la fusion.
-      - name: Tests E2E (Chromium + WebKit)
-        run: npm run e2e
+      # E2E_WEBKIT=1 déclare le projet « iphone-webkit » (sans effet sur les autres projets). Un échec sous l'un
+      # OU l'autre moteur bloque la fusion (job « e2e » ci-dessous).
+      - name: Tests E2E
+        run: npx playwright test ${{ matrix.projets }}
+        working-directory: e2e
         env:
+          CI: "1"
           E2E_WEBKIT: "1"
 
       - name: Rapport Playwright (en cas d'échec)
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.cle }}
           path: |
             e2e/playwright-report/
             e2e/test-results/
           retention-days: 7
+
+  # Job de synthèse au nom historique (protection de branche, dépendance du job docker) : vert seulement si les
+  # deux jobs E2E le sont.
+  e2e:
+    name: Tests E2E (Playwright, format iPhone, Chromium + WebKit)
+    needs: [e2e-moteurs]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Résultat des deux moteurs
+        env:
+          RESULTAT: ${{ needs.e2e-moteurs.result }}
+        run: |
+          echo "E2E : $RESULTAT"
+          test "$RESULTAT" = "success"
 
   docker:
     name: Image Docker (scan Trivy, amd64 + arm64)

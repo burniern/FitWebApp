@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isIP } from 'node:net';
 import { DEFAULT_RECIPE_SITES } from '../../shared/types';
 import { readVersion, resolveWebDist } from './paths';
+import { isAllowedPingUrl, isValidPingHost } from './services/healthPing';
 
 const optionalString = z
   .string()
@@ -194,6 +195,11 @@ const envSchema = z
     }),
     WEB_DIST_DIR: optionalString,
     APP_VERSION: optionalString,
+    BACKUP_RETENTION_DAYS: intVar('BACKUP_RETENTION_DAYS', 14, 1, 365),
+    HEALTHCHECK_PING_URL: optionalString,
+    HEALTHCHECK_BACKUP_PING_URL: optionalString,
+    HEALTHCHECK_ALLOWED_HOSTS: optionalString,
+    HEALTHCHECK_PING_INTERVAL_MIN: intVar('HEALTHCHECK_PING_INTERVAL_MIN', 5, 1, 1440),
   })
   .superRefine((e, ctx) => {
     const production = e.NODE_ENV === 'production';
@@ -276,6 +282,22 @@ const envSchema = z
     for (const site of list(e.RECIPE_SITES)) {
       if (!isRecipeSiteDomain(normalizeRecipeSite(site))) {
         ctx.addIssue({ code: 'custom', message: `RECIPE_SITES : domaine invalide « ${site} » (ex. marmiton.org).` });
+      }
+    }
+    for (const h of list(e.HEALTHCHECK_ALLOWED_HOSTS)) {
+      if (!isValidPingHost(h)) {
+        ctx.addIssue({ code: 'custom', message: `HEALTHCHECK_ALLOWED_HOSTS : hôte invalide « ${h} » (nom ou adresse, sans « http:// » ni port, ex. 192.168.1.10).` });
+      }
+    }
+    for (const [name, value] of [
+      ['HEALTHCHECK_PING_URL', e.HEALTHCHECK_PING_URL],
+      ['HEALTHCHECK_BACKUP_PING_URL', e.HEALTHCHECK_BACKUP_PING_URL],
+    ] as const) {
+      if (value !== undefined && !isAllowedPingUrl(value, list(e.HEALTHCHECK_ALLOWED_HOSTS))) {
+        ctx.addIssue({
+          code: 'custom',
+          message: `${name} refusée : adresse https://hc-ping.com/… attendue, ou hôte ajouté dans HEALTHCHECK_ALLOWED_HOSTS (instance auto-hébergée, http accepté pour cet hôte seulement).`,
+        });
       }
     }
     const keyMessage =
@@ -386,6 +408,21 @@ export interface Config {
   /** Dossier du frontend compilé, null si absent (API seule). */
   webDistDir: string | null;
   version: string;
+  /** Nombre de copies quotidiennes locales conservées dans DATA_DIR/backups. */
+  backupRetentionDays: number;
+  /** Supervision sortante facultative (docs/SUPERVISION.md). */
+  monitoring: MonitoringConfig;
+}
+
+export interface MonitoringConfig {
+  /** Ping périodique (« l'application est prête ») ; null : désactivé. */
+  pingUrl: string | null;
+  /** Ping après chaque sauvegarde quotidienne ; null : `pingUrl` est utilisé à la place. */
+  backupPingUrl: string | null;
+  /** Hôtes supplémentaires autorisés pour les pings (instance auto-hébergée). */
+  allowedHosts: string[];
+  /** Intervalle des vérifications et du ping périodique. */
+  intervalMs: number;
 }
 
 export class ConfigError extends Error {
@@ -460,5 +497,12 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     batchDailyLimit: e.BATCH_DAILY_LIMIT,
     webDistDir: resolveWebDist(e.WEB_DIST_DIR),
     version: readVersion(e.APP_VERSION),
+    backupRetentionDays: e.BACKUP_RETENTION_DAYS,
+    monitoring: {
+      pingUrl: e.HEALTHCHECK_PING_URL ?? null,
+      backupPingUrl: e.HEALTHCHECK_BACKUP_PING_URL ?? null,
+      allowedHosts: list(e.HEALTHCHECK_ALLOWED_HOSTS).map((h) => h.toLowerCase().replace(/\.$/, '')),
+      intervalMs: e.HEALTHCHECK_PING_INTERVAL_MIN * 60_000,
+    },
   };
 }

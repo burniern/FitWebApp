@@ -79,6 +79,8 @@ export function makeConfig(overrides: Partial<Config> = {}): Config {
     batchDailyLimit: 10,
     webDistDir: null,
     version: '9.9.9-test',
+    backupRetentionDays: 14,
+    monitoring: { pingUrl: null, backupPingUrl: null, allowedHosts: [], intervalMs: 5 * 60_000 },
     ...overrides,
   };
 }

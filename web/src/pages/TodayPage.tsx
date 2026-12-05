@@ -143,7 +143,7 @@ function WeightCard({ dashboard, onAdd }: { dashboard: Dashboard; onAdd: () => v
       }
     >
       {latest ? (
-        <Link to="/progres" className="flex items-end justify-between gap-3 rounded-xl" aria-label={t('weight.seeTrend')}>
+        <Link to="/progres" className="flex flex-wrap items-end justify-between gap-3 rounded-xl">
           <div>
             <p className="flex items-baseline gap-1.5">
               <span className="text-4xl font-bold tabular-nums" data-testid="today-weight">
@@ -159,6 +159,8 @@ function WeightCard({ dashboard, onAdd }: { dashboard: Dashboard; onAdd: () => v
               {t('weight.over7Days')}
             </p>
           )}
+          {/* Nom accessible = texte visible + destination (WCAG 2.5.3 : le libellé visible fait partie du nom). */}
+          <span className="sr-only">{t('weight.seeTrend')}</span>
         </Link>
       ) : (
         <p className="text-muted">{t('weight.none')}</p>

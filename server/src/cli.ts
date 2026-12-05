@@ -4,15 +4,21 @@
  *   list-users                             liste les comptes
  *   disable <username>                     désactive un compte et révoque ses sessions
  *   promote --role superadmin|admin|user <username>   change le rôle d'un compte (seul moyen de nommer un super admin)
- * Lit la même configuration que le serveur (variables d'environnement) et ouvre la base dans DATA_DIR.
+ *   backup                                 copie manuelle cohérente de la base dans DATA_DIR/backups (manuel-…)
+ *   check-db [chemin]                      vérifie l'intégrité d'une base (restauration) ; sans configuration requise
+ * Lit la même configuration que le serveur (variables d'environnement) et ouvre la base dans DATA_DIR
+ * (sauf check-db, qui n'ouvre le fichier indiqué qu'en lecture).
  */
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import { ConfigError, loadConfig } from './config';
 import { openDb, run, type Db } from './db/index';
 import { migrate } from './db/migrate';
 import { revokeUserSessions } from './plugins/auth';
 import { audit } from './services/audit';
+import { runManualBackup } from './services/backup';
 import { INVITATION_DEFAULT_HOURS, INVITATION_MAX_HOURS, claimableUserId, createInvitation, invitationUrl } from './services/invitations';
 import { activeAdminCount, activeSuperadminCount, getUserByUsername, listUsers } from './services/users';
 
@@ -20,7 +26,9 @@ const USAGE = `Utilisation :
   node dist/cli.js invite --role admin|user [--hours N]   (N : 1 à ${INVITATION_MAX_HOURS}, défaut ${INVITATION_DEFAULT_HOURS})
   node dist/cli.js list-users
   node dist/cli.js disable <nom_utilisateur>
-  node dist/cli.js promote --role superadmin|admin|user <nom_utilisateur>`;
+  node dist/cli.js promote --role superadmin|admin|user <nom_utilisateur>
+  node dist/cli.js backup                       (copie manuelle dans DATA_DIR/backups)
+  node dist/cli.js check-db [chemin] [--rows]   (intégrité d'une base ; défaut : DATA_DIR/fitwebapp.db)`;
 
 class UsageError extends Error {}
 
@@ -94,11 +102,67 @@ function promote(db: Db, args: string[]): void {
   if (role !== 'user') console.log('La double authentification est obligatoire pour ce rôle (configurée à la prochaine connexion si absente).');
 }
 
+/**
+ * Vérifie une base SQLite ouverte en lecture seule : intégrité complète, clés étrangères, version du schéma.
+ * `--rows` : nombre de lignes par table (comparaison avant/après restauration, scripts/verify-restore.sh).
+ * Code de sortie : 0 si la base est saine, 1 sinon.
+ */
+function checkDb(args: string[]): number {
+  const { values, positionals } = parseArgs({ args, options: { rows: { type: 'boolean' } }, allowPositionals: true, strict: true });
+  if (positionals.length > 1) throw new UsageError('Indiquez au plus un chemin de base.');
+  const path = positionals[0] ?? join(process.env.DATA_DIR?.trim() || '/data', 'fitwebapp.db');
+  if (!existsSync(path)) {
+    console.error(`Base introuvable : ${path}`);
+    return 1;
+  }
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const integrity = (db.prepare('PRAGMA integrity_check').all() as Array<{ integrity_check: string }>).map((r) => r.integrity_check);
+    const fk = db.prepare('PRAGMA foreign_key_check').all().length;
+    const hasMigrations = db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'").get() !== undefined;
+    const version = hasMigrations ? ((db.prepare('SELECT MAX(version) AS v FROM schema_migrations').get() as { v: number | null }).v ?? 0) : 0;
+    const users = hasMigrations && db.prepare("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'users'").get()
+      ? (db.prepare('SELECT COUNT(*) AS n FROM users').get() as { n: number }).n
+      : 0;
+    const ok = integrity.length === 1 && integrity[0] === 'ok' && fk === 0 && hasMigrations;
+    console.log(`Fichier : ${path}`);
+    console.log(`Intégrité : ${integrity.slice(0, 5).join(' ; ')}`);
+    console.log(`Clés étrangères : ${fk === 0 ? 'ok' : `${fk} violation(s)`}`);
+    console.log(`Version du schéma : ${version}`);
+    console.log(`Comptes : ${users}`);
+    if (values.rows) {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' AND sql NOT LIKE 'CREATE VIRTUAL%' ORDER BY name")
+        .all() as Array<{ name: string }>;
+      for (const t of tables) {
+        const n = (db.prepare(`SELECT COUNT(*) AS n FROM "${t.name.replaceAll('"', '""')}"`).get() as { n: number }).n;
+        console.log(`rows ${t.name} ${n}`);
+      }
+    }
+    console.log(ok ? 'Résultat : base saine.' : 'Résultat : BASE INUTILISABLE.');
+    return ok ? 0 : 1;
+  } finally {
+    db.close();
+  }
+}
+
 function main(argv: string[]): number {
   const [command, ...args] = argv;
   if (!command || command === '--help' || command === '-h') {
     console.log(USAGE);
     return command ? 0 : 1;
+  }
+  if (command === 'check-db') {
+    try {
+      return checkDb(args);
+    } catch (err) {
+      if (err instanceof UsageError || (err instanceof Error && 'code' in err && String(err.code).startsWith('ERR_PARSE_ARGS'))) {
+        console.error(`${err.message}\n\n${USAGE}`);
+        return 2;
+      }
+      console.error(`Base illisible : ${(err as Error).message}`);
+      return 1;
+    }
   }
   let config;
   try {
@@ -126,6 +190,12 @@ function main(argv: string[]): number {
       case 'promote':
         promote(db, args);
         return 0;
+      case 'backup': {
+        if (args.length) throw new UsageError('La commande backup ne prend aucun argument.');
+        const path = runManualBackup(db, join(config.dataDir, 'backups'), new Date());
+        console.log(`Copie créée et vérifiée : ${path}`);
+        return 0;
+      }
       default:
         throw new UsageError(`Commande inconnue : ${command}`);
     }

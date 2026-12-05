@@ -29,6 +29,8 @@ interface Target {
   testMatch?: RegExp;
   /** Appareil simulé (par défaut : iPhone 14). */
   device?: PlaywrightTestConfig['use'];
+  /** Specs ignorées. */
+  testIgnore?: RegExp;
 }
 
 /**
@@ -47,9 +49,15 @@ const DESKTOP: PlaywrightTestConfig['use'] = {
 const RESPONSIVE_SPECS = /navigation\.spec\.ts/;
 /** Tablette : en plus, le mode salle de la séance en cours (phase 13 : proposé sur tablette, paysage). */
 const TABLET_SPECS = /(navigation|gym-mode)\.spec\.ts/;
+/**
+ * Phase 16 : qualité visible (matrice largeurs × langues × thèmes × confort, axe-core, zoom 200 %, clavier,
+ * mouvement réduit). Un seul serveur (port E2E_PORT + 4) ; chaque test crée ses contextes (largeur, langue)
+ * lui-même. Projection : sous-ensemble par défaut, matrice complète avec E2E_MATRIX=full (voir tests/qualite/).
+ */
+const QUALITY_SPECS = /qualite\/.*\.spec\.ts/;
 
 const targets: Target[] = [
-  { name: 'iphone', port: PORT, browserName: 'chromium' },
+  { name: 'iphone', port: PORT, browserName: 'chromium', testIgnore: QUALITY_SPECS },
   ...(WEBKIT
     ? [
         {
@@ -62,11 +70,13 @@ const targets: Target[] = [
           // de la séance qu'il crée. À remplacer par un `test.skip(browserName === 'webkit', …)` ciblé
           // sur la seule étape hors ligne dans la spec.
           grepInvert: /hors ligne \+ rechargement|seconde séance avec une charge supérieure|hors ligne après chargement/,
+          testIgnore: QUALITY_SPECS,
         },
       ]
     : []),
   { name: 'tablette', port: PORT + 2, browserName: 'chromium', testMatch: TABLET_SPECS, device: TABLET },
   { name: 'bureau', port: PORT + 3, browserName: 'chromium', testMatch: RESPONSIVE_SPECS, device: DESKTOP },
+  { name: 'qualite', port: PORT + 4, browserName: 'chromium', testMatch: QUALITY_SPECS, device: DESKTOP },
 ];
 
 const webServer: NonNullable<PlaywrightTestConfig['webServer']> = targets.map((t) => ({
@@ -100,6 +110,7 @@ export default defineConfig({
     name: t.name,
     ...(t.grepInvert ? { grepInvert: t.grepInvert } : {}),
     ...(t.testMatch ? { testMatch: t.testMatch } : {}),
+    ...(t.testIgnore ? { testIgnore: t.testIgnore } : {}),
     use: {
       ...(t.device ?? devices['iPhone 14']),
       browserName: t.browserName,

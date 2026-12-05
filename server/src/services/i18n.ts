@@ -60,6 +60,10 @@ const FR = {
   'push.batch.failed.body': 'La génération du plan n’a pas abouti. Ouvrez le plan pour en savoir plus.',
   'push.donation.title': 'Merci pour votre don 💚',
   'push.donation.body': 'Votre statut « Soutien » est actif. Merci de faire vivre FitWebApp !',
+  'push.ops.title': 'FitWebApp : exploitation',
+  'push.ops.backup_failed': 'La sauvegarde quotidienne de la base a échoué. Consultez le journal du conteneur.',
+  'push.ops.disk_low': 'Espace disque presque plein sur le serveur ({free} % libre).',
+  'push.ops.replication_stale': 'La réplication hors site (Litestream) semble arrêtée.',
 
   'reminder.water': 'Eau',
   'reminder.workout': 'Séance d’entraînement',
@@ -128,6 +132,10 @@ const DE: Catalog = {
   'push.batch.failed.body': 'Der Plan konnte nicht erstellt werden. Öffnen Sie den Plan, um mehr zu erfahren.',
   'push.donation.title': 'Danke für Ihre Spende 💚',
   'push.donation.body': 'Ihr Status «Supporter» ist aktiv. Danke, dass Sie FitWebApp unterstützen!',
+  'push.ops.title': 'FitWebApp: Betrieb',
+  'push.ops.backup_failed': 'Die tägliche Sicherung der Datenbank ist fehlgeschlagen. Prüfen Sie das Protokoll des Containers.',
+  'push.ops.disk_low': 'Der Speicherplatz auf dem Server ist fast voll ({free} % frei).',
+  'push.ops.replication_stale': 'Die externe Replikation (Litestream) scheint angehalten.',
 
   'reminder.water': 'Wasser',
   'reminder.workout': 'Training',
@@ -187,6 +195,10 @@ const IT: Catalog = {
   'push.batch.failed.body': 'La generazione del piano non è riuscita. Apra il piano per saperne di più.',
   'push.donation.title': 'Grazie per la Sua donazione 💚',
   'push.donation.body': 'Il Suo stato «Supporter» è attivo. Grazie per sostenere FitWebApp!',
+  'push.ops.title': 'FitWebApp: gestione',
+  'push.ops.backup_failed': 'Il backup giornaliero della banca dati non è riuscito. Consulti il registro del container.',
+  'push.ops.disk_low': 'Lo spazio su disco del server è quasi esaurito ({free} % libero).',
+  'push.ops.replication_stale': 'La replica esterna (Litestream) sembra ferma.',
 
   'reminder.water': 'Acqua',
   'reminder.workout': 'Sessione di allenamento',
@@ -247,6 +259,10 @@ const EN: Catalog = {
   'push.batch.failed.body': 'The plan could not be generated. Open the plan to find out more.',
   'push.donation.title': 'Thank you for your donation 💚',
   'push.donation.body': 'Your “Supporter” status is active. Thank you for keeping FitWebApp going!',
+  'push.ops.title': 'FitWebApp: operations',
+  'push.ops.backup_failed': 'The daily database backup failed. Check the container log.',
+  'push.ops.disk_low': 'Disk space on the server is almost full ({free}% free).',
+  'push.ops.replication_stale': 'Off-site replication (Litestream) appears to have stopped.',
 
   'reminder.water': 'Water',
   'reminder.workout': 'Workout',

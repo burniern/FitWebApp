@@ -15,4 +15,7 @@ playwright-report/
 *.log
 watchtower/config.json
 tunnel.env
+litestream.env
+/load/results/
+/load/node_modules/
 /e2e/.run/

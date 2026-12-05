@@ -5,10 +5,12 @@ import * as webpush from 'web-push';
 import { buildApp } from './app';
 import { ConfigError, loadConfig, type Config } from './config';
 import { openDb } from './db/index';
-import { migrate } from './db/migrate';
+import { loadMigrations, migrate } from './db/migrate';
 import { ensureSecrets } from './secrets';
 import { purgeAudit } from './services/audit';
 import { scheduleBackups } from './services/backup';
+import { createShutdown } from './services/lifecycle';
+import { onBackupResult, startMonitoring, type MonitorDeps } from './services/monitoring';
 import { bootstrapBanner, ensureBootstrapInvitation } from './services/invitations';
 import { purgeExpiredAuthData, purgeUnverifiedAccounts } from './services/maintenance';
 import { emailsEnabled } from './services/mailer';
@@ -128,7 +130,27 @@ async function main(): Promise<void> {
   const purgeTimer = setInterval(purge, 24 * 60 * 60 * 1000);
   purgeTimer.unref();
 
-  scheduleBackups(db, join(config.dataDir, 'backups'), (m) => app.log.info(m));
+  // Supervision : vérifications périodiques, ping sortant facultatif (HEALTHCHECK_PING_URL), alertes super admin.
+  const monitorDeps: MonitorDeps = {
+    db,
+    push,
+    tz: config.tz,
+    dataDir: config.dataDir,
+    monitoring: config.monitoring,
+    fetch: globalThis.fetch.bind(globalThis),
+    now: () => new Date(),
+    startedAt: new Date(),
+    expectedMigration: loadMigrations().at(-1)?.version ?? 0,
+    log: (msg, extra) => app.log.warn(extra ?? {}, msg),
+  };
+  const stopMonitoring = startMonitoring(monitorDeps);
+  if (config.monitoring.pingUrl) app.log.info('Supervision : ping périodique activé (HEALTHCHECK_PING_URL).');
+
+  const stopBackups = scheduleBackups(db, join(config.dataDir, 'backups'), {
+    keep: config.backupRetentionDays,
+    log: (msg, extra) => (msg.startsWith('Échec') ? app.log.error(extra ?? {}, msg) : app.log.info(extra ?? {}, msg)),
+    onResult: (result) => void onBackupResult(monitorDeps, result),
+  });
   const stopScheduler = startScheduler({
     db,
     push,
@@ -136,21 +158,14 @@ async function main(): Promise<void> {
     log: (msg, extra) => app.log.warn(extra ?? {}, msg),
   });
 
-  let closing = false;
-  const shutdown = async (signal: string) => {
-    if (closing) return;
-    closing = true;
-    app.log.info(`${signal} reçu, arrêt en cours…`);
-    images.stop();
-    stopScheduler();
-    clearInterval(purgeTimer);
-    try {
-      await app.close();
-    } finally {
-      db.close();
-      process.exit(0);
-    }
-  };
+  // Arrêt propre (SIGTERM de Docker / Watchtower) : requêtes en cours terminées, point de contrôle WAL, base fermée.
+  const shutdown = createShutdown({
+    app,
+    db,
+    stoppers: [() => images.stop(), stopScheduler, stopBackups, stopMonitoring, () => clearInterval(purgeTimer)],
+    log: (msg, extra) => app.log.info(extra ?? {}, msg),
+    exit: (code) => process.exit(code),
+  });
   process.on('SIGTERM', () => void shutdown('SIGTERM'));
   process.on('SIGINT', () => void shutdown('SIGINT'));
 

@@ -1,6 +1,6 @@
 # Avancement
 
-État au 2026-12-03 : **les phases 1 à 13 sont terminées et fusionnées sur `main`** ; lancement public en préparation (voir `docs/LANCEMENT_PUBLIC.md`, phases 11 à 17) (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
+État au 2026-12-06 : **les phases 1 à 16 sont terminées** (1 à 15 fusionnées sur `main`, 16 validée sur `phase/16-production`) ; l'application est prête pour le lancement public, qui ne dépend plus que de la liste de contrôle du propriétaire (`docs/CHECKLIST_LANCEMENT.md`). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
 
 ## Fait
 
@@ -23,18 +23,22 @@
 - **Phase 12 — Fondations de l'interface** : jetons de design (thèmes clair / sombre / auto, contraste élevé, test WCAG), mode « grand confort », coquille responsive (barre basse iPhone, rail tablette, barre latérale PC), i18n FR/DE/IT/EN (espaces de noms typés, textes DE/IT/EN à traduire en phase 14), unités (stockage métrique ; choix impérial/kJ masqué jusqu'à la fin de la phase 13), noms de repas selon le pays et personnalisables, page Préférences synchronisée entre appareils, fuseau horaire par utilisateur (serveur et client), E2E tablette et bureau.
 - **Phase 13 — Refonte des écrans** : tous les écrans responsive (iPhone, tablette, PC) et extraits pour la traduction, grand confort simplifié partout, unités impériales et kJ ouvertes, mode salle pour tablette, prises supplémentaires dans le journal et le batch, i18next 27, accessibilité des composants partagés.
 
-### Qualité (à la fusion finale)
-- Tests backend (Vitest, intégration via `app.inject`, services externes simulés) : 734 tests.
-- Tests frontend (Vitest + Testing Library) : 628 tests.
-- E2E Playwright : 155 exécutions (iPhone 14 Chromium + WebKit, tablette 820×1180, bureau 1440×900).
+- **Phase 14 — Traductions** : allemand de Suisse (« Sie », « ss »), italien (« Lei »), anglais britannique ; catalogue multilingue (aliments OSAV en 4 langues, recherche plein texte multilingue, noms d'exercices DE/IT rédigés à la main, programmes tout faits traduits), erreurs du serveur à clé stable traduites par le client, notifications et e-mails dans la langue du compte, pages légales en 4 langues (modèles).
+- **Phase 15 — Dons automatiques** (`docs/DONS.md`) : table `donations` et statut « Soutien » calculé, webhook Stripe signé sans SDK à référence opaque, remboursements, saisie manuelle TWINT/PayPal par le super admin, onglet Dons, « Mon soutien », rappel avant expiration, transparence des coûts.
+- **Phase 16 — Production** : réplication hors site Litestream (profil Compose `litestream`, R2 par défaut, SSE-C, image épinglée par digest, conteneur durci), `scripts/restore.sh` (`--check` sans interruption, `--apply` avec confirmation, `--timestamp`, `--from-file`) vérifié de bout en bout par `scripts/verify-restore.sh` contre un faux S3 ; copie locale vérifiée (`quick_check`) avec rétention `BACKUP_RETENTION_DAYS`, commandes `backup` et `check-db` ; `GET /api/health/ready` publique sans détail ; pings Healthchecks.io / Uptime Kuma (liste d'hôtes autorisés) ; alertes push au super admin (une par 24 h et par motif) ; arrêt propre sur SIGTERM (point de contrôle WAL PASSIVE, garde de 20 s) ; tests de charge `load/` et index couvrant des records (migration 015) ; image sans npm ; matrice E2E de qualité visible (390/820/1180/1440 px × fr/de/it/en × clair/sombre/confort) + axe-core, zoom 200 %, clavier, mouvement réduit, workflow `e2e-matrice.yml` ; protocole `docs/TEST_SENIORS.md` ; guides `SAUVEGARDES.md`, `SUPERVISION.md`, `MIGRATION_SERVEUR.md`, `PERFORMANCE.md`, `CHECKLIST_LANCEMENT.md`.
+
+### Qualité (validation de la phase 16, 2026-12-06)
+- Tests backend (Vitest, intégration via `app.inject`, services externes simulés) : 884 tests (48 fichiers).
+- Tests frontend (Vitest + Testing Library) : 779 tests (58 fichiers).
+- E2E Playwright : 219 tests, 201 exécutés et verts, 18 exclus par conception (iPhone 14 Chromium 91, WebKit 85, tablette 5, bureau 5, qualité 15 dont axe-core) en 13,8 min sur 4 cœurs ; en CI, deux jobs parallèles (Chromium / WebKit). Matrice qualité complète (40 combinaisons) chaque nuit.
+- `npm audit --audit-level=high` : 0 vulnérabilité haute ou critique (server, web, e2e, load) ; gitleaks sur tout l'historique : aucune fuite.
+- Restauration de bout en bout (`scripts/verify-restore.sh`, faux S3 local) : toutes les étapes vertes.
 
 ## En cours
-- Phase 14 — traductions (allemand, italien, anglais, catalogue multilingue).
-- Phase 15 — dons automatiques (`docs/DONS.md`) : table `donations` et statut « Soutien » calculé, webhook Stripe signé à référence opaque, saisie manuelle TWINT/PayPal par le super admin, onglet Dons, « Mon soutien », rappel avant expiration, transparence des coûts. En attente de relecture.
+- Rien : en attente de la liste de contrôle du lancement par le propriétaire (`docs/CHECKLIST_LANCEMENT.md` : association, domaine et Tunnel, NAS, `.env`, super admin, Resend, Turnstile, IA, dons, R2/Litestream, supervision, validation juridique, tests iPhone réels, test seniors, ouverture).
 
 ## Limites connues
-- Textes DE/IT/EN encore en français (phase 14).
-- Unités impériales / kJ : interface complète, mais le serveur, les **notifications push** et les e-mails restent en métrique (kcal, ml) jusqu'à la phase 14.
+- Unités : les notifications push suivent kcal / kJ, mais l'eau y reste en ml même avec le système impérial ; les e-mails n'affichent pas de mesures.
 - **Non testé sur un vrai iPhone ni sur le NAS** depuis l'environnement de développement : caméra, son du minuteur, wake lock, notifications iOS, Tailscale serve et Container Manager ont été vérifiés par simulation, par la documentation et par des tests Docker locaux. À valider lors de la première installation.
 - **Aucun appel réel à l'API Claude** pendant le développement (clé absente, appels toujours simulés) : la qualité des estimations photo et des programmes générés reste à juger à l'usage.
 - **WebKit headless** : deux E2E (rechargement de page hors ligne pendant une séance) sont exclus sous WebKit, `page.reload()` hors ligne y provoquant une erreur interne de Playwright ; ils passent sous Chromium.
@@ -42,11 +46,16 @@
 - Recherche Open Food Facts : jusqu'à 10 lectures de fiches par recherche (l'API de recherche ne renvoie pas les nutriments) ; dépend de la disponibilité d'OFF. Un produit OFF sans énergie connue est enregistré à 0 kcal (visible et corrigeable).
 - Passkeys liées au domaine Cloudflare : l'accès de secours par Tailscale n'accepte que mot de passe + TOTP.
 - Limitation de débit Cloudflare fine (20 req/min) réservée au plan Pro ; en plan Free, la limitation applicative fait l'essentiel.
-- 4 vulnérabilités modérées dans des outils de build (`glob` via `workbox-build`), sans correctif publié.
 - Records uniquement pour les séries avec charge (pas de record de répétitions au poids du corps).
 - Les photos de repas ne sont pas conservées (choix de confidentialité).
 - Batch cooking : recherche automatique limitée à Marmiton et Swissmilk (autres sites par import de lien) ; adaptateurs dépendants du HTML des sites ; portions en poids cru ; ordre de session perfectible ; doublons possibles dans la liste des courses (« Thym » / « Feuilles de thym ») ; import par lien sans quota quotidien (seulement 1 requête/s par site) ; DNS rebinding théorique (vérification avant connexion, sans épinglage).
 
+- Exploitation : la réplication Litestream vers un **vrai R2** et la **SSE-C** n'ont pas été testées (faux S3 local rclone, HTTP, sans SSE-C) ; première réplication, refus de téléchargement d'un `.ltx` et `restore.sh --check` à valider sur le NAS (checklist, étape 11). Les pings Healthchecks.io et les alertes push d'exploitation n'ont été vérifiés que simulés.
+- Charge mesurée hors NAS (un cœur de Xeon limité par Docker, `docs/PERFORMANCE.md`) : capacité réelle du NAS à confirmer après l'ouverture.
+- **Test avec des seniors à faire** (`docs/TEST_SENIORS.md`, checklist étape 16) ; validation juridique des pages légales (4 langues) à faire.
+- Taille de texte du système à 200 % sur 390 px : les libellés de la barre de navigation du bas sont à l'étroit (le contenu reste lisible et défilable ; à revoir après le test seniors).
+- 4 vulnérabilités modérées dans des outils de build (`glob` / `minimatch` via `workbox-build`), sans correctif non cassant publié ; aucune dans le code livré.
+- La route publique `/api/health/ready` révèle (états seulement) si la réplication hors site est utilisée et si la dernière sauvegarde est récente ; choix assumé pour la supervision externe.
 - Dons : limitation de débit du webhook en mémoire (remise à zéro au redémarrage) ; remboursement partiel sans effet ; conversion EUR/USD à taux fixes ; Cloudflare Access/WAF doivent exempter `/api/webhooks/stripe` ; TWINT et PayPal reconnus à la main.
 
 ## Idées d'amélioration

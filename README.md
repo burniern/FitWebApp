@@ -6,6 +6,9 @@ Application web progressive (PWA) de suivi **fitness et nutrition**, inspirée d
 - Vos données restent sur votre NAS (base SQLite dans le dossier `data`).
 - Aucun port ouvert : le NAS établit lui-même une connexion sortante vers Cloudflare (Tunnel, WAF, Turnstile) ; Cloudflare Access n'est plus placé devant l'app depuis la phase 10 (incompatible avec l'inscription libre). Chaque personne se connecte à son compte (passkey Face ID, ou e-mail / nom d'utilisateur + mot de passe, avec double authentification facultative ; obligatoire pour les administrateurs).
 - Mises à jour automatiques : chaque fusion sur `main` est testée, scannée (secrets, dépendances, image), publiée sur GitHub Container Registry, puis installée sur le NAS par Watchtower.
+- Exploitation de production : sauvegarde locale quotidienne vérifiée, réplication hors site chiffrée facultative (Litestream → Cloudflare R2), supervision (`/api/health/ready`, ping Healthchecks.io, alertes push au super admin), arrêt propre de SQLite, guide de migration vers un serveur.
+
+> **Mise en service** : toutes les actions à faire soi-même (association, domaine, `.env`, e-mails, Turnstile, IA, dons, sauvegardes, supervision, pages légales, tests réels), dans l'ordre, sont dans **[docs/CHECKLIST_LANCEMENT.md](docs/CHECKLIST_LANCEMENT.md)**.
 
 ## Sommaire
 
@@ -20,7 +23,7 @@ Application web progressive (PWA) de suivi **fitness et nutrition**, inspirée d
 9. [Installation de la PWA sur l'iPhone](#9-installation-de-la-pwa-sur-liphone)
 10. [Notifications](#10-notifications)
 11. [Mises à jour automatiques et retour arrière](#11-mises-à-jour-automatiques-et-retour-arrière)
-12. [Sauvegarde avec Hyper Backup](#12-sauvegarde-avec-hyper-backup)
+12. [Sauvegardes : copie quotidienne, Hyper Backup, Litestream](#12-sauvegardes--copie-quotidienne-hyper-backup-litestream)
 13. [API Claude : usage et coût](#13-api-claude--usage-et-coût)
 14. [Sécurité](#14-sécurité)
 15. [Dépannage](#15-dépannage)
@@ -147,6 +150,10 @@ Arborescence finale sur le NAS :
 /volume1/docker/fitwebapp/
 ├─ docker-compose.yml        copié depuis ce dépôt
 ├─ .env                      vos réglages et secrets (jamais dans Git, chmod 600)
+├─ tunnel.env                jeton du tunnel Cloudflare (chmod 600)
+├─ litestream.env            clés du stockage hors site, facultatif (chmod 600 ; vide tant que non configuré)
+├─ litestream.yml            configuration de Litestream (sans secret)
+├─ scripts/restore.sh        restauration et test de restauration
 ├─ data/                     base SQLite, images d'exercices, sauvegardes (propriétaire 1000:1000)
 └─ watchtower/config.json    identifiants GHCR en lecture seule pour Watchtower
 ```
@@ -203,7 +210,7 @@ Le fichier a cette forme :
 ### 5.4 Dossier du projet et `docker-compose.yml`
 
 1. **File Station** → dossier partagé `docker` (créé par Container Manager) → dossier `fitwebapp` (créé à l'étape 5.3).
-2. Copiez dans `fitwebapp` le fichier [`docker-compose.yml`](docker-compose.yml) de ce dépôt : téléchargez-le depuis GitHub (bouton *Download raw file*), puis glissez-le dans File Station.
+2. Copiez dans `fitwebapp` le fichier [`docker-compose.yml`](docker-compose.yml) de ce dépôt : téléchargez-le depuis GitHub (bouton *Download raw file*), puis glissez-le dans File Station. Copiez de même [`litestream.yml`](litestream.yml), et [`scripts/restore.sh`](scripts/restore.sh) dans un sous-dossier `scripts`. En SSH, créez un `litestream.env` vide (il ne sera rempli que si vous activez la sauvegarde hors site, [docs/SAUVEGARDES.md](docs/SAUVEGARDES.md)) : `sudo touch /volume1/docker/fitwebapp/litestream.env && sudo chmod 600 /volume1/docker/fitwebapp/litestream.env`.
 3. Si le dépôt appartient à un autre compte GitHub que `burniern` (dépôt dupliqué), adaptez la ligne `image: ghcr.io/<propriétaire>/fitwebapp:latest` (tout en minuscules).
 
 Ce que contient `docker-compose.yml` :
@@ -213,17 +220,21 @@ Ce que contient `docker-compose.yml` :
 | service `fitwebapp` | L'application. **Aucun port publié** : seul `cloudflared` la joint, par le réseau interne |
 | service `cloudflared` (`cloudflare/cloudflared`, version épinglée) | Connecteur Cloudflare Tunnel ; démarre quand l'app est saine ; lit `TUNNEL_TOKEN` dans `tunnel.env` (fichier séparé, jamais transmis à l'app) |
 | service `watchtower` (`nickfedor/watchtower`) | Vérifie les images toutes les 5 min, supprime les anciennes |
+| service `litestream` (profil `litestream`, **inactif par défaut**) | Réplication continue et chiffrée de la base vers Cloudflare R2 / B2 / S3 ; activé par `COMPOSE_PROFILES=litestream` dans `.env` ([docs/SAUVEGARDES.md](docs/SAUVEGARDES.md)) |
 | réseau `fitwebapp_net` | Réseau Docker dédié à l'app et au tunnel |
 | `volumes: ./data:/data` | Toutes les données dans `/volume1/docker/fitwebapp/data` (sauvegardé par Hyper Backup) |
 | `env_file: .env` | Réglages et secrets |
 | `read_only: true`, `tmpfs: /tmp` | Système de fichiers en lecture seule : l'app n'écrit que dans `/data` et `/tmp` (en mémoire) |
 | `cap_drop: [ALL]`, `no-new-privileges`, `pids_limit` | Aucun privilège Linux, aucune élévation possible, nombre de processus plafonné |
-| `init: true`, `stop_grace_period: 30s` | Arrêt propre : la base est fermée correctement lors des mises à jour |
+| `init: true`, `stop_grace_period: 30s` | Arrêt propre : requêtes en cours terminées, point de contrôle WAL, base fermée (moins d'une seconde ; 20 s au plus) |
+| `logging: json-file` (`max-size`, `max-file`) | Journaux limités (3 × 10 Mo pour l'app) : le disque ne se remplit pas |
 | `mem_limit` | Plafonds mémoire : 512 Mo (app), 256 Mo (tunnel), 128 Mo (Watchtower) |
 | label `com.centurylinklabs.watchtower.enable=true` | Seuls les conteneurs étiquetés sont mis à jour par Watchtower |
 | `ports: 127.0.0.1:3000:3000` (commenté) | À décommenter seulement pour l'accès de secours Tailscale (§ 7.2) ou un diagnostic local |
 
-Le contrôle de santé (`HEALTHCHECK` sur `/api/health`, toutes les 30 s) est intégré à l'image.
+Le contrôle de santé (`HEALTHCHECK` sur `/api/health`, toutes les 30 s) est intégré à l'image. La supervision externe utilise `/api/health/ready` ([docs/SUPERVISION.md](docs/SUPERVISION.md)).
+
+Limites de processeur : aucune n'est fixée (`cpus`), car le noyau de certains NAS Synology ne gère pas le quota CPU et refuserait de démarrer le conteneur. Sur un serveur, vous pouvez ajouter `cpus: "1.5"` au service `fitwebapp` ([docs/PERFORMANCE.md](docs/PERFORMANCE.md)).
 
 ### 5.5 Préparer Cloudflare, puis créer le fichier `.env`
 
@@ -494,7 +505,9 @@ Chaque image publiée depuis `main` porte aussi le tag **`sha-<7 premiers caract
 
 ---
 
-## 12. Sauvegarde avec Hyper Backup
+## 12. Sauvegardes : copie quotidienne, Hyper Backup, Litestream
+
+Trois niveaux complémentaires, détaillés dans **[docs/SAUVEGARDES.md](docs/SAUVEGARDES.md)** : la copie locale quotidienne (automatique), Hyper Backup (ci-dessous) et la **réplication hors site Litestream** vers Cloudflare R2 (facultative, chiffrée, perte maximale d'environ 10 secondes en cas de sinistre). La restauration se fait avec `sudo sh scripts/restore.sh` (`--check` pour un test sans interruption, `--apply` pour restaurer).
 
 Toutes les données (de tous les comptes) sont dans `/volume1/docker/fitwebapp/data`. Sauvegardez aussi `.env` (et `docker-compose.yml` si vous l'avez modifié) : il contient `APP_ENCRYPTION_KEY`, **indispensable** pour relire les secrets TOTP et les codes de secours d'une base restaurée. Gardez-en aussi une copie hors du NAS (gestionnaire de mots de passe). La sauvegarde contient des secrets chiffrés et des données personnelles : chiffrez la destination (option de chiffrement de Hyper Backup).
 
@@ -506,7 +519,7 @@ La base SQLite fonctionne en mode WAL : à un instant donné, les données sont 
 data/backups/fitwebapp-AAAA-MM-JJ.db
 ```
 
-Ce fichier autonome (sans `-wal` ni `-shm`) est la sauvegarde fiable. Les **14 dernières copies** sont conservées, les plus anciennes sont supprimées automatiquement. Le serveur vérifie toutes les 10 minutes : si le NAS était éteint à 03:00, la copie du jour est créée dans les 10 minutes qui suivent le démarrage. Le journal du conteneur affiche alors `Sauvegarde créée : /data/backups/…`.
+Ce fichier autonome (sans `-wal` ni `-shm`) est la sauvegarde fiable. Chaque copie est relue (`PRAGMA quick_check`) avant d'être retenue. Les **14 dernières copies** sont conservées (`BACKUP_RETENTION_DAYS`), les plus anciennes sont supprimées automatiquement. Le serveur vérifie toutes les 10 minutes : si le NAS était éteint à 03:00, la copie du jour est créée dans les 10 minutes qui suivent le démarrage. Le journal du conteneur affiche alors `Sauvegarde créée` ; un échec est signalé au super admin (notification push) et à la supervision. Copie manuelle à tout moment (par exemple avant une manipulation) : `sudo docker exec fitwebapp node dist/cli.js backup` → `data/backups/manuel-fitwebapp-….db`, jamais supprimée automatiquement.
 
 ### Tâche Hyper Backup
 
@@ -518,31 +531,25 @@ Ce fichier autonome (sans `-wal` ni `-shm`) est la sauvegarde fiable. Les **14 d
 
 ### Restauration pas à pas
 
-**Revenir à une copie quotidienne** (base abîmée, erreur de saisie importante) :
+**Revenir à une copie quotidienne** (base abîmée, erreur de saisie importante), en SSH :
 
-1. *Container Manager › Projet › fitwebapp* → **Arrêter**.
-2. En SSH :
+```bash
+cd /volume1/docker/fitwebapp
+ls data/backups/                                                     # choisir la date voulue
+sudo sh scripts/restore.sh --apply --from-file data/backups/fitwebapp-AAAA-MM-JJ.db
+```
 
-   ```bash
-   cd /volume1/docker/fitwebapp/data
-   ls backups/                                         # choisir la date voulue
-   sudo mv fitwebapp.db fitwebapp.db.avant-restauration
-   sudo rm -f fitwebapp.db-wal fitwebapp.db-shm
-   sudo cp backups/fitwebapp-AAAA-MM-JJ.db fitwebapp.db
-   sudo chown -R 1000:1000 /volume1/docker/fitwebapp/data
-   ```
-
-3. Projet → **Démarrer**. Vérifiez vos données, puis supprimez `fitwebapp.db.avant-restauration`.
+Le script vérifie l'intégrité de la copie, arrête l'application, met l'ancienne base de côté dans `data/avant-restauration-<date>/`, installe la copie et redémarre. Avec Litestream, `sudo sh scripts/restore.sh --apply` restaure l'état d'il y a quelques secondes, ou `--timestamp 2026-12-01T18:30:00Z` un instant précis (docs/SAUVEGARDES.md § 5).
 
 **Restaurer depuis Hyper Backup** (NAS remplacé, dossier supprimé) :
 
 1. Arrêtez le projet s'il existe.
 2. **Hyper Backup** → sélectionnez la tâche → **Restaurer** → **Données** → choisissez la **version** (date) → cochez `docker/fitwebapp` → restaurez vers l'emplacement d'origine.
-3. Remplacez ensuite `data/fitwebapp.db` par la copie la plus récente de `data/backups/`, comme ci-dessus (elle est garantie cohérente).
+3. Remplacez ensuite la base par la copie la plus récente de `data/backups/` avec `scripts/restore.sh --apply --from-file …`, comme ci-dessus (elle est garantie cohérente), ou par la réplique Litestream (`--apply`) si elle est plus récente.
 4. `sudo chown -R 1000:1000 /volume1/docker/fitwebapp/data` ; sur un nouveau NAS, refaites aussi `sudo docker login ghcr.io` (§ 5.2) (et `tailscale serve`, § 7.2, si vous l'utilisez), puis créez ou démarrez le projet. Le tunnel Cloudflare se reconnecte seul grâce à `TUNNEL_TOKEN` dans `tunnel.env` ; arrêtez l'ancien NAS s'il tourne encore, sinon les deux se partageraient le trafic.
 5. Sur l'iPhone, rouvrez l'app : la session et l'abonnement aux notifications sont rétablis automatiquement (sinon, reconnectez-vous et réactivez les notifications). Une restauration ramène aussi les comptes, passkeys et sessions à la date de la copie.
 
-Faites un essai de restauration de temps en temps (par exemple vers un dossier de test).
+Faites un essai de restauration chaque mois : `sudo sh scripts/restore.sh --check` (Litestream) ou `sudo sh scripts/restore.sh --check --from-file data/backups/<copie>.db` restaure dans `data/restauration-test/`, vérifie l'intégrité et supprime le résultat, sans interrompre le service.
 
 ---
 
@@ -714,6 +721,22 @@ mkdir -p data && sudo chown 1000:1000 data
 docker run --rm -p 3000:3000 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true \
   --env-file .env.docker-local -e PUBLIC_URL=http://localhost:3000 -v "$PWD/data:/data" fitwebapp:dev
 curl http://localhost:3000/api/health
+```
+
+**Vérifier la chaîne de sauvegarde et de restauration** (Docker requis, aucun service externe : un faux S3 local remplace R2) :
+
+```bash
+docker build -t fitwebapp:local .
+FITWEBAPP_IMAGE=fitwebapp:local sh scripts/verify-restore.sh    # « TOUT EST VERT »
+```
+
+**Tests de charge** (hors CI, sans dépendance ; résultats et analyse dans [docs/PERFORMANCE.md](docs/PERFORMANCE.md)) :
+
+```bash
+npm run build
+node load/run.mjs --smoke                                         # test de fumée (quelques secondes)
+node load/run.mjs                                                 # serveur Node local
+node load/run.mjs --docker --image fitwebapp:local --cpus 1 --memory 512m   # « NAS » simulé
 ```
 
 Organisation du code, conventions et règles : [CLAUDE.md](CLAUDE.md) et [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Chaque phase est développée sur une branche `phase/N-nom` ; `main` doit toujours être déployable, car chaque fusion part en production sur le NAS.

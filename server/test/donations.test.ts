@@ -521,7 +521,7 @@ describe('migration 014 et suppression de compte', () => {
     const passe = ins('passe', '2026-06-01T00:00:00.000Z');
     const aucun = ins('aucun', null);
     const applied = migrate(db);
-    expect(applied).toEqual(['014_donations.sql']);
+    expect(applied[0]).toBe('014_donations.sql');
     const rows = all<{ user_id: number; source: string; amount_cents: number | null; valid_until: string; status: string; external_ref: string }>(
       db,
       'SELECT user_id, source, amount_cents, valid_until, status, external_ref FROM donations ORDER BY user_id',

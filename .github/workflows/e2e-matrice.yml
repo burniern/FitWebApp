@@ -1,0 +1,82 @@
+# Matrice E2E complète de la qualité visible (phase 16)
+#
+# Projection :
+#  - à CHAQUE push, le workflow CI (ci.yml, job « E2E Chromium », `--project=qualite`) exécute déjà le projet Playwright « qualite »
+#    en mode SOUS-ENSEMBLE : 7 combinaisons représentatives (chaque largeur, langue, thème et le grand confort au
+#    moins une fois), axe-core en clair / sombre / confort, zoom 200 %, mouvement réduit, clavier, focus visible ;
+#  - ce workflow exécute la matrice COMPLÈTE (E2E_MATRIX=full) : 390 / 820 / 1180 / 1440 px × fr / de / it / en ×
+#    clair / sombre, + grand confort à 390 px (40 combinaisons), axe-core sur 10 combinaisons :
+#      · à la demande (onglet Actions → « Matrice E2E complète » → Run workflow) ;
+#      · chaque nuit (03:30 UTC) sur la branche par défaut ;
+#      · à chaque push si la variable de dépôt E2E_MATRIX_FULL vaut « 1 » (Settings → Variables).
+#
+# Actions tierces épinglées par SHA de commit (mêmes versions que ci.yml).
+name: Matrice E2E complète
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "30 3 * * *"
+  push:
+    branches: ["**"]
+
+concurrency:
+  group: e2e-matrice-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  matrice:
+    name: Matrice qualité (largeurs × langues × thèmes × confort, axe-core)
+    # Sur push : seulement si la variable de dépôt le demande (sinon le sous-ensemble de ci.yml suffit).
+    if: github.event_name != 'push' || vars.E2E_MATRIX_FULL == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            server/package-lock.json
+            web/package-lock.json
+            e2e/package-lock.json
+
+      - name: Installer les dépendances (server, web, e2e)
+        run: |
+          npm ci --prefix server --no-audit --no-fund
+          npm ci --prefix web --no-audit --no-fund
+          npm ci --prefix e2e --no-audit --no-fund
+
+      - name: Build (prérequis des E2E)
+        run: npm run build
+
+      - name: Installer Chromium pour Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: e2e
+
+      # Projet « qualite » seul (un serveur, comptes préparés une fois), matrice complète.
+      - name: Matrice complète (E2E_MATRIX=full)
+        run: npx playwright test --project=qualite
+        working-directory: e2e
+        env:
+          CI: "1"
+          E2E_MATRIX: full
+
+      - name: Rapport Playwright (en cas d'échec)
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: playwright-report-matrice
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 7
