@@ -417,9 +417,11 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
     const target = findUser(userId);
     if (row.user_id === target.id) return adminDonation(db, id)!;
     if (row.user_id !== null) throw new AppError(409, 'CONFLICT', 'Ce don est déjà rattaché à un compte.');
+    // Don d'un compte supprimé : anonymisé pour la comptabilité, jamais réattribué à quelqu'un d'autre.
+    if (row.account_deleted === 1) throw new AppError(409, 'CONFLICT', 'Ce don provient d’un compte supprimé.');
     const now = app.deps.now();
     transaction(db, () => {
-      run(db, 'UPDATE donations SET user_id = ?, account_deleted = 0, updated_at = ? WHERE id = ?', target.id, now.toISOString(), id);
+      run(db, 'UPDATE donations SET user_id = ?, updated_at = ? WHERE id = ?', target.id, now.toISOString(), id);
       refreshSupporter(db, app.deps.config, target.id, now.toISOString());
     });
     audit(db, now, { event: 'donation_linked', userId: target.id, actorId: actor.id, ip: request.clientIp, details: { donation: id, source: row.source } });

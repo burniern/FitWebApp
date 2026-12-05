@@ -131,6 +131,7 @@ export const ERROR_MESSAGES = {
   donation_ref_exists: 'Cette référence de don est déjà enregistrée.',
   donation_already_refunded: 'Ce don a déjà été remboursé.',
   donation_already_linked: 'Ce don est déjà rattaché à un compte.',
+  donation_deleted_account: 'Ce don provient d’un compte supprimé.',
   donation_date_future: 'Date du don : pas dans le futur.',
   donation_date_too_old: 'Date du don : deux ans au plus.',
 

@@ -556,3 +556,160 @@ describe('migration 014 et suppression de compte', () => {
     expect((await call('GET', '/api/superadmin/donations')).json<AdminDonation[]>()[0]).toMatchObject({ account_deleted: true, username: null });
   });
 });
+
+// ───────────── Relecture phase 15 : angle attaquant ─────────────
+
+describe('webhook Stripe : relecture sécurité (angle attaquant)', () => {
+  it('en-tête Stripe-Signature : t absent, non numérique, en double ; v1 multiples (bonne en dernier) ; v1 de longueur invalide', () => {
+    const body = Buffer.from('{"id":"evt_1"}');
+    const now = 1_800_000_000;
+    const good = stripeSignature(SECRET, now, body);
+    const bad = 'a'.repeat(64);
+    expect(verifyStripeSignature(`v1=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    expect(verifyStripeSignature(`t=abc,v1=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    expect(verifyStripeSignature(`t=${now}.5,v1=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    expect(verifyStripeSignature(`t=-${now},v1=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    expect(verifyStripeSignature(`t=${now},t=${now},v1=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    expect(verifyStripeSignature(`t=,v1=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    // Plusieurs v1 : la bonne en dernier est acceptée ; aucune bonne → refus.
+    expect(verifyStripeSignature(`t=${now},v1=${bad},v1=${bad},v1=${good}`, body, SECRET, now)).toEqual({ ok: true, timestamp: now });
+    expect(verifyStripeSignature(`t=${now},v1=${bad},v1=${bad}`, body, SECRET, now)).toEqual({ ok: false, reason: 'mismatch' });
+    // Préfixe de la bonne signature, ou signature tronquée : ignorée (pas de comparaison sur une longueur partielle).
+    expect(verifyStripeSignature(`t=${now},v1=${good.slice(0, 32)}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    expect(verifyStripeSignature(`t=${now},v1=${good}00`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    // Majuscules tolérées (hexadécimal), v0 ignoré même s'il vaut la signature.
+    expect(verifyStripeSignature(`t=${now},v1=${good.toUpperCase()}`, body, SECRET, now).ok).toBe(true);
+    expect(verifyStripeSignature(`t=${now},v0=${good}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    // Plus de 8 v1 : refus (pas de calcul illimité).
+    expect(verifyStripeSignature(`t=${now},${Array(9).fill(`v1=${good}`).join(',')}`, body, SECRET, now)).toEqual({ ok: false, reason: 'malformed' });
+    // En-tête répété (tableau) : refusé.
+    expect(verifyStripeSignature([`t=${now},v1=${good}`, `t=${now},v1=${good}`], body, SECRET, now)).toEqual({ ok: false, reason: 'missing' });
+  });
+
+  it('corps brut : aucun reformatage JSON avant la vérification (espaces, échappements, ordre des clés)', async () => {
+    ctx = await stripeApp();
+    const ev = sessionEvent({ sessionId: 'cs_brut' });
+    // Corps volontairement « non canonique » : la signature porte sur ces octets exacts.
+    const raw = `{\n  "data" : ${JSON.stringify(ev.data, null, 3)},\n  "type":"checkout.session.completed", "id":"${ev.id}",\t"created":${ev.created}, "note":"\\u00e9t\\u00e9"\n}`;
+    const res = await deliver(null, { raw });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(donations()).toHaveLength(1);
+    // La même charge re-sérialisée (ce qu'un analyseur JSON aurait produit) ne correspond plus à la signature.
+    const header = stripeSignatureHeader(SECRET, nowS(), raw);
+    const reserialized = JSON.stringify(JSON.parse(raw));
+    expect((await deliver(null, { raw: reserialized, header })).statusCode).toBe(400);
+    // Types de contenu : JSON avec paramètres accepté ; text/plain refusé même signé.
+    const ev2 = JSON.stringify(sessionEvent({ sessionId: 'cs_type' }));
+    expect((await deliver(null, { raw: ev2, contentType: 'application/json;charset=UTF-8' })).statusCode).toBe(200);
+    expect((await deliver(null, { raw: JSON.stringify(sessionEvent({ sessionId: 'cs_txt' })), contentType: 'text/plain' })).statusCode).toBe(400);
+    expect(donations()).toHaveLength(2);
+  });
+
+  it('livraisons simultanées du même événement (ou de la même session) : un seul don, aucune erreur 500', async () => {
+    ctx = await stripeApp();
+    const cookie = await createUserWithSession(ctx.app, { username: 'donatrice' });
+    const { token } = await stripeLink(cookie);
+    const ev = sessionEvent({ eventId: 'evt_concurrent', ref: token, sessionId: 'cs_conc' });
+    const other = sessionEvent({ eventId: 'evt_concurrent_2', ref: token, sessionId: 'cs_conc', type: 'checkout.session.async_payment_succeeded' });
+    const results = await Promise.all([deliver(ev), deliver(ev), deliver(other), deliver(ev), deliver(other)]);
+    expect(results.map((r) => r.statusCode)).toEqual([200, 200, 200, 200, 200]);
+    expect(donations()).toHaveLength(1);
+    expect(all(ctx.db, "SELECT id FROM audit_log WHERE event = 'donation_recorded'")).toHaveLength(1);
+  });
+
+  it('limitation : une IP bloquée ne consomme pas le budget global (Stripe reste servi depuis une autre IP)', async () => {
+    ctx = await stripeApp();
+    const from = (ip: string, raw = '{}', header: string | null = null) =>
+      ctx.app.inject({
+        method: 'POST',
+        url: '/api/webhooks/stripe',
+        payload: raw,
+        remoteAddress: ip,
+        headers: { 'content-type': 'application/json', ...(header ? { 'stripe-signature': header } : {}) },
+      });
+    const codes: number[] = [];
+    for (let i = 0; i < 700; i++) codes.push((await from('203.0.113.66')).statusCode);
+    expect(codes.filter((c) => c === 400)).toHaveLength(60);
+    expect(codes.filter((c) => c === 429)).toHaveLength(640);
+    const raw = JSON.stringify(sessionEvent({ sessionId: 'cs_legit' }));
+    const legit = await from('198.51.100.7', raw, stripeSignatureHeader(SECRET, nowS(), raw));
+    expect(legit.statusCode, legit.body).toBe(200);
+  });
+
+  it('chemins : barre finale ou « %xx » atteignent le même gestionnaire (signature toujours exigée) ; aucune autre route exemptée', async () => {
+    ctx = await stripeApp({}, { csrfHeader: false });
+    const raw = JSON.stringify(sessionEvent({ sessionId: 'cs_path' }));
+    const post = (url: string, headers: Record<string, string> = {}) =>
+      ctx.app.inject({ method: 'POST', url, payload: raw, headers: { 'content-type': 'application/json', ...headers } });
+    for (const url of ['/api/webhooks/stripe/', '/api/webhooks/%73tripe', '/%61pi/webhooks/stripe', '/api/webhooks/stripe?x=1']) {
+      const res = await post(url);
+      expect(res.statusCode, url).toBe(400);
+      expect(errorOf(res).message, url).toBe('Signature du webhook invalide.');
+    }
+    expect(donations()).toEqual([]);
+    // Signature valide par un chemin encodé : même traitement (c'est la même route), un seul don.
+    expect((await post('/api/webhooks/%73tripe', { 'stripe-signature': stripeSignatureHeader(SECRET, nowS(), raw) })).statusCode).toBe(200);
+    expect(donations()).toHaveLength(1);
+    // Les routes voisines, même déguisées, restent soumises à la protection CSRF.
+    for (const url of ['/%61pi/support/stripe-link', '/api/support/stripe-link/', '/api/webhooks/stripe/../../support/stripe-link', '/api/webhooks/stripe%2F..%2F..%2Fsupport%2Fstripe-link', '/api/webhooks/Stripe', '/api/webhooks']) {
+      expect((await post(url)).statusCode, url).toBe(403);
+    }
+    // Autres méthodes sur le chemin du webhook : ni exemption CSRF, ni accès public.
+    expect((await ctx.app.inject({ method: 'PUT', url: '/api/webhooks/stripe', payload: raw, headers: { 'content-type': 'application/json' } })).statusCode).toBe(403);
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/webhooks/stripe' })).statusCode).toBe(401);
+  });
+
+  it('paiement différé réaliste : référence valable à la création de la session, événement plusieurs jours après', async () => {
+    ctx = await stripeApp();
+    const cookie = await createUserWithSession(ctx.app, { username: 'donatrice' });
+    const { token } = await stripeLink(cookie);
+    const startedS = nowS();
+    advance(ctx, 3 * 24 * 3600_000); // référence expirée au moment de l'événement
+    const ev = sessionEvent({ ref: token, type: 'checkout.session.async_payment_succeeded', sessionId: 'cs_async' });
+    (ev.data.object as Record<string, unknown>).created = startedS;
+    expect((await deliver(ev)).statusCode).toBe(200);
+    expect(donations()[0]).toMatchObject({ user_id: userIdByName(ctx.db, 'donatrice'), donated_at: ctx.clock.now.toISOString() });
+    // Une session « créée » dans le futur par rapport à l'événement n'étend rien : l'heure de l'événement fait foi.
+    const late = sessionEvent({ ref: token, sessionId: 'cs_futur' });
+    (late.data.object as Record<string, unknown>).created = nowS() + 3600;
+    expect((await deliver(late)).statusCode).toBe(200);
+    expect(donations().find((d) => d.external_ref === 'cs_futur')).toMatchObject({ user_id: null });
+  });
+
+  it('IDOR : un utilisateur ne peut ni lire ni s’attribuer le don d’un autre ; fabriquer un don sans le secret est impossible', async () => {
+    ctx = await stripeApp();
+    const alice = await donor('alice');
+    const bob = await donor('bob');
+    const aliceCookie = sessionFor(ctx.app, 'alice');
+    const { token } = await stripeLink(aliceCookie);
+    await deliver(sessionEvent({ ref: token, sessionId: 'cs_alice' }));
+    // Bob ne voit que ses propres dons (aucun) ; les routes super admin lui sont invisibles (404).
+    expect((await bob.call('GET', '/api/support')).json<SupportOverview>().donations).toEqual([]);
+    const id = donations()[0]!.id as number;
+    expect((await bob.call('PUT', `/api/superadmin/donations/${id}/user/${bob.id}`, {})).statusCode).toBe(404);
+    expect((await bob.call('POST', `/api/superadmin/donations/${id}/cancel`, {})).statusCode).toBe(404);
+    expect((await bob.call('GET', '/api/superadmin/donations')).statusCode).toBe(404);
+    // Bob tente de fabriquer un don à son nom sans le secret : refusé, rien n'est enregistré.
+    const { token: bobToken } = await stripeLink(sessionFor(ctx.app, 'bob'));
+    const forged = sessionEvent({ ref: bobToken, sessionId: 'cs_forge', amount: 100_000 });
+    expect((await deliver(forged, { secret: 'whsec_devine_0000000000000000' })).statusCode).toBe(400);
+    expect((await deliver(forged, { header: `t=${nowS()},v1=${'0'.repeat(64)}` })).statusCode).toBe(400);
+    expect(donations()).toHaveLength(1);
+    expect(get<{ s: string | null }>(ctx.db, 'SELECT supporter_until AS s FROM users WHERE id = ?', bob.id)!.s).toBeNull();
+  });
+
+  it('super admin : le don d’un compte supprimé n’est jamais réattribué à un autre compte', async () => {
+    ctx = await stripeApp();
+    const cookie = await createUserWithSession(ctx.app, { username: 'partante', reauth: true });
+    const { token } = await stripeLink(cookie);
+    await deliver(sessionEvent({ ref: token, sessionId: 'cs_part' }));
+    expect((await ctx.app.inject({ method: 'DELETE', url: '/api/account', cookies: { fw_session: cookie }, headers: csrf })).statusCode).toBe(204);
+    const { call } = await superadmin();
+    const other = await donor('opportuniste');
+    const id = donations()[0]!.id as number;
+    const res = await call('PUT', `/api/superadmin/donations/${id}/user/${other.id}`, {});
+    expect(res.statusCode).toBe(409);
+    expect(errorOf(res).message).toBe('Ce don provient d’un compte supprimé.');
+    expect(donations()[0]).toMatchObject({ user_id: null, account_deleted: 1 });
+  });
+});

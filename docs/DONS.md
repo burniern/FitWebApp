@@ -13,7 +13,7 @@ sans garantie de service (plus d'analyses IA, voir `docs/LANCEMENT_PUBLIC.md`).
 - **Confidentialité** : aucune donnée de carte, aucun e-mail ni nom du payeur. On garde seulement le montant, la
   devise, la date, le moyen de paiement et les identifiants opaques du prestataire (`cs_…`, `pi_…`, référence TWINT
   facultative). Un compte supprimé garde ses dons, anonymisés (`user_id` NULL, `account_deleted = 1`), pour la
-  comptabilité de l'association. Ils n'apparaissent pas dans la liste « à rattacher ».
+  comptabilité de l'association. Ils n'apparaissent pas dans la liste « à rattacher » et ne peuvent pas être rattachés à un autre compte (409).
 - **Aucun parcours ne dépend des dons** : sans lien configuré, la page Soutenir affiche « bientôt disponible ».
 - **Dons d'avant la phase 15** : la migration 014 transforme chaque `supporter_until` existant en un don manuel sans
   montant (`external_ref = legacy-<id>`, échéance conservée telle quelle). Aucun statut n'est perdu.
@@ -51,7 +51,7 @@ main.
 Traitement côté serveur (`server/src/routes/webhooks.ts`), sans le SDK Stripe :
 
 - 404 si le secret est absent ; limitation à 60 requêtes par minute et par IP, et 600 au total (429 avec
-  `Retry-After`) ; corps limité à 64 Kio (413).
+  `Retry-After`) ; une IP déjà bloquée ne consomme pas le budget global ; corps limité à 64 Kio (413).
 - Signature `Stripe-Signature` vérifiée par HMAC-SHA256 de `t.<corps brut>`, comparaison en temps constant. Tolérance
   de 5 minutes sur l'horodatage, dans les deux sens. Plusieurs `v1` acceptés (rotation du secret). Échec → 400.
 - **Idempotence** : l'identifiant de l'événement est stocké dans `stripe_events` (90 jours), donc une double
@@ -59,7 +59,8 @@ Traitement côté serveur (`server/src/routes/webhooks.ts`), sans le SDK Stripe 
   deux fois.
 - `checkout.session.*` avec `payment_status = paid` : enregistre le don. Il est rattaché au compte si la référence
   était valable à l'heure de l'événement (paiement différé compris). Le statut est recalculé, une ligne est écrite au
-  journal d'audit et un remerciement push est envoyé dans la langue du compte.
+  journal d'audit et un remerciement push est envoyé dans la langue du compte. La validité de la référence est jugée
+  à la création de la session Checkout (`data.object.created`, signé), à défaut à l'heure de l'événement.
 - `charge.refunded` avec `refunded = true` (remboursement total) : le don passe à « remboursé » et le statut est
   recalculé. Un remboursement partiel est sans effet.
 

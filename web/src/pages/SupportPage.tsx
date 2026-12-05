@@ -7,6 +7,7 @@ import { useStripeLink, useSupportOverview } from '../api/support';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast, useWideLayout } from '../components';
 import { QrCode } from '../components/account/QrCode';
 import { IconChevronRight, IconExternal, IconHeart } from '../components/icons';
+import { safeExternalUrl } from '../lib/batch';
 import { cn } from '../lib/cn';
 import { getFormatLocale } from '../lib/format';
 import {
@@ -156,7 +157,12 @@ function StripeButton({ link }: { link: DonationLink & { href: string } }) {
       onClick={() =>
         stripe.mutate(undefined, {
           // Navigation (pas une fenêtre surgissante, bloquée par Safari après un appel asynchrone).
-          onSuccess: (r) => window.location.assign(r.url),
+          onSuccess: (r) => {
+            // Défense en profondeur : jamais de navigation vers autre chose qu'une adresse https.
+            const href = safeExternalUrl(r.url);
+            if (href) window.location.assign(href);
+            else toast.show(SUPPORT_TEXTS.stripeError, { variant: 'error' });
+          },
           onError: () => toast.show(SUPPORT_TEXTS.stripeError, { variant: 'error' }),
         })
       }

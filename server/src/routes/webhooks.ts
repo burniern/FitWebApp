@@ -58,6 +58,7 @@ const sessionSchema = z.object({
   currency: z.string().regex(/^[a-zA-Z]{3}$/).nullable().optional(),
   payment_status: z.string().max(40).optional(),
   payment_intent: idOrNull.optional(),
+  created: z.number().int().positive().optional(),
 });
 
 const chargeSchema = z.object({
@@ -78,7 +79,10 @@ export async function webhookRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('onRequest', async (request, reply) => {
     if (app.deps.config.stripeWebhookSecret === null) throw notFound();
     const now = app.deps.now().getTime();
-    const wait = Math.max(global.hit('*', now), perIp.hit(ipPrefix(request.clientIp), now));
+    // Par IP d'abord : une IP déjà bloquée ne consomme pas le budget global (sinon une seule source suffirait à
+    // bloquer les livraisons légitimes de Stripe).
+    let wait = perIp.hit(ipPrefix(request.clientIp), now);
+    if (wait === 0) wait = global.hit('*', now);
     if (wait > 0) {
       reply.header('Retry-After', String(wait));
       throw rateLimitedError(wait);
@@ -135,9 +139,11 @@ export async function webhookRoutes(app: FastifyInstance): Promise<void> {
         }
         const session = s.data;
         if (session.payment_status !== 'paid') return; // paiement différé : attendu par async_payment_succeeded
-        // Début du paiement : horodatage de l'événement (signé). La référence doit être valable à ce moment.
+        // Date du paiement : horodatage de l'événement (signé). La référence doit être valable au début du paiement :
+        // création de la session (signée elle aussi, paiement différé compris), à défaut l'événement.
         const at = new Date(event.created * 1000);
-        const userId = resolveStripeRef(db, session.client_reference_id, at);
+        const startedS = session.created !== undefined && session.created <= event.created ? session.created : event.created;
+        const userId = resolveStripeRef(db, session.client_reference_id, new Date(startedS * 1000));
         const { row, created } = insertDonation(
           db,
           {
