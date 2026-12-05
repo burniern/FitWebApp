@@ -37,6 +37,8 @@ const REFRESH_INTERVAL_MS = DAY_MS;
 /** Motifs de routes accessibles sans session. */
 export const PUBLIC_ROUTES = new Set([
   '/api/health',
+  // Phase 16 : état de préparation pour la supervision (états seulement, routes/health.ts).
+  '/api/health/ready',
   '/api/auth/login',
   '/api/auth/login/totp',
   '/api/auth/passkey/login/options',

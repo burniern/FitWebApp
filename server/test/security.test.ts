@@ -11,6 +11,9 @@ import { registeredRoutes } from './routes.helpers';
 const PUBLIC = new Set([
   'GET /api/health',
   'HEAD /api/health',
+  // Phase 16 : état de préparation (états seulement, test/monitoring.test.ts).
+  'GET /api/health/ready',
+  'HEAD /api/health/ready',
   'POST /api/auth/login',
   'POST /api/auth/login/totp',
   'POST /api/auth/passkey/login/options',

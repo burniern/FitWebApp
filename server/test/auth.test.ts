@@ -351,6 +351,7 @@ describe('sessions', () => {
     expect([...PUBLIC_ROUTES].sort()).toEqual(
       [
         '/api/health',
+        '/api/health/ready',
         '/api/auth/login',
         '/api/auth/login/totp',
         '/api/auth/passkey/login/options',

@@ -1,0 +1,47 @@
+# Configuration de Litestream (réplication continue de la base SQLite vers un stockage S3).
+# Lue par le service « litestream » de docker-compose.yml (profil « litestream ») et par
+# scripts/restore.sh. Les valeurs ${…} viennent de litestream.env (voir litestream.env.example) ;
+# aucun secret dans ce fichier. Guide complet : docs/SAUVEGARDES.md.
+
+# Pas de serveur de métriques (aucun port ouvert).
+addr: ""
+
+logging:
+  level: info
+  type: text
+
+dbs:
+  - path: /data/fitwebapp.db
+    # Attente d'un verrou d'écriture tenu par l'application (même valeur que busy_timeout côté serveur).
+    busy-timeout: 5s
+    # Points de contrôle (checkpoints) PASSIVE faits par Litestream : toutes les minutes, ou dès
+    # 1000 pages dans le WAL. L'application garde son autocheckpoint PASSIVE par défaut (1000 pages),
+    # compatible : un checkpoint PASSIVE n'efface jamais le WAL avant que Litestream l'ait copié.
+    checkpoint-interval: 1m
+    min-checkpoint-page-count: 1000
+    replica:
+      type: s3
+      bucket: ${LITESTREAM_BUCKET}
+      path: ${LITESTREAM_PATH}
+      endpoint: ${LITESTREAM_ENDPOINT}
+      region: ${LITESTREAM_REGION}
+      # Adressage « chemin » (https://endpoint/bucket/…) : requis par MinIO, accepté par R2 et B2.
+      force-path-style: true
+      # Envoi des nouvelles transactions toutes les 10 s au plus (perte maximale en cas de sinistre).
+      sync-interval: 10s
+      # Chiffrement SSE-C (clé fournie par nous, jamais stockée par le fournisseur) : voir
+      # docs/SAUVEGARDES.md § Chiffrement. Vide = chiffrement du fournisseur seul.
+      sse-customer-key: ${LITESTREAM_SSE_C_KEY}
+      # Identifiants : LITESTREAM_ACCESS_KEY_ID et LITESTREAM_SECRET_ACCESS_KEY, lus directement
+      # dans l'environnement par Litestream (jamais écrits ici).
+
+# Instantané complet une fois par jour ; instantanés et journaux plus anciens que la rétention supprimés
+# du bucket (défaut : 30 jours, LITESTREAM_RETENTION).
+snapshot:
+  interval: 24h
+  retention: ${LITESTREAM_RETENTION}
+
+# Ping sortant (Healthchecks.io…) toutes les 5 minutes, uniquement si la réplication fonctionne.
+# Vide = désactivé.
+heartbeat-url: ${LITESTREAM_HEARTBEAT_URL}
+heartbeat-interval: 5m

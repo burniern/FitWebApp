@@ -6,8 +6,6 @@
  * (session restreinte sinon), réauthentification de moins de 10 minutes (403 REAUTH_REQUIRED).
  * Les actions sur les comptes existantes (désactivation, suppression, retrait de la 2FA) restent sous /api/admin/*.
  */
-import { existsSync, readdirSync } from 'node:fs';
-import { join } from 'node:path';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type {
@@ -26,6 +24,7 @@ import { currentUser, requireRecentReauth } from '../plugins/auth';
 import { aiCallsThisMonth, aiMonthCostChf, periodBounds } from '../services/aiQuota';
 import { audit } from '../services/audit';
 import { localDate } from '../services/dates';
+import { computeReadiness, type ReadinessReport } from '../services/monitoring';
 import { resetPasswordMail } from '../services/emailTemplates';
 import { ADMIN_RESET_HOURS, createEmailToken, resetPasswordUrl } from '../services/emailTokens';
 import { createInviteCode, listInviteCodes, toInviteCodeInfo } from '../services/inviteCodes';
@@ -204,9 +203,8 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
   app.get('/api/superadmin/health', async (): Promise<PlatformHealth> => {
     const { config } = app.deps;
     const settings = getSettings(db, config);
-    const backupDir = join(config.dataDir, 'backups');
-    const backups = existsSync(backupDir) ? readdirSync(backupDir).filter((f) => /^fitwebapp-\d{4}-\d{2}-\d{2}\.db$/.test(f)).sort() : [];
-    const lastBackup = backups.at(-1)?.slice(10, 20) ?? null;
+    const ready = computeReadiness({ db, dataDir: config.dataDir, now: app.deps.now(), startedAt: app.deps.now(), expectedMigration: 0 });
+    const lastBackup = ready.details.backup.lastDate;
     const items: Array<{ key: PlatformHealthKey; active: boolean; message: string }> = [
       {
         key: 'emails',
@@ -247,10 +245,8 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
       },
       {
         key: 'backups',
-        active: lastBackup !== null,
-        message: lastBackup
-          ? `Dernière sauvegarde locale : ${lastBackup} (${backups.length} conservée(s)) ; sauvegarde hors site prévue en phase 15.`
-          : 'Aucune sauvegarde locale trouvée (copie quotidienne à 03:00 dans DATA_DIR/backups).',
+        active: lastBackup !== null && ready.checks.backup !== 'fail',
+        message: backupsMessage(ready),
       },
       {
         key: 'cloudflare_access',
@@ -490,4 +486,33 @@ export async function superadminRoutes(app: FastifyInstance): Promise<void> {
     }
     return reply.status(204).send();
   });
+}
+
+/** Message de l'état des sauvegardes (super admin, français) : copie locale, réplication hors site, disque. */
+export function backupsMessage(r: ReadinessReport): string {
+  const b = r.details.backup;
+  const parts: string[] = [];
+  if (b.lastDate) {
+    parts.push(`Dernière sauvegarde locale : ${b.lastDate} (${b.count} conservée(s))${b.failedSinceLastSuccess ? ', ÉCHEC de la dernière tentative (voir le journal du conteneur)' : ''}.`);
+  } else {
+    parts.push(
+      b.failedSinceLastSuccess
+        ? 'ÉCHEC de la sauvegarde locale (voir le journal du conteneur).'
+        : 'Aucune sauvegarde locale trouvée (copie quotidienne à 03:00 dans DATA_DIR/backups).',
+    );
+  }
+  const rep = r.checks.replication;
+  parts.push(
+    rep === 'disabled'
+      ? 'Réplication hors site (Litestream) non configurée : voir docs/SAUVEGARDES.md.'
+      : rep === 'ok'
+        ? 'Réplication hors site (Litestream) active.'
+        : `Réplication hors site (Litestream) ARRÊTÉE (aucune activité depuis ${r.details.replication.lagMinutes ?? '?'} min alors que la base change).`,
+  );
+  if (r.details.disk) {
+    const pct = Math.round(r.details.disk.freeRatio * 1000) / 10;
+    const gib = Math.round((r.details.disk.freeBytes / 1024 ** 3) * 10) / 10;
+    parts.push(`Espace libre : ${gib} Gio (${pct} %)${r.checks.disk === 'ok' ? '' : r.checks.disk === 'warn' ? ', presque plein' : ', CRITIQUE'}.`);
+  }
+  return parts.join(' ');
 }

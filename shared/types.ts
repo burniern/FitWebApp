@@ -51,6 +51,22 @@ export interface HealthResponse {
   exerciseImages: { total: number; downloaded: number; status: 'idle' | 'running' | 'done' | 'error' };
 }
 
+/**
+ * GET /api/health/ready (public, sans authentification) : état de préparation pour la supervision (Uptime Kuma,
+ * Healthchecks.io). 200 si aucune vérification n'est en échec, sinon 503. États seulement : aucun chemin, aucune
+ * taille, aucune date (les détails sont réservés au super admin). Voir docs/SUPERVISION.md.
+ * - database : base lisible ; migrations : toutes appliquées ; disk : espace libre du volume de données ;
+ * - backup : copie locale quotidienne récente ; replication : Litestream (« disabled » s'il n'est pas utilisé).
+ */
+export type ReadinessCheckKey = 'database' | 'migrations' | 'disk' | 'backup' | 'replication';
+export type ReadinessStatus = 'ok' | 'warn' | 'fail' | 'disabled';
+export interface ReadinessResponse {
+  ok: boolean;
+  /** ok : tout va bien ; degraded : au moins un avertissement ; fail : au moins un échec. */
+  status: 'ok' | 'degraded' | 'fail';
+  checks: Record<ReadinessCheckKey, ReadinessStatus>;
+}
+
 // ───────────────────────── Auth ─────────────────────────
 
 /* Voir docs/SECURITE.md. Toutes les routes non sûres exigent l'en-tête `X-FW-Requested-With: fitwebapp`. */

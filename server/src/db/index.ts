@@ -4,14 +4,54 @@ export type Db = DatabaseSync;
 /** Paramètres positionnels, ou un unique objet de paramètres nommés (`:nom`, `@nom`, `$nom`). */
 export type SqlParams = SQLInputValue[] | [Record<string, SQLInputValue>];
 
-/** Ouvre la base SQLite et applique les pragmas. `':memory:'` pour les tests. */
+/**
+ * Ouvre la base SQLite et applique les pragmas. `':memory:'` pour les tests.
+ *
+ * Compatibilité avec Litestream (réplication continue, docs/SAUVEGARDES.md) :
+ * - `journal_mode = WAL` obligatoire (Litestream lit le WAL) ; il est persistant dans le fichier ;
+ * - `busy_timeout = 5000` : Litestream prend brièvement le verrou d'écriture lors de ses points de contrôle ;
+ *   l'application attend alors au lieu d'échouer (SQLITE_BUSY) ;
+ * - `synchronous = NORMAL` : sûr en mode WAL (aucune corruption possible ; seule la dernière transaction peut être
+ *   perdue en cas de coupure de courant) et nettement plus rapide que FULL ;
+ * - autocheckpoint par défaut (PASSIVE, 1000 pages) conservé : un checkpoint PASSIVE ne réinitialise jamais le WAL
+ *   tant que Litestream le lit. L'application ne fait jamais de checkpoint RESTART ou TRUNCATE (voir `closeDb`).
+ * `cache_size` : 16 Mio de cache de pages (2 Mio par défaut), mesuré dans docs/PERFORMANCE.md.
+ */
 export function openDb(path: string): Db {
   const db = new DatabaseSync(path);
   if (path !== ':memory:') db.exec('PRAGMA journal_mode = WAL;');
   db.exec('PRAGMA foreign_keys = ON;');
   db.exec('PRAGMA busy_timeout = 5000;');
   db.exec('PRAGMA synchronous = NORMAL;');
+  db.exec('PRAGMA cache_size = -16000;');
   return db;
+}
+
+/**
+ * Fermeture propre (arrêt du serveur, SIGTERM) : `PRAGMA optimize` (statistiques du planificateur), point de contrôle
+ * PASSIVE (recopie le WAL dans la base sans bloquer ni attendre ; jamais TRUNCATE, qui gênerait Litestream), puis
+ * fermeture. Si l'application est la dernière connexion (Litestream arrêté), SQLite termine le point de contrôle et
+ * supprime le fichier -wal à la fermeture. Ne lève jamais d'exception : renvoie le résultat du point de contrôle.
+ */
+export function closeDb(db: Db): { busy: number; log: number; checkpointed: number } | null {
+  let result: { busy: number; log: number; checkpointed: number } | null = null;
+  try {
+    if (db.isOpen) {
+      try {
+        db.exec('PRAGMA optimize;');
+      } catch {
+        // statistiques facultatives
+      }
+      try {
+        result = (db.prepare('PRAGMA wal_checkpoint(PASSIVE)').get() as { busy: number; log: number; checkpointed: number } | undefined) ?? null;
+      } catch {
+        result = null;
+      }
+    }
+  } finally {
+    if (db.isOpen) db.close();
+  }
+  return result;
 }
 
 /** Toutes les lignes, typées par l'appelant (aucune vérification à l'exécution). */
