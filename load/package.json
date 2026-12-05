@@ -1,0 +1,12 @@
+{
+  "name": "fitwebapp-load",
+  "private": true,
+  "type": "module",
+  "description": "Tests de charge FitWebApp (sans dépendance ; voir docs/PERFORMANCE.md). Prérequis : npm run build à la racine.",
+  "scripts": {
+    "start": "node run.mjs",
+    "smoke": "node run.mjs --smoke",
+    "nas": "node run.mjs --docker --image fitwebapp:local --cpus 1 --memory 512m"
+  },
+  "engines": { "node": ">=22.13" }
+}
