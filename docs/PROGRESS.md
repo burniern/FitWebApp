@@ -31,6 +31,7 @@
 ## En cours
 - Phase 14 — traductions (allemand, italien, anglais, catalogue multilingue).
 - Phase 15 — dons automatiques (`docs/DONS.md`) : table `donations` et statut « Soutien » calculé, webhook Stripe signé à référence opaque, saisie manuelle TWINT/PayPal par le super admin, onglet Dons, « Mon soutien », rappel avant expiration, transparence des coûts. En attente de relecture.
+- Phase 16 — exploitation (branche `phase/16-exploitation`) : réplication hors site Litestream (profil Compose `litestream`, R2 par défaut, SSE-C, `scripts/restore.sh` et `scripts/verify-restore.sh` validés contre un faux S3), copie locale vérifiée (`quick_check`) avec rétention `BACKUP_RETENTION_DAYS`, readiness `GET /api/health/ready` (base, migrations, disque, sauvegarde, réplication ; sans détail), pings Healthchecks.io / Uptime Kuma (liste d'hôtes autorisés), alertes push au super admin, arrêt propre sur SIGTERM (point de contrôle WAL, testé dans un vrai processus et dans le conteneur), commande `check-db`, tests de charge `load/` et index couvrant des records (migration 015), image sans npm, guides `SAUVEGARDES.md`, `SUPERVISION.md`, `MIGRATION_SERVEUR.md`, `PERFORMANCE.md`, `CHECKLIST_LANCEMENT.md`. En attente de relecture.
 
 ## Limites connues
 - Textes DE/IT/EN encore en français (phase 14).
@@ -47,6 +48,7 @@
 - Les photos de repas ne sont pas conservées (choix de confidentialité).
 - Batch cooking : recherche automatique limitée à Marmiton et Swissmilk (autres sites par import de lien) ; adaptateurs dépendants du HTML des sites ; portions en poids cru ; ordre de session perfectible ; doublons possibles dans la liste des courses (« Thym » / « Feuilles de thym ») ; import par lien sans quota quotidien (seulement 1 requête/s par site) ; DNS rebinding théorique (vérification avant connexion, sans épinglage).
 
+- Exploitation : Litestream et la SSE-C n'ont été testés que contre un faux S3 local (rclone, HTTP, sans SSE-C) ; la première réplication vers R2 et `restore.sh --check` sont à valider sur le NAS (checklist, étape Litestream). Tests de charge sur un cœur de Xeon limité par Docker, pas sur un vrai NAS.
 - Dons : limitation de débit du webhook en mémoire (remise à zéro au redémarrage) ; remboursement partiel sans effet ; conversion EUR/USD à taux fixes ; Cloudflare Access/WAF doivent exempter `/api/webhooks/stripe` ; TWINT et PayPal reconnus à la main.
 
 ## Idées d'amélioration
