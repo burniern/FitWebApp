@@ -59,7 +59,7 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={ariaLabel} className={cn('flex rounded-xl bg-surface2 p-1', className)}>
+    <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={ariaLabel} data-segmented="" className={cn('flex rounded-xl bg-surface2 p-1', className)}>
       {options.map((o, i) => {
         const active = o.value === value;
         return (
@@ -77,7 +77,7 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              'min-w-0 flex-1 break-words rounded-lg px-2 py-1 font-semibold transition-colors',
+              'min-w-0 flex-1 hyphens-auto break-words rounded-lg px-2 py-1 font-semibold transition-colors',
               size === 'md' ? 'min-h-touch text-base' : 'min-h-touch text-sm',
               active ? 'bg-surface text-accent shadow shadow-black/30' : 'text-muted active:text-text',
             )}

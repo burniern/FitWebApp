@@ -488,8 +488,8 @@ describe('fuseau par utilisateur (Europe/Zurich et America/Montreal autour de mi
     // 23:30 UTC = 18:30 à Montréal (00:30 le lendemain à Zurich) : seul le rappel de Montréal part.
     expect((await tick(deps, NIGHT)).reminders).toBe(1);
     expect(push.calls.map((c) => c.userEndpoint)).toEqual([endpoint('zurich'), endpoint('montreal')]);
-    // Anglais : catalogue EN à venir (phase 14) → repli français ; énergie en kJ (2000 kcal = 8368 kJ).
-    expect(push.calls[1]!.payload.body).toMatch(/^Il vous reste 8.368 kJ aujourd’hui\./);
+    // Anglais : catalogue EN (phase 14) ; énergie en kJ (2000 kcal = 8368 kJ).
+    expect(push.calls[1]!.payload.body).toMatch(/^You have 8.368 kJ left today\. Remember to log your meal\.$/);
     // Dates de dernier envoi : date locale de chacun.
     expect(all(ctx.db, 'SELECT last_fired_on FROM reminders ORDER BY id')).toEqual([{ last_fired_on: '2026-12-01' }, { last_fired_on: '2026-12-01' }]);
     // Rappel créé à 23:30 UTC pour 18:00 : déjà passé à Montréal (aucun envoi immédiat), à venir à Zurich.
@@ -541,8 +541,8 @@ describe('langue des e-mails', () => {
     const mail = ctx.mailer.sent.at(-1)!;
     expect(mail.kind).toBe('verify');
     expect(mail.html).toContain('<html lang="de">');
-    // Catalogue DE à venir (phase 14) : repli sur le français.
-    expect(mail.subject).toBe('Confirmez votre adresse e-mail');
+    // Catalogue DE (phase 14).
+    expect(mail.subject).toBe('Bestätigen Sie Ihre E-Mail-Adresse');
     // Alerte de nouvelle connexion : date dans la langue (de-CH) et le fuseau (Montréal, UTC−5) du compte.
     run(ctx.db, "UPDATE users SET email_verified_at = 'x', last_login_at = 'x' WHERE username = 'hans'");
     run(ctx.db, 'DELETE FROM auth_sessions');

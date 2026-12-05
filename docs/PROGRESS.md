@@ -1,6 +1,6 @@
 # Avancement
 
-État au 2026-12-03 : **les phases 1 à 12 sont terminées et fusionnées sur `main`** ; lancement public en préparation (voir `docs/LANCEMENT_PUBLIC.md`, phases 11 à 17) (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
+État au 2026-12-03 : **les phases 1 à 13 sont terminées et fusionnées sur `main`** ; lancement public en préparation (voir `docs/LANCEMENT_PUBLIC.md`, phases 11 à 17) (application multi-utilisateurs exposée via Cloudflare). Chaque fusion a été validée par le testeur-relecteur (relecture, tests, captures iPhone) et par la CI (tests, E2E Chromium + WebKit, image Docker multi-arch publiée sur GHCR).
 
 ## Fait
 
@@ -21,6 +21,7 @@
 - **Phase 11 — Coach de musculation** (gratuit, sans IA) : double progression (fourchettes de répétitions, saut de charge > 10 % → répétitions d'abord), matériel réel par lieu (haltères fixes/réglables, barre + disques avec chargement par côté, machines pas/min/max/micro-plaque, kettlebells, élastiques, lests), séance proposée par le coach (programme ou objectif, temps, matériel, récupération 48 h, équilibre poussée/tirage/jambes, mode confort), suggestions de charge sur toute séance (aussi hors ligne), saisie rapide charge × répétitions, historique série par série par équipement, stagnation signalée avec conseils.
 
 - **Phase 12 — Fondations de l'interface** : jetons de design (thèmes clair / sombre / auto, contraste élevé, test WCAG), mode « grand confort », coquille responsive (barre basse iPhone, rail tablette, barre latérale PC), i18n FR/DE/IT/EN (espaces de noms typés, textes DE/IT/EN à traduire en phase 14), unités (stockage métrique ; choix impérial/kJ masqué jusqu'à la fin de la phase 13), noms de repas selon le pays et personnalisables, page Préférences synchronisée entre appareils, fuseau horaire par utilisateur (serveur et client), E2E tablette et bureau.
+- **Phase 13 — Refonte des écrans** : tous les écrans responsive (iPhone, tablette, PC) et extraits pour la traduction, grand confort simplifié partout, unités impériales et kJ ouvertes, mode salle pour tablette, prises supplémentaires dans le journal et le batch, i18next 27, accessibilité des composants partagés.
 
 ### Qualité (à la fusion finale)
 - Tests backend (Vitest, intégration via `app.inject`, services externes simulés) : 734 tests.
@@ -28,7 +29,7 @@
 - E2E Playwright : 155 exécutions (iPhone 14 Chromium + WebKit, tablette 820×1180, bureau 1440×900).
 
 ## En cours
-- Rien.
+- Phase 14 — traductions (allemand, italien, anglais, catalogue multilingue).
 
 ## Limites connues
 - Textes DE/IT/EN encore en français (phase 14).

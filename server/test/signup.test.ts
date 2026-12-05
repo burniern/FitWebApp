@@ -452,10 +452,10 @@ describe('adresses, modèles et envoi (unitaires)', () => {
 
   it('modèles : texte + HTML échappé, sans contenu distant', () => {
     const m = verifyEmailMail({ locale: 'de-CH', publicUrl: 'https://fit.example.ch', name: '<b>Eve</b>', username: 'eve' }, 'https://fit.example.ch/verifier-email#abc', 48);
-    expect(m.subject).toBe('Confirmez votre adresse e-mail'); // français par défaut (phase 13 : autres langues)
+    expect(m.subject).toBe('Bestätigen Sie Ihre E-Mail-Adresse'); // catalogue allemand (phase 14)
     expect(m.html).toContain('&lt;b&gt;Eve&lt;/b&gt;');
     expect(m.html).not.toMatch(/<img|<link|<script|https?:\/\/(?!fit\.example\.ch)/);
-    expect(m.text).toContain('Bonjour <b>Eve</b>,');
+    expect(m.text).toContain('Guten Tag <b>Eve</b>');
     expect(m.text).toContain('https://fit.example.ch/verifier-email#abc');
   });
 

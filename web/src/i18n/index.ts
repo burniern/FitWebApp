@@ -61,10 +61,22 @@ void i18n
     react: { useSuspense: false, bindI18n: 'languageChanged loaded' },
   });
 
-/** Change la langue de l'interface (charge d'abord les fichiers ; `<html lang>` suit). */
+/** Dernière langue demandée (la plus récente l'emporte). */
+let wantedLanguage: UiLanguage | null = null;
+
+/**
+ * Change la langue de l'interface (charge d'abord les fichiers ; `<html lang>` suit).
+ * Demandes rapprochées (langue du navigateur au démarrage, puis préférences du serveur) : le chargement d'une
+ * langue plus ancienne peut aboutir APRÈS la plus récente (ex. « it » détecté, chargé à la demande, puis « fr »
+ * du compte, déjà embarqué) ; on réapplique alors la dernière langue demandée.
+ */
 export async function setUiLanguage(lang: UiLanguage): Promise<void> {
-  if (i18n.language === lang) return;
-  await i18n.changeLanguage(lang);
+  wantedLanguage = lang;
+  // Compare aussi à la langue EN COURS de chargement : « de » (navigateur) en chargement puis « fr » (préférence
+  // serveur, i18n.language valant encore « fr ») ne doit pas être ignoré.
+  const pending = (i18n as unknown as { isLanguageChangingTo?: string }).isLanguageChangingTo;
+  if ((pending ?? i18n.language) !== lang || i18n.language !== lang) await i18n.changeLanguage(lang);
+  for (let i = 0; i < 3 && wantedLanguage && i18n.language !== wantedLanguage; i++) await i18n.changeLanguage(wantedLanguage);
 }
 
 i18n.on('languageChanged', (lng) => {

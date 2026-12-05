@@ -1,234 +1,233 @@
 {
-  "_status": "Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.",
-  "draftNotice": "Modèle à faire valider par un juriste. Ce texte n’est pas encore définitif.",
-  "updated": "Dernière mise à jour : {{date}}",
+  "draftNotice": "Vorlage, die noch von einer Fachperson für Recht geprüft werden muss. Dieser Text ist noch nicht endgültig.",
+  "updated": "Letzte Aktualisierung: {{date}}",
   "placeholders": {
-    "association": "[Nom de l’association], association au sens des articles 60 et suivants du Code civil suisse",
-    "contact": "[adresse e-mail de contact]",
-    "address": "[adresse postale de l’association]"
+    "association": "[Name des Vereins], Verein im Sinne von Art. 60 ff. des Schweizerischen Zivilgesetzbuches (ZGB)",
+    "contact": "[Kontakt-E-Mail-Adresse]",
+    "address": "[Postadresse des Vereins]"
   },
   "docs": {
     "conditions": {
-      "title": "Conditions d’utilisation",
-      "short": "Conditions",
+      "title": "Nutzungsbedingungen",
+      "short": "Nutzungsbedingungen",
       "sections": {
         "0": {
-          "title": "1. Qui propose FitWebApp",
+          "title": "1. Wer FitWebApp anbietet",
           "paragraphs": {
-            "0": "FitWebApp est proposée par {{association}}, {{address}} (ci-après « l’association »).",
-            "1": "L’application est gratuite pour tout le monde, sans publicité. Elle est financée par des dons volontaires."
+            "0": "FitWebApp wird angeboten von {{association}}, {{address}} (nachfolgend «der Verein»).",
+            "1": "Die App ist für alle kostenlos und werbefrei. Sie wird durch freiwillige Spenden finanziert."
           }
         },
         "1": {
-          "title": "2. Qui peut utiliser l’application",
+          "title": "2. Wer die App nutzen darf",
           "items": {
-            "0": "Vous devez avoir au moins 18 ans, car l’application traite des données de santé.",
-            "1": "Un compte est personnel : ne partagez pas vos moyens de connexion.",
-            "2": "Vous vous engagez à fournir une adresse e-mail valide et à la garder à jour."
+            "0": "Sie müssen mindestens 18 Jahre alt sein, da die App Gesundheitsdaten verarbeitet.",
+            "1": "Ein Konto ist persönlich: Geben Sie Ihre Anmeldemittel nicht weiter.",
+            "2": "Sie verpflichten sich, eine gültige E-Mail-Adresse anzugeben und diese aktuell zu halten."
           }
         },
         "2": {
-          "title": "3. Ce que fait l’application",
+          "title": "3. Was die App macht",
           "paragraphs": {
-            "0": "FitWebApp vous aide à suivre votre alimentation, votre poids, vos mensurations et vos séances d’entraînement. Les valeurs calculées (calories, objectifs, portions) sont des estimations.",
-            "1": "L’application ne remplace pas un avis médical (voir l’avertissement médical)."
+            "0": "FitWebApp hilft Ihnen, Ihre Ernährung, Ihr Gewicht, Ihre Körpermasse und Ihre Trainings zu verfolgen. Die berechneten Werte (Kalorien, Ziele, Portionen) sind Schätzungen.",
+            "1": "Die App ersetzt keine ärztliche Beratung (siehe medizinischen Hinweis)."
           }
         },
         "3": {
-          "title": "4. Assistant IA (facultatif)",
+          "title": "4. KI-Assistent (freiwillig)",
           "items": {
-            "0": "Certaines fonctions utilisent une intelligence artificielle (analyse de photos de repas, proposition de programmes). Elles sont signalées par la mention « IA ».",
-            "1": "Les résultats de l’IA peuvent être faux : vérifiez-les avant de les enregistrer.",
-            "2": "L’IA est un bonus : toutes les fonctions de l’app restent utilisables sans elle.",
-            "3": "Un nombre limité d’analyses est offert à chacun. L’association peut adapter ces limites ou suspendre l’IA, notamment pour respecter son budget."
+            "0": "Einige Funktionen verwenden künstliche Intelligenz (Analyse von Mahlzeitenfotos, Programmvorschläge). Sie sind mit «KI» gekennzeichnet.",
+            "1": "Die Ergebnisse der KI können falsch sein: Prüfen Sie sie, bevor Sie sie speichern.",
+            "2": "Die KI ist ein Zusatz: Alle Funktionen der App sind auch ohne sie nutzbar.",
+            "3": "Allen steht eine begrenzte Anzahl Analysen zur Verfügung. Der Verein kann diese Limiten anpassen oder die KI aussetzen, insbesondere um sein Budget einzuhalten."
           }
         },
         "4": {
-          "title": "5. Dons et statut « Soutien »",
+          "title": "5. Spenden und Status «Supporter»",
           "paragraphs": {
-            "0": "Les dons sont libres et ne constituent pas l’achat d’un service. À titre de remerciement discrétionnaire, les personnes qui soutiennent l’app reçoivent généralement plus d’analyses IA pendant environ 3 mois, sans garantie ni droit acquis."
+            "0": "Spenden sind freiwillig und stellen keinen Kauf einer Dienstleistung dar. Als freiwilliges Dankeschön erhalten Personen, die die App unterstützen, in der Regel während etwa 3 Monaten mehr KI-Analysen, ohne Garantie und ohne Rechtsanspruch."
           }
         },
         "5": {
-          "title": "6. Comportements interdits",
+          "title": "6. Verbotenes Verhalten",
           "items": {
-            "0": "Tenter d’accéder aux données d’autres personnes ou de contourner les protections.",
-            "1": "Automatiser des inscriptions ou des requêtes, ou surcharger le service.",
-            "2": "Utiliser l’application à des fins illégales."
+            "0": "Versuchen, auf Daten anderer Personen zuzugreifen oder Schutzmassnahmen zu umgehen.",
+            "1": "Registrierungen oder Anfragen automatisieren oder den Dienst überlasten.",
+            "2": "Die App für rechtswidrige Zwecke nutzen."
           }
         },
         "6": {
-          "title": "7. Disponibilité et responsabilité",
+          "title": "7. Verfügbarkeit und Haftung",
           "paragraphs": {
-            "0": "L’association fait de son mieux pour assurer un service fiable, sans garantie de disponibilité continue. Dans les limites permises par la loi, sa responsabilité est exclue pour les dommages indirects et pour les décisions prises sur la base des estimations de l’application."
+            "0": "Der Verein bemüht sich um einen zuverlässigen Dienst, ohne Garantie einer ununterbrochenen Verfügbarkeit. Soweit gesetzlich zulässig, ist seine Haftung für indirekte Schäden und für Entscheidungen, die auf Grundlage der Schätzungen der App getroffen werden, ausgeschlossen."
           }
         },
         "7": {
-          "title": "8. Fin du compte",
+          "title": "8. Ende des Kontos",
           "paragraphs": {
-            "0": "Vous pouvez exporter vos données et supprimer votre compte à tout moment depuis Profil › Sécurité. L’association peut désactiver un compte en cas d’abus."
+            "0": "Sie können Ihre Daten jederzeit unter Profil › Sicherheit exportieren und Ihr Konto löschen. Der Verein kann ein Konto bei Missbrauch deaktivieren."
           }
         },
         "8": {
-          "title": "9. Modifications et droit applicable",
+          "title": "9. Änderungen und anwendbares Recht",
           "paragraphs": {
-            "0": "En cas de modification importante de ces conditions, votre accord vous sera demandé à nouveau dans l’application.",
-            "1": "Le droit suisse est applicable. For : [siège de l’association], sous réserve des fors impératifs."
+            "0": "Bei einer wesentlichen Änderung dieser Bedingungen wird Ihre Zustimmung in der App erneut eingeholt.",
+            "1": "Es gilt schweizerisches Recht. Gerichtsstand: [Sitz des Vereins], vorbehaltlich zwingender Gerichtsstände."
           }
         },
         "9": {
-          "title": "10. Contact",
+          "title": "10. Kontakt",
           "paragraphs": {
-            "0": "Pour toute question : {{contact}}."
+            "0": "Bei Fragen: {{contact}}."
           }
         }
       }
     },
     "confidentialite": {
-      "title": "Politique de confidentialité",
-      "short": "Confidentialité",
+      "title": "Datenschutzerklärung",
+      "short": "Datenschutz",
       "sections": {
         "0": {
-          "title": "1. Responsable du traitement",
+          "title": "1. Verantwortliche Stelle",
           "paragraphs": {
-            "0": "{{association}}, {{address}}. Contact : {{contact}}."
+            "0": "{{association}}, {{address}}. Kontakt: {{contact}}."
           }
         },
         "1": {
-          "title": "2. Données traitées",
+          "title": "2. Bearbeitete Daten",
           "items": {
-            "0": "Compte : adresse e-mail, nom d’utilisateur, nom affiché, année de naissance, moyens de connexion (mot de passe chiffré de manière irréversible, passkeys).",
-            "1": "Données de santé : repas et nutrition, poids, mensurations, profil (sexe, taille, niveau d’activité, objectifs), séances d’entraînement.",
-            "2": "Données techniques : journal de sécurité (connexions, adresse IP, type d’appareil), nécessaire pour protéger votre compte.",
-            "3": "Photos de repas envoyées à l’assistant : analysées puis non conservées."
+            "0": "Konto: E-Mail-Adresse, Benutzername, Anzeigename, Geburtsjahr, Anmeldemittel (unumkehrbar verschlüsseltes Passwort, Passkeys).",
+            "1": "Gesundheitsdaten: Mahlzeiten und Ernährung, Gewicht, Körpermasse, Profil (Geschlecht, Grösse, Aktivitätsniveau, Ziele), Trainings.",
+            "2": "Technische Daten: Sicherheitsprotokoll (Anmeldungen, IP-Adresse, Gerätetyp), nötig zum Schutz Ihres Kontos.",
+            "3": "An den Assistenten gesendete Mahlzeitenfotos: werden analysiert und danach nicht gespeichert."
           }
         },
         "2": {
-          "title": "3. Données de santé et consentement",
+          "title": "3. Gesundheitsdaten und Einwilligung",
           "paragraphs": {
-            "0": "Vos données de santé sont des données sensibles. Nous les traitons uniquement avec votre consentement exprès, donné à l’inscription, et seulement pour vous fournir le service (suivi, calculs, graphiques).",
-            "1": "Vous pouvez retirer votre consentement en supprimant votre compte ; vos données sont alors effacées."
+            "0": "Ihre Gesundheitsdaten sind besonders schützenswerte Personendaten. Wir bearbeiten sie nur mit Ihrer ausdrücklichen Einwilligung, die Sie bei der Registrierung erteilen, und nur, um Ihnen den Dienst zu erbringen (Verlauf, Berechnungen, Grafiken).",
+            "1": "Sie können Ihre Einwilligung widerrufen, indem Sie Ihr Konto löschen; Ihre Daten werden dann gelöscht."
           }
         },
         "3": {
-          "title": "4. Ce que nous ne faisons pas",
+          "title": "4. Was wir nicht tun",
           "items": {
-            "0": "Aucune vente ni location de vos données.",
-            "1": "Aucune publicité, aucun traceur publicitaire.",
-            "2": "Les administrateurs de la plateforme n’ont pas accès à vos données de santé ; ils ne voient que des statistiques globales."
+            "0": "Kein Verkauf und keine Vermietung Ihrer Daten.",
+            "1": "Keine Werbung, keine Werbe-Tracker.",
+            "2": "Die Administratorinnen und Administratoren der Plattform haben keinen Zugriff auf Ihre Gesundheitsdaten; sie sehen nur Gesamtstatistiken."
           }
         },
         "4": {
-          "title": "5. Sous-traitants",
+          "title": "5. Auftragsbearbeiter",
           "paragraphs": {
-            "0": "Certains sous-traitants sont situés hors de Suisse et de l’UE. Les transferts sont encadrés par des garanties appropriées (p. ex. clauses contractuelles types)."
+            "0": "Einige Auftragsbearbeiter befinden sich ausserhalb der Schweiz und der EU. Die Übermittlungen sind durch geeignete Garantien abgesichert (z. B. Standardvertragsklauseln)."
           },
           "items": {
-            "0": "Anthropic (États-Unis) : analyse des photos de repas et proposition de programmes, uniquement quand vous utilisez l’assistant IA. Les contenus envoyés ne servent pas à entraîner les modèles selon les conditions commerciales d’Anthropic.",
-            "1": "Resend : envoi des e-mails (vérification d’adresse, réinitialisation du mot de passe).",
-            "2": "Cloudflare : protection du réseau et vérification anti-robots (Turnstile).",
-            "3": "Hébergement : [lieu d’hébergement, p. ex. serveur en Suisse]."
+            "0": "Anthropic (USA): Analyse von Mahlzeitenfotos und Programmvorschläge, nur wenn Sie den KI-Assistenten nutzen. Gemäss den kommerziellen Bedingungen von Anthropic werden die gesendeten Inhalte nicht zum Training der Modelle verwendet.",
+            "1": "Resend: Versand der E-Mails (Bestätigung der Adresse, Zurücksetzen des Passworts).",
+            "2": "Cloudflare: Schutz des Netzwerks und Prüfung zum Schutz vor Bots (Turnstile).",
+            "3": "Hosting: [Hosting-Standort, z. B. Server in der Schweiz]."
           }
         },
         "5": {
-          "title": "6. Durée de conservation",
+          "title": "6. Aufbewahrungsdauer",
           "paragraphs": {
-            "0": "Vos données sont conservées tant que votre compte existe. Le journal de sécurité est conservé [durée] puis supprimé. Les sauvegardes sont effacées après [durée]."
+            "0": "Ihre Daten werden aufbewahrt, solange Ihr Konto besteht. Das Sicherheitsprotokoll wird während [Dauer] aufbewahrt und danach gelöscht. Sicherungen werden nach [Dauer] gelöscht."
           }
         },
         "6": {
-          "title": "7. Vos droits",
+          "title": "7. Ihre Rechte",
           "items": {
-            "0": "Accès et copie : export complet depuis Profil › Sécurité.",
-            "1": "Rectification : directement dans l’application.",
-            "2": "Effacement : suppression du compte depuis Profil › Sécurité.",
-            "3": "Opposition, limitation, portabilité, retrait du consentement : écrivez-nous.",
-            "4": "Vous pouvez aussi vous adresser au Préposé fédéral à la protection des données et à la transparence (PFPDT) ou à l’autorité de votre pays."
+            "0": "Auskunft und Kopie: vollständiger Export unter Profil › Sicherheit.",
+            "1": "Berichtigung: direkt in der App.",
+            "2": "Löschung: Löschen des Kontos unter Profil › Sicherheit.",
+            "3": "Widerspruch, Einschränkung, Datenübertragbarkeit, Widerruf der Einwilligung: Schreiben Sie uns.",
+            "4": "Sie können sich auch an den Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB) oder an die Behörde Ihres Landes wenden."
           }
         },
         "7": {
-          "title": "8. Sécurité",
+          "title": "8. Sicherheit",
           "paragraphs": {
-            "0": "Connexion chiffrée (HTTPS), passkeys, double authentification possible, mots de passe chiffrés de manière irréversible, isolation stricte des données entre comptes."
+            "0": "Verschlüsselte Verbindung (HTTPS), Passkeys, Zwei-Faktor-Authentifizierung möglich, unumkehrbar verschlüsselte Passwörter, strikte Trennung der Daten zwischen den Konten."
           }
         },
         "8": {
-          "title": "9. Contact",
+          "title": "9. Kontakt",
           "paragraphs": {
-            "0": "Pour exercer vos droits : {{contact}}."
+            "0": "Um Ihre Rechte auszuüben: {{contact}}."
           }
         }
       }
     },
     "mentions": {
-      "title": "Mentions légales",
-      "short": "Mentions légales",
+      "title": "Impressum",
+      "short": "Impressum",
       "sections": {
         "0": {
-          "title": "Éditeur",
+          "title": "Herausgeber",
           "paragraphs": {
             "0": "{{association}}.",
-            "1": "Adresse : {{address}}.",
-            "2": "Contact : {{contact}}."
+            "1": "Adresse: {{address}}.",
+            "2": "Kontakt: {{contact}}."
           }
         },
         "1": {
-          "title": "Responsable de la publication",
+          "title": "Verantwortlich für den Inhalt",
           "paragraphs": {
-            "0": "[Nom de la personne responsable, fonction au sein de l’association]."
+            "0": "[Name der verantwortlichen Person, Funktion im Verein]."
           }
         },
         "2": {
-          "title": "Hébergement",
+          "title": "Hosting",
           "paragraphs": {
-            "0": "[Nom et adresse de l’hébergeur]."
+            "0": "[Name und Adresse des Hosting-Anbieters]."
           }
         },
         "3": {
-          "title": "Sources des données",
+          "title": "Datenquellen",
           "items": {
-            "0": "Base de données suisse des valeurs nutritives (OSAV), naehrwertdaten.ch.",
-            "1": "Open Food Facts, licence ODbL.",
-            "2": "free-exercise-db (domaine public).",
-            "3": "Recettes : sites d’origine, liens et photos affichés depuis ces sites."
+            "0": "Schweizer Nährwertdatenbank (BLV), naehrwertdaten.ch.",
+            "1": "Open Food Facts, Lizenz ODbL.",
+            "2": "free-exercise-db (gemeinfrei).",
+            "3": "Rezepte: Ursprungswebsites; Links und Fotos werden von diesen Websites angezeigt."
           }
         },
         "4": {
-          "title": "Représentant dans l’UE",
+          "title": "Vertretung in der EU",
           "paragraphs": {
-            "0": "[À désigner si l’application est ouverte au public de l’Union européenne (art. 27 RGPD).]"
+            "0": "[Zu bestimmen, falls die App für die Öffentlichkeit in der Europäischen Union geöffnet wird (Art. 27 DSGVO).]"
           }
         }
       }
     },
     "avertissement-medical": {
-      "title": "Avertissement médical",
-      "short": "Avertissement médical",
+      "title": "Medizinischer Hinweis",
+      "short": "Medizinischer Hinweis",
       "sections": {
         "0": {
-          "title": "Pas un dispositif médical",
+          "title": "Kein Medizinprodukt",
           "paragraphs": {
-            "0": "FitWebApp est un outil de suivi personnel. Ce n’est pas un dispositif médical et elle ne pose aucun diagnostic."
+            "0": "FitWebApp ist ein Werkzeug zur persönlichen Selbstbeobachtung. Es ist kein Medizinprodukt und stellt keine Diagnosen."
           }
         },
         "1": {
-          "title": "Des estimations",
+          "title": "Schätzungen",
           "paragraphs": {
-            "0": "Les besoins caloriques, objectifs, portions et valeurs nutritionnelles sont des estimations basées sur des formules générales et des bases de données. Les résultats de l’assistant IA peuvent contenir des erreurs."
+            "0": "Kalorienbedarf, Ziele, Portionen und Nährwerte sind Schätzungen auf der Grundlage allgemeiner Formeln und Datenbanken. Die Ergebnisse des KI-Assistenten können Fehler enthalten."
           }
         },
         "2": {
-          "title": "Demandez conseil",
+          "title": "Lassen Sie sich beraten",
           "items": {
-            "0": "Consultez un médecin ou un·e diététicien·ne avant de changer fortement votre alimentation ou de commencer un entraînement intensif.",
-            "1": "C’est particulièrement important en cas de grossesse, de maladie chronique, de traitement médical ou d’antécédents de troubles alimentaires.",
-            "2": "Arrêtez l’effort et demandez de l’aide en cas de douleur, malaise ou essoufflement inhabituel."
+            "0": "Sprechen Sie mit einer Ärztin, einem Arzt oder einer Ernährungsberaterin bzw. einem Ernährungsberater, bevor Sie Ihre Ernährung stark umstellen oder mit einem intensiven Training beginnen.",
+            "1": "Das ist besonders wichtig bei Schwangerschaft, chronischen Krankheiten, medizinischer Behandlung oder früheren Essstörungen.",
+            "2": "Brechen Sie die Belastung ab und holen Sie Hilfe bei Schmerzen, Unwohlsein oder ungewöhnlicher Atemnot."
           }
         },
         "3": {
-          "title": "Urgence",
+          "title": "Notfall",
           "paragraphs": {
-            "0": "En cas d’urgence, appelez le 144 (Suisse) ou le 112."
+            "0": "Im Notfall rufen Sie 144 (Schweiz) oder 112 an."
           }
         }
       }

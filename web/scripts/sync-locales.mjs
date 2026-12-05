@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Synchronise les fichiers de traduction DE/IT/EN avec le français (langue de référence) :
- * - ajoute les clés manquantes avec le texte français (à traduire, voir `_status`) ;
+ * - ajoute les clés manquantes avec le texte français (à traduire : les tests de qualité des traductions le signalent) ;
  * - supprime les clés qui n'existent plus en français ;
  * - conserve les traductions existantes.
  * Usage : `node scripts/sync-locales.mjs` (depuis web/). Le test `src/i18n/locales.test.ts` vérifie le résultat.
@@ -11,7 +11,6 @@ import { join } from 'node:path';
 
 const DIR = new URL('../src/locales/', import.meta.url).pathname;
 const LANGS = ['de', 'it', 'en'];
-const STATUS = 'Fichier à traduire (phase 14) : les valeurs encore identiques au français sont à traduire.';
 
 function sync(fr, target) {
   const out = {};
@@ -32,7 +31,7 @@ for (const file of readdirSync(join(DIR, 'fr'))) {
     } catch {
       current = {};
     }
-    const merged = Object.keys(fr).length ? { _status: STATUS, ...sync(fr, current) } : {};
+    const merged = Object.keys(fr).length ? sync(fr, current) : {};
     writeFileSync(path, JSON.stringify(merged, null, 2) + '\n');
   }
 }
