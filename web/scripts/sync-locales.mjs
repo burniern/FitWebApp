@@ -13,6 +13,13 @@ const DIR = new URL('../src/locales/', import.meta.url).pathname;
 const LANGS = ['de', 'it', 'en'];
 
 function sync(fr, target) {
+  // Tableaux (sections des pages légales) : conservés comme tableaux, sinon `.map` échoue à l'affichage.
+  if (Array.isArray(fr)) {
+    const t = Array.isArray(target) ? target : target && typeof target === 'object' ? Object.values(target) : [];
+    return fr.map((v, i) =>
+      v && typeof v === 'object' ? sync(v, t[i] && typeof t[i] === 'object' ? t[i] : {}) : typeof t[i] === 'string' ? t[i] : v,
+    );
+  }
   const out = {};
   for (const [k, v] of Object.entries(fr)) {
     if (v && typeof v === 'object') out[k] = sync(v, target && typeof target[k] === 'object' ? target[k] : {});

@@ -24,6 +24,17 @@ describe('fichiers de traduction', () => {
     for (const lang of LANGS.slice(1)) expect(keys(load(lang, ns)).sort(), `${lang}/${ns}`).toEqual(ref);
   });
 
+  it.each(NAMESPACES)('%s : tableaux du français restés des tableaux (sections des pages légales)', (ns) => {
+    const shape = (v: unknown): unknown =>
+      Array.isArray(v)
+        ? v.map(shape)
+        : v && typeof v === 'object'
+          ? Object.fromEntries(Object.entries(v).filter(([k]) => k !== '_status').map(([k, x]) => [k, shape(x)]))
+          : 'texte';
+    const ref = shape(load('fr', ns));
+    for (const lang of LANGS.slice(1)) expect(shape(load(lang, ns)), `${lang}/${ns}`).toEqual(ref);
+  });
+
   it.each(NAMESPACES)('%s : mêmes variables {{x}} que le français', (ns) => {
     const fr = load('fr', ns);
     const vars = (s: unknown) => [...String(s).matchAll(/\{\{(\w+)/g)].map((m) => m[1]).sort();

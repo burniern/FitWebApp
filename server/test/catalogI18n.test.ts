@@ -12,8 +12,9 @@ import { BUILTIN_PROGRAMS } from '../src/seed/programs';
 import { BUILTIN_NOTE_TEXTS, BUILTIN_PROGRAM_TEXTS } from '../src/seed/programsI18n';
 import { BATCH_WARNING_TEMPLATES, batchWarningText, parseBatchWarning } from '../src/services/batchWarnings';
 import { ERROR_MESSAGES, errorKeyOf } from '../src/services/errorMessages';
+import { seedExercises } from '../src/services/seedExercises';
 import { seedSwissFoods } from '../src/services/seedFoods';
-import { searchLocalFoods } from '../src/services/foods';
+import { ftsQuery, searchLocalFoods } from '../src/services/foods';
 import { json, mockFetch, request } from './fixtures';
 import { createUserWithSession, makeApp, type TestContext } from './helpers';
 import { makeTrainingApp, SQUAT, type TrainingContext } from './training.helpers';
@@ -79,6 +80,16 @@ describe('aliments suisses (OSAV) en 4 langues', () => {
     expect((await search(req, 'pomme'))[0]!.name).toMatch(/^Pomme[ ,]/);
     const apfel = await search(req, 'apfel roh');
     expect(apfel[0]!.name).toBe('Pomme, crue');
+  });
+
+  it('favoris triés selon le nom affiché (allemand)', async () => {
+    const req = await foodsApp('de');
+    const apfel = (await search(req, 'Apfel roh'))[0]!;
+    const aprikose = (await search(req, 'Aprikose'))[0]!;
+    expect(apfel.name).toBe('Apfel, roh');
+    for (const f of [aprikose, apfel]) expect((await req('POST', `/api/foods/${f.id}/favorite`, { favorite: true })).statusCode).toBe(200);
+    // Nom de référence français : « Abricot… » avant « Pomme… » ; en allemand : « Apfel » avant « Aprikose ».
+    expect((await req('GET', '/api/foods/favorites')).json<Food[]>().map((f) => f.id)).toEqual([apfel.id, aprikose.id]);
   });
 
   it('couverture : chaque aliment a un nom en allemand, italien et anglais', () => {
@@ -348,5 +359,82 @@ describe('migration 013 sur une base remplie', () => {
     expect(searchLocalFoods(db, 1, 'apfel', 10, 'de').map((f) => f.name)).toEqual(['Apfel, roh']);
     run(db, "DELETE FROM foods WHERE source_id = 'g1'");
     expect(ids('pomme')).toEqual([]);
+  });
+});
+
+describe('recherche plein texte : saisies hostiles et intégrité de l’index', () => {
+  // Syntaxe FTS5 (guillemets, préfixe, NEAR, négation, groupes, filtres de colonne, opérateurs) et caractères divers.
+  const HOSTILE = [
+    '"', '""', 'pom"me', '*', 'pomme*', '**', 'NEAR(pomme lait)', 'NEAR', 'pomme -lait', '-', '(pomme', ')', '()',
+    'pomme OR lait', 'AND', 'NOT pomme', 'a:b', 'name:pomme', '{name name_de}:pomme', '^pomme', '+', 'pomme + lait',
+    "'; DROP TABLE foods;--", '\\', '%', '_', 'ß', 'ẞ', 'œ', '\u0000', '\u200b', '🍎', '   ', 'x'.repeat(100),
+  ];
+
+  it('ftsQuery ne produit que des termes entre guillemets, sans syntaxe FTS', () => {
+    for (const q of HOSTILE) {
+      const m = ftsQuery(q);
+      if (m === null) continue;
+      expect(m, q).toMatch(/^("[\p{L}\p{N}]+"\*)( "[\p{L}\p{N}]+"\*)*$/u);
+    }
+  });
+
+  it('aucune erreur 500 sur les recherches d’aliments et d’exercices (4 langues)', async () => {
+    const c = await makeTrainingApp();
+    ctx = c;
+    seedSwissFoods(c.db, '2026-12-01T00:00:00Z');
+    for (const locale of ['fr', 'de', 'it', 'en']) {
+      expect((await c.api('PUT', '/api/account/preferences', { locale })).statusCode).toBe(200);
+      for (const q of HOSTILE) {
+        const foods = await c.api('GET', `/api/foods/search?q=${encodeURIComponent(q)}&limit=10`);
+        expect([200, 400], `aliments ${locale} ${JSON.stringify(q)} → ${foods.body}`).toContain(foods.statusCode);
+        const ex = await c.api('GET', `/api/exercises?q=${encodeURIComponent(q)}&limit=10`);
+        expect([200, 400], `exercices ${locale} ${JSON.stringify(q)} → ${ex.body}`).toContain(ex.statusCode);
+      }
+    }
+    // Les tables sont intactes.
+    expect(get<{ n: number }>(c.db, 'SELECT COUNT(*) AS n FROM foods')!.n).toBeGreaterThan(1000);
+  });
+
+  it('base complète : index cohérent après import, ré-import au démarrage et modifications', () => {
+    const db = openDb(':memory:');
+    migrate(db);
+    seedSwissFoods(db, '2026-12-01T00:00:00Z');
+    seedExercises(db);
+    // Ré-import forcé (nouvelle version des fichiers) : passe par l'upsert et le déclencheur de mise à jour.
+    run(db, "DELETE FROM meta WHERE key IN ('swiss_foods_version', 'exercises_version')");
+    seedSwissFoods(db, '2026-12-02T00:00:00Z');
+    seedExercises(db);
+    // Ré-import sans changement : ignoré.
+    expect(seedSwissFoods(db, '2026-12-03T00:00:00Z').skipped).toBe(true);
+    run(db, "INSERT INTO foods_fts(foods_fts) VALUES('integrity-check')");
+    run(db, "INSERT INTO exercises_fts(exercises_fts) VALUES('integrity-check')");
+    const count = (sql: string) => get<{ n: number }>(db, sql)!.n;
+    expect(count('SELECT COUNT(*) AS n FROM foods_fts')).toBe(count('SELECT COUNT(*) AS n FROM foods'));
+    expect(count('SELECT COUNT(*) AS n FROM exercises_fts')).toBe(count('SELECT COUNT(*) AS n FROM exercises'));
+    // Pas de doublon après ré-import : « Apfel, roh » apparaît une seule fois.
+    expect(searchLocalFoods(db, 1, 'apfel roh', 50, 'de').filter((f) => f.name === 'Apfel, roh')).toHaveLength(1);
+    // Performance : recherche d'une lettre (pire cas, 200 candidats reclassés) bien sous 100 ms.
+    const t = performance.now();
+    for (let i = 0; i < 10; i++) searchLocalFoods(db, 1, 'a', 25, 'de');
+    expect((performance.now() - t) / 10).toBeLessThan(100);
+  });
+});
+
+describe('programme tout fait dupliqué', () => {
+  it('la copie reprend les textes dans la langue du compte', async () => {
+    const c = await makeTrainingApp();
+    ctx = c;
+    await c.api('PUT', '/api/account/preferences', { locale: 'de' });
+    const programs = (await c.api('GET', '/api/programs')).json<Program[]>();
+    const full = programs.find((p) => p.source === 'builtin' && p.days_per_week === 3 && p.level === 'beginner')!;
+    const res = await c.api('POST', `/api/programs/${full.id}/duplicate`);
+    expect(res.statusCode, res.body).toBe(201);
+    const copy = res.json<Program>();
+    const de = BUILTIN_PROGRAM_TEXTS['fullbody-3']!.de;
+    expect(copy.name).toBe(`${de.name} (Kopie)`);
+    expect(copy.days.map((d) => d.name)).toEqual(de.days);
+    // Donnée personnelle : plus retraduite si la langue change.
+    await c.api('PUT', '/api/account/preferences', { locale: 'fr' });
+    expect((await c.api('GET', `/api/programs/${copy.id}`)).json<Program>().name).toBe(`${de.name} (Kopie)`);
   });
 });

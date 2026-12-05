@@ -118,22 +118,28 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
 
   app.get('/api/foods/recent', async (request): Promise<Food[]> => {
     const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
     return all<FoodRow>(
       app.deps.db,
       `${FOOD_SELECT} WHERE s.last_used_at IS NOT NULL AND ${VISIBLE} ORDER BY s.last_used_at DESC, f.id DESC LIMIT 20`,
       userId,
       userId,
-    ).map((r) => rowToFood(r, userLocale(app.deps.db, userId)));
+    ).map((r) => rowToFood(r, lang));
   });
 
   app.get('/api/foods/favorites', async (request): Promise<Food[]> => {
     const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
+    // Tri alphabétique sur le nom affiché (langue de l'utilisateur), pas sur le nom de référence.
+    const collator = new Intl.Collator(lang, { sensitivity: 'base' });
     return all<FoodRow>(
       app.deps.db,
       `${FOOD_SELECT} WHERE s.favorite = 1 AND ${VISIBLE} ORDER BY f.name COLLATE NOCASE, f.id`,
       userId,
       userId,
-    ).map((r) => rowToFood(r, userLocale(app.deps.db, userId)));
+    )
+      .map((r) => rowToFood(r, lang))
+      .sort((a, b) => collator.compare(a.name, b.name) || a.id - b.id);
   });
 
   app.get('/api/foods/barcode/:code', async (request): Promise<Food> => {

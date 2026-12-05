@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import type { Program } from '../../../shared/types';
+import type { AppLocale, Program } from '../../../shared/types';
 import { run, transaction, type Db } from '../db/index';
 import { badRequest, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
@@ -12,6 +12,8 @@ import {
   deactivateProgram,
   getProgramRow,
   listPrograms,
+  localizeProgramTexts,
+  parseDays,
   rowToProgram,
   type ProgramRow,
 } from '../services/programs';
@@ -19,6 +21,9 @@ import { programInputSchema, type ProgramInputParsed } from '../services/trainin
 
 const BUILTIN_READONLY =
   'Les programmes tout faits ne sont pas modifiables : dupliquez-le pour obtenir une copie personnalisable.';
+
+/** Suffixe du nom d'un programme dupliqué, dans la langue du compte. */
+const COPY_SUFFIX: Readonly<Record<AppLocale, string>> = { fr: 'copie', de: 'Kopie', it: 'copia', en: 'copy' };
 
 /** Programme tout fait ou de l'utilisateur ; 404 sinon (programme d'autrui compris). */
 function requireProgram(db: Db, userId: number, id: number): ProgramRow {
@@ -105,21 +110,24 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     const p = requireProgram(db, userId, id);
     const now = app.deps.now().toISOString();
+    // La copie (personnelle, plus retraduite ensuite) reprend les textes affichés dans la langue du compte.
+    const lang = userLocale(db, userId);
+    const texts = localizeProgramTexts(p, parseDays(p.days), lang);
     const { lastInsertRowid } = run(
       db,
       `INSERT INTO programs (user_id, name, description, source, builtin_key, days_per_week, level, goal, days,
          created_at, updated_at) VALUES (?, ?, ?, 'custom', NULL, ?, ?, ?, ?, ?, ?)`,
       userId,
-      `${p.name} (copie)`.slice(0, 100),
-      p.description,
+      `${texts.name} (${COPY_SUFFIX[lang]})`.slice(0, 100),
+      texts.description,
       p.days_per_week,
       p.level,
       p.goal,
-      p.days,
+      JSON.stringify(texts.days),
       now,
       now,
     );
-    return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid), userLocale(db, userId)));
+    return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid), lang));
   });
 
   app.post('/api/programs/:id/activate', async (request): Promise<Program> => {

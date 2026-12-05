@@ -47,8 +47,9 @@ test('italien : navigation, Aujourd’hui, Journal, Entraînement, Profil, Préf
   await expect(nav.getByText('Oggi')).toBeVisible();
   await expect(nav.getByText('Diario')).toBeVisible();
   await expect(page.getByTestId('dash-add-meal')).toHaveText(/Aggiungi un pasto/);
-  // Objectif de plus de 1000 kcal, rien de mangé : it-CH ne groupe pas les nombres à 4 chiffres (« 2345 »).
-  await expect(page.getByTestId('dash-kcal-remaining')).toContainText(/\d{4}/);
+  // Objectif de plus de 1000 kcal, rien de mangé. Groupement des milliers en it-CH selon les données ICU du moteur :
+  // « 2345 » (Chromium) ou « 2’345 » (WebKit, comme Safari iOS) ; jamais d'espace ni de point.
+  await expect(page.getByTestId('dash-kcal-remaining')).toHaveText(/^\d[’']?\d{3}$/);
 
   await page.getByTestId('nav-journal').click();
   await expect(page).toHaveURL(/\/journal$/);
