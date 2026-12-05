@@ -4,8 +4,17 @@
 #   /volume1/docker/fitwebapp/
 #   ├─ docker-compose.yml        ce fichier
 #   ├─ .env                      copie remplie de .env.example (secrets, jamais dans Git, chmod 600)
+#   ├─ tunnel.env                jeton du tunnel Cloudflare (lu par cloudflared seulement, chmod 600)
+#   ├─ litestream.env            facultatif : clés du bucket R2/S3 (lu par litestream seulement, chmod 600)
+#   ├─ litestream.yml            configuration de Litestream (sans secret)
+#   ├─ scripts/restore.sh        restauration (docs/SAUVEGARDES.md)
 #   ├─ data/                     base SQLite, images d'exercices, sauvegardes (chown 1000:1000)
 #   └─ watchtower/config.json    identifiants GHCR en lecture seule pour Watchtower
+#
+# Services facultatifs (profils Compose, désactivés par défaut) :
+#   litestream   réplication continue de la base vers Cloudflare R2 / Backblaze B2 / S3.
+#                Activation : ajouter « COMPOSE_PROFILES=litestream » dans .env, remplir litestream.env,
+#                puis Projet › Action › Construire. Voir docs/SAUVEGARDES.md.
 #
 # Exposition : Internet → Cloudflare Access → Cloudflare Tunnel → conteneur « cloudflared »
 # → http://fitwebapp:3000 sur le réseau Docker interne « fitwebapp_net ».
@@ -56,8 +65,10 @@ services:
     # Plafond de processus/threads (Node en utilise ~20) : bloque une éventuelle « fork bomb ».
     pids_limit: 200
     # Le HEALTHCHECK est défini dans l'image (GET /api/health toutes les 30 s, état « sain » / healthy).
-    # Arrêt propre : le serveur ferme la base SQLite à la réception de SIGTERM (moins d'une seconde
-    # en pratique) ; au-delà de ce délai Docker force l'arrêt.
+    # La supervision externe utilise plutôt GET /api/health/ready (docs/SUPERVISION.md).
+    # Arrêt propre : à la réception de SIGTERM, le serveur termine les requêtes en cours, fait un point de
+    # contrôle WAL et ferme la base (moins d'une seconde en pratique, 20 s au plus) ; au-delà de ce délai
+    # Docker forcerait l'arrêt.
     stop_grace_period: 30s
     # Mémoire : ~50 Mo au repos, davantage lors de l'envoi d'une photo de repas ou d'un calcul
     # scrypt (128 Mo par connexion par mot de passe, 2 au plus en parallèle). 512 Mo laissent
@@ -68,6 +79,51 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
+
+  litestream:
+    # Réplication continue de la base SQLite vers un stockage S3 (Cloudflare R2 par défaut), hors du NAS.
+    # FACULTATIF : profil « litestream », inactif tant que COMPOSE_PROFILES ne le contient pas (voir .env.example).
+    # Version épinglée par tag ET empreinte (Docker Hub litestream/litestream, image multi-arch amd64/arm64) :
+    # Watchtower ne la touche pas (pas d'étiquette) ; Dependabot propose les nouvelles versions.
+    image: litestream/litestream:0.5.19@sha256:d079dc4d93507f3ac8c7b6a34ede85433056002eacc463f401dc5624e7fff25c
+    container_name: fitwebapp-litestream
+    profiles: ["litestream"]
+    restart: unless-stopped
+    command: ["replicate", "-config", "/etc/litestream.yml"]
+    # Clés du bucket dans un fichier séparé : jamais transmises à l'application (moindre privilège).
+    # Anciennes versions de Compose : si « litestream.env not found » apparaît alors que Litestream n'est pas
+    # activé, créer un fichier vide (touch litestream.env).
+    env_file: litestream.env
+    volumes:
+      # Accès en écriture indispensable : Litestream lit le WAL, fait les points de contrôle et tient son
+      # dossier de travail (data/.fitwebapp.db-litestream) à côté de la base.
+      - ./data:/data
+      - ./litestream.yml:/etc/litestream.yml:ro
+    networks:
+      - fitwebapp_net
+    depends_on:
+      # La base est créée (mode WAL) et migrée par l'application avant le démarrage de la réplication.
+      fitwebapp:
+        condition: service_healthy
+    # --- Durcissement -------------------------------------------------------
+    # Même utilisateur que l'application (uid/gid 1000), propriétaire de data/.
+    user: "1000:1000"
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777,noexec,nosuid,nodev
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 100
+    mem_limit: 256m
+    # Arrêt : Litestream envoie les dernières transactions avant de s'arrêter (jusqu'à 30 s si le réseau est lent).
+    stop_grace_period: 40s
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
 
   cloudflared:
     # Connecteur Cloudflare Tunnel (connexion sortante uniquement, aucun port entrant).

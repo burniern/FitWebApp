@@ -1,5 +1,5 @@
 # Configuration de Litestream (réplication continue de la base SQLite vers un stockage S3).
-# Lue par le service « litestream » de docker-compose.yml (profil « litestream ») et par
+# Fichier à placer à côté de docker-compose.yml. Lu par le service « litestream » (profil « litestream ») et par
 # scripts/restore.sh. Les valeurs ${…} viennent de litestream.env (voir litestream.env.example) ;
 # aucun secret dans ce fichier. Guide complet : docs/SAUVEGARDES.md.
 
