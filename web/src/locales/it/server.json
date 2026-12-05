@@ -125,7 +125,15 @@
     "unsupported_media_type": "Tipo di contenuto non supportato.",
     "too_many_requests": "Troppe richieste. Riprovi più tardi.",
     "bad_request": "Richiesta non valida.",
-    "internal": "Errore interno del server."
+    "internal": "Errore interno del server.",
+    "donation_not_found": "Donazione non trovata.",
+    "donation_card_not_configured": "La donazione con carta non è configurata.",
+    "donation_ref_exists": "Questo riferimento di donazione è già registrato.",
+    "donation_already_refunded": "Questa donazione è già stata rimborsata.",
+    "donation_already_linked": "Questa donazione è già collegata a un account.",
+    "donation_deleted_account": "Questa donazione proviene da un account eliminato.",
+    "donation_date_future": "Data della donazione: non nel futuro.",
+    "donation_date_too_old": "Data della donazione: al massimo due anni fa."
   },
   "batch": {
     "warnings": {

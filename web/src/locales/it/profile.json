@@ -149,7 +149,61 @@
     "profileCardTitle": "Grazie per il Suo sostegno!",
     "profileCardText": "Il Suo stato «Supporter» è attivo fino al {{date}}.",
     "profileCardClose": "Chiudi il messaggio di ringraziamento",
-    "manual": "Il Suo stato viene aggiornato a mano dopo la ricezione della donazione: possono servire alcuni giorni."
+    "manual": "Le donazioni TWINT e PayPal vengono registrate a mano dopo la ricezione: possono servire alcuni giorni.",
+    "mention": "Per TWINT e PayPal, indichi il Suo nome utente {{username}} nel messaggio della donazione: così potremo attivare il Suo stato.",
+    "stripe": {
+      "auto": "Il Suo stato «Supporter» viene attivato automaticamente dopo il pagamento.",
+      "error": "Non è stato possibile preparare il link di pagamento. Riprovi tra poco."
+    },
+    "twint": {
+      "qr": "Codice QR del link di donazione TWINT",
+      "instructions": "Dal computer, scansioni questo codice con la fotocamera del telefono; dal telefono, tocchi semplicemente il pulsante."
+    },
+    "costs": {
+      "title": "Trasparenza dei costi",
+      "intro": "Quanto costa l’app questo mese e quale parte è coperta dalle donazioni (importi complessivi e anonimi).",
+      "ai": "Assistente IA",
+      "hosting": "Hosting e servizi",
+      "total": "Totale del mese",
+      "covered": "Coperto dalle donazioni",
+      "meter": "Parte dei costi del mese coperta dalle donazioni",
+      "pct": "{{pct}} dei costi coperti",
+      "month": "Mese di {{month}}"
+    },
+    "mine": {
+      "title": "Il mio sostegno",
+      "link": "Vedere il mio sostegno e le mie donazioni",
+      "detailActive": "Attivo fino al {{date}}",
+      "detailExpired": "Terminato il {{date}}",
+      "detailNone": "Nessuna donazione",
+      "active": "Stato «Supporter» attivo fino al {{date}}",
+      "expired": "Il Suo stato «Supporter» è terminato il {{date}}.",
+      "none": "Per il Suo account non è ancora registrata alcuna donazione.",
+      "duration_one": "Lo stato dura {{count}} mese dopo ogni donazione. È un ringraziamento, senza garanzia di servizio.",
+      "duration_other": "Lo stato dura {{count}} mesi dopo ogni donazione. È un ringraziamento, senza garanzia di servizio.",
+      "history": "Storico delle mie donazioni",
+      "empty": "Le Sue donazioni appariranno qui.",
+      "legacy": "Stato assegnato a mano",
+      "until": "Supporter fino al {{date}}",
+      "donate": "Fare una donazione",
+      "statuses": {
+        "completed": "Ricevuta",
+        "refunded": "Rimborsata",
+        "cancelled": "Annullata"
+      },
+      "sources": {
+        "stripe": "Carta di pagamento",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Altro"
+      }
+    },
+    "reminder": {
+      "title": "Il Suo stato «Supporter» termina presto",
+      "text": "Termina il {{date}}. Grazie per il Suo aiuto! Una nuova donazione lo prolunga, se lo desidera.",
+      "action": "Sostenere di nuovo",
+      "close": "Chiudi il promemoria"
+    }
   },
   "notifications": {
     "status": {

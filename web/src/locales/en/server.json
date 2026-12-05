@@ -125,7 +125,15 @@
     "unsupported_media_type": "Content type not supported.",
     "too_many_requests": "Too many requests. Please try again later.",
     "bad_request": "Invalid request.",
-    "internal": "Internal server error."
+    "internal": "Internal server error.",
+    "donation_not_found": "Donation not found.",
+    "donation_card_not_configured": "Card donations are not set up.",
+    "donation_ref_exists": "This donation reference has already been recorded.",
+    "donation_already_refunded": "This donation has already been refunded.",
+    "donation_already_linked": "This donation is already linked to an account.",
+    "donation_deleted_account": "This donation comes from a deleted account.",
+    "donation_date_future": "Donation date: not in the future.",
+    "donation_date_too_old": "Donation date: two years ago at most."
   },
   "batch": {
     "warnings": {

@@ -365,7 +365,7 @@ test('page Soutenir : dons « bientôt » (aucun lien configuré)', async () => 
   await shot(user, 'p10-soutenir');
 });
 
-test('super admin : statut « Soutien » attribué, lien de réinitialisation affiché à l’écran (sans e-mails)', async () => {
+test('super admin : don saisi (statut « Soutien »), lien de réinitialisation affiché à l’écran (sans e-mails)', async () => {
   await openSuperTab('users');
   await sa.getByTestId('sa-user-search').fill(userName);
   await sa.getByTestId('sa-user-search').press('Enter');
@@ -374,9 +374,10 @@ test('super admin : statut « Soutien » attribué, lien de réinitialisation af
   await expect(row).toContainText(`lea.${userName}+fit@example.ch`);
   await shot(sa, 'p10-superadmin-utilisateurs');
   await row.click();
-  await sa.getByTestId('sa-user-supporter-months').selectOption('3');
-  await sa.getByTestId('sa-user-supporter').click();
-  await expect(sa.getByText('Statut « Soutien » attribué pour 3 mois.')).toBeVisible();
+  // Phase 15 : le statut vient d'un don saisi (TWINT), calculé par le serveur (3 mois).
+  await sa.getByTestId('sa-donation-amount').fill('20');
+  await sa.getByTestId('sa-donation-record').click();
+  await expect(sa.getByText('Don enregistré : statut « Soutien » mis à jour.')).toBeVisible();
   await expect(sa.getByTestId('sa-user-supporter-status')).toContainText('Actif jusqu’au');
   // Sans e-mails : pas de bouton d'envoi (il échouerait), le lien est généré et affiché au super admin.
   await expect(sa.getByTestId('sa-user-reset-email')).toHaveCount(0);

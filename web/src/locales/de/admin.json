@@ -40,7 +40,11 @@
       "platform_settings_changed": "Plattform-Einstellungen geändert",
       "invite_code_created": "Einladungscode erstellt",
       "invite_code_revoked": "Einladungscode gelöscht",
-      "account_purged": "Nicht bestätigtes Konto gelöscht"
+      "account_purged": "Nicht bestätigtes Konto gelöscht",
+      "donation_recorded": "Spende erfasst",
+      "donation_linked": "Spende einem Konto zugeordnet",
+      "donation_cancelled": "Spende storniert",
+      "donation_refunded": "Spende zurückerstattet (Stripe)"
     },
     "methods": {
       "passkey": "Passkey",
@@ -84,7 +88,14 @@
       "ai_free_enabled": "Kostenlose KI aktiviert",
       "budget_chf": "KI-Budget (CHF)",
       "feature": "Funktion",
-      "verified": "Bestätigt"
+      "verified": "Bestätigt",
+      "donation": "Spende Nr.",
+      "source": "Zahlungsart",
+      "linked": "Zugeordnet",
+      "amount_cents": "Betrag (Rappen)",
+      "currency": "Währung",
+      "previous": "Vorheriger Zustand",
+      "supporter_months": "Dauer des Status (Monate)"
     },
     "values": {
       "method": {
@@ -141,7 +152,9 @@
       "ai_free_enabled": "kostenlose KI",
       "ai_monthly_budget_chf": "KI-Budget",
       "quotas": "KI-Kontingente",
-      "donation_links": "Spendenlinks"
+      "donation_links": "Spendenlinks",
+      "supporter_months": "Dauer des Status «Supporter»",
+      "hosting_cost_chf": "monatliche Fixkosten"
     },
     "yes": "ja",
     "no": "nein",
@@ -171,7 +184,9 @@
       "budget": "Monatliches KI-Budget: zwischen 0 und {{max}} CHF.",
       "quota": "Kontingent {{tier}} › {{feature}}: ganze Zahl zwischen 0 und 1000.",
       "linkLabel": "Jeder Spendenlink braucht eine Beschriftung.",
-      "linkUrl": "Spendenlink «{{label}}»: gültige https://-Adresse erforderlich."
+      "linkUrl": "Spendenlink «{{label}}»: gültige https://-Adresse erforderlich.",
+      "supporterMonths": "Dauer des Status «Supporter»: ganze Zahl von 1 bis 24 Monaten.",
+      "hostingCost": "Monatliche Fixkosten: zwischen 0 und {{max}} CHF."
     },
     "codeStatus": {
       "active": "Aktiv",
@@ -301,7 +316,8 @@
       "settings": "Einstellungen",
       "users": "Benutzer",
       "invites": "Einladungscodes",
-      "audit": "Audit-Protokoll"
+      "audit": "Audit-Protokoll",
+      "donations": "Spenden"
     },
     "configuration": "Konfiguration",
     "stats": {
@@ -349,7 +365,12 @@
       "linkLabel": "Beschriftung der Schaltfläche",
       "linkUrl": "Adresse (https://)",
       "addLink": "Link hinzufügen",
-      "save": "Einstellungen speichern"
+      "save": "Einstellungen speichern",
+      "transparency": "Unterstützung und Transparenz",
+      "supporterMonths": "Dauer des Status «Supporter» (Monate)",
+      "supporterMonthsHint": "Nach der letzten Spende, 1 bis 24 Monate. Die Änderung gilt für alle Spenden.",
+      "hostingCost": "Monatliche Fixkosten",
+      "hostingCostHint": "Hosting, Domain, E-Mails … Werden auf der Seite «Unterstützen» zusammen mit den KI-Kosten angezeigt."
     },
     "users": {
       "allStatuses": "Alle Status",
@@ -367,24 +388,31 @@
     },
     "user": {
       "supportRemoved": "Status «Supporter» entfernt.",
-      "supportGiven_one": "Status «Supporter» für {{count}} Monat vergeben.",
-      "supportGiven_other": "Status «Supporter» für {{count}} Monate vergeben.",
       "noEmail": "Keine E-Mail-Adresse",
       "verified": "bestätigt",
       "unverified": "nicht bestätigt",
       "supportTitle": "Status «Supporter»",
       "activeUntil": "Aktiv bis {{date}}.",
       "noStatus": "Kein aktiver Status.",
-      "duration": "Dauer",
-      "months_one": "{{count}} Monat",
-      "months_other": "{{count}} Monate",
-      "give": "Vergeben",
       "remove": "Status «Supporter» entfernen",
       "forgotTitle": "Passwort vergessen",
       "noEmails": "E-Mails sind nicht eingerichtet: Verwenden Sie «Zurücksetzen» weiter unten; der Link wird auf dem Bildschirm angezeigt, damit Sie ihn selbst weitergeben. Sie sehen kein Passwort und legen keines fest.",
       "sendHint": "Sendet einen Link zum Zurücksetzen an die E-Mail-Adresse des Kontos. Sie sehen kein Passwort und legen keines fest.",
       "send": "Link per E-Mail senden",
-      "sent": "Link zum Zurücksetzen per E-Mail gesendet."
+      "sent": "Link zum Zurücksetzen per E-Mail gesendet.",
+      "donationTitle": "Spende erfassen",
+      "donationHint": "Vom Verein erhaltene Spende per TWINT, PayPal oder anders: Der Status «Supporter» wird automatisch berechnet.",
+      "source": "Zahlungsart",
+      "amount": "Betrag",
+      "currency": "Währung",
+      "date": "Datum der Spende",
+      "reference": "Referenz (freiwillig)",
+      "referenceHint": "Transaktionsnummer, um doppelte Einträge zu vermeiden.",
+      "record": "Spende speichern",
+      "recorded": "Spende gespeichert: Status «Supporter» aktualisiert.",
+      "amountInvalid": "Betrag: zwischen 0.01 und 100 000.",
+      "history": "Spenden dieses Kontos",
+      "noDonations": "Keine Spende erfasst."
     },
     "codes": {
       "usesInvalid": "Anzahl Verwendungen: zwischen 1 und 1000.",
@@ -402,6 +430,51 @@
       "deleteTitle": "Diesen Code löschen?",
       "deleteText": "Er kann dann nicht mehr für die Registrierung verwendet werden.",
       "deleted": "Code gelöscht."
+    },
+    "donations": {
+      "total12": "Spenden in 12 Monaten",
+      "supporters": "Aktive Supporter",
+      "unlinked": "Zuzuordnende Spenden",
+      "byMonth": "Spenden pro Monat",
+      "chartAria": "Spenden der letzten 12 Monate, Total {{total}}",
+      "monthTitle_one": "{{month}}: {{total}} ({{count}} Spende)",
+      "monthTitle_other": "{{month}}: {{total}} ({{count}} Spenden)",
+      "filterLabel": "Anzeigen",
+      "filters": {
+        "all": "Alle Spenden",
+        "unlinked": "Zuzuordnen",
+        "completed": "Erhalten",
+        "cancelled": "Storniert",
+        "refunded": "Zurückerstattet"
+      },
+      "none": "Keine Spenden",
+      "noneText": "Von Hand erfasste oder über Stripe erhaltene Spenden erscheinen hier.",
+      "unlinkedBadge": "Nicht zugeordnet",
+      "deletedAccount": "Konto gelöscht",
+      "legacy": "Betrag unbekannt (übernommener Status)",
+      "ref": "Ref. {{ref}}",
+      "until": "Supporter bis {{date}}",
+      "cancel": "Stornieren",
+      "cancelTitle": "Diese Spende stornieren?",
+      "cancelText": "Die Spende zählt nicht mehr für den Status «Supporter». Es erfolgt keine Rückerstattung.",
+      "cancelled": "Spende storniert.",
+      "link": "Zuordnen",
+      "linkTitle": "Spende einem Konto zuordnen",
+      "linkSearch": "Benutzername oder E-Mail",
+      "linkChoose": "{{name}} zuordnen",
+      "linked": "Spende {{name}} zugeordnet.",
+      "linkNone": "Kein Konto gefunden.",
+      "statuses": {
+        "completed": "Erhalten",
+        "refunded": "Zurückerstattet",
+        "cancelled": "Storniert"
+      },
+      "sources": {
+        "stripe": "Stripe",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Andere"
+      }
     }
   }
 }

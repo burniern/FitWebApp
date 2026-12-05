@@ -40,6 +40,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   batch_usage: '*',
   kitchen_settings: '*',
   push_subscriptions: 'id, endpoint, user_agent, created_at',
+  donations: 'id, source, amount_cents, currency, donated_at, valid_until, status, created_at',
   passkeys: 'id, name, device_type, backed_up, created_at, last_used_at',
   auth_sessions: 'public_id, created_at, last_seen_at, expires_at, ip, user_agent, auth_method',
 };
@@ -52,6 +53,7 @@ export const EXPORT_EXCLUDED: Readonly<Record<string, string>> = {
   login_tickets: 'tickets temporaires',
   email_tokens: 'jetons à usage unique (liens envoyés par e-mail)',
   audit_log: 'exporté séparément (journal de sécurité)',
+  donation_refs: 'références opaques temporaires des liens de don (hachées)',
 };
 
 function parseJsonColumns(row: Record<string, unknown>): Record<string, unknown> {

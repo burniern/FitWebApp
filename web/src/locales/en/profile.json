@@ -149,7 +149,61 @@
     "profileCardTitle": "Thank you for your support!",
     "profileCardText": "Your “Supporter” status is active until {{date}}.",
     "profileCardClose": "Close the thank-you message",
-    "manual": "Your status is updated by hand once the donation has been received: this may take a few days."
+    "manual": "TWINT and PayPal donations are recognised by hand once received: this may take a few days.",
+    "mention": "For TWINT and PayPal, please include your username {{username}} in the donation message so that we can activate your status.",
+    "stripe": {
+      "auto": "Your “Supporter” status is activated automatically after payment.",
+      "error": "The payment link could not be prepared. Please try again in a moment."
+    },
+    "twint": {
+      "qr": "QR code for the TWINT donation link",
+      "instructions": "On a computer, scan this code with your phone’s camera; on a phone, simply tap the button."
+    },
+    "costs": {
+      "title": "Cost transparency",
+      "intro": "What the app costs this month and how much donations cover (overall, anonymous amounts).",
+      "ai": "AI assistant",
+      "hosting": "Hosting and services",
+      "total": "Total for the month",
+      "covered": "Covered by donations",
+      "meter": "Share of this month’s costs covered by donations",
+      "pct": "{{pct}} of costs covered",
+      "month": "Month of {{month}}"
+    },
+    "mine": {
+      "title": "My support",
+      "link": "See my support and donations",
+      "detailActive": "Active until {{date}}",
+      "detailExpired": "Ended on {{date}}",
+      "detailNone": "No donations",
+      "active": "“Supporter” status active until {{date}}",
+      "expired": "Your “Supporter” status ended on {{date}}.",
+      "none": "No donation has been recorded for your account yet.",
+      "duration_one": "The status lasts {{count}} month after each donation. It is a thank-you, with no service guarantee.",
+      "duration_other": "The status lasts {{count}} months after each donation. It is a thank-you, with no service guarantee.",
+      "history": "My donation history",
+      "empty": "Your donations will appear here.",
+      "legacy": "Status granted by hand",
+      "until": "Supporter until {{date}}",
+      "donate": "Make a donation",
+      "statuses": {
+        "completed": "Received",
+        "refunded": "Refunded",
+        "cancelled": "Cancelled"
+      },
+      "sources": {
+        "stripe": "Bank card",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Other"
+      }
+    },
+    "reminder": {
+      "title": "Your “Supporter” status ends soon",
+      "text": "It ends on {{date}}. Thank you for your help! A new donation extends it, if you wish.",
+      "action": "Support again",
+      "close": "Close the reminder"
+    }
   },
   "notifications": {
     "status": {

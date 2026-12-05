@@ -40,7 +40,11 @@
       "platform_settings_changed": "Impostazioni della piattaforma modificate",
       "invite_code_created": "Codice d’invito creato",
       "invite_code_revoked": "Codice d’invito eliminato",
-      "account_purged": "Account non verificato eliminato"
+      "account_purged": "Account non verificato eliminato",
+      "donation_recorded": "Donazione registrata",
+      "donation_linked": "Donazione collegata a un account",
+      "donation_cancelled": "Donazione annullata",
+      "donation_refunded": "Donazione rimborsata (Stripe)"
     },
     "methods": {
       "passkey": "Passkey",
@@ -84,7 +88,14 @@
       "ai_free_enabled": "IA gratuita attivata",
       "budget_chf": "Budget IA (CHF)",
       "feature": "Funzione",
-      "verified": "Verificato"
+      "verified": "Verificato",
+      "donation": "Donazione n.",
+      "source": "Metodo",
+      "linked": "Collegata",
+      "amount_cents": "Importo (centesimi)",
+      "currency": "Valuta",
+      "previous": "Stato precedente",
+      "supporter_months": "Durata dello stato (mesi)"
     },
     "values": {
       "method": {
@@ -141,7 +152,9 @@
       "ai_free_enabled": "IA gratuita",
       "ai_monthly_budget_chf": "budget IA",
       "quotas": "quote IA",
-      "donation_links": "link per le donazioni"
+      "donation_links": "link per le donazioni",
+      "supporter_months": "durata dello stato «Supporter»",
+      "hosting_cost_chf": "costi fissi mensili"
     },
     "yes": "sì",
     "no": "no",
@@ -171,7 +184,9 @@
       "budget": "Budget IA mensile: tra 0 e {{max}} CHF.",
       "quota": "Quota {{tier}} › {{feature}}: numero intero tra 0 e 1000.",
       "linkLabel": "Ogni link per le donazioni deve avere un’etichetta.",
-      "linkUrl": "Link per le donazioni «{{label}}»: serve un indirizzo https:// valido."
+      "linkUrl": "Link per le donazioni «{{label}}»: serve un indirizzo https:// valido.",
+      "supporterMonths": "Durata dello stato «Supporter»: numero intero da 1 a 24 mesi.",
+      "hostingCost": "Costi fissi mensili: tra 0 e {{max}} CHF."
     },
     "codeStatus": {
       "active": "Attivo",
@@ -301,7 +316,8 @@
       "settings": "Impostazioni",
       "users": "Utenti",
       "invites": "Codici d’invito",
-      "audit": "Registro di audit"
+      "audit": "Registro di audit",
+      "donations": "Donazioni"
     },
     "configuration": "Configurazione",
     "stats": {
@@ -349,7 +365,12 @@
       "linkLabel": "Etichetta del pulsante",
       "linkUrl": "Indirizzo (https://)",
       "addLink": "Aggiungi un link",
-      "save": "Salva le impostazioni"
+      "save": "Salva le impostazioni",
+      "transparency": "Sostegno e trasparenza",
+      "supporterMonths": "Durata dello stato «Supporter» (mesi)",
+      "supporterMonthsHint": "Dopo l’ultima donazione, da 1 a 24 mesi. La modifica vale per tutte le donazioni.",
+      "hostingCost": "Costi fissi mensili",
+      "hostingCostHint": "Hosting, dominio, e-mail… Mostrati nella pagina Sostenere insieme al costo dell’IA."
     },
     "users": {
       "allStatuses": "Tutti gli stati",
@@ -367,24 +388,31 @@
     },
     "user": {
       "supportRemoved": "Stato «Supporter» rimosso.",
-      "supportGiven_one": "Stato «Supporter» attribuito per {{count}} mese.",
-      "supportGiven_other": "Stato «Supporter» attribuito per {{count}} mesi.",
       "noEmail": "Nessun indirizzo e-mail",
       "verified": "verificato",
       "unverified": "non verificato",
       "supportTitle": "Stato «Supporter»",
       "activeUntil": "Attivo fino al {{date}}.",
       "noStatus": "Nessuno stato attivo.",
-      "duration": "Durata",
-      "months_one": "{{count}} mese",
-      "months_other": "{{count}} mesi",
-      "give": "Attribuisci",
       "remove": "Rimuovi lo stato «Supporter»",
       "forgotTitle": "Password dimenticata",
       "noEmails": "Le e-mail non sono configurate: usi «Reimposta» qui sotto, il link viene mostrato sullo schermo affinché Lei lo trasmetta personalmente. Nessuna password è visibile né impostata da Lei.",
       "sendHint": "Invia un link di reimpostazione all’indirizzo e-mail dell’account. Nessuna password è visibile né impostata da Lei.",
       "send": "Invia un link per e-mail",
-      "sent": "Link di reimpostazione inviato per e-mail."
+      "sent": "Link di reimpostazione inviato per e-mail.",
+      "donationTitle": "Registrare una donazione",
+      "donationHint": "Donazione TWINT, PayPal o altra ricevuta dall’associazione: lo stato «Supporter» viene calcolato automaticamente.",
+      "source": "Metodo di pagamento",
+      "amount": "Importo",
+      "currency": "Valuta",
+      "date": "Data della donazione",
+      "reference": "Riferimento (facoltativo)",
+      "referenceHint": "Numero di transazione, per evitare doppioni.",
+      "record": "Registra la donazione",
+      "recorded": "Donazione registrata: stato «Supporter» aggiornato.",
+      "amountInvalid": "Importo: tra 0,01 e 100 000.",
+      "history": "Donazioni di questo account",
+      "noDonations": "Nessuna donazione registrata."
     },
     "codes": {
       "usesInvalid": "Numero di utilizzi: tra 1 e 1000.",
@@ -402,6 +430,51 @@
       "deleteTitle": "Eliminare questo codice?",
       "deleteText": "Non potrà più essere usato per iscriversi.",
       "deleted": "Codice eliminato."
+    },
+    "donations": {
+      "total12": "Donazioni in 12 mesi",
+      "supporters": "Supporter attivi",
+      "unlinked": "Donazioni da collegare",
+      "byMonth": "Donazioni al mese",
+      "chartAria": "Donazioni degli ultimi 12 mesi, totale {{total}}",
+      "monthTitle_one": "{{month}}: {{total}} ({{count}} donazione)",
+      "monthTitle_other": "{{month}}: {{total}} ({{count}} donazioni)",
+      "filterLabel": "Mostra",
+      "filters": {
+        "all": "Tutte le donazioni",
+        "unlinked": "Da collegare",
+        "completed": "Ricevute",
+        "cancelled": "Annullate",
+        "refunded": "Rimborsate"
+      },
+      "none": "Nessuna donazione",
+      "noneText": "Le donazioni registrate a mano o ricevute tramite Stripe appariranno qui.",
+      "unlinkedBadge": "Non collegata",
+      "deletedAccount": "Account eliminato",
+      "legacy": "Importo sconosciuto (stato ripreso)",
+      "ref": "Rif. {{ref}}",
+      "until": "Supporter fino al {{date}}",
+      "cancel": "Annulla",
+      "cancelTitle": "Annullare questa donazione?",
+      "cancelText": "La donazione non conterà più per lo stato «Supporter». Non viene effettuato alcun rimborso.",
+      "cancelled": "Donazione annullata.",
+      "link": "Collega",
+      "linkTitle": "Collegare la donazione a un account",
+      "linkSearch": "Nome utente o e-mail",
+      "linkChoose": "Collega a {{name}}",
+      "linked": "Donazione collegata a {{name}}.",
+      "linkNone": "Nessun account trovato.",
+      "statuses": {
+        "completed": "Ricevuta",
+        "refunded": "Rimborsata",
+        "cancelled": "Annullata"
+      },
+      "sources": {
+        "stripe": "Stripe",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Altro"
+      }
     }
   }
 }

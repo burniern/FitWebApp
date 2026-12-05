@@ -364,6 +364,7 @@ describe('sessions', () => {
         '/api/auth/email/verify',
         '/api/auth/password/forgot',
         '/api/auth/password/reset',
+        '/api/webhooks/stripe',
       ].sort(),
     );
   });

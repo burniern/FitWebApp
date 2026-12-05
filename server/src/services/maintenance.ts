@@ -1,6 +1,7 @@
 /** Purge des données d'authentification expirées (appelée au démarrage puis chaque jour). */
 import { all, run, transaction, type Db } from '../db/index';
 import { audit, detachAuditUser } from './audit';
+import { purgeStripeEvents } from './donations';
 import { purgeFailures } from './rateLimit';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -8,6 +9,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function purgeExpiredAuthData(db: Db, now: Date): void {
   const iso = now.toISOString();
   purgeFailures(db, now);
+  purgeStripeEvents(db, now);
   run(db, 'DELETE FROM webauthn_challenges WHERE expires_at <= ?', iso);
   run(db, 'DELETE FROM login_tickets WHERE expires_at <= ?', iso);
   run(db, 'DELETE FROM auth_sessions WHERE expires_at <= ? OR idle_expires_at <= ?', iso, iso);

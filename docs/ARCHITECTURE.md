@@ -102,6 +102,8 @@ Conteneur « watchtower » (nickfedor/watchtower) : met à jour l'image depuis G
 | `RESEND_API_KEY` / `MAIL_FROM` | non | — | e-mails Resend ; absents : mode « e-mails désactivés » |
 | `TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | non | — | anti-robots Cloudflare Turnstile (inscription, mot de passe oublié) |
 | `DONATION_TWINT_URL` / `DONATION_PAYPAL_URL` / `DONATION_STRIPE_URL` | non | — | liens de dons initiaux |
+| `STRIPE_PAYMENT_LINK_URL` / `STRIPE_WEBHOOK_SECRET` | non | — | phase 15 (`docs/DONS.md`) : Payment Link (prioritaire sur `DONATION_STRIPE_URL`) et secret `whsec_…` du webhook ; sans secret, `/api/webhooks/stripe` répond 404 |
+| `SUPPORTER_MONTHS` / `EUR_CHF_RATE` | non | `3` / `0.95` | durée initiale du statut « Soutien » après un don (1–24 mois, réglable par le super admin), conversion EUR→CHF des statistiques |
 | `BATCH_AUTO_SEARCH` | non | `false` | recherche automatique sur les sites de recettes (phase 10 : import par lien seul) |
 | `PORT` | non | `3000` | |
 | `DATA_DIR` | non | `/data` | base SQLite + images |
@@ -147,6 +149,15 @@ invite_codes(id INTEGER PK, code_hash UNIQUE /*HMAC-SHA-256*/, uses_total, uses_
 platform_settings(key TEXT PK, value TEXT /*JSON*/, updated_at, updated_by)   -- réglages du super admin
 signup_attempts(id INTEGER PK, kind /*signup|forgot|resend*/, ip_prefix /*IPv4 ou /64*/, created_at)
 email_log(id INTEGER PK, kind, ok, created_at)                             -- statistiques, sans adresse ni contenu
+-- ── Phase 15 (migration 014, docs/DONS.md) ──
+donations(id INTEGER PK, user_id → users ON DELETE SET NULL /*NULL : non rattaché ou compte supprimé*/, account_deleted INTEGER,
+      source /*stripe|manual|twint|paypal*/, amount_cents NULL /*NULL : don d'avant la phase 15*/, currency /*CHF|EUR|USD*/,
+      external_ref /*cs_…, référence saisie ; UNIQUE (source, external_ref)*/, payment_ref /*pi_… pour les remboursements*/,
+      donated_at, valid_until NULL /*échéance figée des dons repris*/, status /*completed|refunded|cancelled*/,
+      created_by → users NULL, created_at, updated_at)   -- aucune donnée de carte, ni e-mail, ni nom du payeur
+donation_refs(token_hash TEXT PK /*SHA-256 du client_reference_id*/, user_id → users CASCADE, created_at, expires_at /*24 h*/)
+stripe_events(id TEXT PK /*evt_…*/, type, received_at)   -- idempotence du webhook, purgé après 90 jours
+-- users.supporter_until : cache de max(donated_at + N mois) des dons « completed » (N = réglage supporter_months)
 -- supprimée : recipe_image_cache (photos des recettes chargées depuis le site d'origine)
 
 -- ── Données personnelles : toutes portent user_id NOT NULL → users ON DELETE CASCADE ──
@@ -241,8 +252,9 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Lancement public (phase 10, publiques) | `GET /api/public/config` → `PublicConfig` · `POST /api/auth/signup` → 201 `MeResponse` · `POST /api/auth/email/verify` → `EmailVerifyResponse` · `POST /api/auth/email/resend` (session) → 204 · `POST /api/auth/password/forgot` → 204 · `POST /api/auth/password/reset` → `{status:'password_reset'}` |
 | Mon compte | `GET/PUT /api/account` · `POST /api/account/password` · `POST /api/account/totp/setup` · `POST /api/account/totp/enable` · `DELETE /api/account/totp` · `GET /api/account/passkeys` · `POST /api/account/passkeys/options` · `POST /api/account/passkeys/verify` · `PATCH/DELETE /api/account/passkeys/:id` · `POST /api/account/recovery-codes` · `GET /api/account/sessions` · `DELETE /api/account/sessions/:id` · `DELETE /api/account/sessions` (toutes les autres) · `GET /api/account/audit` · `GET /api/account/export` · `DELETE /api/account` · phase 10 : `POST /api/account/consent` · `PUT /api/account/email` |
 | Administration | `GET /api/admin/users` · `PATCH /api/admin/users/:id` · `POST /api/admin/users/:id/reset` · `DELETE /api/admin/users/:id` · `GET/POST /api/admin/invitations` · `DELETE /api/admin/invitations/:id` · `GET /api/admin/audit` (admin et superadmin, 2FA obligatoire) |
-| Super admin (phase 10, rôle `superadmin` + 2FA + réauthentification, 404 pour les autres) | `GET/PUT /api/superadmin/settings` · `GET /api/superadmin/stats` · `GET /api/superadmin/health` · `GET /api/superadmin/users?q=&status=&role=&supporter=&before=&limit=` · `POST /api/superadmin/users/:id/supporter` · `POST /api/superadmin/users/:id/reset-email` · `GET/POST /api/superadmin/invite-codes` · `DELETE /api/superadmin/invite-codes/:id` |
+| Super admin (phase 10, rôle `superadmin` + 2FA + réauthentification, 404 pour les autres) | `GET/PUT /api/superadmin/settings` · `GET /api/superadmin/stats` · `GET /api/superadmin/health` · `GET /api/superadmin/users?q=&status=&role=&supporter=&before=&limit=` · `POST /api/superadmin/users/:id/supporter` (compatibilité : crée un don manuel sans montant ; `months: 0` annule) · `GET /api/superadmin/donations?status=&unlinked=&user=&before=&limit=` · `GET /api/superadmin/donations/stats` · `POST /api/superadmin/users/:id/donations` · `POST /api/superadmin/donations/:id/cancel` · `PUT /api/superadmin/donations/:id/user/:userId` (phase 15) · `POST /api/superadmin/users/:id/reset-email` · `GET/POST /api/superadmin/invite-codes` · `DELETE /api/superadmin/invite-codes/:id` |
 | Batch cooking (phase 9, voir `docs/BATCH_COOKING.md`, sans IA) | `GET/POST /api/batch/plans` · `GET/DELETE /api/batch/plans/:id` · `POST /api/batch/plans/:id/recipes/:recipeId/replace` · `PATCH /api/batch/plans/:id/shopping/:key` · `GET /api/batch/slots?date=` · `POST /api/batch/slots/:slotId/log|skip` · `GET/POST /api/batch/library` · `DELETE /api/batch/library/:id` · `GET/PUT /api/batch/kitchen` (phase 10 : `GET /api/batch/image/:recipeId` supprimée, `image_url` = URL d'origine) |
+| Soutien (phase 15, `docs/DONS.md`) | `GET /api/support` → `SupportOverview` (statut, historique de SES dons, coûts du mois agrégés) · `POST /api/support/stripe-link` → `StripeLinkResponse` (lien personnel à référence opaque, 24 h ; 20/h) · `POST /api/webhooks/stripe` (**public**, authentifié par la signature Stripe, exempté de l'en-tête anti-CSRF ; 404 sans `STRIPE_WEBHOOK_SECRET`) |
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
@@ -302,5 +314,6 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 | 4 | `phase/4-entrainement` | exercices + images, séance en cours hors ligne, modèles, programmes tout faits et IA, minuteur, records, progression |
 | 5 | `phase/5-notifications` | Web Push, VAPID, rappels planifiés, push de fin de repos |
 | 10 | `phase/10-ouverture` | ouverture au public : inscription libre / codes d'invitation, e-mails Resend, Turnstile, consentement, super admin, quotas IA par palier et budget, batch par import (voir `docs/LANCEMENT_PUBLIC.md`) |
+| 15 | `phase/15-dons-auto` | dons : table `donations`, statut « Soutien » calculé, webhook Stripe signé, saisie manuelle TWINT/PayPal, « Mon soutien », transparence des coûts (voir `docs/DONS.md`) |
 | 9 | `phase/9-batch-cooking` | plans de batch cooking à partir de vraies recettes (JSON-LD), liste des courses, placard |
 | 6 | `phase/6-finitions` | E2E complets, robustesse, docs finales |

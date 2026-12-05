@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import type { AdminUser, InviteCodeInfo, MeResponse, PlatformSettings, PlatformStats, PublicConfig, SignupRequest } from '@shared/types';
+import type { AdminDonation, AdminUser, InviteCodeInfo, MeResponse, PlatformSettings, PlatformStats, PublicConfig, SignupRequest, SupportOverview } from '@shared/types';
 import { App, createQueryClient } from '../../App';
 import { bodyOf, mockApi, type Handler } from '../../test/mockApi';
 import { fakeWebAuthn, meFixture, UNAUTH, userFixture } from '../../test/accountFixtures';
@@ -404,6 +404,94 @@ describe('Soutenir l’app', () => {
     expect(await screen.findByText(/Les dons seront bientôt possibles/)).toBeInTheDocument();
   });
 
+  const overview = (over: Partial<SupportOverview> = {}): SupportOverview => ({
+    supporter_until: null,
+    active: false,
+    supporter_months: 3,
+    donations: [],
+    costs: { month: '2026-12', ai_chf: 8.4, hosting_chf: 12, total_chf: 20.4, covered_chf: 10.2 },
+    stripe_auto: true,
+    ...over,
+  });
+
+  it('Stripe automatique : lien personnel demandé au serveur ; TWINT avec QR code ; mention du nom ; transparence des coûts', async () => {
+    const fetchMock = mockApi({
+      'GET /api/auth/me': () => ({ status: 200, body: meFixture({ user: { username: 'lea' } }) }),
+      'GET /api/public/config': () => ({
+        status: 200,
+        body: config({
+          donations_auto: true,
+          donation_links: [
+            { kind: 'stripe', label: 'Carte', url: 'https://buy.stripe.com/test_x' },
+            { kind: 'twint', label: 'TWINT', url: 'https://pay.example/twint' },
+          ],
+        }),
+      }),
+      'GET /api/support': () => ({ status: 200, body: overview() }),
+      'POST /api/support/stripe-link': () => ({ status: 200, body: { url: 'https://buy.stripe.com/test_x?client_reference_id=abc', expires_at: '2099-01-01T00:00:00Z' } }),
+    });
+    const user = userEvent.setup();
+    renderAt('/soutenir');
+    const stripe = await screen.findByTestId('support-donate-stripe');
+    expect(stripe.tagName).toBe('BUTTON');
+    expect(screen.getByTestId('support-twint-qr')).toBeInTheDocument();
+    expect(screen.getByTestId('support-mention')).toHaveTextContent('@lea');
+    const costs = await screen.findByTestId('support-costs');
+    expect(within(costs).getByTestId('support-costs-total')).toHaveTextContent('20.40');
+    expect(within(costs).getByTestId('support-costs-covered')).toHaveTextContent('10.20');
+    expect(within(costs).getByRole('meter')).toHaveAttribute('aria-valuenow', '50');
+    await user.click(stripe);
+    await waitFor(() => expect(calls(fetchMock, 'POST /api/support/stripe-link')).toHaveLength(1));
+    expect(bodyOf(calls(fetchMock, 'POST /api/support/stripe-link')[0]![1] as RequestInit)).toEqual({});
+  });
+
+  it('Mon soutien : statut, date d’expiration, historique (montant inconnu pour un statut repris)', async () => {
+    mockApi({
+      'GET /api/auth/me': () => ({ status: 200, body: meFixture({ user: { supporter_until: '2099-03-01T12:00:00Z' } }) }),
+      'GET /api/support': () => ({
+        status: 200,
+        body: overview({
+          supporter_until: '2099-03-01T12:00:00Z',
+          active: true,
+          donations: [
+            { id: 2, source: 'twint', amount_cents: 2500, currency: 'CHF', donated_at: '2098-12-01T12:00:00Z', status: 'completed', supporter_until: '2099-03-01T12:00:00Z' },
+            { id: 1, source: 'manual', amount_cents: null, currency: 'CHF', donated_at: '2098-06-01T12:00:00Z', status: 'cancelled', supporter_until: null },
+          ],
+        }),
+      }),
+    });
+    renderAt('/profil/soutien');
+    expect(await screen.findByTestId('my-support-until')).toHaveTextContent('Statut « Soutien » actif jusqu’au 1 mars 2099');
+    const rows = await screen.findAllByTestId('my-support-donation');
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toHaveTextContent('25.00');
+    expect(rows[0]).toHaveTextContent('TWINT');
+    expect(rows[0]).toHaveTextContent('Reçu');
+    expect(rows[1]).toHaveTextContent('Statut attribué à la main');
+    expect(rows[1]).toHaveTextContent('Annulé');
+    expect(screen.getByTestId('my-support-donate')).toHaveAttribute('href', '/soutenir');
+  });
+
+  it('profil : rappel discret avant expiration (donation_prompts), fermable ; absent si la préférence est coupée', async () => {
+    const soon = new Date(Date.now() + 5 * 24 * 3600_000).toISOString();
+    mockApi({ 'GET /api/auth/me': () => ({ status: 200, body: meFixture({ user: { supporter_until: soon } }) }) });
+    const user = userEvent.setup();
+    const view = renderAt('/profil');
+    expect(await screen.findByTestId('supporter-reminder')).toBeInTheDocument();
+    expect(screen.getByTestId('my-support-link')).toHaveTextContent('Mon soutien');
+    expect(screen.getByTestId('supporter-reminder-action')).toHaveAttribute('href', '/soutenir');
+    await user.click(screen.getByTestId('supporter-reminder-close'));
+    expect(screen.queryByTestId('supporter-reminder')).not.toBeInTheDocument();
+    expect(screen.getByTestId('supporter-thanks')).toBeInTheDocument();
+    view.unmount();
+    localStorage.clear();
+    const off = meFixture({ user: { supporter_until: soon } });
+    mockApi({ 'GET /api/auth/me': () => ({ status: 200, body: { ...off, preferences: { ...off.preferences, donation_prompts: false } } }) });
+    renderAt('/profil');
+    expect(await screen.findByTestId('supporter-thanks')).toBeInTheDocument();
+    expect(screen.queryByTestId('supporter-reminder')).not.toBeInTheDocument();
+  });
+
   it('profil : lien « Soutenir », carte de remerciement fermable', async () => {
     mockApi({
       'GET /api/auth/me': () => ({ status: 200, body: meFixture({ user: { supporter_until: '2099-03-01T00:00:00Z' } }) }),
@@ -474,6 +562,8 @@ describe('Super admin', () => {
       supporter: { photo: { limit: 10, period: 'day' }, program: { limit: 4, period: 'month' } },
     },
     donation_links: [],
+    supporter_months: 3,
+    hosting_cost_chf: 0,
   };
   const USER: AdminUser = {
     ...userFixture({ id: 9, username: 'marc', display_name: 'Marc', email: 'marc@example.ch' }),
@@ -545,12 +635,19 @@ describe('Super admin', () => {
     expect(put).toMatchObject({ signup_mode: 'invite_only', ai_enabled: false, ai_monthly_budget_chf: 45 });
   });
 
-  it('utilisateurs : recherche, statut « Soutien », lien de réinitialisation par e-mail', async () => {
+  it('utilisateurs : recherche, don manuel (statut « Soutien »), retrait, lien de réinitialisation par e-mail', async () => {
+    let recorded: unknown = null;
     let supporter: unknown = null;
     const fetchMock = superApi({
+      'GET /api/superadmin/users': () => ({ status: 200, body: [{ ...USER, supporter_until: '2099-03-02T00:00:00Z' }] }),
+      'GET /api/superadmin/donations': () => ({ status: 200, body: [] }),
+      'POST /api/superadmin/users/9/donations': (init) => {
+        recorded = bodyOf(init);
+        return { status: 201, body: {} };
+      },
       'POST /api/superadmin/users/9/supporter': (init) => {
         supporter = bodyOf(init);
-        return { status: 200, body: { ...USER, supporter_until: '2027-03-02T00:00:00Z' } };
+        return { status: 200, body: { ...USER, supporter_until: null } };
       },
       'POST /api/superadmin/users/9/reset-email': () => ({ status: 204 }),
     });
@@ -561,14 +658,75 @@ describe('Super admin', () => {
     await user.keyboard('{Enter}');
     await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/superadmin/users?q=marc')).toBe(true));
     await user.click((await screen.findAllByTestId('sa-user-item'))[0]!);
-    await user.selectOptions(await screen.findByTestId('sa-user-supporter-months'), '6');
-    await user.click(screen.getByTestId('sa-user-supporter'));
-    await waitFor(() => expect(supporter).toEqual({ months: 6 }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/superadmin/donations?user=9')).toBe(true));
+    // Montant invalide : refusé côté client.
+    await user.click(await screen.findByTestId('sa-donation-record'));
+    expect(await screen.findByText('Montant : entre 0,01 et 100 000.')).toBeInTheDocument();
+    await user.selectOptions(screen.getByTestId('sa-donation-source'), 'paypal');
+    await user.selectOptions(screen.getByTestId('sa-donation-currency'), 'EUR');
+    await user.type(screen.getByTestId('sa-donation-amount'), '25,50');
+    await user.type(screen.getByTestId('sa-donation-ref'), 'PP-42');
+    await user.click(screen.getByTestId('sa-donation-record'));
+    await waitFor(() => expect(recorded).toMatchObject({ source: 'paypal', amount_cents: 2550, currency: 'EUR', external_ref: 'PP-42' }));
+    expect((recorded as { donated_on: string }).donated_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    expect(recorded).not.toHaveProperty('user_id');
+    await user.click(screen.getByTestId('sa-user-supporter-remove'));
+    await waitFor(() => expect(supporter).toEqual({ months: 0 }));
     await user.click(screen.getByTestId('sa-user-reset-email'));
     await waitFor(() => expect(calls(fetchMock, 'POST /api/superadmin/users/9/reset-email')).toHaveLength(1));
     // Composants admin réutilisés (désactivation, suppression), sans réglages hérités.
     expect(screen.getByTestId('admin-user-disable')).toBeInTheDocument();
     expect(screen.queryByTestId('admin-user-quota')).not.toBeInTheDocument();
+  });
+
+  it('dons : statistiques, filtre « à rattacher », rattachement par recherche, annulation', async () => {
+    const donation = (over: Partial<AdminDonation>): AdminDonation => ({
+      id: 1, user_id: null, username: null, display_name: null, account_deleted: false, source: 'stripe', amount_cents: 2000, currency: 'CHF',
+      external_ref: 'cs_test_1', donated_at: '2026-12-01T10:00:00Z', valid_until: null, status: 'completed', created_by: null, created_at: '2026-12-01T10:00:00Z',
+      ...over,
+    });
+    let linked = '';
+    let cancelled = '';
+    const fetchMock = superApi({
+      'GET /api/superadmin/donations/stats': () => ({
+        status: 200,
+        body: { by_month: [{ month: '2026-11', count: 0, total_chf: 0 }, { month: '2026-12', count: 2, total_chf: 45 }], supporters_active: 3, unlinked: 1, total_chf_12m: 45 },
+      }),
+      'GET /api/superadmin/donations': () => ({
+        status: 200,
+        body: [donation({}), donation({ id: 2, user_id: 9, username: 'marc', display_name: 'Marc', source: 'twint', amount_cents: 2500, external_ref: null })],
+      }),
+      'PUT /api/superadmin/donations/1/user/9': () => {
+        linked = 'ok';
+        return { status: 200, body: donation({ user_id: 9 }) };
+      },
+      'POST /api/superadmin/donations/2/cancel': () => {
+        cancelled = 'ok';
+        return { status: 200, body: donation({ id: 2, status: 'cancelled' }) };
+      },
+    });
+    const user = userEvent.setup();
+    renderAt('/superadmin');
+    await user.click(await screen.findByTestId('sa-tab-donations'));
+    expect(await screen.findByTestId('sa-donations-total')).toHaveTextContent('45');
+    expect(screen.getByTestId('sa-donations-unlinked')).toHaveTextContent('1');
+    expect(screen.getByTestId('sa-donations-chart')).toBeInTheDocument();
+    const items = await screen.findAllByTestId('sa-donation-item');
+    expect(items).toHaveLength(2);
+    expect(items[0]).toHaveTextContent('Non rattaché');
+    expect(items[1]).toHaveTextContent('Marc');
+    await user.selectOptions(screen.getByTestId('sa-donations-filter'), 'unlinked');
+    await waitFor(() => expect(fetchMock.mock.calls.some(([u]) => String(u) === '/api/superadmin/donations?unlinked=true')).toBe(true));
+    await user.click((await screen.findAllByTestId('sa-donation-link'))[0]!);
+    await user.type(await screen.findByTestId('sa-donation-link-search'), 'marc');
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByTestId('sa-donation-link-choose'));
+    await waitFor(() => expect(linked).toBe('ok'));
+    await user.selectOptions(screen.getByTestId('sa-donations-filter'), 'all');
+    const cancelButtons = await screen.findAllByTestId('sa-donation-cancel');
+    await user.click(cancelButtons[1]!);
+    await user.click(await screen.findByTestId('confirm-delete'));
+    await waitFor(() => expect(cancelled).toBe('ok'));
   });
 
   it('codes d’invitation : création (code affiché une fois), liste, suppression', async () => {

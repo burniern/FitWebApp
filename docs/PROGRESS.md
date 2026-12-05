@@ -30,6 +30,7 @@
 
 ## En cours
 - Phase 14 — traductions (allemand, italien, anglais, catalogue multilingue).
+- Phase 15 — dons automatiques (`docs/DONS.md`) : table `donations` et statut « Soutien » calculé, webhook Stripe signé à référence opaque, saisie manuelle TWINT/PayPal par le super admin, onglet Dons, « Mon soutien », rappel avant expiration, transparence des coûts. En attente de relecture.
 
 ## Limites connues
 - Textes DE/IT/EN encore en français (phase 14).
@@ -45,6 +46,8 @@
 - Records uniquement pour les séries avec charge (pas de record de répétitions au poids du corps).
 - Les photos de repas ne sont pas conservées (choix de confidentialité).
 - Batch cooking : recherche automatique limitée à Marmiton et Swissmilk (autres sites par import de lien) ; adaptateurs dépendants du HTML des sites ; portions en poids cru ; ordre de session perfectible ; doublons possibles dans la liste des courses (« Thym » / « Feuilles de thym ») ; import par lien sans quota quotidien (seulement 1 requête/s par site) ; DNS rebinding théorique (vérification avant connexion, sans épinglage).
+
+- Dons : limitation de débit du webhook en mémoire (remise à zéro au redémarrage) ; remboursement partiel sans effet ; conversion EUR/USD à taux fixes ; Cloudflare Access/WAF doivent exempter `/api/webhooks/stripe` ; TWINT et PayPal reconnus à la main.
 
 ## Idées d'amélioration
 - Export/import des données (CSV/JSON) ; import du poids depuis Apple Santé (l'écriture dans Santé est impossible depuis une web app).

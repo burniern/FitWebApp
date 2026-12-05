@@ -40,7 +40,11 @@
       "platform_settings_changed": "Réglages de la plateforme modifiés",
       "invite_code_created": "Code d’invitation créé",
       "invite_code_revoked": "Code d’invitation supprimé",
-      "account_purged": "Compte non vérifié supprimé"
+      "account_purged": "Compte non vérifié supprimé",
+      "donation_recorded": "Don enregistré",
+      "donation_linked": "Don rattaché à un compte",
+      "donation_cancelled": "Don annulé",
+      "donation_refunded": "Don remboursé (Stripe)"
     },
     "methods": {
       "passkey": "Passkey",
@@ -84,7 +88,14 @@
       "ai_free_enabled": "IA gratuite activée",
       "budget_chf": "Budget IA (CHF)",
       "feature": "Fonction",
-      "verified": "Vérifiée"
+      "verified": "Vérifiée",
+      "donation": "Don n°",
+      "source": "Moyen",
+      "linked": "Rattaché",
+      "amount_cents": "Montant (centimes)",
+      "currency": "Devise",
+      "previous": "État précédent",
+      "supporter_months": "Durée du statut (mois)"
     },
     "values": {
       "method": {
@@ -141,7 +152,9 @@
       "ai_free_enabled": "IA gratuite",
       "ai_monthly_budget_chf": "budget IA",
       "quotas": "quotas IA",
-      "donation_links": "liens de dons"
+      "donation_links": "liens de dons",
+      "supporter_months": "durée du statut « Soutien »",
+      "hosting_cost_chf": "coûts fixes mensuels"
     },
     "yes": "oui",
     "no": "non",
@@ -171,7 +184,9 @@
       "budget": "Budget IA mensuel : entre 0 et {{max}} CHF.",
       "quota": "Quota {{tier}} › {{feature}} : nombre entier entre 0 et 1000.",
       "linkLabel": "Chaque lien de don doit avoir un libellé.",
-      "linkUrl": "Lien de don « {{label}} » : adresse https:// valide requise."
+      "linkUrl": "Lien de don « {{label}} » : adresse https:// valide requise.",
+      "supporterMonths": "Durée du statut « Soutien » : nombre entier de 1 à 24 mois.",
+      "hostingCost": "Coûts fixes mensuels : entre 0 et {{max}} CHF."
     },
     "codeStatus": {
       "active": "Actif",
@@ -301,7 +316,8 @@
       "settings": "Réglages",
       "users": "Utilisateurs",
       "invites": "Codes d’invitation",
-      "audit": "Journal d’audit"
+      "audit": "Journal d’audit",
+      "donations": "Dons"
     },
     "configuration": "Configuration",
     "stats": {
@@ -349,7 +365,12 @@
       "linkLabel": "Libellé du bouton",
       "linkUrl": "Adresse (https://)",
       "addLink": "Ajouter un lien",
-      "save": "Enregistrer les réglages"
+      "save": "Enregistrer les réglages",
+      "transparency": "Soutien et transparence",
+      "supporterMonths": "Durée du statut « Soutien » (mois)",
+      "supporterMonthsHint": "Après le dernier don, de 1 à 24 mois. Le changement s’applique à tous les dons.",
+      "hostingCost": "Coûts fixes mensuels",
+      "hostingCostHint": "Hébergement, nom de domaine, e-mails… Affichés sur la page Soutenir avec le coût de l’IA."
     },
     "users": {
       "allStatuses": "Tous les statuts",
@@ -367,24 +388,31 @@
     },
     "user": {
       "supportRemoved": "Statut « Soutien » retiré.",
-      "supportGiven_one": "Statut « Soutien » attribué pour {{count}} mois.",
-      "supportGiven_other": "Statut « Soutien » attribué pour {{count}} mois.",
       "noEmail": "Aucune adresse e-mail",
       "verified": "vérifiée",
       "unverified": "non vérifiée",
       "supportTitle": "Statut « Soutien »",
       "activeUntil": "Actif jusqu’au {{date}}.",
       "noStatus": "Aucun statut actif.",
-      "duration": "Durée",
-      "months_one": "{{count}} mois",
-      "months_other": "{{count}} mois",
-      "give": "Attribuer",
       "remove": "Retirer le statut « Soutien »",
       "forgotTitle": "Mot de passe oublié",
       "noEmails": "Les e-mails ne sont pas configurés : utilisez « Réinitialiser » ci-dessous, le lien s’affiche à l’écran pour que vous le transmettiez vous-même. Aucun mot de passe n’est visible ni fixé par vous.",
       "sendHint": "Envoie un lien de réinitialisation à l’adresse e-mail du compte. Aucun mot de passe n’est visible ni fixé par vous.",
       "send": "Envoyer un lien par e-mail",
-      "sent": "Lien de réinitialisation envoyé par e-mail."
+      "sent": "Lien de réinitialisation envoyé par e-mail.",
+      "donationTitle": "Saisir un don",
+      "donationHint": "Don TWINT, PayPal ou autre reçu par l’association : le statut « Soutien » est calculé automatiquement.",
+      "source": "Moyen de paiement",
+      "amount": "Montant",
+      "currency": "Devise",
+      "date": "Date du don",
+      "reference": "Référence (facultative)",
+      "referenceHint": "Numéro de transaction, pour éviter un doublon.",
+      "record": "Enregistrer le don",
+      "recorded": "Don enregistré : statut « Soutien » mis à jour.",
+      "amountInvalid": "Montant : entre 0,01 et 100 000.",
+      "history": "Dons de ce compte",
+      "noDonations": "Aucun don enregistré."
     },
     "codes": {
       "usesInvalid": "Nombre d’utilisations : entre 1 et 1000.",
@@ -402,6 +430,51 @@
       "deleteTitle": "Supprimer ce code ?",
       "deleteText": "Il ne pourra plus être utilisé pour s’inscrire.",
       "deleted": "Code supprimé."
+    },
+    "donations": {
+      "total12": "Dons sur 12 mois",
+      "supporters": "Soutiens actifs",
+      "unlinked": "Dons à rattacher",
+      "byMonth": "Dons par mois",
+      "chartAria": "Dons des 12 derniers mois, total {{total}}",
+      "monthTitle_one": "{{month}} : {{total}} ({{count}} don)",
+      "monthTitle_other": "{{month}} : {{total}} ({{count}} dons)",
+      "filterLabel": "Afficher",
+      "filters": {
+        "all": "Tous les dons",
+        "unlinked": "À rattacher",
+        "completed": "Reçus",
+        "cancelled": "Annulés",
+        "refunded": "Remboursés"
+      },
+      "none": "Aucun don",
+      "noneText": "Les dons saisis à la main ou reçus par Stripe apparaîtront ici.",
+      "unlinkedBadge": "Non rattaché",
+      "deletedAccount": "Compte supprimé",
+      "legacy": "Montant inconnu (statut repris)",
+      "ref": "Réf. {{ref}}",
+      "until": "Soutien jusqu’au {{date}}",
+      "cancel": "Annuler",
+      "cancelTitle": "Annuler ce don ?",
+      "cancelText": "Le don ne comptera plus pour le statut « Soutien ». Aucun remboursement n’est effectué.",
+      "cancelled": "Don annulé.",
+      "link": "Rattacher",
+      "linkTitle": "Rattacher le don à un compte",
+      "linkSearch": "Nom d’utilisateur ou e-mail",
+      "linkChoose": "Rattacher à {{name}}",
+      "linked": "Don rattaché à {{name}}.",
+      "linkNone": "Aucun compte trouvé.",
+      "statuses": {
+        "completed": "Reçu",
+        "refunded": "Remboursé",
+        "cancelled": "Annulé"
+      },
+      "sources": {
+        "stripe": "Stripe",
+        "twint": "TWINT",
+        "paypal": "PayPal",
+        "manual": "Autre"
+      }
     }
   }
 }

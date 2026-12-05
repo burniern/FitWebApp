@@ -51,6 +51,11 @@ const SAME_AS_FRENCH = new Set([
   'journal:micros.calcium_mg',
   'profile:support.kinds.twint',
   'profile:support.kinds.paypal',
+  'profile:support.mine.sources.twint', // noms de marque
+  'profile:support.mine.sources.paypal',
+  'admin:sa.donations.sources.stripe',
+  'admin:sa.donations.sources.twint',
+  'admin:sa.donations.sources.paypal',
   'profile:about.version',
   'profile:reminders.days.wed.initial', // M(ittwoch)
   'profile:reminders.days.sat.initial', // S(amstag)

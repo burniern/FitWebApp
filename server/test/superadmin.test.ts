@@ -133,6 +133,8 @@ describe('réglages de la plateforme', () => {
         supporter: { photo: { limit: 5, period: 'day' }, program: { limit: 4, period: 'month' } },
       },
       donation_links: [{ kind: 'twint', url: 'https://twint.example.ch', label: 'TWINT' }],
+      supporter_months: 3,
+      hosting_cost_chf: 0,
     });
     const next = { ...s, signup_mode: 'invite_only' as const, ai_monthly_budget_chf: 20, donation_links: [] };
     const res = await call('PUT', '/api/superadmin/settings', next);
@@ -147,6 +149,9 @@ describe('réglages de la plateforme', () => {
       { ...s, donation_links: [{ kind: 'twint', url: 'http://pas-https.ch', label: 'X' }] },
       { ...s, donation_links: [{ kind: 'twint', url: 'https://ok.ch', label: '<script>' }] },
       { ...s, extra: true },
+      { ...s, supporter_months: 0 },
+      { ...s, supporter_months: 25 },
+      { ...s, hosting_cost_chf: -1 },
       { signup_mode: 'open' },
     ]) {
       expect((await call('PUT', '/api/superadmin/settings', bad)).statusCode, JSON.stringify(bad).slice(0, 80)).toBe(400);

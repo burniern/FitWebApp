@@ -413,6 +413,7 @@ describe('configuration publique', () => {
     expect(res.json<PublicConfig>()).toEqual({
       signup_mode: 'open',
       turnstile_site_key: 'cle-site',
+      donations_auto: false,
       min_age: 18,
       legal_version: ctx.config.legalVersion,
       donation_links: [],

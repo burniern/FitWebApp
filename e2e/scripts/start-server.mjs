@@ -43,6 +43,8 @@ const state = {
   // WebAuthn exige « localhost » (contexte sécurisé, RP ID = nom d'hôte) et non 127.0.0.1.
   publicUrl: `http://localhost:${port}`,
   bootstrapUrl: null,
+  // Phase 15 : secret du webhook Stripe propre à l'exécution (les specs signent elles-mêmes les événements).
+  stripeWebhookSecret: `whsec_e2e_${randomBytes(18).toString('hex')}`,
 };
 const writeState = () => writeFileSync(stateFile, `${JSON.stringify(state, null, 2)}\n`, { mode: 0o600 });
 writeState();
@@ -66,6 +68,8 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
     EXERCISE_IMAGES_URL: 'http://127.0.0.1:9/',
     OFF_BASE_URL: 'http://127.0.0.1:9',
     OFF_SEARCH_URL: 'http://127.0.0.1:9/search',
+    // Webhook Stripe actif ; aucun lien de don configuré au démarrage (page Soutenir « bientôt »).
+    STRIPE_WEBHOOK_SECRET: state.stripeWebhookSecret,
   },
 });
 

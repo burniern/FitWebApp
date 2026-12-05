@@ -136,6 +136,10 @@ const envSchema = z
     DONATION_TWINT_URL: optionalString,
     DONATION_PAYPAL_URL: optionalString,
     DONATION_STRIPE_URL: optionalString,
+    STRIPE_PAYMENT_LINK_URL: optionalString,
+    STRIPE_WEBHOOK_SECRET: optionalString,
+    SUPPORTER_MONTHS: intVar('SUPPORTER_MONTHS', 3, 1, 24),
+    EUR_CHF_RATE: numVar('EUR_CHF_RATE', 0.95, 0.01, 100),
     BATCH_AUTO_SEARCH: boolVar('BATCH_AUTO_SEARCH', false),
     PORT: optionalString.transform((v, ctx) => {
       if (v === undefined) return 3000;
@@ -253,8 +257,12 @@ const envSchema = z
       ['DONATION_TWINT_URL', e.DONATION_TWINT_URL],
       ['DONATION_PAYPAL_URL', e.DONATION_PAYPAL_URL],
       ['DONATION_STRIPE_URL', e.DONATION_STRIPE_URL],
+      ['STRIPE_PAYMENT_LINK_URL', e.STRIPE_PAYMENT_LINK_URL],
     ] as const) {
       if (value !== undefined && !isHttpsUrl(value)) ctx.addIssue({ code: 'custom', message: `${name} doit être une adresse https.` });
+    }
+    if (e.STRIPE_WEBHOOK_SECRET !== undefined && !/^[\x21-\x7e]{16,256}$/.test(e.STRIPE_WEBHOOK_SECRET)) {
+      ctx.addIssue({ code: 'custom', message: 'STRIPE_WEBHOOK_SECRET invalide : secret de signature du webhook Stripe attendu (whsec_…).' });
     }
     if (e.AI_PRICES !== undefined) {
       let ok = false;
@@ -349,6 +357,12 @@ export interface Config {
   signupDailyLimit: number;
   /** Liens de dons initiaux (réglage plateforme). */
   donationLinks: Array<{ kind: 'twint' | 'paypal' | 'stripe'; url: string; label: string }>;
+  /** Secret de signature du webhook Stripe (STRIPE_WEBHOOK_SECRET) ; null : reconnaissance automatique désactivée. */
+  stripeWebhookSecret: string | null;
+  /** Durée initiale du statut « Soutien » après un don, en mois (réglage plateforme ensuite). */
+  supporterMonthsDefault: number;
+  /** Conversion EUR → CHF (transparence des coûts : montant couvert ce mois). */
+  eurToChf: number;
   /** Batch cooking : recherche automatique sur les sites (désactivée par défaut : import par lien seul). */
   batchAutoSearch: boolean;
   port: number;
@@ -419,8 +433,14 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     donationLinks: [
       ...(e.DONATION_TWINT_URL ? [{ kind: 'twint' as const, url: e.DONATION_TWINT_URL, label: 'TWINT' }] : []),
       ...(e.DONATION_PAYPAL_URL ? [{ kind: 'paypal' as const, url: e.DONATION_PAYPAL_URL, label: 'PayPal' }] : []),
-      ...(e.DONATION_STRIPE_URL ? [{ kind: 'stripe' as const, url: e.DONATION_STRIPE_URL, label: 'Carte bancaire (Stripe)' }] : []),
+      // STRIPE_PAYMENT_LINK_URL (phase 15) prime sur l'ancien nom DONATION_STRIPE_URL.
+      ...((e.STRIPE_PAYMENT_LINK_URL ?? e.DONATION_STRIPE_URL)
+        ? [{ kind: 'stripe' as const, url: (e.STRIPE_PAYMENT_LINK_URL ?? e.DONATION_STRIPE_URL)!, label: 'Carte bancaire (Stripe)' }]
+        : []),
     ],
+    stripeWebhookSecret: e.STRIPE_WEBHOOK_SECRET ?? null,
+    supporterMonthsDefault: e.SUPPORTER_MONTHS,
+    eurToChf: e.EUR_CHF_RATE,
     batchAutoSearch: e.BATCH_AUTO_SEARCH,
     port: e.PORT,
     dataDir: e.DATA_DIR,

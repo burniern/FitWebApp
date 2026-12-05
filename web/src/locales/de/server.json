@@ -125,7 +125,15 @@
     "unsupported_media_type": "Inhaltstyp nicht unterstützt.",
     "too_many_requests": "Zu viele Anfragen. Bitte versuchen Sie es später erneut.",
     "bad_request": "Ungültige Anfrage.",
-    "internal": "Interner Serverfehler."
+    "internal": "Interner Serverfehler.",
+    "donation_not_found": "Spende nicht gefunden.",
+    "donation_card_not_configured": "Die Spende per Karte ist nicht eingerichtet.",
+    "donation_ref_exists": "Diese Spendenreferenz ist bereits erfasst.",
+    "donation_already_refunded": "Diese Spende wurde bereits zurückerstattet.",
+    "donation_already_linked": "Diese Spende ist bereits einem Konto zugeordnet.",
+    "donation_deleted_account": "Diese Spende stammt von einem gelöschten Konto.",
+    "donation_date_future": "Spendendatum: nicht in der Zukunft.",
+    "donation_date_too_old": "Spendendatum: höchstens zwei Jahre zurück."
   },
   "batch": {
     "warnings": {

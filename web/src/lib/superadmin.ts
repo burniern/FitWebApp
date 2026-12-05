@@ -49,6 +49,12 @@ export function validateSettings(s: PlatformSettings): string | null {
       }
     }
   }
+  if (!Number.isInteger(s.supporter_months) || s.supporter_months < 1 || s.supporter_months > 24) {
+    return i18n.t('admin:super.validation.supporterMonths');
+  }
+  if (!Number.isFinite(s.hosting_cost_chf) || s.hosting_cost_chf < 0 || s.hosting_cost_chf > 100_000) {
+    return i18n.t('admin:super.validation.hostingCost', { max: nfInt.format(100_000) });
+  }
   for (const l of s.donation_links) {
     if (!l.label.trim()) return i18n.t('admin:super.validation.linkLabel');
     if (!safeExternalUrl(l.url)) return i18n.t('admin:super.validation.linkUrl', { label: l.label });
@@ -98,5 +104,3 @@ export function healthBadge(key: string, ok: boolean): string {
   return ok ? i18n.t('admin:super.badge.active') : i18n.t('admin:super.badge.toConfigure');
 }
 
-/** Mois de soutien proposés (0 = retirer). */
-export const SUPPORTER_MONTHS = [1, 3, 6, 12] as const;
