@@ -138,7 +138,10 @@ function serverMemoryMb() {
   try {
     if (containerId) {
       const s = execFileSync('docker', ['stats', '--no-stream', '--format', '{{.MemUsage}}', containerId], { encoding: 'utf8' });
-      return s.trim();
+      // RSS du processus Node (PID 1) : la mesure du cgroup inclut aussi le cache disque de la base.
+      const st = execFileSync('docker', ['exec', containerId, 'cat', '/proc/1/status'], { encoding: 'utf8' });
+      const kb = Number(/VmRSS:\s+(\d+)/.exec(st)?.[1] ?? 0);
+      return `${s.trim()} (cgroup, cache disque compris) ; processus Node : ${Math.round(kb / 1024)} Mio (RSS)`;
     }
     const status = readFileSync(`/proc/${server.pid}/status`, 'utf8');
     const kb = Number(/VmRSS:\s+(\d+)/.exec(status)?.[1] ?? 0);
