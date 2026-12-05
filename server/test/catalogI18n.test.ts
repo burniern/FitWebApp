@@ -206,6 +206,23 @@ describe('programmes tout faits traduits', () => {
   });
 });
 
+describe('coach : lieu par défaut dans la langue du compte', () => {
+  it.each([
+    ['de', 'Fitnesscenter'],
+    ['it', 'Palestra'],
+    ['en', 'Gym'],
+  ])('%s → « %s » (créé dans la langue, renommable ensuite)', async (locale, name) => {
+    const c = await makeTrainingApp();
+    ctx = c;
+    await c.api('PUT', '/api/account/preferences', { locale });
+    const list = (await c.api('GET', '/api/coach/locations')).json<Array<{ name: string; is_default: boolean }>>();
+    expect(list).toEqual([expect.objectContaining({ name, is_default: true })]);
+    // Un changement de langue ultérieur ne renomme pas le lieu (donnée de l'utilisateur).
+    await c.api('PUT', '/api/account/preferences', { locale: 'fr' });
+    expect((await c.api('GET', '/api/coach/locations')).json<Array<{ name: string }>>()[0]!.name).toBe(name);
+  });
+});
+
 describe('clés d’erreur stables', () => {
   it('le catalogue français est identique à web/src/locales/fr/server.json', () => {
     const web = readJson<{ errors: Record<string, string> }>(
