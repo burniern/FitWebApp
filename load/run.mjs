@@ -44,6 +44,8 @@ const { values: opt } = parseArgs({
     port: { type: 'string', default: '3990' },
     json: { type: 'string' },
     smoke: { type: 'boolean', default: false },
+    // Mode local : profil CPU du serveur (fichier .cpuprofile dans load/results, à ouvrir dans Chrome DevTools).
+    profile: { type: 'boolean', default: false },
   },
 });
 if (opt.smoke) {
@@ -103,7 +105,8 @@ async function startServer() {
     args.push('-e', 'NODE_ENV=production', opt.image);
     containerId = execFileSync('docker', args, { encoding: 'utf8' }).trim();
   } else {
-    server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', join(ROOT, 'server/dist/index.js')], {
+    const prof = opt.profile ? ['--cpu-prof', `--cpu-prof-dir=${join(ROOT, 'load', 'results')}`] : [];
+    server = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', ...prof, join(ROOT, 'server/dist/index.js')], {
       env: { PATH: process.env.PATH, ...env, DATA_DIR: dataDir, PORT: String(PORT), WEB_DIST_DIR: join(ROOT, 'web/dist') },
       stdio: ['ignore', 'ignore', 'inherit'],
     });
