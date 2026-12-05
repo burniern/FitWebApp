@@ -215,9 +215,16 @@ const call = async (c, method, path, body) => {
     headers: { ...HEADERS, cookie: cookies[c % cookies.length] },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
-  await res.arrayBuffer();
+  const text = await res.text();
+  if (!res.ok) {
+    const k = `${method} ${path.split('?')[0].replace(/[0-9a-f-]{36}|\d{4}-\d{2}-\d{2}/g, ':x')} → ${res.status}`;
+    failures.set(k, (failures.get(k) ?? 0) + 1);
+    if (failures.get(k) === 1) log(`erreur ${k} : ${text.slice(0, 200)}`);
+  }
   return res.ok;
 };
+/** Erreurs HTTP par route (premier message journalisé). */
+const failures = new Map();
 
 const TERMS = ['pomme', 'pain', 'lait', 'riz', 'poulet', 'yaourt', 'banane', 'fromage', 'pâtes', 'oeuf', 'Apfel', 'mela', 'chocolat'];
 const MEALS = ['breakfast', 'lunch', 'dinner', 'snack'];
@@ -281,8 +288,8 @@ const ops = {
     if (r < 30) return ops.dashboard(c);
     if (r < 50) return call(c, 'GET', `/api/diary/${today}`);
     if (r < 70) return ops.recherche(c, n);
-    if (r < 85) return ops.journal(c);
-    if (r < 90) return ops.seance(c);
+    if (r < 85) return ops.journal(c, n);
+    if (r < 90) return ops.seance(c, n);
     return call(c, 'GET', '/api/workouts?limit=20');
   },
 };
