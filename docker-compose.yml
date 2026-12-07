@@ -133,7 +133,7 @@ services:
     # remplace une version épinglée que si Cloudflare republie ce même tag : pour passer à une
     # version plus récente, changer le tag ici (Dependabot ouvre une pull request dans le dépôt),
     # puis Projet › Action › Construire. Voir docs/CLOUDFLARE.md § Mises à jour.
-    image: cloudflare/cloudflared:2026.11.2
+    image: cloudflare/cloudflared:2026.12.0
     container_name: fitwebapp-cloudflared
     restart: unless-stopped
     command: tunnel --no-autoupdate run
