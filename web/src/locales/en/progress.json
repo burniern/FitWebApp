@@ -79,7 +79,12 @@
     "onTargetTitle": "Target met",
     "onTargetOf_one": "/ {{count}} logged day",
     "onTargetOf_other": "/ {{count}} logged days",
-    "onTargetText": "Energy within ±10% of the target ({{target}})."
+    "onTargetText": "Energy within ±10% of the target ({{target}}).",
+    "dayTarget": "Target for the day",
+    "legendCycling": "Line: target for each day (higher on training days). In red: more than 10% above.",
+    "onTargetTextCycling": "Energy within ±10% of the day’s target (training or rest).",
+    "trainingDays_one": "{{count}} training day",
+    "trainingDays_other": "{{count}} training days"
   },
   "records": {
     "emptyTitle": "No records yet",

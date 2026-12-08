@@ -23,6 +23,8 @@ export const queryKeys = {
   dashboard: ['dashboard'] as const,
   /** Journal (jours et historiques) : contient les objectifs du jour, qui dépendent du profil et du poids. */
   diary: ['diary'] as const,
+  /** Objectifs jours d'entraînement / de repos (phase 18) : calculés sur les objectifs de base. */
+  cycling: ['cycling'] as const,
 };
 
 /** Session courante : `MeResponse` si connecté, `null` si non authentifié (401). */
@@ -84,6 +86,7 @@ export function useSaveProfile() {
       void qc.invalidateQueries({ queryKey: queryKeys.weights });
       void qc.invalidateQueries({ queryKey: queryKeys.dashboard });
       void qc.invalidateQueries({ queryKey: queryKeys.diary });
+      void qc.invalidateQueries({ queryKey: queryKeys.cycling });
     },
   });
 }
@@ -109,6 +112,7 @@ function useBodyInvalidation(kind: 'weights' | 'measurements') {
     if (kind === 'weights') {
       void qc.invalidateQueries({ queryKey: queryKeys.profile });
       void qc.invalidateQueries({ queryKey: queryKeys.diary });
+      void qc.invalidateQueries({ queryKey: queryKeys.cycling });
     }
   };
 }

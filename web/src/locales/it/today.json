@@ -78,6 +78,55 @@
     "macroEnergy": "I macronutrienti forniscono {{energy}} ({{perGramCarbs}}/g per proteine e carboidrati, {{perGramFat}}/g per i grassi).",
     "macrosUnder": "I macronutrienti forniscono {{energy}} in meno rispetto all’obiettivo.",
     "macrosOver": "I macronutrienti superano l’obiettivo di {{energy}}.",
-    "reset": "Ripristina i valori calcolati"
+    "reset": "Ripristina i valori calcolati",
+    "cycling": {
+      "title": "Giorni di allenamento e giorni di riposo",
+      "toggle": "Obiettivi diversi nei giorni di allenamento",
+      "explain": "Il ciclo consiste nel mangiare un po’ di più nei giorni in cui si allena e un po’ di meno nei giorni di riposo, senza cambiare il totale della settimana.",
+      "gap": "Differenza di energia",
+      "gapModes": {
+        "preset": "Semplice (+10 % / −10 %)",
+        "custom": "Personalizzata"
+      },
+      "gapLabel": "Differenza tra un giorno di allenamento e un giorno di riposo",
+      "split": "Ripartizione della differenza",
+      "splits": {
+        "carbs": "Soprattutto carboidrati",
+        "proportional": "Carboidrati e grassi"
+      },
+      "splitHint": "Le proteine restano uguali tutti i giorni.",
+      "daysTitle": "Giorni di allenamento a settimana",
+      "sources": {
+        "program": "Secondo il mio programma",
+        "manual": "Scelgo io"
+      },
+      "programDays_one": "Il Suo programma prevede {{count}} sessione a settimana.",
+      "programDays_other": "Il Suo programma prevede {{count}} sessioni a settimana.",
+      "noProgram": "Nessun programma attivo: viene usato il numero scelto qui sotto.",
+      "daysPerWeek": "Numero di giorni",
+      "training": "Giorno di allenamento",
+      "rest": "Giorno di riposo",
+      "average": "Media della settimana",
+      "averageNote_one": "Con {{count}} giorno di allenamento a settimana, la media resta uguale al Suo obiettivo.",
+      "averageNote_other": "Con {{count}} giorni di allenamento a settimana, la media resta uguale al Suo obiettivo.",
+      "limited": "Differenza ridotta per restare sopra un minimo ragionevole (nei giorni di riposo almeno {{energy}} e il 75 % del Suo obiettivo, almeno 50 g di carboidrati).",
+      "detection": "Un giorno conta come giorno di allenamento se Lei si allena quel giorno o se il Suo promemoria «Sessione» è previsto per quel giorno. Può cambiare il tipo di giorno nella schermata Oggi.",
+      "needTargets": "Completi prima il Suo profilo per calcolare questi obiettivi.",
+      "saveError": "Non è stato possibile salvare l’impostazione dei giorni di allenamento."
+    }
+  },
+  "dayType": {
+    "training": "Giorno di allenamento",
+    "rest": "Giorno di riposo",
+    "target": "Obiettivo del giorno: {{energy}}",
+    "source": {
+      "workout": "Sessione di oggi",
+      "planned": "Sessione prevista",
+      "manual": "Scelto da Lei",
+      "none": "Nessuna sessione prevista"
+    },
+    "toRest": "Passa a giorno di riposo",
+    "toTraining": "Passa a giorno di allenamento",
+    "changed": "Obiettivo del giorno aggiornato."
   }
 }

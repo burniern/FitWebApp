@@ -11,5 +11,7 @@ export function useDashboard(date: ISODate) {
   return useQuery<Dashboard>({
     queryKey: dashboardDayKey(date),
     queryFn: () => api<Dashboard>('GET', `/api/dashboard?date=${encodeURIComponent(date)}`),
+    // Le type du jour dépend aussi des séances (terminées ailleurs, parfois hors ligne) : relu à chaque affichage.
+    refetchOnMount: 'always',
   });
 }

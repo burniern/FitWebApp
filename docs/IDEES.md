@@ -15,7 +15,7 @@ Légende : ⭐ priorité, effort ▸ petit / moyen / gros.
 ## Phase 18 (détail)
 - ⭐ **Programmes seniors** : équilibre, prévention des chutes, mobilité, renforcement doux. ▸ moyen
 - ⭐ **Cardio** : course, vélo, marche, natation (distance, durée, allure, records, énergie estimée). ▸ moyen
-- ⭐ **Objectifs jours d'entraînement / jours de repos** (énergie et glucides différents). ▸ petit
+- ⭐ **Objectifs jours d'entraînement / jours de repos** (énergie et glucides différents). ▸ petit — fait sur `phase/18-nutrition`
 
 ## Nutrition
 - ⭐ Copier un repas / une journée (« comme hier », « mon petit-déj habituel »). ▸ petit

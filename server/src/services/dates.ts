@@ -25,3 +25,14 @@ export const isoDateSchema = z
 export const idParamSchema = z.object({
   id: z.coerce.number({ error: 'Identifiant invalide.' }).int('Identifiant invalide.').positive('Identifiant invalide.'),
 });
+
+/** 'YYYY-MM-DD' ± n jours (calendrier, sans fuseau). */
+export function addDaysIso(date: string, n: number): string {
+  return new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Jour ISO de la semaine d'une date 'YYYY-MM-DD' : 1 = lundi … 7 = dimanche. */
+export function isoWeekday(date: string): number {
+  const dow = new Date(`${date}T00:00:00Z`).getUTCDay(); // 0 = dimanche
+  return dow === 0 ? 7 : dow;
+}

@@ -78,6 +78,55 @@
     "macroEnergy": "Die Makros ergeben {{energy}} ({{perGramCarbs}}/g für Protein und Kohlenhydrate, {{perGramFat}}/g für Fett).",
     "macrosUnder": "Die Makros liegen {{energy}} unter dem Ziel.",
     "macrosOver": "Die Makros liegen {{energy}} über dem Ziel.",
-    "reset": "Berechnete Werte übernehmen"
+    "reset": "Berechnete Werte übernehmen",
+    "cycling": {
+      "title": "Trainingstage und Ruhetage",
+      "toggle": "Andere Ziele an Trainingstagen",
+      "explain": "Beim Zyklisieren essen Sie an Trainingstagen etwas mehr und an Ruhetagen etwas weniger, ohne die Wochensumme zu verändern.",
+      "gap": "Energieunterschied",
+      "gapModes": {
+        "preset": "Einfach (+10 % / −10 %)",
+        "custom": "Benutzerdefiniert"
+      },
+      "gapLabel": "Unterschied zwischen einem Trainingstag und einem Ruhetag",
+      "split": "Verteilung des Unterschieds",
+      "splits": {
+        "carbs": "Vor allem Kohlenhydrate",
+        "proportional": "Kohlenhydrate und Fett"
+      },
+      "splitHint": "Die Proteine bleiben an allen Tagen gleich.",
+      "daysTitle": "Trainingstage pro Woche",
+      "sources": {
+        "program": "Gemäss meinem Programm",
+        "manual": "Selbst wählen"
+      },
+      "programDays_one": "Ihr Programm sieht {{count}} Training pro Woche vor.",
+      "programDays_other": "Ihr Programm sieht {{count}} Trainings pro Woche vor.",
+      "noProgram": "Kein Programm aktiv: Es gilt die unten gewählte Anzahl.",
+      "daysPerWeek": "Anzahl Tage",
+      "training": "Trainingstag",
+      "rest": "Ruhetag",
+      "average": "Wochendurchschnitt",
+      "averageNote_one": "Mit {{count}} Trainingstag pro Woche bleibt der Durchschnitt gleich Ihrem Ziel.",
+      "averageNote_other": "Mit {{count}} Trainingstagen pro Woche bleibt der Durchschnitt gleich Ihrem Ziel.",
+      "limited": "Unterschied verringert, damit ein vernünftiges Minimum eingehalten wird (an Ruhetagen mindestens {{energy}} und 75 % Ihres Ziels, mindestens 50 g Kohlenhydrate).",
+      "detection": "Ein Tag gilt als Trainingstag, wenn Sie an diesem Tag trainieren oder Ihre Erinnerung «Training» für diesen Tag geplant ist. Den Tagestyp können Sie auf der Seite «Heute» ändern.",
+      "needTargets": "Vervollständigen Sie zuerst Ihr Profil, um diese Ziele zu berechnen.",
+      "saveError": "Die Einstellung der Trainingstage konnte nicht gespeichert werden."
+    }
+  },
+  "dayType": {
+    "training": "Trainingstag",
+    "rest": "Ruhetag",
+    "target": "Tagesziel: {{energy}}",
+    "source": {
+      "workout": "Training heute",
+      "planned": "Training geplant",
+      "manual": "Von Ihnen gewählt",
+      "none": "Kein Training geplant"
+    },
+    "toRest": "Zum Ruhetag machen",
+    "toTraining": "Zum Trainingstag machen",
+    "changed": "Tagesziel aktualisiert."
   }
 }

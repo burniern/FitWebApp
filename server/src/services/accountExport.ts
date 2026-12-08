@@ -11,6 +11,8 @@ import { getUserRow, toAuthUser } from './users';
 export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   profile: '*',
   user_preferences: '*',
+  nutrition_cycling: '*',
+  day_types: '*',
   weights: '*',
   measurements: '*',
   foods: '*',
