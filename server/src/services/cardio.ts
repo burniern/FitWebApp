@@ -197,11 +197,11 @@ export function deleteCardio(db: Db, userId: number, id: string): boolean {
   return run(db, 'DELETE FROM cardio_sessions WHERE id = ? AND user_id = ?', id, userId).changes > 0;
 }
 
-/** Records battus par une séance (comparée aux séances antérieures de l'utilisateur pour la même activité). */
+/** Records battus par une séance (comparée aux séances antérieures ou simultanées de l'utilisateur, même activité). */
 export function cardioRecordsBeaten(db: Db, userId: number, session: CardioSession): string[] {
   const previous = all<CardioRow>(
     db,
-    'SELECT * FROM cardio_sessions WHERE user_id = ? AND activity = ? AND id <> ? AND started_at < ?',
+    'SELECT * FROM cardio_sessions WHERE user_id = ? AND activity = ? AND id <> ? AND started_at <= ?',
     userId,
     session.activity,
     session.id,

@@ -137,7 +137,8 @@ export function SetRow({ set, label, previous, targetReps, measure, loadable, sr
   const targetValue = timed
     ? { reps: null, weight_kg: null, duration_s: set.target_duration_s ?? null }
     : { reps: set.target_reps ?? null, weight_kg: set.target_weight_kg ?? null };
-  const holdTarget = set.target_duration_s ?? set.duration_s ?? previous?.duration_s ?? 30;
+  // Minuteur : la plus longue des durées saisie / visée (« + » allonge, un arrêt anticipé ne raccourcit pas la cible).
+  const holdTarget = Math.max(set.duration_s ?? 0, set.target_duration_s ?? 0) || previous?.duration_s || 30;
   return (
     <li
       data-testid="set-row"

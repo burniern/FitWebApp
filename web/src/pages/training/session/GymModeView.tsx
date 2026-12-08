@@ -202,7 +202,7 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
                   </BigStepper>
                   <HoldTimer
                     key={`t-${set.id}`}
-                    seconds={set.target_duration_s ?? set.duration_s ?? previous?.duration_s ?? 30}
+                    seconds={Math.max(set.duration_s ?? 0, set.target_duration_s ?? 0) || previous?.duration_s || 30}
                     comfort
                     disabled={set.done}
                     onStop={(held, finishedHold) => {

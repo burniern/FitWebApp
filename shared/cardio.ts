@@ -233,7 +233,7 @@ export function cardioRecords(sessions: ReadonlyArray<CardioRecordInput>): Cardi
  * 'duration', 'pace_1000', 'pace_5000', 'pace_10000'. Une première séance ne bat aucun record.
  */
 export function recordsBeatenBy(session: CardioRecordInput, previous: ReadonlyArray<CardioRecordInput>): string[] {
-  const before = previous.filter((p) => p.activity === session.activity && p.id !== session.id && p.started_at < session.started_at);
+  const before = previous.filter((p) => p.activity === session.activity && p.id !== session.id && p.started_at <= session.started_at);
   if (before.length === 0) return [];
   const [rec] = cardioRecords(before);
   if (!rec) return [];
