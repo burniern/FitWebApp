@@ -93,7 +93,14 @@
     "repsLabel": "Ripetizioni",
     "repsAria": "Ripetizioni",
     "repsDown": "Togli una ripetizione",
-    "repsUp": "Aggiungi una ripetizione"
+    "repsUp": "Aggiungi una ripetizione",
+    "durationLabel": "Durata (s)",
+    "durationAria": "Durata in secondi",
+    "durationDown": "Togliere {{step}} s",
+    "durationUp": "Aggiungere {{step}} s",
+    "timerStart": "Avviare il timer ({{time}})",
+    "timerRemaining": "Tempo rimanente: {{time}}",
+    "timerStop": "Fermare"
   },
   "session": {
     "defaultName": "Sessione",
@@ -178,7 +185,8 @@
     "instructions": "Istruzioni",
     "offline": "Istruzioni non disponibili offline.",
     "english": "Istruzioni originali in inglese.",
-    "none": "Nessuna istruzione per questo esercizio."
+    "none": "Nessuna istruzione per questo esercizio.",
+    "safety": "Sicurezza"
   },
   "summary": {
     "title": "Sessione terminata",
@@ -327,7 +335,8 @@
     "groups": {
       "builtin": "Programmi già pronti",
       "ai": "Generati dall’IA",
-      "custom": "I miei programmi"
+      "custom": "I miei programmi",
+      "gentle": "Programmi dolci"
     },
     "source": {
       "builtin": "Già pronto",
@@ -351,7 +360,10 @@
     "newTitle": "Nuovo programma",
     "readOnlyTitle": "Programma non modificabile",
     "readOnlyText": "Duplichi questo programma già pronto per ottenerne una copia modificabile.",
-    "saved": "Programma salvato"
+    "saved": "Programma salvato",
+    "gentleBadge": "Dolce",
+    "gentleHint": "Equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo.",
+    "gentleComfortHint": "Consigliati in modalità comfort: equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo."
   },
   "editor": {
     "programName": "Nome del programma",
@@ -570,5 +582,12 @@
       "emptyTitle": "Nessuna attività cardio",
       "emptyText": "Corsa, bici, camminata, nuoto… registri un’attività a posteriori o usi il cronometro."
     }
+  },
+  "gentle": {
+    "doctor": "In caso di dubbio, chieda il parere del Suo medico.",
+    "stop": "Interrompa l’esercizio in caso di dolore, vertigini o affanno insolito.",
+    "chair": "Tenga a portata di mano una sedia stabile o un piano di lavoro a cui appoggiarsi.",
+    "pace": "Si muova lentamente, respiri normalmente e faccia pause tutte le volte che serve.",
+    "progress": "Il coach aumenta solo la durata o il numero di ripetizioni, mai il carico."
   }
 }

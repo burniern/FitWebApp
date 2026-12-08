@@ -81,19 +81,25 @@
     "nextBand": "Elastico successivo",
     "reps_one": "+{{count}} rip.",
     "reps_other": "+{{count}} rip.",
-    "same": "Stesso carico"
+    "same": "Stesso carico",
+    "time": "+{{seconds}} s",
+    "sameGoal": "Stesso obiettivo"
   },
   "target": {
     "band": "Elastico × {{reps}}",
     "choose": "Carico a scelta × {{reps}}",
     "bodyweight": "Corpo libero × {{reps}}",
-    "weight": "{{weight}} × {{reps}}"
+    "weight": "{{weight}} × {{reps}}",
+    "time": "Tenere {{list}}",
+    "gentle": "Senza carico × {{reps}}"
   },
   "next": {
     "band": "La prossima volta: elastico successivo × {{reps}}",
     "choose": "La prossima volta: carico a scelta × {{reps}}",
     "bodyweight": "La prossima volta: corpo libero × {{reps}}",
-    "weight": "La prossima volta: {{weight}} × {{reps}}"
+    "weight": "La prossima volta: {{weight}} × {{reps}}",
+    "time": "La prossima volta: tenere {{list}}",
+    "gentle": "La prossima volta: senza carico × {{reps}}"
   },
   "plates": {
     "barOnly": "Solo bilanciere ({{bar}})",
@@ -127,7 +133,11 @@
     "same": "Stessa prestazione dell’ultima volta",
     "fewerReps_one": "{{count}} rip. rispetto all’ultima volta",
     "fewerReps_other": "{{count}} rip. rispetto all’ultima volta",
-    "lighter": "Carico più leggero dell’ultima volta ({{weight}})"
+    "lighter": "Carico più leggero dell’ultima volta ({{weight}})",
+    "moreTime": "+{{seconds}} s rispetto all’ultima volta",
+    "lessTime": "−{{seconds}} s rispetto all’ultima volta",
+    "moreRepsGentle_one": "+{{count}} rip. rispetto all’ultima volta",
+    "moreRepsGentle_other": "+{{count}} rip. rispetto all’ultima volta"
   },
   "panel": {
     "equipment": "Attrezzatura",

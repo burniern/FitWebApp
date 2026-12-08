@@ -81,19 +81,25 @@
     "nextBand": "Next band",
     "reps_one": "+{{count}} rep",
     "reps_other": "+{{count}} reps",
-    "same": "Same weight"
+    "same": "Same weight",
+    "time": "+{{seconds}} s",
+    "sameGoal": "Same goal"
   },
   "target": {
     "band": "Band × {{reps}}",
     "choose": "Weight of your choice × {{reps}}",
     "bodyweight": "Bodyweight × {{reps}}",
-    "weight": "{{weight}} × {{reps}}"
+    "weight": "{{weight}} × {{reps}}",
+    "time": "Hold {{list}}",
+    "gentle": "No weight × {{reps}}"
   },
   "next": {
     "band": "Next time: next band × {{reps}}",
     "choose": "Next time: weight of your choice × {{reps}}",
     "bodyweight": "Next time: bodyweight × {{reps}}",
-    "weight": "Next time: {{weight}} × {{reps}}"
+    "weight": "Next time: {{weight}} × {{reps}}",
+    "time": "Next time: hold {{list}}",
+    "gentle": "Next time: no weight × {{reps}}"
   },
   "plates": {
     "barOnly": "Bar only ({{bar}})",
@@ -127,7 +133,11 @@
     "same": "Same performance as last time",
     "fewerReps_one": "{{count}} rep compared with last time",
     "fewerReps_other": "{{count}} reps compared with last time",
-    "lighter": "Lighter weight than last time ({{weight}})"
+    "lighter": "Lighter weight than last time ({{weight}})",
+    "moreTime": "+{{seconds}} s compared with last time",
+    "lessTime": "−{{seconds}} s compared with last time",
+    "moreRepsGentle_one": "+{{count}} rep compared with last time",
+    "moreRepsGentle_other": "+{{count}} reps compared with last time"
   },
   "panel": {
     "equipment": "Equipment",

@@ -93,7 +93,14 @@
     "repsLabel": "Reps",
     "repsAria": "Repetitions",
     "repsDown": "Remove one rep",
-    "repsUp": "Add one rep"
+    "repsUp": "Add one rep",
+    "durationLabel": "Duration (s)",
+    "durationAria": "Duration in seconds",
+    "durationDown": "Remove {{step}} s",
+    "durationUp": "Add {{step}} s",
+    "timerStart": "Start the timer ({{time}})",
+    "timerRemaining": "Time remaining: {{time}}",
+    "timerStop": "Stop"
   },
   "session": {
     "defaultName": "Workout",
@@ -178,7 +185,8 @@
     "instructions": "Instructions",
     "offline": "Instructions are unavailable offline.",
     "english": "Original instructions in English.",
-    "none": "No instructions for this exercise."
+    "none": "No instructions for this exercise.",
+    "safety": "Safety"
   },
   "summary": {
     "title": "Workout finished",
@@ -327,7 +335,8 @@
     "groups": {
       "builtin": "Ready-made programmes",
       "ai": "AI-generated",
-      "custom": "My programmes"
+      "custom": "My programmes",
+      "gentle": "Gentle programmes"
     },
     "source": {
       "builtin": "Ready-made",
@@ -351,7 +360,10 @@
     "newTitle": "New programme",
     "readOnlyTitle": "Programme cannot be edited",
     "readOnlyText": "Duplicate this ready-made programme to get a copy you can edit.",
-    "saved": "Programme saved"
+    "saved": "Programme saved",
+    "gentleBadge": "Gentle",
+    "gentleHint": "Balance, mobility and gentle strength, with no weights, at your own pace.",
+    "gentleComfortHint": "Recommended in comfort mode: balance, mobility and gentle strength, with no weights, at your own pace."
   },
   "editor": {
     "programName": "Programme name",
@@ -570,5 +582,12 @@
       "emptyTitle": "No cardio activity",
       "emptyText": "Running, cycling, walking, swimming… log an activity afterwards or use the stopwatch."
     }
+  },
+  "gentle": {
+    "doctor": "If in doubt, ask your doctor for advice.",
+    "stop": "Stop the exercise if you feel pain, dizziness or unusual breathlessness.",
+    "chair": "Keep a sturdy chair or a worktop within reach to hold on to.",
+    "pace": "Move slowly, breathe normally and take breaks as often as you need.",
+    "progress": "The coach only increases the duration or the number of repetitions, never the weight."
   }
 }

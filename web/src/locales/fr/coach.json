@@ -81,19 +81,25 @@
     "nextBand": "Élastique suivant",
     "reps_one": "+{{count}} rép.",
     "reps_other": "+{{count}} rép.",
-    "same": "Même charge"
+    "same": "Même charge",
+    "time": "+{{seconds}}\u00a0s",
+    "sameGoal": "Même objectif"
   },
   "target": {
     "band": "Élastique × {{reps}}",
     "choose": "Charge à choisir × {{reps}}",
     "bodyweight": "Poids du corps × {{reps}}",
-    "weight": "{{weight}} × {{reps}}"
+    "weight": "{{weight}} × {{reps}}",
+    "time": "Tenir {{list}}",
+    "gentle": "Sans charge × {{reps}}"
   },
   "next": {
     "band": "La prochaine fois : élastique suivant × {{reps}}",
     "choose": "La prochaine fois : charge à choisir × {{reps}}",
     "bodyweight": "La prochaine fois : poids du corps × {{reps}}",
-    "weight": "La prochaine fois : {{weight}} × {{reps}}"
+    "weight": "La prochaine fois : {{weight}} × {{reps}}",
+    "time": "La prochaine fois\u00a0: tenir {{list}}",
+    "gentle": "La prochaine fois\u00a0: sans charge × {{reps}}"
   },
   "plates": {
     "barOnly": "Barre seule ({{bar}})",
@@ -127,7 +133,11 @@
     "same": "Même performance que la dernière fois",
     "fewerReps_one": "{{count}} rép. par rapport à la dernière fois",
     "fewerReps_other": "{{count}} rép. par rapport à la dernière fois",
-    "lighter": "Charge plus légère que la dernière fois ({{weight}})"
+    "lighter": "Charge plus légère que la dernière fois ({{weight}})",
+    "moreTime": "+{{seconds}}\u00a0s par rapport à la dernière fois",
+    "lessTime": "−{{seconds}}\u00a0s par rapport à la dernière fois",
+    "moreRepsGentle_one": "+{{count}} rép. par rapport à la dernière fois",
+    "moreRepsGentle_other": "+{{count}} rép. par rapport à la dernière fois"
   },
   "panel": {
     "equipment": "Équipement",

@@ -8,6 +8,7 @@ import type {
   CoachFocus,
   CoachSuggestion,
   CoachWhyKey,
+  ExerciseMeasure,
   GymEquipment,
   GymEquipmentConfig,
   GymEquipmentKind,
@@ -22,6 +23,7 @@ import {
   defaultRepRange,
   DEFAULT_WORK_SETS,
   nextLoad,
+  parseDurationRange,
   parseRepRange,
   pickEquipment,
   plateLoading,
@@ -196,6 +198,9 @@ export type BadgeTone = 'up' | 'reps' | 'same' | 'first';
 
 /** Badge du coach : « +2,5 kg », « +1 rép. », « même charge », « première fois : série test ». */
 export function badgeFor(s: CoachSuggestion): { label: string; tone: BadgeTone } {
+  // Phase 18 : exercices au temps / sans charge — progression en durée ou en répétitions, jamais en charge.
+  if (s.measure === 'time' && s.change === 'reps') return { label: i18n.t('coach:badge.time', { seconds: pstr(s.reason_params, 'step') || '5' }), tone: 'reps' };
+  if ((s.measure === 'time' || s.loadable === false) && s.change === 'same') return { label: i18n.t('coach:badge.sameGoal'), tone: 'same' };
   switch (s.change) {
     case 'first_time':
       return { label: i18n.t('coach:badge.first'), tone: 'first' };
@@ -220,7 +225,9 @@ const targetKind = (s: Pick<CoachSuggestion, 'weight_kg' | 'equipment_kind'>): '
 };
 
 /** Cible lisible : « 62,5 kg × 8, 8, 8 », « Charge à choisir × 12, 12 », « Poids du corps × 10, 10 ». */
-export function targetText(s: TargetLike): string {
+export function targetText(s: TargetLike & Partial<Pick<CoachSuggestion, 'measure' | 'durations_s' | 'loadable'>>): string {
+  if (s.measure === 'time') return i18n.t('coach:target.time', { list: (s.durations_s ?? []).map((d) => `${d} s`).join(', ') });
+  if (s.loadable === false) return i18n.t('coach:target.gentle', { reps: s.reps.join(', ') });
   // « 12, 12, 12 » (et non « 3 × 12 » : « Charge à choisir × 3 × 12 » était ambigu).
   const reps = s.reps.join(', ');
   return i18n.t(`coach:target.${targetKind(s)}`, { reps, weight: s.weight_kg !== null ? kgText(s.weight_kg) : '' });
@@ -323,8 +330,8 @@ export const defaultLocation = (locations: ReadonlyArray<GymLocation> | null | u
 export function historyFromLast(last: LastPerformance | null | undefined): CoachHistorySession[] {
   if (!last) return [];
   const sets = last.sets
-    .filter((s) => !s.is_warmup && s.reps !== null && s.reps > 0)
-    .map((s) => ({ reps: s.reps!, weight_kg: s.weight_kg }));
+    .filter((s) => !s.is_warmup && ((s.reps !== null && s.reps > 0) || (s.duration_s ?? 0) > 0))
+    .map((s) => (s.duration_s != null ? { reps: s.reps ?? 0, weight_kg: s.weight_kg, duration_s: s.duration_s } : { reps: s.reps!, weight_kg: s.weight_kg }));
   return sets.length ? [{ workout_id: last.workout_id, date: last.date, sets }] : [];
 }
 
@@ -342,6 +349,9 @@ export interface LocalSuggestInput {
   work_sets?: number | null;
   /** Fourchette connue (réglage de l'exercice). */
   target?: Pick<CoachTarget, 'rep_min' | 'rep_max' | 'work_sets'> | null;
+  /** Phase 18 : exercice au temps / sans charge. */
+  measure?: ExerciseMeasure;
+  loadable?: boolean;
 }
 
 /** Suggestion calculée localement avec `suggestNext` (mêmes règles que le serveur, historique limité à la dernière séance). */
@@ -368,6 +378,9 @@ export function localSuggestion(input: LocalSuggestInput): CoachSuggestion {
     target: { rep_min: range.rep_min, rep_max: range.rep_max, work_sets: Math.max(1, workSets), source },
     history: historyFromLast(input.last),
     history_match: match,
+    ...(input.measure === 'time' || input.loadable === false
+      ? { measure: input.measure ?? 'reps', loadable: false, duration_range: input.reps_text ? parseDurationRange(input.reps_text) : null }
+      : {}),
   });
 }
 
@@ -403,6 +416,12 @@ export function applySuggestion(
   }
   const patched = working.map((w, idx) => {
     if (w.done) return w;
+    if (s.measure === 'time') {
+      // Exercice au temps (phase 18) : durée cible, jamais de charge.
+      const list = s.durations_s ?? [];
+      const d = list[idx] ?? list[list.length - 1] ?? w.target_duration_s ?? w.duration_s ?? s.duration_range?.min_s ?? null;
+      return { ...w, reps: null, weight_kg: null, target_reps: null, target_weight_kg: null, duration_s: d, target_duration_s: d, equipment_id: null };
+    }
     const reps = s.reps[idx] ?? s.reps[s.reps.length - 1] ?? w.reps;
     return {
       ...w,
@@ -444,7 +463,11 @@ export function exerciseOutcome(args: {
   reps_text?: string | null;
   workout_id: string;
   date: string;
+  /** Phase 18 : exercice au temps / sans charge. */
+  measure?: ExerciseMeasure;
+  loadable?: boolean;
 }): ExerciseOutcome {
+  if (args.measure === 'time' || args.loadable === false) return gentleOutcome(args);
   const done = args.sets
     .filter((s) => s.done && !s.is_warmup && s.reps !== null && s.reps > 0)
     .map((s) => ({ reps: s.reps!, weight_kg: s.weight_kg }));
@@ -491,8 +514,42 @@ export function exerciseOutcome(args: {
   return { done, progress, next };
 }
 
+/** Bilan d'un exercice doux (sans charge) ou au temps : progrès en répétitions ou en durée, prochaine cible. */
+function gentleOutcome(args: Parameters<typeof exerciseOutcome>[0]): ExerciseOutcome {
+  const timed = args.measure === 'time';
+  const sets = args.sets.filter((s) => s.done && !s.is_warmup && (timed ? (s.duration_s ?? 0) > 0 : (s.reps ?? 0) > 0));
+  const done = sets.map((s) => (timed ? { reps: 0, weight_kg: null, duration_s: s.duration_s ?? 0 } : { reps: s.reps ?? 0, weight_kg: null }));
+  if (done.length === 0) return { done: [], progress: null, next: null };
+  const prev = historyFromLast(args.last);
+  const parsed = args.reps_text ? parseRepRange(args.reps_text) : null;
+  const target = args.suggestion?.target ?? parsed ?? defaultRepRange('general');
+  const next = suggestNext({
+    exercise_id: args.exercise_id,
+    catalog_equipment: args.catalog_equipment ?? null,
+    equipment: null,
+    equipment_id: null,
+    target: { rep_min: target.rep_min, rep_max: target.rep_max, work_sets: args.suggestion?.target.work_sets ?? done.length, source: args.suggestion?.target.source ?? 'goal' },
+    history: [...prev, { workout_id: args.workout_id, date: args.date, sets: done }],
+    history_match: 'exercise',
+    measure: args.measure ?? 'reps',
+    loadable: false,
+    duration_range: args.suggestion?.duration_range ?? (args.reps_text ? parseDurationRange(args.reps_text) : null),
+  });
+  let progress: string | null = null;
+  const before = prev[prev.length - 1];
+  if (before && before.sets.length) {
+    const sum = (list: ReadonlyArray<{ reps: number; duration_s?: number | null }>) => list.reduce((t, s) => t + (timed ? (s.duration_s ?? 0) : s.reps), 0);
+    const diff = sum(done) - sum(before.sets);
+    if (timed) progress = diff > 0 ? i18n.t('coach:outcome.moreTime', { seconds: diff }) : diff === 0 ? i18n.t('coach:outcome.same') : i18n.t('coach:outcome.lessTime', { seconds: -diff });
+    else progress = diff > 0 ? i18n.t('coach:outcome.moreRepsGentle', { count: diff }) : diff === 0 ? i18n.t('coach:outcome.same') : i18n.t('coach:outcome.fewerReps', { count: diff });
+  }
+  return { done: done.map((d) => ({ reps: d.reps, weight_kg: null })), progress, next };
+}
+
 /** « La prochaine fois : 62,5 kg × 9, 8, 8 » (cible de chaque série de travail, comme l'historique). */
 export function nextTargetText(s: CoachSuggestion): string {
+  if (s.measure === 'time') return i18n.t('coach:next.time', { list: (s.durations_s ?? []).map((d) => `${d} s`).join(', ') });
+  if (s.loadable === false) return i18n.t('coach:next.gentle', { reps: (s.reps.length ? s.reps : [s.target.rep_min]).join(', ') });
   const reps = (s.reps.length ? s.reps : [s.target.rep_min]).join(', ');
   return i18n.t(`coach:next.${targetKind(s)}`, { reps, weight: s.weight_kg !== null ? kgText(s.weight_kg) : '' });
 }

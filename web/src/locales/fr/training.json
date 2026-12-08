@@ -93,7 +93,14 @@
     "repsLabel": "Répétitions",
     "repsAria": "Répétitions",
     "repsDown": "Retirer une répétition",
-    "repsUp": "Ajouter une répétition"
+    "repsUp": "Ajouter une répétition",
+    "durationLabel": "Durée (s)",
+    "durationAria": "Durée en secondes",
+    "durationDown": "Retirer {{step}} s",
+    "durationUp": "Ajouter {{step}} s",
+    "timerStart": "Lancer le minuteur ({{time}})",
+    "timerRemaining": "Temps restant : {{time}}",
+    "timerStop": "Arrêter"
   },
   "session": {
     "defaultName": "Séance",
@@ -178,7 +185,8 @@
     "instructions": "Consignes",
     "offline": "Consignes indisponibles hors ligne.",
     "english": "Consignes d’origine en anglais.",
-    "none": "Aucune consigne pour cet exercice."
+    "none": "Aucune consigne pour cet exercice.",
+    "safety": "Sécurité"
   },
   "summary": {
     "title": "Séance terminée",
@@ -327,7 +335,8 @@
     "groups": {
       "builtin": "Programmes tout faits",
       "ai": "Générés par l’IA",
-      "custom": "Mes programmes"
+      "custom": "Mes programmes",
+      "gentle": "Programmes doux"
     },
     "source": {
       "builtin": "Tout fait",
@@ -351,7 +360,10 @@
     "newTitle": "Nouveau programme",
     "readOnlyTitle": "Programme non modifiable",
     "readOnlyText": "Dupliquez ce programme tout fait pour obtenir une copie modifiable.",
-    "saved": "Programme enregistré"
+    "saved": "Programme enregistré",
+    "gentleBadge": "Doux",
+    "gentleHint": "Équilibre, mobilité et force douce, sans charge, à votre rythme.",
+    "gentleComfortHint": "Conseillés en mode grand confort : équilibre, mobilité et force douce, sans charge, à votre rythme."
   },
   "editor": {
     "programName": "Nom du programme",
@@ -570,5 +582,12 @@
       "emptyTitle": "Aucune activité cardio",
       "emptyText": "Course, vélo, marche, natation… saisissez une activité après coup ou utilisez le chronomètre."
     }
+  },
+  "gentle": {
+    "doctor": "En cas de doute, demandez l’avis de votre médecin.",
+    "stop": "Arrêtez l’exercice en cas de douleur, de vertige ou d’essoufflement inhabituel.",
+    "chair": "Gardez une chaise stable ou un plan de travail à portée de main pour vous tenir.",
+    "pace": "Bougez lentement, respirez normalement et faites des pauses aussi souvent que nécessaire.",
+    "progress": "Le coach augmente seulement la durée ou le nombre de répétitions, jamais la charge."
   }
 }

@@ -12,6 +12,7 @@ import {
 } from '../../../api/training';
 import { Button, Card, ConfirmSheet, EmptyState, ErrorState, PageHeader, useToast, useWideLayout } from '../../../components';
 import { goalLabel, levelLabel, sourceLabel } from './labels';
+import { GentleNotice } from '../session/GentleNotice';
 import { PrescriptionList } from './ProgramDayList';
 import { Badge, LinkButton, LoadingBlock } from './ui';
 
@@ -67,6 +68,7 @@ export function ProgramDetailPage() {
           </div>
           {p.description && <p className="whitespace-pre-line text-sm text-muted">{p.description}</p>}
         </Card>
+        {p.gentle && <GentleNotice detailed />}
 
         {p.active ? (
           <Button

@@ -81,19 +81,25 @@
     "nextBand": "Nächstes Band",
     "reps_one": "+{{count}} Wdh.",
     "reps_other": "+{{count}} Wdh.",
-    "same": "Gleiches Gewicht"
+    "same": "Gleiches Gewicht",
+    "time": "+{{seconds}} s",
+    "sameGoal": "Gleiches Ziel"
   },
   "target": {
     "band": "Band × {{reps}}",
     "choose": "Gewicht frei wählen × {{reps}}",
     "bodyweight": "Eigengewicht × {{reps}}",
-    "weight": "{{weight}} × {{reps}}"
+    "weight": "{{weight}} × {{reps}}",
+    "time": "Halten: {{list}}",
+    "gentle": "Ohne Gewicht × {{reps}}"
   },
   "next": {
     "band": "Nächstes Mal: nächstes Band × {{reps}}",
     "choose": "Nächstes Mal: Gewicht frei wählen × {{reps}}",
     "bodyweight": "Nächstes Mal: Eigengewicht × {{reps}}",
-    "weight": "Nächstes Mal: {{weight}} × {{reps}}"
+    "weight": "Nächstes Mal: {{weight}} × {{reps}}",
+    "time": "Nächstes Mal: halten {{list}}",
+    "gentle": "Nächstes Mal: ohne Gewicht × {{reps}}"
   },
   "plates": {
     "barOnly": "Nur Stange ({{bar}})",
@@ -127,7 +133,11 @@
     "same": "Gleiche Leistung wie letztes Mal",
     "fewerReps_one": "{{count}} Wdh. im Vergleich zum letzten Mal",
     "fewerReps_other": "{{count}} Wdh. im Vergleich zum letzten Mal",
-    "lighter": "Leichteres Gewicht als letztes Mal ({{weight}})"
+    "lighter": "Leichteres Gewicht als letztes Mal ({{weight}})",
+    "moreTime": "+{{seconds}} s im Vergleich zum letzten Mal",
+    "lessTime": "−{{seconds}} s im Vergleich zum letzten Mal",
+    "moreRepsGentle_one": "+{{count}} Wdh. im Vergleich zum letzten Mal",
+    "moreRepsGentle_other": "+{{count}} Wdh. im Vergleich zum letzten Mal"
   },
   "panel": {
     "equipment": "Ausrüstung",

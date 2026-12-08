@@ -93,7 +93,14 @@
     "repsLabel": "Wdh.",
     "repsAria": "Wiederholungen",
     "repsDown": "Eine Wiederholung weniger",
-    "repsUp": "Eine Wiederholung mehr"
+    "repsUp": "Eine Wiederholung mehr",
+    "durationLabel": "Dauer (s)",
+    "durationAria": "Dauer in Sekunden",
+    "durationDown": "{{step}} s weniger",
+    "durationUp": "{{step}} s mehr",
+    "timerStart": "Timer starten ({{time}})",
+    "timerRemaining": "Verbleibende Zeit: {{time}}",
+    "timerStop": "Stoppen"
   },
   "session": {
     "defaultName": "Training",
@@ -178,7 +185,8 @@
     "instructions": "Anleitung",
     "offline": "Anleitung offline nicht verfügbar.",
     "english": "Originalanleitung auf Englisch.",
-    "none": "Keine Anleitung für diese Übung."
+    "none": "Keine Anleitung für diese Übung.",
+    "safety": "Sicherheit"
   },
   "summary": {
     "title": "Training beendet",
@@ -327,7 +335,8 @@
     "groups": {
       "builtin": "Fertige Programme",
       "ai": "Von der KI erstellt",
-      "custom": "Meine Programme"
+      "custom": "Meine Programme",
+      "gentle": "Sanfte Programme"
     },
     "source": {
       "builtin": "Fertig",
@@ -351,7 +360,10 @@
     "newTitle": "Neues Programm",
     "readOnlyTitle": "Programm nicht bearbeitbar",
     "readOnlyText": "Duplizieren Sie dieses fertige Programm, um eine bearbeitbare Kopie zu erhalten.",
-    "saved": "Programm gespeichert"
+    "saved": "Programm gespeichert",
+    "gentleBadge": "Sanft",
+    "gentleHint": "Gleichgewicht, Beweglichkeit und sanfte Kraft, ohne Gewichte, in Ihrem Tempo.",
+    "gentleComfortHint": "Empfohlen im Komfortmodus: Gleichgewicht, Beweglichkeit und sanfte Kraft, ohne Gewichte, in Ihrem Tempo."
   },
   "editor": {
     "programName": "Name des Programms",
@@ -570,5 +582,12 @@
       "emptyTitle": "Keine Cardio-Aktivität",
       "emptyText": "Laufen, Velo, Gehen, Schwimmen … Erfassen Sie eine Aktivität nachträglich oder nutzen Sie die Stoppuhr."
     }
+  },
+  "gentle": {
+    "doctor": "Im Zweifelsfall fragen Sie bitte Ihre Ärztin oder Ihren Arzt.",
+    "stop": "Brechen Sie die Übung bei Schmerzen, Schwindel oder ungewohnter Atemnot ab.",
+    "chair": "Halten Sie einen stabilen Stuhl oder eine Arbeitsfläche in Reichweite, um sich festzuhalten.",
+    "pace": "Bewegen Sie sich langsam, atmen Sie normal weiter und machen Sie so oft wie nötig Pausen.",
+    "progress": "Der Coach erhöht nur die Dauer oder die Anzahl Wiederholungen, nie das Gewicht."
   }
 }
