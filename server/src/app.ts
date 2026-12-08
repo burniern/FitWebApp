@@ -18,6 +18,7 @@ import { batchRoutes } from './routes/batch';
 import { authRoutes } from './routes/auth';
 import { bodyRoutes } from './routes/body';
 import { coachRoutes } from './routes/coach';
+import { cyclingRoutes } from './routes/cycling';
 import { dashboardRoutes } from './routes/dashboard';
 import { diaryRoutes } from './routes/diary';
 import { exerciseRoutes } from './routes/exercises';
@@ -149,6 +150,7 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(aiRoutes);
   await app.register(batchRoutes);
   await app.register(dashboardRoutes);
+  await app.register(cyclingRoutes);
   await app.register(exerciseRoutes);
   await app.register(templateRoutes);
   await app.register(programRoutes);

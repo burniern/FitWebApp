@@ -9,7 +9,7 @@ import { idParamSchema, isoDateSchema } from '../services/dates';
 import { createEntry, dayTotals, listEntries, listWater, mealTotals, updateEntry } from '../services/diary';
 import { nameSchema, per100Schema, quantitySchema } from '../services/foods';
 import { CUSTOM_KEY_RE, isUserMealKey } from '../services/preferences';
-import { effectiveTargets } from '../services/profile';
+import { dayClock, dayTargets } from '../services/cycling';
 
 const STANDARD_MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
 const MEAL_ERROR = 'Repas invalide (petit-déjeuner, dîner, souper, collations ou prise ajoutée dans vos préférences).';
@@ -155,7 +155,9 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     const entries = listEntries(db, userId, date);
     const water = listWater(db, userId, date);
     const byMeal = mealTotals(db, userId, entries);
-    return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets: effectiveTargets(db, userId, date) };
+    // Objectifs du jour concerné (jour d'entraînement ou de repos, phase 18).
+    const targets = dayTargets(db, userId, date, dayClock(db, userId, app.deps.now(), app.deps.config.tz));
+    return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets };
   });
 
   app.post('/api/diary/entries', async (request, reply): Promise<DiaryEntry> => {

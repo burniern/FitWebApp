@@ -11,7 +11,7 @@ import type { PushSender } from '../types';
 import { totalsForDate } from './diary';
 import { t } from './i18n';
 import { formatterFor, getPreferences } from './preferences';
-import { effectiveTargets } from './profile';
+import { dayTargets } from './cycling';
 import { nextProgramDay } from './programs';
 import { REMINDER_OPTIONS, REST_TIMER_OPTIONS, sendToUser, type PushPayload } from './push';
 import { localClock, parseReminderDays, reminderLabel, timeToMinutes, type LocalClock, type ReminderRow } from './reminders';
@@ -100,7 +100,8 @@ export function reminderPayload(
   const label = reminderLabel(r, prefs);
   switch (r.kind as ReminderKind) {
     case 'meal': {
-      const targets = effectiveTargets(db, userId, today);
+      // Objectif du jour (jour d'entraînement ou de repos, phase 18).
+      const targets = dayTargets(db, userId, today, { tz: prefs.timezone, today });
       const totals = totalsForDate(db, userId, today);
       let body = t(lang, 'push.meal.body');
       if (targets) {
@@ -114,7 +115,7 @@ export function reminderPayload(
       return { title: label, body, tag, url: '/journal' };
     }
     case 'water': {
-      const targets = effectiveTargets(db, userId, today);
+      const targets = dayTargets(db, userId, today, { tz: prefs.timezone, today });
       const drunk = totalsForDate(db, userId, today).water_ml;
       const title = t(lang, 'push.water.title');
       if (targets && targets.water_ml > 0) {

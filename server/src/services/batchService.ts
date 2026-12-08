@@ -53,7 +53,7 @@ import { localDate } from './dates';
 import { t } from './i18n';
 import { getPreferences, mealShares, userTimeZone } from './preferences';
 import { siteOfHost } from './netGuard';
-import { effectiveTargets } from './profile';
+import { baseTargets } from './profile';
 import { sendToUser } from './push';
 import { FetchRefusedError, type RecipeFetcher } from './recipeFetcher';
 import { enabledAdapters, type SearchAdapter } from './recipeSources/index';
@@ -617,9 +617,12 @@ export class BatchService {
       const today = localDate(now(), this.tzOf(userId));
       // Parts des repas selon les préférences (noms de repas personnalisables, phase 12).
       const shares = mealShares(getPreferences(db, userId, this.deps.tz));
-      const targets = mealTargets(effectiveTargets(db, userId, today), req.meals, shares);
+      // Objectifs de base = moyenne hebdomadaire : avec des objectifs différents les jours d'entraînement et de
+      // repos (phase 18), les portions préparées à l'avance sont mangées des deux types de jours.
+      const base = baseTargets(db, userId, today);
+      const targets = mealTargets(base, req.meals, shares);
       const warnings: string[] = [];
-      if (!effectiveTargets(db, userId, today)) {
+      if (!base) {
         warnings.push(batchWarningText('default_targets'));
       }
       const candidates = this.candidatesFor(userId, req, found);
