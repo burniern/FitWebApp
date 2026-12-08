@@ -677,10 +677,23 @@ export interface Exercise {
   instructions_lang: AppLocale; // langue des consignes (catalogue : 'en' ; perso : langue de l'utilisateur)
   images: string[]; // URLs absolues côté app : '/media/exercises/<id>/0.jpg'
   custom: boolean;
+  /**
+   * Phase 18 : mesure d'une série — `reps` (répétitions, défaut) ou `time` (durée en secondes : tenue unipodale,
+   * étirement…). Facultatif en lecture d'anciens caches (absent = `reps`).
+   */
+  measure?: ExerciseMeasure;
+  /** Phase 18 : false = exercice sans charge (catalogue maison seniors) : pas de champ charge, aucune progression en charge. */
+  loadable?: boolean;
+  /** Phase 18 : consignes de sécurité (catalogue maison : appui sur une chaise, arrêter en cas de vertige…). */
+  safety?: string[];
 }
+/** Mesure d'une série (phase 18). */
+export type ExerciseMeasure = 'reps' | 'time';
+/** Préfixe des identifiants du catalogue maison (exercices rédigés pour l'application, phase 18). */
+export const HOUSE_EXERCISE_PREFIX = 'FWA_';
 export type ExerciseSummary = Pick<
   Exercise,
-  'id' | 'name' | 'equipment' | 'primary_muscles' | 'level' | 'category' | 'images' | 'custom'
+  'id' | 'name' | 'equipment' | 'primary_muscles' | 'level' | 'category' | 'images' | 'custom' | 'measure' | 'loadable'
 >;
 export interface ExerciseInput {
   name: string;
@@ -701,7 +714,8 @@ export interface ExerciseMeta {
 export interface LastPerformance {
   workout_id: string;
   date: ISODateTime;
-  sets: Array<{ reps: number | null; weight_kg: number | null; is_warmup: boolean; equipment_id?: number | null }>;
+  /** `duration_s` (phase 18) : durée tenue d'une série d'un exercice au temps. */
+  sets: Array<{ reps: number | null; weight_kg: number | null; is_warmup: boolean; equipment_id?: number | null; duration_s?: number | null }>;
   /**
    * Phase 11 — présent si `?equipment_id=` est fourni : true si la séance renvoyée a été faite avec cet équipement,
    * false si repli sur la dernière séance de l'exercice (tout équipement).
@@ -776,6 +790,11 @@ export interface Program {
   days: ProgramDay[];
   active: boolean;
   next_day_index: number; // prochain jour à faire (rotation)
+  /**
+   * Phase 18 : programme doux (seniors : équilibre, prévention des chutes, mobilité, renforcement doux) — mis en avant
+   * en mode grand confort, avertissement « en cas de doute, demandez l'avis de votre médecin » au démarrage.
+   */
+  gentle?: boolean;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }
@@ -807,6 +826,9 @@ export interface WorkoutSet {
   equipment_id?: number | null;
   target_reps?: number | null;
   target_weight_kg?: number | null;
+  /** Phase 18 (facultatifs) : exercice au temps — durée tenue et durée cible (secondes, 0..3600). */
+  duration_s?: number | null;
+  target_duration_s?: number | null;
 }
 
 export interface Workout {
@@ -884,7 +906,113 @@ export interface Dashboard {
   active_workout: WorkoutSummary | null;
   next_program_day: { program_id: number; program_name: string; day_index: number; day_name: string } | null;
   workouts_this_week: number;
+  /**
+   * Phase 18 : jour d'entraînement — séance de musculation (terminée ou en cours) ou cardio commencés ce jour-là,
+   * ou rappel d'entraînement actif pour ce jour de la semaine (séance prévue). Sert aux objectifs nutritionnels
+   * différenciés (jours d'entraînement / de repos).
+   */
+  training_day: boolean;
+  /** Phase 18 : cardio du jour (énergie estimée, jamais ajoutée automatiquement à l'objectif). */
+  cardio: CardioDay;
 }
+
+// ───────────────────────── Cardio (phase 18) ─────────────────────────
+
+/** Activités cardio. `ride_outdoor` : vélo dehors ; `ride_indoor` : home trainer / vélo d'appartement. */
+export type CardioActivity = 'run' | 'ride_outdoor' | 'ride_indoor' | 'walk' | 'hike' | 'swim' | 'row' | 'elliptical' | 'other';
+export const CARDIO_ACTIVITIES: ReadonlyArray<CardioActivity> = [
+  'run',
+  'ride_outdoor',
+  'ride_indoor',
+  'walk',
+  'hike',
+  'swim',
+  'row',
+  'elliptical',
+  'other',
+];
+
+/** Séance de cardio. Stockage métrique : mètres, secondes ; énergie en kcal (estimation MET, docs/CARDIO.md). */
+export interface CardioSession {
+  id: string; // UUID client (synchronisation idempotente hors ligne)
+  activity: CardioActivity;
+  started_at: ISODateTime;
+  date: ISODate; // jour local (fuseau de l'utilisateur)
+  duration_s: number; // 1..86 400
+  distance_m: number | null;
+  elevation_m: number | null; // dénivelé positif
+  avg_hr: number | null; // fréquence cardiaque moyenne (bpm)
+  rpe: number | null; // effort ressenti 1..10
+  notes: string | null;
+  /** Énergie estimée (kcal) : MET × poids × durée ; null si aucun poids connu. Toujours présentée comme « estimation ». */
+  energy_kcal: number | null;
+  /** MET retenu pour l'estimation (table docs/CARDIO.md). */
+  met: number;
+  created_at: ISODateTime;
+  updated_at: ISODateTime;
+}
+
+/** PUT /api/cardio/:id (upsert idempotent). `date` est déduite de `started_at` et du fuseau de l'utilisateur. */
+export interface CardioSessionInput {
+  activity: CardioActivity;
+  started_at: ISODateTime;
+  duration_s: number;
+  distance_m?: number | null;
+  elevation_m?: number | null;
+  avg_hr?: number | null;
+  rpe?: number | null;
+  notes?: string | null;
+}
+
+/** Records d'une activité (null : données insuffisantes). Allures en s/km, vitesses en km/h (affichage converti). */
+export interface CardioRecords {
+  activity: CardioActivity;
+  sessions: number;
+  longest_distance: { session_id: string; date: ISODate; distance_m: number } | null;
+  longest_duration: { session_id: string; date: ISODate; duration_s: number } | null;
+  /**
+   * Meilleure allure moyenne d'une séance d'au moins 1 / 5 / 10 km (les séances ne portent que des totaux : il s'agit
+   * de l'allure moyenne de la séance, pas d'un segment). Clés : '1000', '5000', '10000' (mètres).
+   */
+  best_pace: Partial<Record<CardioPaceDistance, { session_id: string; date: ISODate; pace_s_per_km: number }>>;
+}
+export type CardioPaceDistance = '1000' | '5000' | '10000';
+
+/** Résumé d'une semaine (lundi → dimanche, dates locales). */
+export interface CardioWeek {
+  week_start: ISODate;
+  sessions: number;
+  duration_s: number;
+  distance_m: number;
+  energy_kcal: number;
+}
+
+/** GET /api/cardio/stats?activity=&weeks= */
+export interface CardioStats {
+  weeks: CardioWeek[]; // du plus ancien au plus récent (semaines vides comprises)
+  records: CardioRecords[]; // une entrée par activité pratiquée
+  /** Points de progression (activité filtrée, sinon toutes), chronologiques. */
+  progress: Array<{ session_id: string; date: ISODate; activity: CardioActivity; distance_m: number | null; duration_s: number; pace_s_per_km: number | null }>;
+}
+
+/** Cardio d'un jour (tableau de bord). */
+export interface CardioDay {
+  sessions: CardioSession[];
+  duration_s: number;
+  distance_m: number;
+  energy_kcal: number; // somme des estimations connues
+  /**
+   * Énergie à ajouter à l'objectif affiché du jour : `energy_kcal` si la préférence `activity_to_target` est activée,
+   * sinon 0 (par défaut, l'objectif n'est jamais modifié, docs/DECISIONS.md).
+   */
+  added_to_target_kcal: number;
+}
+
+/* Routes du cardio (toutes filtrées par utilisateur ; ressource d'autrui → 404) :
+ * GET /api/cardio?activity=&limit=&before= → CardioSession[] (plus récentes d'abord ; `before` : started_at exclusif)
+ * GET /api/cardio/stats?activity=&weeks= → CardioStats
+ * GET /api/cardio/:id → CardioSession ; PUT /api/cardio/:id CardioSessionInput → CardioSession ; DELETE → 204
+ */
 
 // ───────────────────────── Batch cooking (phase 9, voir docs/BATCH_COOKING.md — 100 % gratuit, sans IA) ─────────────────────────
 
@@ -1460,7 +1588,16 @@ export type CoachReasonKey =
   | 'hard_session' // une série sous le min : même charge (séance difficile)
   | 'bodyweight_variant' // poids du corps au max sans lest disponible → variante plus difficile
   | 'band_next_level' // élastique au max → niveau suivant
-  | 'adjusted'; // charge précédente indisponible sur cet équipement → charge réalisable la plus proche
+  | 'adjusted' // charge précédente indisponible sur cet équipement → charge réalisable la plus proche
+  // Phase 18 — exercices sans charge (catalogue maison) : progression en répétitions ou en durée, jamais en charge.
+  | 'gentle_first_time' // première fois : série test, visez {min}–{max} rép.
+  | 'gentle_add_rep' // +1 rép. sur la première série sous le max
+  | 'gentle_hold' // toutes les séries au max : on garde (ajouter une série si c'est confortable)
+  | 'gentle_hard' // une série sous le min : même objectif, sans forcer
+  | 'time_first_time' // exercice au temps, première fois : tenez {min} s
+  | 'add_time' // +{step} s sur la première série sous la durée max
+  | 'time_hold' // toutes les séries à la durée max : on garde
+  | 'time_hard'; // une série sous la durée min : même objectif, sans forcer
 
 /** Chargement d'une barre : disques par côté (du plus lourd au plus léger). */
 export interface PlateLoading {
@@ -1490,9 +1627,16 @@ export interface CoachSuggestion {
   stagnation: boolean; // 3 séances comparables sans hausse de charge ni du total de répétitions (signal seulement)
   /** Historique utilisé : même exercice et même équipement, repli même exercice, ou aucun. */
   history_match: 'equipment' | 'exercise' | 'none';
-  last: { workout_id: string; date: ISODateTime; sets: Array<{ reps: number; weight_kg: number | null }> } | null;
+  last: { workout_id: string; date: ISODateTime; sets: Array<{ reps: number; weight_kg: number | null; duration_s?: number | null }> } | null;
   plate_loading: PlateLoading | null; // barre configurée uniquement
   next_weight_kg: number | null; // palier suivant réellement disponible au-dessus de la charge cible
+  /** Phase 18 : mesure de l'exercice (absent : `reps`). */
+  measure?: ExerciseMeasure;
+  /** Phase 18 : false = exercice sans charge (aucune progression en charge ; `weight_kg` null). */
+  loadable?: boolean;
+  /** Phase 18 : exercice au temps — durée cible par série de travail (s) et fourchette de durée ; `reps` reste vide. */
+  durations_s?: number[];
+  duration_range?: { min_s: number; max_s: number };
 }
 
 /**
@@ -1519,6 +1663,9 @@ export interface ExerciseHistorySet {
   equipment_id: number | null;
   target_reps: number | null; // cible du coach, si la séance en avait une
   target_weight_kg: number | null;
+  /** Phase 18 : exercice au temps (durée tenue et durée cible, secondes). */
+  duration_s?: number | null;
+  target_duration_s?: number | null;
 }
 
 export interface ExerciseHistorySession {
@@ -1634,4 +1781,9 @@ export interface UserPreferences {
   comfort: boolean; // mode « grand confort »
   meals: MealSlotPreference[];
   donation_prompts: boolean; // carte de remerciement occasionnelle
+  /**
+   * Phase 18 : ajouter l'énergie estimée des activités cardio à l'objectif calorique affiché du jour (désactivé par
+   * défaut ; l'objectif enregistré n'est jamais modifié). Facultatif en entrée de PUT.
+   */
+  activity_to_target: boolean;
 }

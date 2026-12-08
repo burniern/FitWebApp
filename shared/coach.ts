@@ -11,6 +11,7 @@ import type {
   CoachSuggestion,
   CoachWhyKey,
   ExerciseLevel,
+  ExerciseMeasure,
   ExerciseTargetSource,
   GymEquipmentConfig,
   GymEquipmentKind,
@@ -391,13 +392,43 @@ export function defaultRepRange(goal: TrainingGoal, comfort = false, compound = 
 
 export const DEFAULT_WORK_SETS = 3;
 
+// ───────────── Durées (exercices au temps, phase 18) ─────────────
+
+export interface DurationRange {
+  min_s: number;
+  max_s: number;
+}
+
+/** Pas de progression d'un exercice au temps (secondes ajoutées à la première série sous la durée max). */
+export const TIME_STEP_S = 5;
+/** Fourchette par défaut d'un exercice au temps sans consigne lisible. */
+export const DEFAULT_DURATION_RANGE: DurationRange = { min_s: 20, max_s: 40 };
+/** Durée maximale acceptée pour une série (secondes). */
+export const MAX_SET_DURATION_S = 3600;
+
+/**
+ * « 30 s », « 20-30 s », « 20–40 sec », « 1 min », « 1-2 min » → {min_s, max_s} ; texte sans unité de temps → null.
+ * Les bornes sont ramenées entre 1 s et 1 h.
+ */
+export function parseDurationRange(text: string): DurationRange | null {
+  const m = /^(\d{1,4})\s*(?:(?:-|–|—|à|to)\s*(\d{1,4}))?\s*(s|sec|secs|secondes?|seconds?|sek|min|minutes?|minuten?|minuti)\.?$/i.exec(text.trim());
+  if (!m) return null;
+  const factor = /^m/i.test(m[3]!) ? 60 : 1;
+  const a = Number(m[1]) * factor;
+  const b = m[2] !== undefined ? Number(m[2]) * factor : a;
+  const clamp = (n: number) => Math.min(MAX_SET_DURATION_S, Math.max(1, n));
+  if (a < 1 || b < 1) return null;
+  return { min_s: clamp(Math.min(a, b)), max_s: clamp(Math.max(a, b)) };
+}
+
 // ───────────── Double progression ─────────────
 
 /** Séance passée d'un exercice : séries de travail faites (hors échauffement, reps > 0), dans l'ordre. */
 export interface CoachHistorySession {
   workout_id: string;
   date: string;
-  sets: Array<{ reps: number; weight_kg: number | null }>;
+  /** `duration_s` (phase 18) : durée tenue d'une série d'un exercice au temps (`reps` vaut alors 0). */
+  sets: Array<{ reps: number; weight_kg: number | null; duration_s?: number | null }>;
 }
 
 export interface CoachTarget {
@@ -418,6 +449,12 @@ export interface SuggestInput {
   /** Séances comparables, ordre chronologique. */
   history: ReadonlyArray<CoachHistorySession>;
   history_match?: 'equipment' | 'exercise';
+  /** Phase 18 : mesure de l'exercice (défaut `reps`) ; `time` → progression en durée. */
+  measure?: ExerciseMeasure;
+  /** Phase 18 : false → exercice sans charge : progression en répétitions seulement, jamais en charge ni en lest. */
+  loadable?: boolean;
+  /** Phase 18 : fourchette de durée (exercice au temps) ; défaut DEFAULT_DURATION_RANGE. */
+  duration_range?: DurationRange | null;
 }
 
 type Mode = 'loaded' | 'bodyweight' | 'band';
@@ -462,8 +499,118 @@ const loadText = (w: number | null, mode: Mode): string => {
 
 const fill = (n: number, v: number): number[] => Array.from({ length: Math.max(1, n) }, () => v);
 
+const secondsText = (n: number): string => `${n} s`;
+
+/**
+ * Exercices doux (sans charge) et au temps (phase 18) : la progression se fait en répétitions (+1 sur la première
+ * série sous le max) ou en durée (+5 s), jamais en charge ; au maximum, l'objectif est conservé (le coach ne pousse
+ * pas au-delà : ajouter une série reste un choix de l'utilisateur).
+ */
+function suggestGentle(input: SuggestInput): CoachSuggestion {
+  const { target } = input;
+  const timed = input.measure === 'time';
+  const workSets = Math.max(1, Math.floor(target.work_sets));
+  const repMin = Math.max(1, Math.floor(target.rep_min));
+  const repMax = Math.max(repMin, Math.floor(target.rep_max));
+  const dr = input.duration_range ?? DEFAULT_DURATION_RANGE;
+  const min = timed ? Math.max(1, Math.round(dr.min_s)) : repMin;
+  const max = timed ? Math.max(min, Math.round(dr.max_s)) : repMax;
+  const valueOf = (s: CoachHistorySession['sets'][number]): number => (timed ? Math.max(0, Math.round(s.duration_s ?? 0)) : s.reps);
+  const perfOf = (h: CoachHistorySession): number[] => h.sets.map(valueOf).filter((v) => v > 0);
+
+  let lastIdx = -1;
+  for (let i = input.history.length - 1; i >= 0; i--) {
+    if (perfOf(input.history[i]!).length) {
+      lastIdx = i;
+      break;
+    }
+  }
+  const lastSession = lastIdx >= 0 ? input.history[lastIdx]! : null;
+  const window = input.history
+    .slice(0, lastIdx + 1)
+    .map(perfOf)
+    .filter((p) => p.length > 0)
+    .slice(-3)
+    .map((p) => p.reduce((a, b) => a + b, 0));
+  const stagnation = window.length === 3 && window.slice(1).every((v) => v <= window[0]!);
+  const text = (v: number[]) => (timed ? v.map(secondsText).join(', ') : repsText(v));
+
+  const finish = (values: number[], change: CoachChange, reason: CoachReasonKey, params: Record<string, string | number>, explanation: string, flags: { test_set?: boolean; hard_session?: boolean } = {}): CoachSuggestion => ({
+    exercise_id: input.exercise_id,
+    equipment_id: null,
+    equipment_kind: null,
+    default_steps: false,
+    target: { rep_min: repMin, rep_max: repMax, work_sets: workSets, method: target.method ?? 'double_progression', source: target.source },
+    weight_kg: null,
+    previous_weight_kg: null,
+    delta_kg: null,
+    reps: timed ? [] : values,
+    change,
+    reason,
+    reason_params: params,
+    explanation,
+    test_set: flags.test_set ?? false,
+    hard_session: flags.hard_session ?? false,
+    big_jump: false,
+    stagnation,
+    history_match: lastSession ? (input.history_match ?? 'exercise') : 'none',
+    last: lastSession
+      ? {
+          workout_id: lastSession.workout_id,
+          date: lastSession.date,
+          sets: lastSession.sets.map((s) => (timed ? { reps: s.reps, weight_kg: null, duration_s: s.duration_s ?? null } : { reps: s.reps, weight_kg: null })),
+        }
+      : null,
+    plate_loading: null,
+    next_weight_kg: null,
+    measure: timed ? 'time' : 'reps',
+    loadable: false,
+    ...(timed ? { durations_s: values, duration_range: { min_s: min, max_s: max } } : {}),
+  });
+
+  if (!lastSession) {
+    return timed
+      ? finish(fill(workSets, min), 'first_time', 'time_first_time', { min, max }, `Première fois : tenez ${secondsText(min)} (jusqu'à ${secondsText(max)} si c'est confortable), avec un appui à portée de main.`, { test_set: true })
+      : finish(fill(workSets, min), 'first_time', 'gentle_first_time', { min, max }, `Première fois : visez ${min} à ${max} rép. lentes et contrôlées, sans forcer.`, { test_set: true });
+  }
+  const last = perfOf(lastSession).slice(0, workSets);
+  const padded = Array.from({ length: workSets }, (_, i) => last[i] ?? min);
+  const allMax = last.length >= workSets && last.every((v) => v >= max);
+  if (allMax) {
+    return finish(
+      fill(workSets, max),
+      'same',
+      timed ? 'time_hold' : 'gentle_hold',
+      { last: text(last), max },
+      timed
+        ? `Objectif atteint (${text(last)}) : gardez ${secondsText(max)} ; ajoutez une série si c'est confortable.`
+        : `Objectif atteint (${text(last)}) : gardez ${max} rép. ; ajoutez une série si c'est confortable.`,
+    );
+  }
+  if (last.some((v) => v < min)) {
+    return finish(
+      padded.map((v) => Math.min(max, Math.max(v, min))),
+      'same',
+      timed ? 'time_hard' : 'gentle_hard',
+      { last: text(last), min },
+      timed
+        ? `Dernière fois : ${text(last)}. Même objectif (${secondsText(min)}), sans forcer.`
+        : `Dernière fois : ${text(last)}. Même objectif (${min} rép.), sans forcer.`,
+      { hard_session: true },
+    );
+  }
+  const values = padded.map((v) => Math.min(max, v));
+  const idx = values.findIndex((v) => v < max);
+  const step = timed ? TIME_STEP_S : 1;
+  if (idx >= 0) values[idx] = Math.min(max, values[idx]! + step);
+  return timed
+    ? finish(values, 'reps', 'add_time', { last: text(last), set: idx + 1, target: values[idx] ?? max, step }, `Dernière fois : ${text(last)}. +${secondsText(step)} sur la série ${idx + 1} (${secondsText(values[idx] ?? max)}).`)
+    : finish(values, 'reps', 'gentle_add_rep', { last: text(last), set: idx + 1, target: values[idx] ?? max }, `Dernière fois : ${text(last)}. +1 rép. sur la série ${idx + 1} (${values[idx] ?? max}).`);
+}
+
 /** Suggestion de la prochaine séance d'un exercice (docs/COACH.md §2), déterministe. */
 export function suggestNext(input: SuggestInput): CoachSuggestion {
+  if (input.measure === 'time' || input.loadable === false) return suggestGentle(input);
   const { target } = input;
   const src: LoadSource = input.equipment ?? defaultLoadSource(input.catalog_equipment);
   const mode = modeOf(src);
@@ -671,6 +818,8 @@ export interface CoachCandidate {
   secondary_muscles: string[];
   practiced: boolean; // déjà pratiqué (charges connues)
   in_programs: boolean; // présent dans un programme / modèle (exercice courant)
+  /** Phase 18 : exercice doux du catalogue maison (seniors) — jamais exclu par le mode confort. */
+  gentle?: boolean;
 }
 
 export interface ComposeInput {
@@ -758,7 +907,8 @@ export function movementPattern(c: Pick<CoachCandidate, 'primary_muscles' | 'for
 export const isCompound = (c: Pick<CoachCandidate, 'mechanic'>): boolean => c.mechanic === 'compound';
 
 /** Exercice déconseillé en mode confort (sauts, haltérophilie, soulevés de terre, niveau expert…). */
-export function isRiskyForComfort(c: Pick<CoachCandidate, 'id' | 'category' | 'level'>): boolean {
+export function isRiskyForComfort(c: Pick<CoachCandidate, 'id' | 'category' | 'level'> & { gentle?: boolean }): boolean {
+  if (c.gentle) return false;
   if (c.category !== 'strength' || c.level === 'expert') return true;
   return /deadlift|good_?morning|jump|clean|snatch|swing|plyo|burpee|box/i.test(c.id);
 }
