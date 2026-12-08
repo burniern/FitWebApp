@@ -54,7 +54,15 @@
     "hard_session": "Letztes Training war schwer (ein Satz unter {{min}} Wiederholungen): Wir bleiben bei {{weight}}, Ziel mindestens {{min}} Wiederholungen.",
     "bodyweight_variant": "Alle Sätze am Maximum ({{reps}}): +1 Wiederholung pro Satz, oder wechseln Sie zu einer schwierigeren Variante.",
     "band_next_level": "Letztes Mal haben Sie {{reps}} geschafft → wechseln Sie zum stärkeren Band.",
-    "adjusted": "{{from}} ist mit dieser Ausrüstung nicht möglich: nächstes Gewicht {{to}}."
+    "adjusted": "{{from}} ist mit dieser Ausrüstung nicht möglich: nächstes Gewicht {{to}}.",
+    "gentle_first_time": "Erstes Mal: Ziel {{min}} bis {{max}} langsame, kontrollierte Wiederholungen, ohne zu forcieren.",
+    "gentle_add_rep": "Letztes Mal: {{last}}. +1 Wiederholung im Satz {{set}} ({{target}}), wenn es angenehm ist.",
+    "gentle_hold": "Ziel erreicht ({{last}}): bleiben Sie bei {{max}} Wiederholungen; fügen Sie einen Satz hinzu, wenn es angenehm ist.",
+    "gentle_hard": "Letztes Mal: {{last}}. Gleiches Ziel ({{min}} Wiederholungen), ohne zu forcieren.",
+    "time_first_time": "Erstes Mal: {{min}} s halten (bis {{max}} s, wenn es angenehm ist), mit einer Stütze in Reichweite.",
+    "add_time": "Letztes Mal: {{last}}. +{{step}} s im Satz {{set}} ({{target}} s).",
+    "time_hold": "Ziel erreicht ({{last}}): bleiben Sie bei {{max}} s; fügen Sie einen Satz hinzu, wenn es angenehm ist.",
+    "time_hard": "Letztes Mal: {{last}}. Gleiches Ziel ({{min}} s), ohne zu forcieren."
   },
   "why": {
     "program": "Geplant in «{{day}}» Ihres Programms.",

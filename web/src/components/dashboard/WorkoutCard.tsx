@@ -1,16 +1,47 @@
 import { Link } from 'react-router-dom';
 import type { Dashboard } from '@shared/types';
 import { useTranslation } from 'react-i18next';
-import { formatDuration, formatTime } from '../../lib/format';
+import { activityLabel } from '../../lib/cardio';
+import { formatDistance, formatDuration, formatKcal, formatTime } from '../../lib/format';
 import { Card } from '../Card';
 import { IconTraining } from '../icons';
 
 const LINK_BUTTON =
   'inline-flex min-h-touch w-full items-center justify-center gap-2 rounded-xl px-5 text-base font-semibold transition-colors';
 
-/** Carte Entraînement : séance en cours, prochain jour du programme actif ou démarrage libre. */
-export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_workout' | 'next_program_day' | 'workouts_this_week'> }) {
-  const { active_workout: active, next_program_day: next, workouts_this_week: count } = dashboard;
+/** Cardio du jour (phase 18) : séances et énergie estimée (jamais ajoutée d'office à l'objectif). */
+function CardioToday({ cardio }: { cardio: Dashboard['cardio'] }) {
+  const { t } = useTranslation('today');
+  return (
+    <div className="mb-3 rounded-xl bg-surface2 px-3 py-2" data-testid="dash-cardio">
+      <ul className="flex flex-col gap-1">
+        {cardio.sessions.map((s) => (
+          <li key={s.id}>
+            <Link to={`/entrainement/cardio/${s.id}`} className="flex min-h-touch flex-wrap items-center gap-x-2 font-medium">
+              <span>{activityLabel(s.activity)}</span>
+              <span className="text-sm tabular-nums text-muted">
+                {[formatDuration(s.duration_s), s.distance_m ? formatDistance(s.distance_m) : null].filter(Boolean).join(' · ')}
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+      {cardio.energy_kcal > 0 && (
+        <p className="text-sm tabular-nums text-muted" data-testid="dash-cardio-energy">
+          {t('workout.cardioEnergy', { energy: formatKcal(cardio.energy_kcal) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Carte Entraînement : séance en cours, prochain jour du programme actif ou démarrage libre ; cardio du jour. */
+export function WorkoutCard({
+  dashboard,
+}: {
+  dashboard: Pick<Dashboard, 'active_workout' | 'next_program_day' | 'workouts_this_week'> & Partial<Pick<Dashboard, 'cardio'>>;
+}) {
+  const { active_workout: active, next_program_day: next, workouts_this_week: count, cardio } = dashboard;
   const { t } = useTranslation('today');
   const weekLabel = t('workout.thisWeek', { count });
   return (
@@ -22,6 +53,7 @@ export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_
         </span>
       }
     >
+      {cardio && cardio.sessions.length > 0 && <CardioToday cardio={cardio} />}
       {active ? (
         <div className="flex flex-col gap-3">
           <p>
@@ -57,6 +89,9 @@ export function WorkoutCard({ dashboard }: { dashboard: Pick<Dashboard, 'active_
           {t('workout.start')}
         </Link>
       )}
+      <Link to="/entrainement/cardio/nouveau" className={`${LINK_BUTTON} mt-2 text-accent active:bg-surface2`} data-testid="dash-cardio-add">
+        {t('workout.addCardio')}
+      </Link>
     </Card>
   );
 }

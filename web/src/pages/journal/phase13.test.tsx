@@ -224,6 +224,8 @@ describe('Mode « grand confort »', () => {
       active_workout: null,
       next_program_day: null,
       workouts_this_week: 0,
+      training_day: false,
+      cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
     };
     routes(comfort, { 'GET /api/dashboard': () => ({ status: 200, body: dashboard }) });
     const user = userEvent.setup();
@@ -248,6 +250,8 @@ describe('Aujourd’hui — énergie par repas', () => {
       active_workout: null,
       next_program_day: null,
       workouts_this_week: 0,
+      training_day: false,
+      cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
     };
     routes(prefs, { 'GET /api/dashboard': () => ({ status: 200, body: dashboard }) });
     renderAt('/');

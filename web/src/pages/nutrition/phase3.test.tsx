@@ -53,6 +53,8 @@ function dashboard(over: Partial<Dashboard> = {}, totals: Partial<Dashboard['tot
     active_workout: null,
     next_program_day: null,
     workouts_this_week: 2,
+    training_day: false,
+    cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
     ...over,
   };
 }

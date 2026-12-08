@@ -54,7 +54,15 @@
     "hard_session": "Sessione difficile l’ultima volta (una serie sotto le {{min}} ripetizioni): si resta a {{weight}}, punti ad almeno {{min}} ripetizioni.",
     "bodyweight_variant": "Tutte le serie al massimo ({{reps}}): +1 ripetizione per serie, oppure passi a una variante più difficile.",
     "band_next_level": "L’ultima volta ha fatto {{reps}} → passi all’elastico più resistente.",
-    "adjusted": "{{from}} non è realizzabile con questa attrezzatura: carico più vicino {{to}}."
+    "adjusted": "{{from}} non è realizzabile con questa attrezzatura: carico più vicino {{to}}.",
+    "gentle_first_time": "Prima volta: punti a {{min}}–{{max}} ripetizioni lente e controllate, senza forzare.",
+    "gentle_add_rep": "Ultima volta: {{last}}. +1 ripetizione nella serie {{set}} ({{target}}), se è confortevole.",
+    "gentle_hold": "Obiettivo raggiunto ({{last}}): mantenga {{max}} ripetizioni; aggiunga una serie se è confortevole.",
+    "gentle_hard": "Ultima volta: {{last}}. Stesso obiettivo ({{min}} ripetizioni), senza forzare.",
+    "time_first_time": "Prima volta: tenga {{min}} s (fino a {{max}} s se è confortevole), con un appoggio a portata di mano.",
+    "add_time": "Ultima volta: {{last}}. +{{step}} s nella serie {{set}} ({{target}} s).",
+    "time_hold": "Obiettivo raggiunto ({{last}}): mantenga {{max}} s; aggiunga una serie se è confortevole.",
+    "time_hard": "Ultima volta: {{last}}. Stesso obiettivo ({{min}} s), senza forzare."
   },
   "why": {
     "program": "Previsto in «{{day}}» del Suo programma.",

@@ -68,6 +68,7 @@ export function defaultPreferences(languages?: readonly string[]): UserPreferenc
     comfort: false,
     meals: defaultMeals(),
     donation_prompts: true,
+    activity_to_target: false,
   };
 }
 
@@ -85,6 +86,7 @@ export function normalizePreferences(p: Partial<UserPreferences> | null | undefi
     comfort: typeof p.comfort === 'boolean' ? p.comfort : base.comfort,
     meals,
     donation_prompts: typeof p.donation_prompts === 'boolean' ? p.donation_prompts : base.donation_prompts,
+    activity_to_target: typeof p.activity_to_target === 'boolean' ? p.activity_to_target : base.activity_to_target,
   };
 }
 

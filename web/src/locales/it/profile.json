@@ -65,7 +65,9 @@
     "mealsSaved": "Pasti salvati.",
     "donation": "Schede di ringraziamento",
     "donationHint": "Mostra di tanto in tanto una scheda per sostenere l’applicazione.",
-    "notSaved": "Preferenza non salvata: {{error}}"
+    "notSaved": "Preferenza non salvata: {{error}}",
+    "activityToTarget": "Aggiungere l’attività all’obiettivo del giorno",
+    "activityToTargetHint": "L’energia stimata del cardio si aggiunge all’obiettivo mostrato quel giorno. Disattivato per impostazione predefinita: l’obiettivo resta quello del profilo."
   },
   "onboardingDisplay": {
     "title": "Visualizzazione",

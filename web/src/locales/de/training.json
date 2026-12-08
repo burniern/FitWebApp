@@ -235,7 +235,9 @@
     "navProgramsText": "Fertig, eigene oder von der KI erstellt",
     "navTemplatesText": "Ihre Standardtrainings",
     "navExercisesText": "Bibliothek, Anleitungen und Fortschritt",
-    "navHistoryText": "Beendete Trainings"
+    "navHistoryText": "Beendete Trainings",
+    "cardioAdd": "Cardio-Aktivität",
+    "navCardioText": "Laufen, Velo, Gehen, Schwimmen: Stoppuhr und Rekorde"
   },
   "exercises": {
     "title": "Übungen",
@@ -466,6 +468,107 @@
       "network": "Keine Netzwerkverbindung: Für die Erstellung müssen Sie online sein.",
       "rateLimited": "Zu viele Anfragen kurz hintereinander. Warten Sie etwas, bevor Sie es erneut versuchen.",
       "unexpected": "Ein unerwarteter Fehler ist aufgetreten."
+    }
+  },
+  "cardio": {
+    "title": "Cardio",
+    "add": "Aktivität erfassen",
+    "newTitle": "Neue Aktivität",
+    "editTitle": "Cardio-Aktivität",
+    "activity": {
+      "run": "Laufen",
+      "ride_outdoor": "Velo (draussen)",
+      "ride_indoor": "Hometrainer",
+      "walk": "Gehen",
+      "hike": "Wandern",
+      "swim": "Schwimmen",
+      "row": "Rudergerät",
+      "elliptical": "Crosstrainer",
+      "other": "Andere Aktivität"
+    },
+    "fields": {
+      "activity": "Aktivität",
+      "duration": "Dauer",
+      "hours": "Stunden",
+      "minutes": "Minuten",
+      "seconds": "Sekunden",
+      "distance": "Distanz",
+      "date": "Datum",
+      "time": "Startzeit",
+      "elevation": "Höhenmeter (Aufstieg)",
+      "avgHr": "Durchschnittliche Herzfrequenz",
+      "rpe": "Empfundene Anstrengung (1 bis 10)",
+      "notes": "Bemerkungen"
+    },
+    "optional": "Freiwillig",
+    "rpeHint": "1 = sehr leicht, 10 = maximale Anstrengung.",
+    "moreOptions": "Weitere Optionen",
+    "lessOptions": "Weniger Optionen",
+    "pace": "Pace",
+    "speed": "Geschwindigkeit",
+    "save": "Speichern",
+    "saved": "Aktivität gespeichert.",
+    "savedOffline": "Auf dem Gerät gespeichert: Sie wird synchronisiert, sobald das Netz zurück ist.",
+    "newRecord": "Neuer Rekord: {{list}}!",
+    "recordKind": {
+      "distance": "längste Distanz",
+      "duration": "längste Dauer",
+      "pace_1000": "beste Pace über 1 km",
+      "pace_5000": "beste Pace über 5 km",
+      "pace_10000": "beste Pace über 10 km"
+    },
+    "durationRequired": "Bitte geben Sie eine Dauer an.",
+    "durationTooLong": "Dauer: höchstens 24 Stunden.",
+    "dateInvalid": "Ungültiges Datum oder ungültige Uhrzeit.",
+    "delete": "Aktivität löschen",
+    "deleteConfirm": "Diese Aktivität löschen?",
+    "deleteMessage": "Sie verschwindet aus dem Verlauf und den Rekorden.",
+    "deleted": "Aktivität gelöscht.",
+    "energy": "Geschätzter Energieverbrauch",
+    "energyValue": "≈ {{energy}} (Schätzung)",
+    "energyNoWeight": "Erfassen Sie Ihr Gewicht, um den Energieverbrauch zu schätzen.",
+    "energyHint": "Schätzung anhand von Aktivität, Intensität, Dauer und Ihrem Gewicht (MET-Werte). Sie wird nicht zu Ihrem Tagesziel addiert, ausser Sie haben das in den Einstellungen gewählt.",
+    "pendingSync": "Wartet auf Synchronisierung",
+    "filter": "Aktivität",
+    "filterAll": "Alle",
+    "stopwatch": {
+      "title": "Stoppuhr",
+      "start": "Stoppuhr starten",
+      "pause": "Pausieren",
+      "resume": "Fortsetzen",
+      "finish": "Beenden",
+      "cancel": "Stoppuhr verwerfen",
+      "cancelConfirm": "Stoppuhr verwerfen? Die Zeit wird nicht gespeichert.",
+      "hint": "Die Stoppuhr läuft weiter, auch wenn Sie die App schliessen oder kein Netz haben.",
+      "running": "Läuft",
+      "paused": "Pausiert",
+      "elapsedAria": "Verstrichene Zeit: {{time}}"
+    },
+    "week": {
+      "title": "Diese Woche",
+      "sessions": "Aktivitäten",
+      "chartDistance": "Distanz pro Woche",
+      "chartTime": "Dauer pro Woche",
+      "of": "Woche vom {{date}}"
+    },
+    "records": {
+      "title": "Rekorde",
+      "sessions_one": "{{count}} Aktivität",
+      "sessions_other": "{{count}} Aktivitäten",
+      "longestDistance": "Längste Distanz",
+      "longestDuration": "Längste Dauer",
+      "bestPace": "Beste Pace ({{km}} km und mehr)",
+      "paceNote": "Pace: Durchschnitt einer Aktivität von mindestens dieser Distanz.",
+      "empty": "Noch keine Rekorde: Erfassen Sie eine erste Aktivität."
+    },
+    "progress": {
+      "title": "Fortschritt",
+      "aria": "Diagramm: {{what}} pro Aktivität"
+    },
+    "history": {
+      "title": "Verlauf",
+      "emptyTitle": "Keine Cardio-Aktivität",
+      "emptyText": "Laufen, Velo, Gehen, Schwimmen … Erfassen Sie eine Aktivität nachträglich oder nutzen Sie die Stoppuhr."
     }
   }
 }

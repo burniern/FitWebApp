@@ -65,7 +65,9 @@
     "mealsSaved": "Meals saved.",
     "donation": "Thank-you cards",
     "donationHint": "Occasionally shows a card inviting you to support the app.",
-    "notSaved": "Preference not saved: {{error}}"
+    "notSaved": "Preference not saved: {{error}}",
+    "activityToTarget": "Add activity to my daily goal",
+    "activityToTargetHint": "The estimated energy from cardio is added to the goal shown that day. Off by default: your goal stays the one from your profile."
   },
   "onboardingDisplay": {
     "title": "Display",

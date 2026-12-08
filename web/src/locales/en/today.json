@@ -21,7 +21,8 @@
     "remaining": "{{unit}} left",
     "ofTarget": "of {{target}}",
     "consumed": "Consumed",
-    "target": "Target"
+    "target": "Target",
+    "activityBonus": "Goal + {{value}} {{unit}} of activity (estimate)"
   },
   "water": {
     "title": "Water",
@@ -40,7 +41,9 @@
     "resume": "Resume workout",
     "next": "Next workout: {{day}}",
     "startThis": "Start this workout",
-    "start": "Start a workout"
+    "start": "Start a workout",
+    "cardioEnergy": "Estimated energy burned: {{energy}} (estimate)",
+    "addCardio": "Log a cardio activity"
   },
   "meals": {
     "title": "By meal",

@@ -287,6 +287,10 @@ export function TrainingPage() {
             <Button variant="secondary" size="lg" block className="min-h-[72px]" icon={<IconTraining size={24} />} onClick={() => setOwnOpen(true)} data-testid="coach-own-session">
               {t('hub.own')}
             </Button>
+            <LinkButton to="/entrainement/cardio/nouveau" className="min-h-[72px] w-full text-lg" data-testid="training-cardio-add">
+              <IconPlus size={24} />
+              {t('hub.cardioAdd')}
+            </LinkButton>
           </div>
 
           <GearCard />
@@ -331,6 +335,13 @@ export function TrainingPage() {
             description={t('hub.navExercisesText')}
             icon={<IconProgress size={20} />}
             testId="training-nav-exercises"
+          />
+          <NavRow
+            to="/entrainement/cardio"
+            title={t('cardio.title')}
+            description={t('hub.navCardioText')}
+            icon={<IconProgress size={20} />}
+            testId="training-nav-cardio"
           />
           <NavRow
             to="/entrainement/historique"

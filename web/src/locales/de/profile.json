@@ -65,7 +65,9 @@
     "mealsSaved": "Mahlzeiten gespeichert.",
     "donation": "Dankeskarten",
     "donationHint": "Zeigt ab und zu eine Karte an, um die App zu unterstützen.",
-    "notSaved": "Einstellung nicht gespeichert: {{error}}"
+    "notSaved": "Einstellung nicht gespeichert: {{error}}",
+    "activityToTarget": "Aktivität zu meinem Tagesziel addieren",
+    "activityToTargetHint": "Der geschätzte Energieverbrauch des Cardios wird an diesem Tag zum angezeigten Ziel addiert. Standardmässig aus: Das Ziel bleibt dasjenige Ihres Profils."
   },
   "onboardingDisplay": {
     "title": "Anzeige",

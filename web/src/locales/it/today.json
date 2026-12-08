@@ -21,7 +21,8 @@
     "remaining": "{{unit}} rimanenti",
     "ofTarget": "su {{target}}",
     "consumed": "Consumate",
-    "target": "Obiettivo"
+    "target": "Obiettivo",
+    "activityBonus": "Obiettivo + {{value}} {{unit}} di attività (stima)"
   },
   "water": {
     "title": "Acqua",
@@ -40,7 +41,9 @@
     "resume": "Riprendi la sessione",
     "next": "Prossima sessione: {{day}}",
     "startThis": "Inizia questa sessione",
-    "start": "Inizia una sessione"
+    "start": "Inizia una sessione",
+    "cardioEnergy": "Energia stimata consumata: {{energy}} (stima)",
+    "addCardio": "Registra un’attività cardio"
   },
   "meals": {
     "title": "Per pasto",

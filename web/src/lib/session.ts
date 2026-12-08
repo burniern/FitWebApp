@@ -4,6 +4,7 @@
  * de batch cooking hors ligne, le cache du coach (IndexedDB),
  * le minuteur de repos et les caches de données du service worker (`api-*`).
  */
+import { cardioStore, stopwatch } from './cardio';
 import type { QueryClient } from '@tanstack/react-query';
 import type { MeResponse } from '@shared/types';
 import { REST_TIMER_KEY, restTimer } from './restTimer';
@@ -57,8 +58,10 @@ export async function clearLocalUserData(qc: QueryClient | null): Promise<void> 
   }
   safeLocal()?.removeItem(REST_TIMER_KEY);
   safeLocal()?.removeItem(BATCH_WATCH_KEY);
+  stopwatch.clear();
   await Promise.all([
     workoutStore.wipe().catch(() => undefined),
+    cardioStore.wipe().catch(() => undefined),
     batchStore().wipe().catch(() => undefined),
     wipeCoachCache().catch(() => undefined),
     clearApiCaches(),

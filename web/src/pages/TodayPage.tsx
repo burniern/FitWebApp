@@ -46,7 +46,7 @@ export function TodayPage() {
             // Grand confort : l'essentiel en grand, le reste derrière un seul « Plus d'options ».
             <div className="flex flex-col gap-4 lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-2xl">
               {dashboard.data.targets ? (
-                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} activityKcal={dashboard.data.cardio?.added_to_target_kcal ?? 0} />
               ) : (
                 <NoTargetsCard kcal={dashboard.data.totals.kcal} />
               )}
@@ -62,7 +62,7 @@ export function TodayPage() {
             <>
               <div className="flex flex-col gap-4">
                 {dashboard.data.targets ? (
-                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} activityKcal={dashboard.data.cardio?.added_to_target_kcal ?? 0} />
                 ) : (
                   <NoTargetsCard kcal={dashboard.data.totals.kcal} />
                 )}

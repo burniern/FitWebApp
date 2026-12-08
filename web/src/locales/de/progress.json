@@ -5,7 +5,8 @@
     "poids": "Gewicht",
     "mensurations": "Körpermasse",
     "nutrition": "Ernährung",
-    "records": "Rekorde"
+    "records": "Rekorde",
+    "cardio": "Cardio"
   },
   "periods": {
     "1m": "1 Monat",
@@ -119,5 +120,6 @@
     },
     "saved": "Körpermasse gespeichert.",
     "tip": "Messen Sie morgens nüchtern und immer an derselben Stelle, um vergleichen zu können."
-  }
+  },
+  "cardioOpen": "Cardio öffnen"
 }

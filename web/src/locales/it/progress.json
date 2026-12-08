@@ -5,7 +5,8 @@
     "poids": "Peso",
     "mensurations": "Misure",
     "nutrition": "Alimentazione",
-    "records": "Record"
+    "records": "Record",
+    "cardio": "Cardio"
   },
   "periods": {
     "1m": "1 mese",
@@ -119,5 +120,6 @@
     },
     "saved": "Misure salvate.",
     "tip": "Si misuri al mattino, a digiuno, sempre nello stesso punto per poter confrontare."
-  }
+  },
+  "cardioOpen": "Apri il cardio"
 }

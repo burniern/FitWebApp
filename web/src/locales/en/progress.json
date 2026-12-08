@@ -5,7 +5,8 @@
     "poids": "Weight",
     "mensurations": "Measurements",
     "nutrition": "Nutrition",
-    "records": "Records"
+    "records": "Records",
+    "cardio": "Cardio"
   },
   "periods": {
     "1m": "1 month",
@@ -119,5 +120,6 @@
     },
     "saved": "Measurements saved.",
     "tip": "Measure in the morning, before eating, always at the same spot so you can compare."
-  }
+  },
+  "cardioOpen": "Open cardio"
 }

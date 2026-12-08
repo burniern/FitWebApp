@@ -235,7 +235,9 @@
     "navProgramsText": "Ready-made, personal or AI-generated",
     "navTemplatesText": "Your usual workouts",
     "navExercisesText": "Library, instructions and progress",
-    "navHistoryText": "Finished workouts"
+    "navHistoryText": "Finished workouts",
+    "cardioAdd": "Cardio activity",
+    "navCardioText": "Running, cycling, walking, swimming: stopwatch and personal bests"
   },
   "exercises": {
     "title": "Exercises",
@@ -466,6 +468,107 @@
       "network": "No network connection: generation requires being online.",
       "rateLimited": "Too many requests in a short time. Please wait a little before trying again.",
       "unexpected": "An unexpected error occurred."
+    }
+  },
+  "cardio": {
+    "title": "Cardio",
+    "add": "Log an activity",
+    "newTitle": "New activity",
+    "editTitle": "Cardio activity",
+    "activity": {
+      "run": "Running",
+      "ride_outdoor": "Cycling (outdoors)",
+      "ride_indoor": "Indoor bike",
+      "walk": "Walking",
+      "hike": "Hiking",
+      "swim": "Swimming",
+      "row": "Rowing machine",
+      "elliptical": "Cross-trainer",
+      "other": "Other activity"
+    },
+    "fields": {
+      "activity": "Activity",
+      "duration": "Duration",
+      "hours": "Hours",
+      "minutes": "Minutes",
+      "seconds": "Seconds",
+      "distance": "Distance",
+      "date": "Date",
+      "time": "Start time",
+      "elevation": "Elevation gain",
+      "avgHr": "Average heart rate",
+      "rpe": "Perceived effort (1 to 10)",
+      "notes": "Comments"
+    },
+    "optional": "Optional",
+    "rpeHint": "1 = very easy, 10 = maximum effort.",
+    "moreOptions": "More options",
+    "lessOptions": "Fewer options",
+    "pace": "Pace",
+    "speed": "Speed",
+    "save": "Save",
+    "saved": "Activity saved.",
+    "savedOffline": "Saved on this device: it will sync when you are back online.",
+    "newRecord": "New record: {{list}}!",
+    "recordKind": {
+      "distance": "longest distance",
+      "duration": "longest duration",
+      "pace_1000": "best pace over 1 km",
+      "pace_5000": "best pace over 5 km",
+      "pace_10000": "best pace over 10 km"
+    },
+    "durationRequired": "Please enter a duration.",
+    "durationTooLong": "Duration: 24 hours at most.",
+    "dateInvalid": "Invalid date or time.",
+    "delete": "Delete activity",
+    "deleteConfirm": "Delete this activity?",
+    "deleteMessage": "It will be removed from your history and records.",
+    "deleted": "Activity deleted.",
+    "energy": "Estimated energy burned",
+    "energyValue": "≈ {{energy}} (estimate)",
+    "energyNoWeight": "Add your weight to estimate the energy burned.",
+    "energyHint": "Estimate based on the activity, intensity, duration and your weight (MET values). It is not added to your daily goal unless you chose this in your preferences.",
+    "pendingSync": "Waiting to sync",
+    "filter": "Activity",
+    "filterAll": "All",
+    "stopwatch": {
+      "title": "Stopwatch",
+      "start": "Start the stopwatch",
+      "pause": "Pause",
+      "resume": "Resume",
+      "finish": "Finish",
+      "cancel": "Discard the stopwatch",
+      "cancelConfirm": "Discard the stopwatch? The time will not be saved.",
+      "hint": "The stopwatch keeps running even if you close the app or lose your connection.",
+      "running": "Running",
+      "paused": "Paused",
+      "elapsedAria": "Elapsed time: {{time}}"
+    },
+    "week": {
+      "title": "This week",
+      "sessions": "Activities",
+      "chartDistance": "Distance per week",
+      "chartTime": "Duration per week",
+      "of": "Week of {{date}}"
+    },
+    "records": {
+      "title": "Personal bests",
+      "sessions_one": "{{count}} activity",
+      "sessions_other": "{{count}} activities",
+      "longestDistance": "Longest distance",
+      "longestDuration": "Longest duration",
+      "bestPace": "Best pace ({{km}} km or more)",
+      "paceNote": "Pace: the average of an activity of at least this distance.",
+      "empty": "No personal bests yet: log a first activity."
+    },
+    "progress": {
+      "title": "Progress",
+      "aria": "Chart: {{what}} per activity"
+    },
+    "history": {
+      "title": "History",
+      "emptyTitle": "No cardio activity",
+      "emptyText": "Running, cycling, walking, swimming… log an activity afterwards or use the stopwatch."
     }
   }
 }

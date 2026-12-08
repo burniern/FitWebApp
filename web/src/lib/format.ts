@@ -95,6 +95,10 @@ export const formatKg = (v: number | null | undefined, decimals = 1): string => 
 export const formatMass = (g: number | null | undefined, decimals?: number): string => formatQuantity('mass', g, decimals);
 /** « 250 ml » ou « 8,5 fl oz ». */
 export const formatMl = (v: number | null | undefined): string => formatQuantity('volume', v);
+/** Distance (stockée en mètres) : « 5,02 km » ou « 3,12 mi » (phase 18). */
+export const formatDistance = (m: number | null | undefined, decimals = 2): string => formatQuantity('distance', m, decimals);
+/** Dénivelé : « 420 m » ou « 1'378 ft ». */
+export const formatElevation = (m: number | null | undefined): string => formatQuantity('elevation', m, 0);
 /** « 180 cm » ou « 70,9 in » (mensurations). */
 export const formatCm = (v: number | null | undefined, decimals = 1): string => formatQuantity('length', v, decimals);
 

@@ -141,6 +141,23 @@ export function reasonText(s: Pick<CoachSuggestion, 'reason' | 'reason_params'>)
       return i18n.t('coach:reason.band_next_level', { reps: pstr(q, 'reps') });
     case 'adjusted':
       return i18n.t('coach:reason.adjusted', { from: pkg(q, 'from'), to: pkg(q, 'to') });
+    // Phase 18 : exercices doux (sans charge) et au temps — progression en répétitions ou en durée, jamais en charge.
+    case 'gentle_first_time':
+      return i18n.t('coach:reason.gentle_first_time', { min: pstr(q, 'min'), max: pstr(q, 'max') });
+    case 'gentle_add_rep':
+      return i18n.t('coach:reason.gentle_add_rep', { last: pstr(q, 'last'), set: pstr(q, 'set'), target: pstr(q, 'target') });
+    case 'gentle_hold':
+      return i18n.t('coach:reason.gentle_hold', { last: pstr(q, 'last'), max: pstr(q, 'max') });
+    case 'gentle_hard':
+      return i18n.t('coach:reason.gentle_hard', { last: pstr(q, 'last'), min: pstr(q, 'min') });
+    case 'time_first_time':
+      return i18n.t('coach:reason.time_first_time', { min: pstr(q, 'min'), max: pstr(q, 'max') });
+    case 'add_time':
+      return i18n.t('coach:reason.add_time', { last: pstr(q, 'last'), set: pstr(q, 'set'), target: pstr(q, 'target'), step: pstr(q, 'step') });
+    case 'time_hold':
+      return i18n.t('coach:reason.time_hold', { last: pstr(q, 'last'), max: pstr(q, 'max') });
+    case 'time_hard':
+      return i18n.t('coach:reason.time_hard', { last: pstr(q, 'last'), min: pstr(q, 'min') });
   }
 }
 

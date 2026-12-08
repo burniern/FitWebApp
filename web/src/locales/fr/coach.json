@@ -54,7 +54,15 @@
     "hard_session": "Séance difficile la dernière fois (une série sous {{min}} répétitions) : on garde {{weight}}, visez au moins {{min}} répétitions.",
     "bodyweight_variant": "Toutes les séries au maximum ({{reps}}) : +1 répétition par série, ou passez à une variante plus difficile.",
     "band_next_level": "Vous avez fait {{reps}} la dernière fois → passez à l’élastique plus résistant.",
-    "adjusted": "{{from}} n’est pas réalisable avec cet équipement : charge la plus proche {{to}}."
+    "adjusted": "{{from}} n’est pas réalisable avec cet équipement : charge la plus proche {{to}}.",
+    "gentle_first_time": "Première fois : visez {{min}} à {{max}} répétitions lentes et contrôlées, sans forcer.",
+    "gentle_add_rep": "Dernière fois : {{last}}. +1 répétition sur la série {{set}} ({{target}}), si c’est confortable.",
+    "gentle_hold": "Objectif atteint ({{last}}) : gardez {{max}} répétitions ; ajoutez une série si c’est confortable.",
+    "gentle_hard": "Dernière fois : {{last}}. Même objectif ({{min}} répétitions), sans forcer.",
+    "time_first_time": "Première fois : tenez {{min}} s (jusqu’à {{max}} s si c’est confortable), avec un appui à portée de main.",
+    "add_time": "Dernière fois : {{last}}. +{{step}} s sur la série {{set}} ({{target}} s).",
+    "time_hold": "Objectif atteint ({{last}}) : gardez {{max}} s ; ajoutez une série si c’est confortable.",
+    "time_hard": "Dernière fois : {{last}}. Même objectif ({{min}} s), sans forcer."
   },
   "why": {
     "program": "Prévu dans « {{day}} » de votre programme.",
