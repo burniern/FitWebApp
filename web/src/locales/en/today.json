@@ -78,6 +78,55 @@
     "macroEnergy": "The macros provide {{energy}} ({{perGramCarbs}}/g for protein and carbohydrates, {{perGramFat}}/g for fat).",
     "macrosUnder": "The macros provide {{energy}} less than the target.",
     "macrosOver": "The macros exceed the target by {{energy}}.",
-    "reset": "Restore calculated values"
+    "reset": "Restore calculated values",
+    "cycling": {
+      "title": "Training days and rest days",
+      "toggle": "Different targets on training days",
+      "explain": "Cycling means eating a little more on the days you train and a little less on rest days, without changing the weekly total.",
+      "gap": "Energy difference",
+      "gapModes": {
+        "preset": "Simple (+10% / −10%)",
+        "custom": "Custom"
+      },
+      "gapLabel": "Difference between a training day and a rest day",
+      "split": "How the difference is split",
+      "splits": {
+        "carbs": "Mostly carbohydrates",
+        "proportional": "Carbohydrates and fat"
+      },
+      "splitHint": "Protein stays the same every day.",
+      "daysTitle": "Training days per week",
+      "sources": {
+        "program": "From my programme",
+        "manual": "I choose"
+      },
+      "programDays_one": "Your programme has {{count}} workout per week.",
+      "programDays_other": "Your programme has {{count}} workouts per week.",
+      "noProgram": "No programme in progress: the number chosen below is used.",
+      "daysPerWeek": "Number of days",
+      "training": "Training day",
+      "rest": "Rest day",
+      "average": "Weekly average",
+      "averageNote_one": "With {{count}} training day per week, the average stays equal to your target.",
+      "averageNote_other": "With {{count}} training days per week, the average stays equal to your target.",
+      "limited": "Difference reduced to stay above a sensible minimum (at least {{energy}} and 75% of your target on rest days, at least 50 g of carbohydrates).",
+      "detection": "A day counts as a training day if you train that day or if your “Workout” reminder is set for that day. You can change the type of day on the Today screen.",
+      "needTargets": "Complete your profile first to work out these targets.",
+      "saveError": "The training day setting could not be saved."
+    }
+  },
+  "dayType": {
+    "training": "Training day",
+    "rest": "Rest day",
+    "target": "Today’s target: {{energy}}",
+    "source": {
+      "workout": "Today’s workout",
+      "planned": "Workout planned",
+      "manual": "Chosen by you",
+      "none": "No workout planned"
+    },
+    "toRest": "Make it a rest day",
+    "toTraining": "Make it a training day",
+    "changed": "Today’s target updated."
   }
 }

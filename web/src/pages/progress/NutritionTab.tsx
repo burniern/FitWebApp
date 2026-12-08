@@ -1,8 +1,9 @@
 import { useThemeColors } from '../../theme/useThemeColors';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bar, BarChart, CartesianGrid, Cell, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
-import type { DiarySummaryDay } from '@shared/types';
+import { Bar, CartesianGrid, Cell, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { DayPlan, DiarySummaryDay } from '@shared/types';
+import { useCycling, useDayPlans } from '../../api/cycling';
 import { useDiarySummary } from '../../api/diary';
 import { useProfile } from '../../api/hooks';
 import { Card, EmptyState, ErrorState, SegmentedControl, Spinner } from '../../components';
@@ -24,6 +25,11 @@ export function NutritionTab() {
   const summary = useDiarySummary(from, to);
   const profile = useProfile();
   const target = profile.data?.targets.kcal ?? null;
+  // Objectifs différents les jours d'entraînement et de repos (phase 18) : objectif de chaque jour.
+  const cycling = useCycling();
+  const cyclingOn = cycling.data?.settings.enabled ?? false;
+  const plans = useDayPlans(from, to, cyclingOn);
+  const dayPlans = cyclingOn ? plans.data ?? null : null;
 
   return (
     <div className="flex flex-col gap-4">
@@ -44,7 +50,7 @@ export function NutritionTab() {
       ) : summary.isError ? (
         <ErrorState error={summary.error} onRetry={() => void summary.refetch()} />
       ) : (
-        <NutritionContent summary={summary.data} from={from} to={to} target={target} days={Number(range)} />
+        <NutritionContent summary={summary.data} from={from} to={to} target={target} days={Number(range)} dayPlans={dayPlans} />
       )}
     </div>
   );
@@ -56,29 +62,41 @@ function NutritionContent({
   to,
   target,
   days,
+  dayPlans,
 }: {
   summary: DiarySummaryDay[];
   from: string;
   to: string;
   target: number | null;
   days: number;
+  /** Type et objectif de chaque jour (null : objectif unique). */
+  dayPlans: DayPlan[] | null;
 }) {
-  const { t } = useTranslation(['progress', 'common']);
+  const { t } = useTranslation(['progress', 'common', 'today']);
   usePreferences(); // unités à jour
   const c = useThemeColors();
   const COLORS = { muted: c['text-muted'], border: c.divider, surface: c['surface-2'], text: c.text, accent: c['accent-text'], danger: c.danger };
-  const stats = useMemo(() => nutritionStats(summary, target), [summary, target]);
+  const planOf = useMemo(() => new Map((dayPlans ?? []).map((p) => [p.date, p])), [dayPlans]);
+  const targetOf = useMemo(
+    () => (dayPlans ? (date: string) => planOf.get(date)?.targets?.kcal ?? target : null),
+    [dayPlans, planOf, target],
+  );
+  const stats = useMemo(() => nutritionStats(summary, targetOf ?? target), [summary, targetOf, target]);
   const raw = useMemo(() => fillDays(summary, from, to), [summary, from, to]);
   const unit = displayUnit('energy');
   const e = (kcal: number) => toDisplay('energy', kcal);
-  const data = raw.map((d) => ({ ...d, energy: e(d.kcal) }));
+  const data = raw.map((d) => {
+    const dayTarget = targetOf ? targetOf(d.date) : target;
+    return { ...d, energy: e(d.kcal), target: dayTarget, targetD: dayTarget ? e(dayTarget) : null, type: planOf.get(d.date)?.type ?? null };
+  });
+  const trainingDays = dayPlans ? dayPlans.filter((p) => p.type === 'training').length : 0;
 
   if (!stats.avg) {
     return <EmptyState icon={<IconJournal />} title={t('nutrition.emptyTitle')} description={t('nutrition.emptyText', { count: days })} />;
   }
 
   const targetD = target ? e(target) : null;
-  const maxY = Math.max(targetD ?? 0, ...data.map((d) => d.energy));
+  const maxY = Math.max(targetD ?? 0, ...data.map((d) => Math.max(d.energy, d.targetD ?? 0)));
   const yTicks = kcalTicks(maxY);
   const g = t('common:units.g');
 
@@ -92,7 +110,7 @@ function NutritionContent({
           className="-ms-2"
         >
           <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+            <ComposedChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid stroke={COLORS.border} strokeDasharray="3 3" vertical={false} />
               <XAxis
                 dataKey="date"
@@ -120,10 +138,16 @@ function NutritionContent({
                 contentStyle={{ background: COLORS.surface, border: `1px solid ${COLORS.border}`, borderRadius: 12 }}
                 labelStyle={{ color: COLORS.muted }}
                 itemStyle={{ color: COLORS.text }}
-                labelFormatter={(d: string) => formatDateWithYear(d)}
-                formatter={(v: number) => [`${formatNumber(v, 0)} ${unit}`, t('nutrition.energy')]}
+                labelFormatter={(d: string) => {
+                  const type = planOf.get(d)?.type;
+                  return type ? `${formatDateWithYear(d)} · ${t(`today:dayType.${type}`)}` : formatDateWithYear(d);
+                }}
+                formatter={(v: number, name: string) => [
+                  `${formatNumber(v, 0)} ${unit}`,
+                  name === 'targetD' ? t('nutrition.dayTarget') : t('nutrition.energy'),
+                ]}
               />
-              {targetD && (
+              {targetD && !dayPlans && (
                 <ReferenceLine
                   y={targetD}
                   stroke={COLORS.text}
@@ -135,15 +159,32 @@ function NutritionContent({
                 {data.map((d) => (
                   <Cell
                     key={d.date}
-                    fill={target && d.kcal > target * 1.1 ? COLORS.danger : COLORS.accent}
-                    fillOpacity={target && !isOnTarget(d.kcal, target) && d.kcal <= target * 1.1 ? 0.55 : 1}
+                    fill={d.target && d.kcal > d.target * 1.1 ? COLORS.danger : COLORS.accent}
+                    fillOpacity={d.target && !isOnTarget(d.kcal, d.target) && d.kcal <= d.target * 1.1 ? 0.55 : 1}
                   />
                 ))}
               </Bar>
-            </BarChart>
+              {dayPlans && (
+                <Line
+                  dataKey="targetD"
+                  type="step"
+                  stroke={COLORS.text}
+                  strokeDasharray="6 4"
+                  strokeWidth={2}
+                  dot={false}
+                  isAnimationActive={false}
+                />
+              )}
+            </ComposedChart>
           </ResponsiveContainer>
         </div>
-        {target && <p className="mt-2 text-xs text-muted">{t('nutrition.legend', { target: formatKcal(target) })}</p>}
+        {dayPlans ? (
+          <p className="mt-2 text-xs text-muted" data-testid="nutrition-legend-cycling">
+            {t('nutrition.legendCycling')} <span data-testid="nutrition-training-days">{t('nutrition.trainingDays', { count: trainingDays })}</span>
+          </p>
+        ) : (
+          target && <p className="mt-2 text-xs text-muted">{t('nutrition.legend', { target: formatKcal(target) })}</p>
+        )}
       </Card>
 
       <Card title={t('nutrition.averages')}>
@@ -174,7 +215,9 @@ function NutritionContent({
             </span>
             <span className="text-muted">{t('nutrition.onTargetOf', { count: stats.loggedDays })}</span>
           </p>
-          <p className="mt-1 text-sm text-muted">{t('nutrition.onTargetText', { target: formatKcal(target!) })}</p>
+          <p className="mt-1 text-sm text-muted">
+            {dayPlans ? t('nutrition.onTargetTextCycling') : t('nutrition.onTargetText', { target: formatKcal(target ?? 0) })}
+          </p>
         </Card>
       )}
     </div>

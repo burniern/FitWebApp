@@ -5,7 +5,7 @@ export interface NutritionStats {
   /** Jours avec au moins un aliment saisi. */
   loggedDays: number;
   avg: { kcal: number; protein_g: number; carbs_g: number; fat_g: number; water_ml: number } | null;
-  /** Jours saisis dont les kcal sont à ±10 % de l'objectif (null sans objectif). */
+  /** Jours saisis dont les kcal sont à ±10 % de l'objectif du jour (null sans objectif). */
   onTargetDays: number | null;
 }
 
@@ -28,7 +28,12 @@ export function isOnTarget(kcal: number, target: number): boolean {
  * Moyennes sur les jours saisis (kcal > 0) — un jour sans saisie n'est pas un jour à 0 kcal.
  * L'eau est moyennée sur les jours où de l'eau a été notée.
  */
-export function nutritionStats(summary: ReadonlyArray<DiarySummaryDay>, targetKcal: number | null): NutritionStats {
+export function nutritionStats(
+  summary: ReadonlyArray<DiarySummaryDay>,
+  targetKcal: number | null | ((date: ISODate) => number | null),
+): NutritionStats {
+  // Objectif unique, ou objectif de chaque jour (jours d'entraînement / de repos, phase 18).
+  const targetOf = typeof targetKcal === 'function' ? targetKcal : () => targetKcal;
   const logged = summary.filter((d) => d.kcal > 0);
   const watered = summary.filter((d) => d.water_ml > 0);
   const mean = (xs: ReadonlyArray<DiarySummaryDay>, k: keyof Omit<DiarySummaryDay, 'date'>) =>
@@ -46,7 +51,9 @@ export function nutritionStats(summary: ReadonlyArray<DiarySummaryDay>, targetKc
   return {
     loggedDays: logged.length,
     avg,
-    onTargetDays: targetKcal && targetKcal > 0 ? logged.filter((d) => isOnTarget(d.kcal, targetKcal)).length : null,
+    onTargetDays: logged.some((d) => (targetOf(d.date) ?? 0) > 0) || (typeof targetKcal === 'number' && targetKcal > 0)
+      ? logged.filter((d) => isOnTarget(d.kcal, targetOf(d.date) ?? 0)).length
+      : null,
   };
 }
 

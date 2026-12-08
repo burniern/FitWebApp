@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { NutritionTargets, Profile, TargetsMode } from '@shared/types';
+import type { CyclingResponse, CyclingSettings, NutritionTargets, Profile, TargetsMode } from '@shared/types';
+import { DEFAULT_CYCLING } from '@shared/cycling';
 import { errorMessage } from '../api/client';
+import { useCycling, useSaveCycling } from '../api/cycling';
 import { useProfile, useProfilePreview, useSaveProfile, type ProfilePreviewInput } from '../api/hooks';
 import {
   Button,
@@ -18,6 +20,8 @@ import {
   useToast,
   useWideLayout,
 } from '../components';
+import { MoreOptions } from '../components/food';
+import { CyclingFields } from '../components/profile/CyclingFields';
 import { ActivityField, BodyFields, GoalField, SexBirthFields } from '../components/profile/ProfileFields';
 import { PreviewExplain } from '../components/profile/PreviewExplain';
 import { formatKcal, formatNumber, formatQuantity } from '../lib/format';
@@ -37,15 +41,17 @@ import { useDebouncedValue } from '../lib/useDebouncedValue';
 export function ProfileGoalsPage() {
   const { t } = useTranslation('today');
   const profile = useProfile();
+  const cycling = useCycling();
   useWideLayout();
-  if (profile.isPending) return <PageSpinner />;
+  if (profile.isPending || cycling.isPending) return <PageSpinner />;
   return (
     <>
       <PageHeader title={t('goals.title')} back />
       {profile.isError ? (
         <ErrorState error={profile.error} onRetry={() => void profile.refetch()} />
       ) : (
-        <ProfileGoalsForm profile={profile.data} />
+        // Réglage « jours d'entraînement » illisible (hors ligne…) : le reste du formulaire reste utilisable.
+        <ProfileGoalsForm profile={profile.data} cycling={cycling.data} />
       )}
     </>
   );
@@ -55,11 +61,13 @@ const MODES: readonly TargetsMode[] = ['auto', 'manual'];
 
 const toTargetsDraft = (t: NutritionTargets): TargetsDraft => ({ ...t });
 
-export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
+export function ProfileGoalsForm({ profile, cycling }: { profile: Profile | null; cycling?: CyclingResponse }) {
   const { t } = useTranslation('today');
   const navigate = useNavigate();
   const toast = useToast();
   const save = useSaveProfile();
+  const saveCycling = useSaveCycling();
+  const [cyclingDraft, setCyclingDraft] = useState<CyclingSettings>(() => cycling?.settings ?? { ...DEFAULT_CYCLING });
   const [draft, setDraft] = useState<ProfileDraft>(() =>
     profile
       ? profileToDraft(profile)
@@ -84,7 +92,7 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
   const onChange = (patch: Partial<ProfileDraft>) => setDraft((d) => ({ ...d, ...patch }));
   const setTarget = (k: keyof NutritionTargets, v: number | null) => setTargets((t) => ({ ...t, [k]: v }));
 
-  const onSave = () => {
+  const onSave = async () => {
     const base = draftToInput(draft);
     const tErrors = mode === 'manual' ? validateTargets(targets) : {};
     if (!base || hasErrors(tErrors)) {
@@ -92,19 +100,42 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
       toast.show(t('goals.invalid'), { variant: 'error' });
       return;
     }
-    save.mutate(
-      mode === 'manual'
-        ? { ...base, targets_mode: 'manual', targets: targets as NutritionTargets }
-        : { ...base, targets_mode: 'auto' },
-      {
-        onSuccess: () => {
-          toast.show(t('goals.saved'), { variant: 'success' });
-          navigate('/profil');
-        },
-        onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
-      },
-    );
+    try {
+      await save.mutateAsync(
+        mode === 'manual'
+          ? { ...base, targets_mode: 'manual', targets: targets as NutritionTargets }
+          : { ...base, targets_mode: 'auto' },
+      );
+    } catch (e) {
+      toast.show(errorMessage(e), { variant: 'error' });
+      return;
+    }
+    // Réglage des jours d'entraînement : enregistré seulement s'il a changé.
+    if (cycling && JSON.stringify(cyclingDraft) !== JSON.stringify(cycling.settings)) {
+      try {
+        await saveCycling.mutateAsync(cyclingDraft);
+      } catch (e) {
+        toast.show(`${t('goals.cycling.saveError')} ${errorMessage(e)}`, { variant: 'error' });
+        return;
+      }
+    }
+    toast.show(t('goals.saved'), { variant: 'success' });
+    navigate('/profil');
   };
+
+  // Objectifs de base de l'aperçu « jours d'entraînement » : saisis (manuel complet) ou calculés.
+  const manualComplete = Object.values(targets).every((v) => v !== null);
+  const cyclingBase = mode === 'manual' ? (manualComplete ? (targets as NutritionTargets) : null) : computed;
+  const cyclingCard = (
+    <Card title={t('goals.cycling.title')}>
+      <CyclingFields
+        settings={cyclingDraft}
+        onChange={(patch) => setCyclingDraft((c) => ({ ...c, ...patch }))}
+        base={cyclingBase}
+        programDays={cycling?.program_days_per_week ?? null}
+      />
+    </Card>
+  );
 
   const fieldProps = { draft, errors: draftErrors, onChange, idPrefix: 'profile' };
 
@@ -164,11 +195,13 @@ export function ProfileGoalsForm({ profile }: { profile: Profile | null }) {
         </div>
       </Card>
 
+      {cycling && <MoreOptions testId="goals-more">{cyclingCard}</MoreOptions>}
+
       <div
         className="sticky z-10 -mx-4 bg-bg/95 px-4 py-3 backdrop-blur lg:mx-0 lg:px-0"
         style={{ bottom: 'calc(var(--nav-height) + var(--safe-bottom))' }}
       >
-        <Button size="lg" block loading={save.isPending} onClick={onSave} data-testid="profile-save">
+        <Button size="lg" block loading={save.isPending || saveCycling.isPending} onClick={() => void onSave()} data-testid="profile-save">
           {t('goals.save')}
         </Button>
       </div>
