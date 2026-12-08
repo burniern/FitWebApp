@@ -72,8 +72,12 @@ describe('programmes', () => {
   it('liste les 4 programmes tout faits valides', async () => {
     ctx = await makeTrainingApp();
     const list = (await ctx.api('GET', '/api/programs')).json<Program[]>();
-    expect(list.map((p) => p.name).sort()).toEqual(
+    expect(list.filter((p) => !p.gentle).map((p) => p.name).sort()).toEqual(
       ['Full body 3×/semaine', 'Full body maison haltères', 'Push/Pull/Legs 6×/semaine', 'Upper/Lower 4×/semaine'].sort(),
+    );
+    // Phase 18 : programmes doux (seniors), signalés par `gentle`.
+    expect(list.filter((p) => p.gentle).map((p) => p.name).sort()).toEqual(
+      ['Force douce, sur chaise', 'Mobilité douce', 'Remise en forme 60+', 'Équilibre et prévention des chutes'].sort(),
     );
     const ul = list.find((p) => p.name.startsWith('Upper'))!;
     expect(ul).toMatchObject({ source: 'builtin', days_per_week: 4, level: 'intermediate', active: false, next_day_index: 0 });

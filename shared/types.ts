@@ -950,6 +950,8 @@ export interface CardioSession {
   met: number;
   created_at: ISODateTime;
   updated_at: ISODateTime;
+  /** Réponse du PUT seulement : records battus par cette séance ('distance', 'duration', 'pace_1000'…). */
+  new_records?: string[];
 }
 
 /** PUT /api/cardio/:id (upsert idempotent). `date` est déduite de `started_at` et du fuseau de l'utilisateur. */

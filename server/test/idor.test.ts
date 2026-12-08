@@ -85,6 +85,7 @@ interface Ids {
   program: number;
   workout: string;
   set: string;
+  cardio: string;
   reminder: number;
   passkey: string;
   session: string;
@@ -208,6 +209,9 @@ async function createResourcesOfA(): Promise<Ids> {
   // Une seconde séance active (tableau de bord, /api/workouts/active).
   const active = randomUUID();
   await ok(A('PUT', `/api/workouts/${active}`, workoutBody(active, [{ exercise_id: BENCH, reps: 5, weight_kg: 85 }], { name: `${MARK} en cours` })));
+  // Séance de cardio de A (phase 18).
+  const cardioId = randomUUID();
+  await ok(A('PUT', `/api/cardio/${cardioId}`, { activity: 'run', started_at: '2026-12-01T07:00:00.000Z', duration_s: 1800, distance_m: 5000, notes: `${MARK} footing` }));
   const reminder = await ok<Reminder>(A('POST', '/api/reminders', REMINDER), 201);
   await ok(A('POST', `/api/foods/${SWISS_ID}/favorite`, { favorite: true }));
   await ok(A('POST', '/api/push/subscribe', { endpoint: APPLE, keys: KEYS }), 201);
@@ -256,6 +260,7 @@ async function createResourcesOfA(): Promise<Ids> {
     program: program.id,
     workout: workoutId,
     set: setId,
+    cardio: cardioId,
     reminder: reminder.id,
     passkey: 'cred-de-alice',
     session,
@@ -306,6 +311,9 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     '/api/workouts/active',
     `/api/workouts/${ids.workout}`,
     '/api/records',
+    '/api/cardio',
+    '/api/cardio/stats',
+    `/api/cardio/${ids.cardio}`,
     '/api/reminders',
     `/api/dashboard?date=${DATE}`,
     '/api/batch/plans',
@@ -401,6 +409,12 @@ const MATRIX: Record<string, Attempt> = {
   },
   'POST /api/workouts/:id/finish': { url: (i) => `/api/workouts/${i.workout}/finish` },
   'DELETE /api/workouts/:id': { url: (i) => `/api/workouts/${i.workout}` },
+  'GET /api/cardio/:id': { url: (i) => `/api/cardio/${i.cardio}` },
+  'PUT /api/cardio/:id': {
+    url: (i) => `/api/cardio/${i.cardio}`,
+    body: () => ({ activity: 'walk', started_at: '2026-12-01T09:00:00.000Z', duration_s: 60, notes: 'Piraté' }),
+  },
+  'DELETE /api/cardio/:id': { url: (i) => `/api/cardio/${i.cardio}` },
   'PUT /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}`, body: () => ({ ...REMINDER, label: 'Piraté' }) },
   'DELETE /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}` },
   // Mon compte : passkeys et sessions d'autrui.
@@ -575,6 +589,8 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await getB('/api/workouts')).toEqual([]);
     expect(await getB('/api/workouts/active')).toBeNull();
     expect(await getB('/api/records')).toEqual([]);
+    expect(await getB('/api/cardio')).toEqual([]);
+    expect((await getB<{ records: unknown[]; progress: unknown[] }>('/api/cardio/stats')).records).toEqual([]);
     expect(await getB('/api/reminders')).toEqual([]);
     expect(await getB('/api/batch/plans')).toEqual([]);
     expect(await getB('/api/batch/library')).toEqual([]);
@@ -602,6 +618,8 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
       active_workout: null,
       next_program_day: null,
       workouts_this_week: 0,
+      training_day: false,
+      cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
     });
     expect(dash.totals.kcal).toBe(0);
     for (const b of bodies) expect(b).not.toContain(MARK);

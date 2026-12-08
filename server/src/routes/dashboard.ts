@@ -5,7 +5,8 @@ import { all, get, type Db } from '../db/index';
 import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
 import { dayTotals, listEntries, listWater, mealTotals } from '../services/diary';
-import { userTimeZone } from '../services/preferences';
+import { cardioDay } from '../services/cardio';
+import { getPreferences, userTimeZone } from '../services/preferences';
 import { effectiveTargets, latestWeight } from '../services/profile';
 import { nextProgramDay } from '../services/programs';
 import { workoutSummary, type WorkoutRow } from '../services/workouts';
@@ -35,6 +36,36 @@ function weightTrend(db: Db, userId: number, latest: { date: string; weight_kg: 
     addDays(latest.date, -7),
   );
   return ref ? Math.round((latest.weight_kg - ref.weight_kg) * 100) / 100 : null;
+}
+
+/**
+ * Jour d'entraînement (phase 18, docs/DECISIONS.md) : séance de musculation terminée ou en cours commencée ce jour
+ * local, séance de cardio ce jour-là, ou rappel d'entraînement **activé** pour ce jour de la semaine (séance prévue).
+ */
+export function isTrainingDay(db: Db, userId: number, date: string, tz: string, hasCardio: boolean): boolean {
+  if (hasCardio) return true;
+  const started = all<{ started_at: string }>(
+    db,
+    "SELECT started_at FROM workouts WHERE user_id = ? AND status IN ('done', 'active') AND started_at >= ? AND started_at < ?",
+    userId,
+    addDays(date, -1),
+    addDays(date, 2),
+  );
+  if (started.some((w) => {
+    const d = new Date(w.started_at);
+    return !Number.isNaN(d.getTime()) && localDate(d, tz) === date;
+  })) {
+    return true;
+  }
+  const dow = ((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) + 1; // 1 = lundi … 7 = dimanche
+  return all<{ days: string }>(db, "SELECT days FROM reminders WHERE user_id = ? AND kind = 'workout' AND enabled = 1", userId).some((r) => {
+    try {
+      const days: unknown = JSON.parse(r.days);
+      return Array.isArray(days) && days.includes(dow);
+    } catch {
+      return false;
+    }
+  });
 }
 
 export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
@@ -70,6 +101,7 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       const local = localDate(d, tz);
       return local >= monday && local <= sunday;
     }).length;
+    const cardio = cardioDay(db, userId, date, getPreferences(db, userId, config.tz).activity_to_target);
 
     return {
       date,
@@ -81,6 +113,8 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       active_workout: active ? workoutSummary(db, active) : null,
       next_program_day: nextProgramDay(db, userId),
       workouts_this_week: workoutsThisWeek,
+      training_day: isTrainingDay(db, userId, date, tz, cardio.sessions.length > 0),
+      cardio,
     };
   });
 }

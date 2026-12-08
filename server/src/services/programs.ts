@@ -22,6 +22,8 @@ export interface ProgramRow {
   next_day_index: number;
   created_at: string;
   updated_at: string;
+  /** Phase 18 (migration 016) : programme doux (seniors). */
+  gentle?: number;
 }
 
 export function parseDays(json: string): ProgramDay[] {
@@ -100,6 +102,7 @@ export function rowToProgram(r: ProgramRow, lang: AppLocale = 'fr'): Program {
     days,
     active: r.active === 1,
     next_day_index: days.length ? r.next_day_index % days.length : 0,
+    gentle: r.gentle === 1,
     created_at: r.created_at,
     updated_at: r.updated_at,
   };
@@ -174,8 +177,8 @@ export interface SeedProgramsResult {
   updated: number;
 }
 
-const definitionOf = (p: Pick<BuiltinProgram, 'name' | 'description' | 'days_per_week' | 'level' | 'goal' | 'days'>) =>
-  JSON.stringify([p.name, p.description, p.days_per_week, p.level, p.goal, p.days]);
+const definitionOf = (p: Pick<BuiltinProgram, 'name' | 'description' | 'days_per_week' | 'level' | 'goal' | 'days' | 'gentle'>) =>
+  JSON.stringify([p.name, p.description, p.days_per_week, p.level, p.goal, p.days, p.gentle === true]);
 
 /**
  * Importe les programmes tout faits (upsert par builtin_key). Un programme existant n'est modifié que si sa
@@ -201,7 +204,7 @@ export function seedPrograms(
         run(
           db,
           `INSERT INTO programs (user_id, name, description, source, builtin_key, days_per_week, level, goal, days,
-             created_at, updated_at) VALUES (NULL, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?)`,
+             created_at, updated_at, gentle) VALUES (NULL, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?)`,
           p.name,
           p.description,
           p.key,
@@ -211,6 +214,7 @@ export function seedPrograms(
           days,
           nowIso,
           nowIso,
+          p.gentle ? 1 : 0,
         );
         inserted++;
         continue;
@@ -222,12 +226,13 @@ export function seedPrograms(
         level: existing.level as ExerciseLevel,
         goal: existing.goal as TrainingGoal,
         days: parseDays(existing.days),
+        gentle: existing.gentle === 1,
       });
       if (current === definitionOf(p) && existing.source === 'builtin') continue;
       run(
         db,
         `UPDATE programs SET name = ?, description = ?, source = 'builtin', user_id = NULL, days_per_week = ?, level = ?,
-           goal = ?, days = ?, updated_at = ?
+           goal = ?, days = ?, updated_at = ?, gentle = ?
          WHERE id = ?`,
         p.name,
         p.description,
@@ -236,6 +241,7 @@ export function seedPrograms(
         p.goal,
         days,
         nowIso,
+        p.gentle ? 1 : 0,
         existing.id,
       );
       clampProgramState(db, existing.id, p.days.length);

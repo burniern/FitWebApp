@@ -36,6 +36,7 @@ const DEFAULTS: UserPreferences = {
     { key: 'snack', label: null, enabled: true, share: 0.1 },
   ],
   donation_prompts: true,
+  activity_to_target: false,
 };
 
 interface SentCall {

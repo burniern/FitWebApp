@@ -1,7 +1,7 @@
 /** Dépôt des exercices : conversion des lignes, index plein texte, recherche, existence. */
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AppLocale, Exercise, ExerciseLevel, ExerciseSummary } from '../../../shared/types';
+import type { AppLocale, Exercise, ExerciseLevel, ExerciseMeasure, ExerciseSummary } from '../../../shared/types';
 import { all, get, run, type Db } from '../db/index';
 import { badRequest } from '../errors';
 import { musclesSearchText } from './exerciseLabels';
@@ -29,7 +29,30 @@ export interface ExerciseRow {
   images: string;
   custom: number;
   sort_name: string;
+  /** Phase 18 (migration 016) : mesure, exercice chargeable, consignes traduites (catalogue maison). */
+  measure?: string | null;
+  loadable?: number | null;
+  texts_i18n?: string | null;
 }
+
+/** Consignes traduites du catalogue maison (`texts_i18n`) dans la langue demandée, null si absentes. */
+export function houseTexts(r: Pick<ExerciseRow, 'texts_i18n'>, lang: AppLocale): { instructions: string[]; safety: string[] } | null {
+  if (!r.texts_i18n) return null;
+  try {
+    const all = JSON.parse(r.texts_i18n) as Partial<Record<AppLocale, { instructions?: unknown; safety?: unknown }>>;
+    const t = all[lang] ?? all.fr;
+    if (!t) return null;
+    const strs = (v: unknown) => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
+    return { instructions: strs(t.instructions), safety: strs(t.safety) };
+  } catch {
+    return null;
+  }
+}
+
+/** Mesure d'un exercice (défaut : répétitions). */
+export const measureOf = (r: Pick<ExerciseRow, 'measure'>): ExerciseMeasure => (r.measure === 'time' ? 'time' : 'reps');
+/** Exercice chargeable (défaut : oui ; catalogue maison : non). */
+export const loadableOf = (r: Pick<ExerciseRow, 'loadable'>): boolean => r.loadable !== 0;
 
 /** Identifiant d'exercice sûr (slug free-exercise-db ou custom-xxx) : sert aussi de nom de dossier d'images. */
 export const EXERCISE_ID_RE = /^[A-Za-z0-9_-]{1,120}$/;
@@ -76,6 +99,7 @@ export function imageUrls(dataDir: string, imagesJson: string): string[] {
  * (docs/DECISIONS.md, phase 14) et aucun parcours ne dépend d'une traduction par IA.
  */
 export function rowToExercise(r: ExerciseRow, dataDir: string, lang: AppLocale = 'fr'): Exercise {
+  const house = houseTexts(r, lang);
   const fr = r.instructions_fr === null ? null : parseStringArray(r.instructions_fr);
   // Consignes saisies (exercice personnalisé) ou ancienne traduction française en cache (catalogue, phases < 10 :
   // montrée seulement en français).
@@ -91,10 +115,13 @@ export function rowToExercise(r: ExerciseRow, dataDir: string, lang: AppLocale =
     equipment: r.equipment,
     primary_muscles: parseStringArray(r.primary_muscles),
     secondary_muscles: parseStringArray(r.secondary_muscles),
-    instructions: useFr ? fr : parseStringArray(r.instructions_en),
-    instructions_lang: useFr ? (r.custom === 1 ? lang : 'fr') : 'en',
+    instructions: house ? house.instructions : useFr ? fr : parseStringArray(r.instructions_en),
+    instructions_lang: house ? lang : useFr ? (r.custom === 1 ? lang : 'fr') : 'en',
     images: imageUrls(dataDir, r.images),
     custom: r.custom === 1,
+    measure: measureOf(r),
+    loadable: loadableOf(r),
+    safety: house?.safety ?? [],
   };
 }
 
@@ -108,6 +135,8 @@ export function rowToSummary(r: ExerciseRow, dataDir: string, lang: AppLocale = 
     category: r.category ?? 'strength',
     images: imageUrls(dataDir, r.images),
     custom: r.custom === 1,
+    measure: measureOf(r),
+    loadable: loadableOf(r),
   };
 }
 

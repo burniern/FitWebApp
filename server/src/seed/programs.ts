@@ -8,6 +8,8 @@ import type { ProgramInput, TemplateExercise } from '../../../shared/types';
 export interface BuiltinProgram extends ProgramInput {
   key: string;
   description: string;
+  /** Phase 18 : programme doux (seniors), mis en avant en mode grand confort. */
+  gentle?: boolean;
 }
 
 const ex = (exercise_id: string, sets: number, reps: string, rest_s: number, notes?: string): TemplateExercise =>
@@ -183,6 +185,135 @@ export const BUILTIN_PROGRAMS: readonly BuiltinProgram[] = [
           ex('Side_Lateral_Raise', 3, '12-15', 60),
           ex('Standing_Dumbbell_Triceps_Extension', 3, '10-12', 60),
           ex('Dead_Bug', 3, '10', 60, '10 répétitions par côté.'),
+        ],
+      },
+    ],
+  },
+  // ───────────── Programmes doux (seniors, phase 18, docs/SENIORS.md) ─────────────
+  // Exercices du catalogue maison (`seed/houseExercises.ts`), sans charge ; durées « 10-30 s » pour les exercices au
+  // temps. Progression par le coach en répétitions ou en durée uniquement.
+  {
+    key: 'senior-balance',
+    gentle: true,
+    name: 'Équilibre et prévention des chutes',
+    description:
+      'Programme doux inspiré des principes reconnus de prévention des chutes (programme Otago, recommandations de l’OMS) : ' +
+      'renforcement des jambes et exercices d’équilibre, 3 fois par semaine, en progressant lentement. Gardez toujours une ' +
+      'chaise stable ou un plan de travail à portée de main. Si possible, ajoutez une marche de 20 à 30 minutes deux fois ' +
+      'par semaine. En cas de doute, demandez l’avis de votre médecin.',
+    days_per_week: 3,
+    level: 'beginner',
+    goal: 'general',
+    days: [
+      {
+        name: 'Séance A — Équilibre et jambes',
+        exercises: [
+          ex('FWA_Sit_To_Stand', 2, '8-12', 60),
+          ex('FWA_Calf_Raise_Chair', 2, '10-15', 45),
+          ex('FWA_Side_Leg_Raise_Chair', 2, '8-12', 45, 'Par jambe.'),
+          ex('FWA_Single_Leg_Stand', 2, '10-30 s', 30, 'Par jambe.'),
+          ex('FWA_Tandem_Stance', 2, '10-30 s', 30),
+          ex('FWA_Heel_Toe_Walk', 2, '10', 45),
+        ],
+      },
+      {
+        name: 'Séance B — Marche et stabilité',
+        exercises: [
+          ex('FWA_Knee_Extension_Seated', 2, '8-12', 45, 'Par jambe.'),
+          ex('FWA_Toe_Raise_Chair', 2, '10-15', 45),
+          ex('FWA_Weight_Shift', 2, '10', 30),
+          ex('FWA_Side_Step', 2, '10', 45),
+          ex('FWA_Single_Leg_Stand', 2, '10-30 s', 30, 'Par jambe.'),
+          ex('FWA_Sit_To_Stand', 2, '8-12', 60),
+        ],
+      },
+    ],
+  },
+  {
+    key: 'senior-mobility',
+    gentle: true,
+    name: 'Mobilité douce',
+    description:
+      'Mouvements lents pour garder de la souplesse dans le cou, les épaules, le dos, les hanches et les chevilles, ' +
+      'principalement assis. Une séance courte à faire 3 fois par semaine, voire chaque jour. Bougez sans à-coups et ' +
+      'sans douleur. En cas de doute, demandez l’avis de votre médecin.',
+    days_per_week: 3,
+    level: 'beginner',
+    goal: 'general',
+    days: [
+      {
+        name: 'Mobilité de la tête aux pieds',
+        exercises: [
+          ex('FWA_Neck_Turns', 1, '6-10', 20),
+          ex('FWA_Shoulder_Rolls', 2, '8-10', 20),
+          ex('FWA_Seated_Arm_Raise', 2, '8-12', 30),
+          ex('FWA_Seated_Trunk_Rotation', 2, '6-10', 30, 'Par côté.'),
+          ex('FWA_Ankle_Circles', 2, '8-10', 20, 'Par pied, dans chaque sens.'),
+          ex('FWA_Seated_Hamstring_Stretch', 2, '20-30 s', 20, 'Par jambe.'),
+          ex('FWA_Calf_Stretch_Wall', 2, '20-30 s', 20, 'Par jambe.'),
+        ],
+      },
+    ],
+  },
+  {
+    key: 'senior-chair-strength',
+    gentle: true,
+    name: 'Force douce, sur chaise',
+    description:
+      'Renforcement des jambes, des bras et du haut du corps avec une simple chaise et un mur, 2 fois par semaine. ' +
+      'Les répétitions augmentent petit à petit, sans charge. En cas de doute, demandez l’avis de votre médecin.',
+    days_per_week: 2,
+    level: 'beginner',
+    goal: 'general',
+    days: [
+      {
+        name: 'Séance sur chaise',
+        exercises: [
+          ex('FWA_Seated_March', 1, '30-60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          ex('FWA_Sit_To_Stand', 3, '8-12', 60),
+          ex('FWA_Knee_Extension_Seated', 2, '10-15', 45, 'Par jambe.'),
+          ex('FWA_Seated_Arm_Raise', 2, '10-15', 45),
+          ex('FWA_Wall_Pushup', 2, '8-12', 60),
+          ex('FWA_Calf_Raise_Chair', 2, '10-15', 45),
+          ex('FWA_Seated_Hamstring_Stretch', 1, '20-30 s', 20, 'Par jambe.'),
+        ],
+      },
+    ],
+  },
+  {
+    key: 'senior-fit-60',
+    gentle: true,
+    name: 'Remise en forme 60+',
+    description:
+      'Reprise progressive pour les 60 ans et plus : une séance de force et d’équilibre, une séance de mobilité et ' +
+      'd’endurance, 3 séances par semaine en alternance. Ajoutez 2 à 3 marches de 20 à 30 minutes par semaine ' +
+      '(à noter dans Cardio). En cas de doute, demandez l’avis de votre médecin.',
+    days_per_week: 3,
+    level: 'beginner',
+    goal: 'general',
+    days: [
+      {
+        name: 'Séance A — Force et équilibre',
+        exercises: [
+          ex('FWA_Seated_March', 1, '1-2 min', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          ex('FWA_Sit_To_Stand', 3, '10-15', 60),
+          ex('FWA_Wall_Pushup', 3, '10-15', 60),
+          ex('FWA_Side_Leg_Raise_Chair', 2, '10-15', 45, 'Par jambe.'),
+          ex('FWA_Calf_Raise_Chair', 2, '12-15', 45),
+          ex('FWA_Single_Leg_Stand', 2, '15-30 s', 30, 'Par jambe.'),
+          ex('FWA_Calf_Stretch_Wall', 1, '20-30 s', 20, 'Par jambe.'),
+        ],
+      },
+      {
+        name: 'Séance B — Mobilité et endurance',
+        exercises: [
+          ex('FWA_Shoulder_Rolls', 1, '10', 20),
+          ex('FWA_Heel_Toe_Walk', 2, '10', 45),
+          ex('FWA_Side_Step', 2, '10-15', 45),
+          ex('FWA_Knee_Extension_Seated', 2, '12-15', 45, 'Par jambe.'),
+          ex('FWA_Seated_Arm_Raise', 2, '12-15', 45),
+          ex('FWA_Seated_Trunk_Rotation', 2, '8-10', 30, 'Par côté.'),
+          ex('FWA_Seated_Hamstring_Stretch', 1, '20-30 s', 20, 'Par jambe.'),
         ],
       },
     ],
