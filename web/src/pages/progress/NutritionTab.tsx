@@ -180,7 +180,7 @@ function NutritionContent({
         </div>
         {dayPlans ? (
           <p className="mt-2 text-xs text-muted" data-testid="nutrition-legend-cycling">
-            {t('nutrition.legendCycling')} <span data-testid="nutrition-training-days">{t('nutrition.trainingDays', { count: trainingDays })}</span>
+            {t('nutrition.legendCycling')} <span className="block" data-testid="nutrition-training-days">{t('nutrition.trainingDays', { count: trainingDays })}</span>
           </p>
         ) : (
           target && <p className="mt-2 text-xs text-muted">{t('nutrition.legend', { target: formatKcal(target) })}</p>
