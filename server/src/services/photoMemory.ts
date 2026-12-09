@@ -29,7 +29,13 @@ export const photoLearnSchema = z
       .array(
         z
           .object({
-            ai_name: nameSchema('Libellé proposé par l’IA'),
+            // Libellé produit par l'IA : tronqué plutôt que refusé (l'apprentissage ne doit pas échouer en silence).
+            ai_name: z
+              .string({ error: 'Libellé proposé par l’IA obligatoire.' })
+              .trim()
+              .min(1, 'Libellé proposé par l’IA obligatoire.')
+              .max(2000, 'Libellé proposé par l’IA trop long.')
+              .transform((v) => v.slice(0, 200)),
             ai_quantity_g: quantitySchema,
             name: nameSchema(),
             quantity_g: quantitySchema,

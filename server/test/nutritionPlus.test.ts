@@ -495,6 +495,13 @@ describe('Mémoire des corrections photo', () => {
     });
     expect(undo.json()).toEqual({ learned: 0, forgotten: 1 });
     expect((await photoRequest(cookie)).json<PhotoAnalysis>().items[0]!.name).toBe('Riz blanc cuit');
+
+    // Libellé IA trop long : tronqué à 200 caractères, l'apprentissage ne doit pas échouer.
+    const longLabel = await api('POST', '/api/photo-memory/learn', {
+      items: [{ ai_name: 'Assiette '.repeat(40), ai_quantity_g: 200, name: 'Assiette du jour', quantity_g: 250, per100: risotto }],
+    });
+    expect(longLabel.statusCode).toBe(200);
+    expect(longLabel.json()).toEqual({ learned: 1, forgotten: 0 });
   });
 
   it('facteur de quantité moyen, aliment du catalogue, suppression, plafond, export', async () => {
