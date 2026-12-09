@@ -1,5 +1,7 @@
 /** Schémas zod des entrées d'entraînement (modèles, programmes, séances, minuteur). Messages en français. */
 import { z } from 'zod';
+import { checkTemplateGroups, type GroupIssue } from '../../../shared/groups';
+import { GROUP_MAX_ROUNDS } from '../../../shared/types';
 
 export const exerciseIdSchema = z
   .string({ error: 'Identifiant d’exercice obligatoire.' })
@@ -31,8 +33,41 @@ export const templateExerciseSchema = z
       .max(20, 'Répétitions : 20 caractères au maximum.'),
     rest_s: z.number({ error: 'Repos invalide.' }).int('Repos en secondes entières.').min(0, 'Repos : minimum 0 s.').max(900, 'Repos : 900 s au maximum.'),
     notes: optionalNotes,
+    // Phase 20 : superset / circuit (lettre du groupe déclaré dans `groups`).
+    group: z
+      .string({ error: 'Groupe invalide.' })
+      .regex(/^[A-Z]$/, 'Groupe invalide (une lettre majuscule A à Z).')
+      .nullable()
+      .optional(),
   })
-  .transform(({ notes, ...rest }) => (notes ? { ...rest, notes } : rest));
+  .transform(({ notes, group, ...rest }) => ({ ...rest, ...(notes ? { notes } : {}), ...(group ? { group } : {}) }));
+
+/** Groupe d'exercices (superset / circuit, phase 20). */
+export const exerciseGroupSchema = z.strictObject({
+  key: z.string({ error: 'Groupe invalide.' }).regex(/^[A-Z]$/, 'Groupe invalide (une lettre majuscule A à Z).'),
+  kind: z.enum(['superset', 'circuit'], { error: 'Type de groupe invalide (superset ou circuit).' }),
+  rounds: z
+    .number({ error: 'Nombre de tours invalide.' })
+    .int('Nombre de tours entier attendu.')
+    .min(1, 'Au moins 1 tour.')
+    .max(GROUP_MAX_ROUNDS, `${GROUP_MAX_ROUNDS} tours au maximum.`),
+  rest_s: z.number({ error: 'Repos invalide.' }).int('Repos en secondes entières.').min(0, 'Repos : minimum 0 s.').max(900, 'Repos : 900 s au maximum.'),
+});
+const groupsSchema = z.array(exerciseGroupSchema, { error: 'Liste des groupes invalide.' }).max(26, '26 groupes au maximum.').optional().default([]);
+
+const GROUP_MESSAGES: Record<GroupIssue['code'], string> = {
+  duplicate_key: 'Deux groupes portent la même lettre.',
+  unknown_group: 'Un exercice appartient à un groupe inconnu.',
+  not_contiguous: 'Les exercices d’un groupe doivent se suivre.',
+  too_few: 'Un superset ou un circuit compte au moins 2 exercices.',
+  too_many: 'Un superset ou un circuit compte 12 exercices au maximum.',
+};
+
+/** Contrôle des groupes d'une liste d'exercices (modèle, jour de programme). */
+function refineGroups(v: { exercises: ReadonlyArray<{ group?: string }>; groups: ReadonlyArray<{ key: string }> }, ctx: z.RefinementCtx): void {
+  const issue = checkTemplateGroups(v.exercises, v.groups);
+  if (issue) ctx.addIssue({ code: 'custom', path: issue.code === 'unknown_group' ? ['exercises', issue.index, 'group'] : ['groups'], message: GROUP_MESSAGES[issue.code] });
+}
 
 export const templateInputSchema = z.object({
   name: z.string({ error: 'Nom obligatoire.' }).trim().min(1, 'Nom obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
@@ -47,7 +82,8 @@ export const templateInputSchema = z.object({
     .array(templateExerciseSchema, { error: 'Liste d’exercices obligatoire.' })
     .min(1, 'Ajoutez au moins un exercice.')
     .max(40, '40 exercices au maximum.'),
-});
+  groups: groupsSchema,
+}).superRefine(refineGroups);
 
 export const programDaySchema = z.object({
   name: z.string({ error: 'Nom du jour obligatoire.' }).trim().min(1, 'Nom du jour obligatoire.').max(100, 'Nom du jour trop long.'),
@@ -55,7 +91,8 @@ export const programDaySchema = z.object({
     .array(templateExerciseSchema, { error: 'Liste d’exercices obligatoire.' })
     .min(1, 'Chaque jour doit contenir au moins un exercice.')
     .max(30, '30 exercices par jour au maximum.'),
-});
+  groups: groupsSchema,
+}).superRefine(refineGroups);
 
 export const programInputSchema = z.object({
   name: z.string({ error: 'Nom obligatoire.' }).trim().min(1, 'Nom obligatoire.').max(100, 'Nom trop long (100 caractères au maximum).'),
@@ -123,6 +160,8 @@ export const workoutSetSchema = z.object({
   // Phase 18 : exercices au temps (durée tenue et durée cible, secondes).
   duration_s: z.number({ error: 'Durée invalide.' }).int('Durée en secondes entières.').min(0, 'Durée invalide.').max(3600, 'Durée : 3600 s au maximum.').nullable().optional().default(null),
   target_duration_s: z.number({ error: 'Durée cible invalide.' }).int('Durée cible en secondes entières.').min(0, 'Durée cible invalide.').max(3600, 'Durée cible : 3600 s au maximum.').nullable().optional().default(null),
+  // Phase 20 : superset / circuit de la série (lettre déclarée dans `groups` de la séance).
+  group_key: z.string({ error: 'Groupe invalide.' }).regex(/^[A-Z]$/, 'Groupe invalide (une lettre majuscule A à Z).').nullable().optional().default(null),
 });
 
 export const workoutUpsertSchema = z
@@ -144,8 +183,19 @@ export const workoutUpsertSchema = z
       .optional()
       .transform((v) => (v ? v : null)),
     sets: z.array(workoutSetSchema, { error: 'Liste des séries obligatoire.' }).max(500, '500 séries au maximum.'),
+    groups: groupsSchema,
   })
   .superRefine((w, ctx) => {
+    const keys = new Set<string>();
+    w.groups.forEach((g, i) => {
+      if (keys.has(g.key)) ctx.addIssue({ code: 'custom', path: ['groups', i, 'key'], message: GROUP_MESSAGES.duplicate_key });
+      keys.add(g.key);
+    });
+    w.sets.forEach((s, i) => {
+      if (s.group_key !== null && !keys.has(s.group_key)) {
+        ctx.addIssue({ code: 'custom', path: ['sets', i, 'group_key'], message: GROUP_MESSAGES.unknown_group });
+      }
+    });
     const seen = new Set<string>();
     w.sets.forEach((s, i) => {
       if (seen.has(s.id)) ctx.addIssue({ code: 'custom', path: ['sets', i, 'id'], message: 'Série en double.' });

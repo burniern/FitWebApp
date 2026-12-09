@@ -210,6 +210,83 @@ export const BUILTIN_PROGRAM_TEXTS: Readonly<Record<string, Readonly<Record<Lang
       days: ['Session A – Strength and balance', 'Session B – Mobility and endurance'],
     },
   },
+  // Phase 20 — à la maison, sans matériel.
+  'home-beginner': {
+    de: {
+      name: 'Zuhause für Anfänger, ohne Geräte',
+      description:
+        'Für den Einstieg zu Hause mit dem eigenen Körpergewicht: der ganze Körper in jeder Einheit, zwei Einheiten A und B ' +
+        'im Wechsel, 3-mal pro Woche mit einem Ruhetag dazwischen. Wenn Sie überall das obere Ende des Bereichs erreichen, ' +
+        'wählen Sie die schwierigere Variante (Liegestütze auf den Knien → Liegestütze) oder das Programm für Fortgeschrittene.',
+      days: ['Einheit A – Kniebeuge und schräge Liegestütze', 'Einheit B – Ausfallschritte und Liegestütze auf den Knien'],
+    },
+    it: {
+      name: 'Casa principianti, senza attrezzi',
+      description:
+        'Per iniziare a casa a corpo libero: tutto il corpo a ogni seduta, due sedute A e B alternate, 3 volte a settimana ' +
+        'con un giorno di riposo tra l’una e l’altra. Quando raggiunge ovunque il massimo dell’intervallo, passi alla variante ' +
+        'più difficile (piegamenti sulle ginocchia → piegamenti) o al programma intermedio.',
+      days: ['Seduta A – Squat e piegamenti inclinati', 'Seduta B – Affondi e piegamenti sulle ginocchia'],
+    },
+    en: {
+      name: 'Home beginner, no equipment',
+      description:
+        'A bodyweight start at home: the whole body in every session, two sessions A and B in turn, 3 times a week with a ' +
+        'rest day in between. When you reach the top of the range everywhere, move to the harder version (kneeling press-ups ' +
+        '→ press-ups) or to the intermediate programme.',
+      days: ['Session A – Squat and incline press-ups', 'Session B – Lunges and kneeling press-ups'],
+    },
+  },
+  'home-supersets': {
+    de: {
+      name: 'Zuhause für Fortgeschrittene, in Supersätzen',
+      description:
+        'Körpergewicht in Supersätzen: zwei Übungen ohne Pause hintereinander (A1, dann A2), Pause nach der zweiten, ' +
+        '3 Einheiten pro Woche im Wechsel. Die Supersätze kombinieren verschiedene Muskeln, um Zeit zu sparen, ohne an ' +
+        'Qualität zu verlieren.',
+      days: ['Einheit A – Liegestütze und Ausfallschritte', 'Einheit B – Kniebeugen und Dips'],
+    },
+    it: {
+      name: 'Casa intermedio, in superserie',
+      description:
+        'Corpo libero in superserie: due esercizi in sequenza senza pausa (A1 poi A2), riposo dopo il secondo, 3 sedute a ' +
+        'settimana alternate. Le superserie abbinano muscoli diversi per risparmiare tempo senza perdere qualità.',
+      days: ['Seduta A – Piegamenti e affondi', 'Seduta B – Squat e dip'],
+    },
+    en: {
+      name: 'Home intermediate, in supersets',
+      description:
+        'Bodyweight in supersets: two exercises back to back without a break (A1 then A2), rest after the second, ' +
+        '3 sessions a week in turn. The supersets pair different muscles to save time without losing quality.',
+      days: ['Session A – Press-ups and lunges', 'Session B – Squats and dips'],
+    },
+  },
+  'home-circuit': {
+    de: {
+      name: 'Zirkeltraining zu Hause für Geübte',
+      description:
+        'Für bereits trainierte Personen: ein Ganzkörperzirkel (alle Übungen hintereinander, Pause am Ende der Runde) und ' +
+        'eine Krafteinheit mit dem Körpergewicht in Supersätzen, 3-mal pro Woche im Wechsel. Achten Sie auf eine saubere ' +
+        'Technik; machen Sie lieber weniger Runden, als die Bewegungen zu vernachlässigen.',
+      days: ['Einheit A – Ganzkörperzirkel', 'Einheit B – Kraft mit dem Körpergewicht'],
+    },
+    it: {
+      name: 'Circuito a casa avanzato',
+      description:
+        'Per chi è già allenato: un circuito total body (tutti gli esercizi in sequenza, riposo a fine giro) e una seduta ' +
+        'di forza a corpo libero in superserie, 3 volte a settimana alternate. Mantenga una tecnica pulita; riduca i giri ' +
+        'piuttosto che eseguire male i movimenti.',
+      days: ['Seduta A – Circuito total body', 'Seduta B – Forza a corpo libero'],
+    },
+    en: {
+      name: 'Advanced home circuit',
+      description:
+        'For people who already train: a full-body circuit (all the exercises back to back, rest at the end of each round) ' +
+        'and a bodyweight strength session in supersets, 3 times a week in turn. Keep your technique clean; cut rounds ' +
+        'rather than rushing the movements.',
+      days: ['Session A – Full-body circuit', 'Session B – Bodyweight strength'],
+    },
+  },
 };
 
 /** Notes d'exercices des programmes tout faits : texte français → traductions. */

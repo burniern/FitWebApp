@@ -99,13 +99,17 @@ describe('GET /api/exercises', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
 
     const stretch = (await ctx.api('GET', '/api/exercises?category=stretching&limit=200')).json<ExerciseSummary[]>();
-    expect(stretch).toHaveLength(123 + 6); // + 6 étirements du catalogue maison (phase 18)
+    expect(stretch).toHaveLength(123 + 6 + 11); // + 6 étirements du catalogue maison (phase 18), + 11 (phase 20)
     const cardio = (await ctx.api('GET', '/api/exercises?category=cardio')).json<ExerciseSummary[]>();
-    expect(cardio).toHaveLength(14 + 1); // + marche sur place assise (catalogue maison)
+    expect(cardio).toHaveLength(14 + 1 + 2); // + marche sur place assise (phase 18), grimpeur et jumping jacks (phase 20)
 
     // « Poids du corps » inclut les exercices sans matériel indiqué
-    const bw = (await ctx.api('GET', '/api/exercises?equipment=body%20only&limit=200')).json<ExerciseSummary[]>();
-    expect(bw.length).toBe(188 + 6); // + 6 exercices maison au poids du corps (phase 18)
+    const bw = [
+      ...(await ctx.api('GET', '/api/exercises?equipment=body%20only&limit=200')).json<ExerciseSummary[]>(),
+      ...(await ctx.api('GET', '/api/exercises?equipment=body%20only&limit=200&offset=200')).json<ExerciseSummary[]>(),
+    ];
+    // + 6 exercices maison au poids du corps (phase 18), + 22 exercices et 11 étirements sans matériel (phase 20)
+    expect(bw.length).toBe(188 + 6 + 22 + 11);
     expect(bw.every((e) => e.equipment === 'body only' || e.equipment === null)).toBe(true);
 
     const page1 = (await ctx.api('GET', '/api/exercises?limit=10&offset=0')).json<ExerciseSummary[]>();
@@ -271,6 +275,8 @@ describe('dernière performance et progression', () => {
       best_e1rm_kg: 81.67, // 70 × (1 + 5/30)
       volume_kg: 1180, // 480 + 350 + 350
       sets: 3,
+      best_reps: null,
+      best_duration_s: null,
     });
     expect(p.sessions[2]).toMatchObject({ best_weight_kg: 75, best_e1rm_kg: 87.5, volume_kg: 1350 });
     expect(p.records).toEqual({
@@ -283,6 +289,10 @@ describe('dernière performance et progression', () => {
       best_e1rm_date: '2026-11-10T08:00:00.000Z',
       best_volume_kg: 1350,
       best_volume_date: '2026-11-10T08:00:00.000Z',
+      max_reps: null,
+      max_reps_date: null,
+      max_duration_s: null,
+      max_duration_date: null,
     });
     const empty = (await ctx.api('GET', '/api/exercises/Plank/progress')).json<ExerciseProgress>();
     expect(empty).toEqual({ exercise_id: 'Plank', sessions: [], records: null });

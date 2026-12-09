@@ -270,7 +270,10 @@ describe('POST /api/workouts/:id/finish', () => {
       ], { status: 'done', started_at: at }));
     }
     const recs = (await ctx.api('GET', '/api/records')).json<PersonalRecord[]>();
-    expect(recs).toEqual([
+    // Phase 20 : la planche (1 rép. sans charge) a un record au poids du corps ; seul le squat a des records en charge.
+    const plank = recs.find((r) => r.exercise_id === 'Plank');
+    expect(plank).toMatchObject({ max_weight_kg: 0, best_volume_kg: 0, max_reps: 1, max_reps_date: '2026-11-01T08:00:00.000Z', max_duration_s: null });
+    expect(recs.filter((r) => r.exercise_id !== 'Plank')).toEqual([
       {
         exercise_id: SQUAT,
         exercise_name: 'Squat à la barre',
@@ -281,6 +284,10 @@ describe('POST /api/workouts/:id/finish', () => {
         best_e1rm_date: '2026-11-15T08:00:00.000Z',
         best_volume_kg: 950,
         best_volume_date: '2026-11-15T08:00:00.000Z',
+        max_reps: null,
+        max_reps_date: null,
+        max_duration_s: null,
+        max_duration_date: null,
       },
     ]);
   });

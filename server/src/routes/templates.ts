@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
-import type { WorkoutTemplate } from '../../../shared/types';
+import { normalizeTemplateGroups } from '../../../shared/groups';
+import type { ExerciseGroup, WorkoutTemplate } from '../../../shared/types';
 import { all, get, run, type Db } from '../db/index';
 import { notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
@@ -12,6 +13,8 @@ interface TemplateRow {
   name: string;
   notes: string | null;
   exercises: string;
+  /** Phase 20 (migration 020) : JSON ExerciseGroup[]. */
+  groups?: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -24,7 +27,14 @@ function rowToTemplate(r: TemplateRow): WorkoutTemplate {
   } catch {
     exercises = [];
   }
-  return { id: r.id, name: r.name, notes: r.notes, exercises, created_at: r.created_at, updated_at: r.updated_at };
+  let groups: ExerciseGroup[] = [];
+  try {
+    const v = JSON.parse(r.groups ?? '[]') as unknown;
+    if (Array.isArray(v)) groups = v as ExerciseGroup[];
+  } catch {
+    groups = [];
+  }
+  return { id: r.id, name: r.name, notes: r.notes, exercises, groups, created_at: r.created_at, updated_at: r.updated_at };
 }
 
 function requireTemplate(db: Db, userId: number, id: number): WorkoutTemplate {
@@ -52,13 +62,15 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
     const userId = userIdOf(request);
     assertExercisesExist(app.deps.db, userId, input.exercises.map((e) => e.exercise_id));
     const now = app.deps.now().toISOString();
+    const { exercises, groups } = normalizeTemplateGroups(input.exercises, input.groups);
     const { lastInsertRowid } = run(
       app.deps.db,
-      'INSERT INTO workout_templates (user_id, name, notes, exercises, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+      'INSERT INTO workout_templates (user_id, name, notes, exercises, groups, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       userId,
       input.name,
       input.notes,
-      JSON.stringify(input.exercises),
+      JSON.stringify(exercises),
+      JSON.stringify(groups),
       now,
       now,
     );
@@ -71,12 +83,14 @@ export async function templateRoutes(app: FastifyInstance): Promise<void> {
     requireTemplate(app.deps.db, userId, id);
     const input = templateInputSchema.parse(request.body);
     assertExercisesExist(app.deps.db, userId, input.exercises.map((e) => e.exercise_id));
+    const { exercises, groups } = normalizeTemplateGroups(input.exercises, input.groups);
     run(
       app.deps.db,
-      'UPDATE workout_templates SET name = ?, notes = ?, exercises = ?, updated_at = ? WHERE id = ? AND user_id = ?',
+      'UPDATE workout_templates SET name = ?, notes = ?, exercises = ?, groups = ?, updated_at = ? WHERE id = ? AND user_id = ?',
       input.name,
       input.notes,
-      JSON.stringify(input.exercises),
+      JSON.stringify(exercises),
+      JSON.stringify(groups),
       app.deps.now().toISOString(),
       id,
       userId,

@@ -16,7 +16,6 @@ import {
   parseRepRange,
   pickEquipment,
   suggestNext,
-  warmupSets,
   type CoachCandidate,
   type CoachHistorySession,
   type CoachTarget,
@@ -24,6 +23,7 @@ import {
   type DurationRange,
 } from '../../../shared/coach';
 import { COACH_EQUIPMENT_NONE } from '../../../shared/types';
+import { warmupPlan } from '../../../shared/warmup';
 import type {
   AppLocale,
   CoachSessionRequest,
@@ -747,6 +747,10 @@ export function proposeSession(
     tp,
   );
   const located = listEquipment(db, userId, locationId);
+  const unit =
+    get<{ unit_system: string }>(db, 'SELECT unit_system FROM user_preferences WHERE user_id = ?', userId)?.unit_system === 'imperial'
+      ? ('imperial' as const)
+      : ('metric' as const);
   const workoutId = randomUUID();
   const sets: WorkoutSet[] = [];
   const exercises: CoachSessionResponse['exercises'] = present.map((e, order) => {
@@ -754,7 +758,10 @@ export function proposeSession(
     const suggestion = suggestions[order]!;
     const eq = suggestion.equipment_id !== null ? located.find((x) => x.id === suggestion.equipment_id) : undefined;
     const src = eq ? equipmentConfig(eq.kind, settingsJson(eq)) : defaultLoadSource(row.equipment);
-    const warmup = e.warmup ? warmupSets(suggestion.weight_kg, src) : [];
+    // Phase 20 : échauffement calculé (shared/warmup.ts), arrondi au matériel ou au pas de l'unité affichée.
+    const warmup = e.warmup
+      ? warmupPlan(suggestion.weight_kg, src, { unit, barbell: row.equipment === 'barbell' || row.equipment === 'e-z curl bar' })
+      : [];
     const workSets = suggestion.target.work_sets;
     let index = 0;
     const base = { exercise_id: e.exercise_id, exercise_order: order, done: false, completed_at: null, equipment_id: suggestion.equipment_id };
