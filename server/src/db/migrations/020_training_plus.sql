@@ -1,5 +1,5 @@
 -- 020 — phase 20 (Entraînement +) : supersets et circuits, programmes à la maison sans matériel.
--- Voir docs/ENTRAINEMENT.md et docs/DECISIONS.md (2026-12-09). La migration 019 est réservée à la phase 21.
+-- Voir docs/ENTRAINEMENT.md et docs/DECISIONS.md (2026-12-09). Numéro 019 inutilisé ; 021 et suivants réservés à la phase 21.
 -- Échauffement calculé : colonne existante `workout_sets.is_warmup` (exclue des volumes et records).
 -- Records au poids du corps : calculés à la lecture à partir des séries (aucune colonne).
 

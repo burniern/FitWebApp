@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
-import type { PersonalRecord, Program, WorkoutTemplate } from '../../shared/types';
+import type { PersonalRecord, Program, Workout, WorkoutTemplate } from '../../shared/types';
 import { CSRF_HEADERS, login } from './helpers';
 
 /**
@@ -213,4 +213,58 @@ test('séance maison en supersets puis étirements guidés des muscles travaill�
     await page.getByTestId('stretch-next').click();
   }
   await expect(page.getByTestId('stretch-done')).toBeVisible();
+});
+
+test('hors ligne : une séance en superset reprise après rechargement garde ses groupes, puis se synchronise', async ({ page, context }) => {
+  await login(page, { account: 'p20-offline' });
+  await prefs(page, { unit_system: 'metric', comfort: false });
+  // Modèle en superset créé par l'API (2 tours, repos 60 s).
+  const res = await page.request.post('/api/templates', {
+    headers: CSRF_HEADERS,
+    data: {
+      name: 'Superset hors ligne',
+      exercises: [
+        { exercise_id: 'FWA_Pushup', sets: 2, reps: '10', rest_s: 60, group: 'A' },
+        { exercise_id: 'FWA_Reverse_Lunge', sets: 2, reps: '10', rest_s: 60, group: 'A' },
+      ],
+      groups: [{ key: 'A', kind: 'superset', rounds: 2, rest_s: 60 }],
+    },
+  });
+  expect(res.status(), await res.text()).toBe(201);
+  const tpl = (await res.json()) as WorkoutTemplate;
+
+  await page.goto(`/entrainement/modeles/${tpl.id}`);
+  await page.getByTestId('template-start').click();
+  await expect(page).toHaveURL(/\/entrainement\/seance$/);
+  await expect(page.getByTestId('sync-status')).toHaveAttribute('data-status', 'synced', { timeout: 10_000 });
+
+  // Hors réseau : A1 validé (pas de repos avant A2), puis rechargement.
+  await context.setOffline(true);
+  await expect(page.getByTestId('sync-status')).toHaveAttribute('data-status', 'offline');
+  const cards = page.getByTestId('session-exercise');
+  await cards.nth(0).getByTestId('set-reps').first().fill('11');
+  await cards.nth(0).getByTestId('set-done').first().click();
+  await expect(cards.nth(0).getByTestId('set-row').first()).toHaveAttribute('data-done', 'true');
+  await expect(page.getByTestId('rest-timer')).toHaveCount(0);
+  await page.waitForTimeout(300); // écriture IndexedDB
+  await page.reload();
+
+  const after = page.getByTestId('session-exercise');
+  await expect(after.nth(0).getByTestId('group-badge')).toContainText('A1 · Superset');
+  await expect(after.nth(1).getByTestId('group-badge')).toContainText('A2 · Superset');
+  await expect(after.nth(0).getByTestId('set-row').first()).toHaveAttribute('data-done', 'true');
+  // L'enchaînement reste actif : A2 validé → repos du groupe après le dernier exercice du tour.
+  await after.nth(1).getByTestId('set-done').first().click();
+  await expect(page.getByTestId('rest-timer')).toBeVisible();
+  await page.getByTestId('rest-timer-skip').click();
+
+  // Retour du réseau : groupes et clés de groupe synchronisés.
+  await context.setOffline(false);
+  await expect(page.getByTestId('sync-status')).toHaveAttribute('data-status', 'synced', { timeout: 15_000 });
+  const active = (await (await page.request.get('/api/workouts/active')).json()) as Workout;
+  expect(active.groups).toEqual([{ key: 'A', kind: 'superset', rounds: 2, rest_s: 60 }]);
+  expect(active.sets.every((s) => s.group_key === 'A')).toBe(true);
+  expect(active.sets.filter((s) => s.done)).toHaveLength(2);
+  await page.getByTestId('session-discard').click();
+  await page.getByRole('button', { name: /abandonner/i }).last().click();
 });

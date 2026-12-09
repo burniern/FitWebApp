@@ -138,6 +138,43 @@ describe('supersets et circuits — séance', () => {
     expect((await b('GET', '/api/records')).json()).toEqual([]);
     expect((await b('GET', `/api/exercises/${PUSHUP}/progress`)).json<ExerciseProgress>().records).toBeNull();
   });
+
+  it('isolation : exercice personnel d’autrui refusé dans un groupe ; séance groupée d’autrui non écrasable', async () => {
+    ctx = await makeTrainingApp();
+    const b = request(ctx.app, await createUserWithSession(ctx.app, { username: 'bob' }));
+    const mine = (await b('POST', '/api/exercises', { name: 'Exercice de Bob', equipment: null, primary_muscles: ['chest'] })).json<Exercise>();
+    const G = [{ key: 'A', kind: 'superset', rounds: 3, rest_s: 90 }];
+    // Modèle et programme de l'athlète référençant l'exercice personnel de Bob dans un superset : refusés.
+    const tpl = await ctx.api('POST', '/api/templates', { name: 'x', exercises: [te(PUSHUP, 'A'), te(mine.id, 'A')], groups: G });
+    expect(tpl.statusCode).toBe(400);
+    const prog = await ctx.api('POST', '/api/programs', {
+      name: 'x',
+      days_per_week: 1,
+      level: 'beginner',
+      goal: 'general',
+      days: [{ name: 'J1', exercises: [te(PUSHUP, 'A'), te(mine.id, 'A')], groups: G }],
+    });
+    expect(prog.statusCode).toBe(400);
+    const wid = randomUUID();
+    const body = workoutBody(wid, [
+      { exercise_id: PUSHUP, reps: 10, weight_kg: null },
+      { exercise_id: mine.id, reps: 10, weight_kg: null },
+    ]);
+    const grouped = { ...body, groups: G, sets: body.sets.map((s) => ({ ...s, group_key: 'A' })) };
+    expect((await ctx.api('PUT', `/api/workouts/${wid}`, grouped)).statusCode).toBe(400);
+
+    // Séance groupée de l'athlète : Bob ne peut ni la lire ni écraser ses groupes avec le même identifiant.
+    const ok = workoutBody(wid, [
+      { exercise_id: PUSHUP, reps: 10, weight_kg: null },
+      { exercise_id: LUNGE, reps: 10, weight_kg: null },
+    ]);
+    const okGrouped = { ...ok, groups: G, sets: ok.sets.map((s) => ({ ...s, group_key: 'A' })) };
+    expect((await ctx.api('PUT', `/api/workouts/${wid}`, okGrouped)).statusCode).toBe(200);
+    const hijack = { ...okGrouped, groups: [{ key: 'A', kind: 'circuit', rounds: 20, rest_s: 0 }] };
+    expect((await b('PUT', `/api/workouts/${wid}`, hijack)).statusCode).not.toBe(200);
+    expect(get<{ groups: string }>(ctx.db, 'SELECT groups FROM workouts WHERE id = ?', wid)!.groups).toBe(JSON.stringify(G));
+    expect((await b('GET', `/api/workouts/${wid}`)).statusCode).toBe(404);
+  });
 });
 
 describe('records au poids du corps', () => {
