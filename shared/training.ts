@@ -33,3 +33,34 @@ export function best1RM(sets: ReadonlyArray<VolumeSet>): number {
   for (const s of sets) if (isWorkingSet(s)) best = Math.max(best, epley1RM(s.weight_kg!, s.reps!));
   return Math.round(best * 100) / 100;
 }
+
+// ───────────── Records au poids du corps (phase 20) ─────────────
+
+/** Série comptée pour un record au poids du corps : faite, hors échauffement, répétitions sans charge (null ou 0 kg). */
+export interface BodyweightSet extends VolumeSet {
+  duration_s?: number | null;
+}
+
+/** Série de répétitions sans charge (poids du corps) : faite, hors échauffement, reps > 0, charge nulle ou absente. */
+export function isBodyweightRepSet(s: BodyweightSet): boolean {
+  return !s.is_warmup && s.done !== false && (s.reps ?? 0) > 0 && (s.weight_kg === null || s.weight_kg === 0) && !((s.duration_s ?? 0) > 0);
+}
+
+/** Série tenue (exercice au temps : gainage…) : faite, hors échauffement, durée > 0. */
+export function isHoldSet(s: BodyweightSet): boolean {
+  return !s.is_warmup && s.done !== false && (s.duration_s ?? 0) > 0;
+}
+
+/** Meilleure série au poids du corps (répétitions), 0 si aucune. */
+export function bestBodyweightReps(sets: ReadonlyArray<BodyweightSet>): number {
+  let best = 0;
+  for (const s of sets) if (isBodyweightRepSet(s)) best = Math.max(best, s.reps!);
+  return best;
+}
+
+/** Plus longue durée tenue (s), 0 si aucune. */
+export function bestHold(sets: ReadonlyArray<BodyweightSet>): number {
+  let best = 0;
+  for (const s of sets) if (isHoldSet(s)) best = Math.max(best, s.duration_s!);
+  return best;
+}
