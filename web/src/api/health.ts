@@ -174,7 +174,9 @@ export async function fetchCsvExport(domain: ExportDomain, from: string, to: str
     if (res.ok) {
       const disposition = res.headers.get('Content-Disposition') ?? '';
       const filename = /filename="?([\w.-]+)"?/.exec(disposition)?.[1] ?? `fitwebapp-${domain}.csv`;
-      return { filename, content: await res.text() };
+      // `ignoreBOM` : la marque d'ordre des octets reste dans le fichier (Excel reconnaît alors l'UTF-8).
+      const content = new TextDecoder('utf-8', { ignoreBOM: true }).decode(await res.arrayBuffer());
+      return { filename, content };
     }
     let body: unknown = null;
     try {
