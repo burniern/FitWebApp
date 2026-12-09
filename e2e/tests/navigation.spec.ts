@@ -121,6 +121,9 @@ test('bas d’une page longue (normal puis grand confort) : navigation sur toute
     // Page longue : Profil (sous-sections, compte, liens).
     await page.goto('/profil');
     await expect(page.getByRole('heading', { level: 1, name: 'Profil' })).toBeVisible();
+    // Préférences appliquées (la barre basse mesure alors sa hauteur réelle) avant de défiler jusqu'en bas.
+    await expect(page.locator('html')).toHaveAttribute('data-comfort', String(comfort));
+    await page.waitForTimeout(100);
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(200);
     const viewport = page.viewportSize()!;
