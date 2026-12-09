@@ -48,6 +48,7 @@ import { BENCH, workoutBody } from './training.helpers';
 /** Marqueur présent dans tous les noms créés par A : ne doit jamais apparaître dans une réponse à B. */
 const MARK = 'Zorglub';
 const DATE = '2026-12-01';
+const PER100_MEMORY = { kcal: 140, protein_g: 3, carbs_g: 28, fat_g: 2, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null };
 const APPLE = 'https://web.push.apple.com/QGuQyavXutnMcRo';
 const FCM = 'https://fcm.googleapis.com/fcm/send/abc123';
 const KEYS = { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' };
@@ -101,6 +102,9 @@ interface Ids {
   location: number;
   equipment: number;
   link: number;
+  fast: number;
+  fastActive: number;
+  photoMemory: number;
 }
 
 let ctx: TestContext;
@@ -246,7 +250,28 @@ async function createResourcesOfA(): Promise<Ids> {
   await ctx.app.batch.whenIdle();
   const plan = await ok<BatchPlan>(A('GET', `/api/batch/plans/${summary.id}`));
   expect(plan.status).toBe('done');
+  // Phase 19 : un jeûne terminé, un jeûne en cours, une correction photo mémorisée, le bilan du lundi activé.
+  const t0 = new Date(ctx.app.deps.now().getTime() - 20 * 3600_000).toISOString();
+  const fastDone = await ok<{ id: number }>(
+    A('POST', '/api/fasts', { client_id: '11111111-1111-4111-8111-111111111111', started_at: t0, target_minutes: 960, preset: '16:8' }),
+    201,
+  );
+  await ok(A('POST', `/api/fasts/${fastDone.id}/end`, { ended_at: new Date(ctx.app.deps.now().getTime() - 3 * 3600_000).toISOString() }));
+  const fastActive = await ok<{ id: number }>(
+    A('POST', '/api/fasts', { client_id: '22222222-2222-4222-8222-222222222222', target_minutes: 720, preset: '12:12', notify: true }),
+    201,
+  );
+  await ok(
+    A('POST', '/api/photo-memory/learn', {
+      items: [{ ai_name: `${MARK} riz`, ai_quantity_g: 100, name: `${MARK} risotto`, quantity_g: 150, per100: PER100_MEMORY }],
+    }),
+  );
+  const memory = await ok<Array<{ id: number }>>(A('GET', '/api/photo-memory'));
+  await ok(A('PUT', '/api/review/settings', { push_enabled: true, push_time: '07:45' }));
   return {
+    fast: fastDone.id,
+    fastActive: fastActive.id,
+    photoMemory: memory[0]!.id,
     weight: weight.id,
     measurement: measurement.id,
     food: food.id,
@@ -328,6 +353,9 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     `/api/exercises/${BENCH}/progress?equipment_id=${ids.equipment}`,
     `/api/exercises/${BENCH}/history`,
     `/api/exercises/${BENCH}/history?equipment_id=${ids.equipment}`,
+    '/api/fasts',
+    '/api/photo-memory',
+    '/api/review/settings',
   ];
   const out: Record<string, unknown> = {};
   for (const url of urls) {
@@ -340,7 +368,7 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
   out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
   out.invite_codes = all(ctx.db, 'SELECT * FROM invite_codes ORDER BY id');
   out.email_tokens = all(ctx.db, 'SELECT * FROM email_tokens ORDER BY id');
-  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets']) {
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets', 'fasts', 'photo_corrections', 'review_settings']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
   return out;
@@ -409,6 +437,11 @@ const MATRIX: Record<string, Attempt> = {
   'DELETE /api/workouts/:id': { url: (i) => `/api/workouts/${i.workout}` },
   'PUT /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}`, body: () => ({ ...REMINDER, label: 'Piraté' }) },
   'DELETE /api/reminders/:id': { url: (i) => `/api/reminders/${i.reminder}` },
+  // Phase 19 : jeûnes et mémoire des corrections photo d'autrui.
+  'PUT /api/fasts/:id': { url: (i) => `/api/fasts/${i.fast}`, body: () => ({ target_minutes: 1080 }) },
+  'POST /api/fasts/:id/end': { url: (i) => `/api/fasts/${i.fastActive}/end`, body: () => ({}) },
+  'DELETE /api/fasts/:id': { url: (i) => `/api/fasts/${i.fast}` },
+  'DELETE /api/photo-memory/:id': { url: (i) => `/api/photo-memory/${i.photoMemory}` },
   // Mon compte : passkeys et sessions d'autrui.
   'PATCH /api/account/passkeys/:id': { url: (i) => `/api/account/passkeys/${i.passkey}`, body: () => ({ name: 'Piraté' }) },
   'DELETE /api/account/passkeys/:id': { url: (i) => `/api/account/passkeys/${i.passkey}` },
@@ -461,6 +494,7 @@ const EXCLUDED: Record<string, string> = {
   'GET /api/foods/barcode/:code': 'catalogue partagé',
   // Paramètre = date : renvoie toujours le journal de l'utilisateur courant (test « listes de B »).
   'GET /api/diary/:date': 'journal de l’utilisateur courant',
+  'GET /api/diary/:date/shortcuts': 'raccourcis du journal de l’utilisateur courant',
   // Routes publiques à jeton aléatoire de 256 bits (pas un identifiant énumérable) : tests dédiés (auth).
   'GET /api/invitations/:token': 'jeton d’invitation (public)',
   'GET /api/reset/:token': 'jeton de réinitialisation (public)',
@@ -582,6 +616,12 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await getB('/api/workouts/active')).toBeNull();
     expect(await getB('/api/records')).toEqual([]);
     expect(await getB('/api/reminders')).toEqual([]);
+    // Phase 19 : ni jeûnes, ni corrections photo, ni réglage du bilan de A ; B ne peut pas effacer la mémoire de A.
+    expect(await getB('/api/fasts')).toMatchObject({ active: null, history: [], streak_days: 0, completed_count: 0 });
+    expect(await getB('/api/photo-memory')).toEqual([]);
+    expect(await getB('/api/review/settings')).toEqual({ push_enabled: false, push_time: '08:30' });
+    expect((await B('DELETE', '/api/photo-memory')).statusCode).toBe(204);
+    expect((await A('GET', '/api/photo-memory')).json<unknown[]>()).toHaveLength(1);
     expect(await getB('/api/batch/plans')).toEqual([]);
     expect(await getB('/api/batch/library')).toEqual([]);
     expect(await getB(`/api/batch/slots?date=${DATE}`)).toEqual([]);

@@ -35,6 +35,9 @@ import { supportRoutes } from './routes/support';
 import { webhookRoutes } from './routes/webhooks';
 import { pushRoutes } from './routes/push';
 import { reminderRoutes } from './routes/reminders';
+import { fastingRoutes } from './routes/fasting';
+import { photoMemoryRoutes } from './routes/photoMemory';
+import { reviewRoutes } from './routes/review';
 import { templateRoutes } from './routes/templates';
 import { workoutRoutes } from './routes/workouts';
 import { BatchService } from './services/batchService';
@@ -158,6 +161,9 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(coachRoutes);
   await app.register(pushRoutes);
   await app.register(reminderRoutes);
+  await app.register(reviewRoutes);
+  await app.register(fastingRoutes);
+  await app.register(photoMemoryRoutes);
 
   await registerStatic(app);
   return app;

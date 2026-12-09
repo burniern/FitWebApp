@@ -19,7 +19,7 @@ import { seedPrograms } from './services/programs';
 import { seedDefaultRemindersForAll } from './services/reminders';
 import { startScheduler } from './services/scheduler';
 import { seedExercises } from './services/seedExercises';
-import { seedSwissFoods } from './services/seedFoods';
+import { seedCiqualFoods, seedSwissFoods } from './services/seedFoods';
 import type { PushSender } from './types';
 
 function readConfig(): Config {
@@ -44,6 +44,9 @@ async function main(): Promise<void> {
   const t0 = Date.now();
   const swiss = seedSwissFoods(db, new Date().toISOString());
   const swissMs = Date.now() - t0;
+  const tc = Date.now();
+  const ciqual = seedCiqualFoods(db, new Date().toISOString());
+  const ciqualMs = Date.now() - tc;
   const t1 = Date.now();
   const exercises = seedExercises(db);
   const exercisesMs = Date.now() - t1;
@@ -87,6 +90,7 @@ async function main(): Promise<void> {
   });
   if (applied.length) app.log.info({ applied }, 'Migrations appliquées');
   if (!swiss.skipped) app.log.info({ count: swiss.imported, version: swiss.version, ms: swissMs }, 'Base suisse des aliments importée');
+  if (!ciqual.skipped) app.log.info({ count: ciqual.imported, version: ciqual.version, ms: ciqualMs }, 'Table Ciqual (plats composés) importée');
   if (!exercises.skipped) {
     app.log.info({ count: exercises.imported, version: exercises.version, ms: exercisesMs }, 'Exercices importés');
   }
