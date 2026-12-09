@@ -2,12 +2,21 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQueryClient } from '@tanstack/react-query';
-import { COACH_EQUIPMENT_NONE, type CoachSuggestion, type ExerciseSummary, type GymEquipment, type WorkoutSet } from '@shared/types';
+import {
+  COACH_EQUIPMENT_NONE,
+  type CoachSuggestion,
+  type ExerciseGroup,
+  type ExerciseSummary,
+  type GymEquipment,
+  type WorkoutSet,
+} from '@shared/types';
+import { groupPosition } from '@shared/groups';
 import { fetchSuggestions, useGymLocations } from '../../../api/coach';
 import { fetchLast, summaryPath, toExerciseInfo, useStartWorkout } from '../../../api/workouts';
 import { applySuggestion, defaultLocation, loadSourceFor } from '../../../lib/coach';
 import { BottomSheet, Button, ConfirmSheet, EmptyState, PageSpinner, useToast } from '../../../components';
-import { ExercisePicker } from '../../../components/training';
+import { ExercisePicker, GroupSettingsSheet } from '../../../components/training';
+import { getUnitPreferences } from '../../../lib/units';
 import { IconBack, IconPlus, IconTraining } from '../../../components/icons';
 import { cn } from '../../../lib/cn';
 import { formatDuration, formatShortDate } from '../../../lib/format';
@@ -19,16 +28,21 @@ import {
   addSet,
   DEFAULT_REST_S,
   groupByExercise,
+  insertWarmup,
+  isBarbellExercise,
+  linkWithNext,
   moveExercise,
   newId,
   removeExercise,
   removeSet,
   toggleSetDone,
+  unlinkExercise,
   updateSet,
+  warmupFor,
   workoutStats,
 } from '../../../lib/workoutLogic';
 import { useWorkoutStore, workoutStore, type ActiveSession } from '../../../lib/workoutStore';
-import { ExerciseCard } from './ExerciseCard';
+import { ExerciseCard, type CardGroup } from './ExerciseCard';
 import { GentleNotice } from './GentleNotice';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { GymModeView } from './GymModeView';
@@ -38,6 +52,13 @@ import { SyncStatusBadge } from './SyncStatusBadge';
 
 const setSets = (fn: (sets: WorkoutSet[]) => WorkoutSet[]) =>
   workoutStore.update((s) => ({ ...s, workout: { ...s.workout, sets: fn(s.workout.sets) } }));
+
+/** Phase 20 : opération sur les séries et les groupes (supersets / circuits) de la séance. */
+const setGrouped = (fn: (sets: WorkoutSet[], groups: ExerciseGroup[]) => { sets: WorkoutSet[]; groups: ExerciseGroup[] }) =>
+  workoutStore.update((s) => {
+    const r = fn(s.workout.sets, s.workout.groups ?? []);
+    return { ...s, workout: { ...s.workout, sets: r.sets, groups: r.groups } };
+  });
 
 function NoActiveSession() {
   const { t } = useTranslation(['training', 'common']);
@@ -113,6 +134,23 @@ function ActiveSessionView({
   const [discardOpen, setDiscardOpen] = useState(false);
   const [removeOrder, setRemoveOrder] = useState<number | null>(null);
   const [finishing, setFinishing] = useState(false);
+  const [groupKey, setGroupKey] = useState<string | null>(null);
+  const groups = workout.groups ?? [];
+  const editingGroup = groups.find((g) => g.key === groupKey) ?? null;
+  const unit = getUnitPreferences().system;
+
+  /** Superset / circuit d'un bloc : libellé, tour en cours, exercice à enchaîner ou repos après le tour. */
+  const cardGroup = (i: number): CardGroup | undefined => {
+    const b = blocks[i];
+    const ref = b ? (b.sets.find((x) => !x.done && !x.is_warmup) ?? b.sets.filter((x) => !x.is_warmup).at(-1) ?? b.sets[0]) : undefined;
+    const pos = ref ? groupPosition(workout.sets, groups, ref.id) : null;
+    const g = pos ? groups.find((x) => x.key === pos.key) : undefined;
+    if (!pos || !g) return undefined;
+    const nextBlock = blocks[i + 1];
+    const chainTo =
+      pos.member < pos.members - 1 && nextBlock ? (session.exercises[nextBlock.exercise_id]?.name ?? t('exercise')) : null;
+    return { label: pos.label, kind: pos.kind, round: pos.round, rounds: pos.rounds, chainTo, rest_s: g.rest_s };
+  };
 
   const blocks = useMemo(() => groupByExercise(workout.sets), [workout.sets]);
   const stats = useMemo(() => workoutStats(workout.sets), [workout.sets]);
@@ -204,7 +242,7 @@ function ActiveSessionView({
     let rest: number | null = null;
     let exerciseId = '';
     workoutStore.update((s) => {
-      const res = toggleSetDone(s.workout.sets, setId, new Date().toISOString(), s.plan);
+      const res = toggleSetDone(s.workout.sets, setId, new Date().toISOString(), s.plan, s.workout.groups ?? []);
       rest = res.restSeconds;
       exerciseId = s.workout.sets.find((x) => x.id === setId)?.exercise_id ?? '';
       return { ...s, workout: { ...s.workout, sets: res.sets } };
@@ -376,6 +414,11 @@ function ActiveSessionView({
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 lg:items-start">
           {blocks.map((b, i) => {
             const eq = equipmentOf(b.order);
+            const info = session.exercises[b.exercise_id];
+            const src = loadSourceFor(eq, info?.equipment);
+            const group = cardGroup(i);
+            const nextKey = blocks[i + 1]?.sets[0]?.group_key ?? null;
+            const ownKey = b.sets[0]?.group_key ?? null;
             return (
               <ExerciseCard
                 key={`${b.order}-${b.exercise_id}`}
@@ -386,7 +429,18 @@ function ActiveSessionView({
                 suggestion={session.coach?.[b.exercise_id]}
                 equipment={gear}
                 equipmentId={eq ? eq.id : null}
-                src={loadSourceFor(eq, session.exercises[b.exercise_id]?.equipment)}
+                src={src}
+                group={group}
+                canLinkNext={i < blocks.length - 1 && (ownKey === null || ownKey !== nextKey)}
+                onLinkNext={() => setGrouped((sets, gs) => linkWithNext(sets, gs, b.order))}
+                onUnlink={() => setGrouped((sets, gs) => unlinkExercise(sets, gs, b.order))}
+                onGroupSettings={() => setGroupKey(ownKey)}
+                warmup={warmupFor(b, info, src, unit)}
+                barbell={isBarbellExercise(info?.equipment, src)}
+                onAddWarmup={() => {
+                  setSets((sets) => insertWarmup(sets, b.order, warmupFor(b, info, src, unit)));
+                  toast.show(t('warmup.added'), { variant: 'success' });
+                }}
                 onChangeEquipment={(id) => void onChangeEquipment(b.order, b.exercise_id, id)}
                 comfort={comfort}
                 isFirst={i === 0}
@@ -456,6 +510,22 @@ function ActiveSessionView({
         </ul>
       </BottomSheet>
       <ExercisePicker open={picker} onClose={() => setPicker(false)} onSelect={(ex) => void onPick(ex)} />
+      <GroupSettingsSheet
+        group={editingGroup}
+        showRounds={false}
+        onClose={() => setGroupKey(null)}
+        onApply={(patch) => {
+          const key = groupKey;
+          workoutStore.update((s) => ({
+            ...s,
+            workout: {
+              ...s.workout,
+              groups: (s.workout.groups ?? []).map((g) => (g.key === key ? { ...g, kind: patch.kind, rest_s: patch.rest_s } : g)),
+            },
+          }));
+          setGroupKey(null);
+        }}
+      />
       <ExerciseInfoSheet exerciseId={infoId} local={infoId ? session.exercises[infoId] : undefined} onClose={() => setInfoId(null)} />
       {sheets}
       <ConfirmSheet

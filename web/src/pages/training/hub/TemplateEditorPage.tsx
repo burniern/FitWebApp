@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { WorkoutTemplateInput } from '@shared/types';
+import type { ExerciseGroup, WorkoutTemplateInput } from '@shared/types';
 import { errorMessage } from '../../../api/client';
 import i18n from '../../../i18n';
 import { useDeleteTemplate, useSaveTemplate, useTemplate } from '../../../api/training';
@@ -15,11 +15,12 @@ interface TemplateForm {
   name: string;
   notes: string;
   exercises: WorkoutTemplateInput['exercises'];
+  groups: ExerciseGroup[];
 }
 
 export function validateTemplate(f: TemplateForm): string | null {
   if (!f.name.trim()) return i18n.t('training:templates.errors.name');
-  return validateExercises(f.exercises);
+  return validateExercises(f.exercises, f.groups);
 }
 
 /** `/entrainement/modeles/nouveau` et `/entrainement/modeles/:id` : création / modification d'un modèle. */
@@ -34,7 +35,7 @@ export function TemplateEditorPage() {
   const { start, pendingKey } = useHubStart();
   const toast = useToast();
   const navigate = useNavigate();
-  const [form, setForm] = useState<TemplateForm | null>(editing ? null : { name: '', notes: '', exercises: [] });
+  const [form, setForm] = useState<TemplateForm | null>(editing ? null : { name: '', notes: '', exercises: [], groups: [] });
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
@@ -42,7 +43,7 @@ export function TemplateEditorPage() {
   useEffect(() => {
     if (editing && form === null && template.data) {
       const t = template.data;
-      setForm({ name: t.name, notes: t.notes ?? '', exercises: t.exercises });
+      setForm({ name: t.name, notes: t.notes ?? '', exercises: t.exercises, groups: t.groups ?? [] });
     }
   }, [editing, form, template.data]);
 
@@ -77,7 +78,12 @@ export function TemplateEditorPage() {
     save.mutate(
       {
         id: editing ? id : null,
-        input: { name: form.name.trim(), notes: form.notes.trim() || null, exercises: cleanExercises(form.exercises) },
+        input: {
+          name: form.name.trim(),
+          notes: form.notes.trim() || null,
+          exercises: cleanExercises(form.exercises),
+          groups: form.groups,
+        },
       },
       {
         onSuccess: () => {
@@ -112,7 +118,8 @@ export function TemplateEditorPage() {
         <Card title={t('stats.exercises')}>
           <ExerciseListEditor
             value={form.exercises}
-            onChange={(exercises) => change({ exercises })}
+            groups={form.groups}
+            onChange={(exercises, groups) => change({ exercises, groups })}
             addTestId="template-add-exercise"
           />
         </Card>

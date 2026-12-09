@@ -819,6 +819,9 @@ export interface ExerciseProgress {
     best_e1rm_kg: number; // 1RM estimé (Epley) max de la séance
     volume_kg: number; // Σ reps × charge (hors échauffement)
     sets: number;
+    /** Phase 20 : meilleure série sans charge (répétitions) et plus longue durée tenue de la séance (null : aucune). */
+    best_reps?: number | null;
+    best_duration_s?: number | null;
   }>;
   records: PersonalRecord | null;
 }
@@ -833,6 +836,15 @@ export interface PersonalRecord {
   best_e1rm_date: ISODateTime;
   best_volume_kg: number; // meilleur volume en une séance
   best_volume_date: ISODateTime;
+  /**
+   * Phase 20 — records au poids du corps (séries sans charge, hors échauffement) : max de répétitions sur une série
+   * et plus longue durée tenue (exercices au temps : gainage…). null / absent : aucune série de ce type.
+   * Les champs en charge valent 0 quand l'exercice n'a jamais été fait avec une charge.
+   */
+  max_reps?: number | null;
+  max_reps_date?: ISODateTime | null;
+  max_duration_s?: number | null;
+  max_duration_date?: ISODateTime | null;
 }
 
 // ───────────────────────── Modèles & programmes ─────────────────────────
@@ -843,6 +855,32 @@ export interface TemplateExercise {
   reps: string; // « 8-12 », « 5 », « 30 s »
   rest_s: number;
   notes?: string;
+  /**
+   * Phase 20 : clé du groupe (superset / circuit) auquel appartient l'exercice (`ExerciseGroup.key`), absente sinon.
+   * Les membres d'un groupe sont consécutifs ; leurs séries valent le nombre de tours du groupe.
+   */
+  group?: string;
+}
+
+// ───────────── Supersets et circuits (phase 20, docs/ENTRAINEMENT.md) ─────────────
+
+/** `superset` : 2 exercices ou plus enchaînés (A1, A2) ; `circuit` : plusieurs exercices enchaînés en tours. */
+export type ExerciseGroupKind = 'superset' | 'circuit';
+/** Clé d'un groupe : une lettre majuscule (« A », « B »…), unique dans un modèle, un jour de programme ou une séance. */
+export const EXERCISE_GROUP_KEYS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+export const GROUP_MIN_MEMBERS = 2;
+export const GROUP_MAX_MEMBERS = 12;
+export const GROUP_MAX_ROUNDS = 20;
+
+/**
+ * Groupe d'exercices enchaînés sans repos : on fait une série de chaque membre (tour), puis le repos `rest_s`
+ * **après le dernier exercice du groupe**, et ainsi de suite pendant `rounds` tours.
+ */
+export interface ExerciseGroup {
+  key: string;
+  kind: ExerciseGroupKind;
+  rounds: number; // 1..20 (séance : nombre de tours prévu ; les séries de chaque membre font foi)
+  rest_s: number; // repos entre deux tours, 0..900 s
 }
 
 export interface WorkoutTemplate {
@@ -850,6 +888,8 @@ export interface WorkoutTemplate {
   name: string;
   notes: string | null;
   exercises: TemplateExercise[];
+  /** Phase 20 : supersets / circuits (vide si aucun). */
+  groups?: ExerciseGroup[];
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }
@@ -857,11 +897,14 @@ export interface WorkoutTemplateInput {
   name: string;
   notes?: string | null;
   exercises: TemplateExercise[];
+  groups?: ExerciseGroup[];
 }
 
 export interface ProgramDay {
   name: string; // « Jour A — Haut du corps »
   exercises: TemplateExercise[];
+  /** Phase 20 : supersets / circuits du jour (absent ou vide si aucun). */
+  groups?: ExerciseGroup[];
 }
 
 export interface Program {
@@ -880,6 +923,8 @@ export interface Program {
    * en mode grand confort, avertissement « en cas de doute, demandez l'avis de votre médecin » au démarrage.
    */
   gentle?: boolean;
+  /** Phase 20 : programme à la maison, sans matériel (poids du corps). */
+  home?: boolean;
   created_at: ISODateTime;
   updated_at: ISODateTime;
 }
@@ -914,6 +959,8 @@ export interface WorkoutSet {
   /** Phase 18 (facultatifs) : exercice au temps — durée tenue et durée cible (secondes, 0..3600). */
   duration_s?: number | null;
   target_duration_s?: number | null;
+  /** Phase 20 (facultatif) : clé du superset / circuit de l'exercice (`Workout.groups`), null sinon. */
+  group_key?: string | null;
 }
 
 export interface Workout {
@@ -928,6 +975,8 @@ export interface Workout {
   notes: string | null;
   /** Phase 11 (facultatif) : lieu de la séance (GymLocation.id de l'utilisateur). */
   location_id?: number | null;
+  /** Phase 20 (facultatif) : supersets / circuits de la séance (membres : séries portant `group_key`). */
+  groups?: ExerciseGroup[];
   sets: WorkoutSet[];
   updated_at: ISODateTime;
 }
@@ -951,8 +1000,13 @@ export interface WorkoutSummary {
 /** POST /api/workouts/:id/finish → résumé + records battus. */
 export interface FinishWorkoutResponse {
   summary: WorkoutSummary;
-  records: Array<{ exercise_id: string; exercise_name: string; kind: 'weight' | 'e1rm' | 'volume'; value: number }>;
+  /**
+   * `value` : kg (weight, e1rm, volume), répétitions (reps : poids du corps, phase 20) ou secondes (duration : durée
+   * tenue, phase 20).
+   */
+  records: Array<{ exercise_id: string; exercise_name: string; kind: RecordKind; value: number }>;
 }
+export type RecordKind = 'weight' | 'e1rm' | 'volume' | 'reps' | 'duration';
 
 // ───────────────────────── Notifications ─────────────────────────
 

@@ -17,7 +17,7 @@ export function validateProgram(p: ProgramForm): string | null {
   if (p.days.length > 7) return i18n.t('training:editor.errors.maxDays');
   for (const d of p.days) {
     if (!d.name.trim()) return i18n.t('training:editor.errors.dayName');
-    const err = validateExercises(d.exercises);
+    const err = validateExercises(d.exercises, d.groups ?? []);
     if (err) return i18n.t('training:editor.errors.inDay', { day: d.name.trim(), error: err });
   }
   return null;
@@ -29,7 +29,11 @@ export function cleanProgram<T extends ProgramForm>(p: T): T {
     ...p,
     name: p.name.trim(),
     description: p.description?.trim() ?? '',
-    days: p.days.map((d) => ({ name: d.name.trim(), exercises: cleanExercises(d.exercises) })),
+    days: p.days.map((d) => ({
+      name: d.name.trim(),
+      exercises: cleanExercises(d.exercises),
+      ...(d.groups?.length ? { groups: d.groups } : {}),
+    })),
   };
 }
 
@@ -103,7 +107,8 @@ export function ProgramEditor<T extends ProgramForm>({ value, onChange }: Progra
           </div>
           <ExerciseListEditor
             value={day.exercises}
-            onChange={(exercises) => setDay(i, { exercises })}
+            groups={day.groups ?? []}
+            onChange={(exercises, groups) => setDay(i, { exercises, groups })}
             addTestId="program-day-add-exercise"
             label={day.name || t('editor.day', { n: i + 1 })}
           />

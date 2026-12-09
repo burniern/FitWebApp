@@ -24,6 +24,7 @@ import { useNavigate } from 'react-router-dom';
 import type {
   CoachSuggestion,
   Exercise,
+  ExerciseGroup,
   ExerciseSummary,
   GymLocation,
   LastPerformance,
@@ -35,7 +36,7 @@ import i18n from '../i18n';
 import { api } from './client';
 import { fetchGearSafe, fetchLastCached, fetchSuggestions } from './coach';
 import { applySuggestion, defaultLocation } from '../lib/coach';
-import { buildSetsFromTemplate, newId, normalizeSets, type LastMap, type PlanEntry } from '../lib/workoutLogic';
+import { buildSetsFromTemplate, newId, normalizeSets, tidyWorkout, type LastMap, type PlanEntry } from '../lib/workoutLogic';
 import { workoutStore, type ActiveSession, type ExerciseInfo } from '../lib/workoutStore';
 
 export const SESSION_PATH = '/entrainement/seance';
@@ -45,6 +46,8 @@ export interface StartWorkoutOptions {
   name: string;
   /** Exercices du modèle / jour de programme (séance vide si absent ou vide). */
   template?: TemplateExercise[];
+  /** Phase 20 : supersets / circuits du modèle / jour de programme. */
+  groups?: ExerciseGroup[];
   /** Informations connues sur les exercices (nom, images) — sinon récupérées via l'API. */
   exercises?: Array<ExerciseSummary | Exercise>;
   template_id?: number | null;
@@ -150,6 +153,9 @@ export async function prepareSession(
     });
   }
 
+  // Phase 20 : groupes du modèle (ou de la séance préparée), réparés si besoin.
+  const grouped = tidyWorkout(sets, opts.workout ? opts.workout.groups : opts.groups);
+  sets = grouped.sets;
   const workout: Workout = {
     id: opts.workout?.id ?? newId(),
     name: (opts.workout?.name ?? opts.name).trim() || i18n.t('training:session.defaultName'),
@@ -162,6 +168,7 @@ export async function prepareSession(
     notes: opts.workout?.notes ?? null,
     location_id: locationId,
     sets,
+    ...(grouped.groups.length ? { groups: grouped.groups } : {}),
     updated_at: iso,
   };
   return {

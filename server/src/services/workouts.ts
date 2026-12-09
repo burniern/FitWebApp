@@ -1,5 +1,6 @@
 /** Séances : dépôt, résumés, statistiques par exercice (dernière fois, progression, records). */
 import type {
+  ExerciseGroup,
   ExerciseHistoryPage,
   ExerciseHistorySession,
   ExerciseProgress,
@@ -10,7 +11,7 @@ import type {
   WorkoutSet,
   WorkoutSummary,
 } from '../../../shared/types';
-import { epley1RM, isWorkingSet, volume } from '../../../shared/training';
+import { epley1RM, isBodyweightRepSet, isHoldSet, isWorkingSet, volume } from '../../../shared/training';
 import { all, get, type Db } from '../db/index';
 import { exerciseNames } from './exercises';
 
@@ -29,6 +30,8 @@ export interface WorkoutRow {
   new_records: number;
   program_advanced: number;
   location_id: number | null;
+  /** Phase 20 (migration 020) : JSON ExerciseGroup[] ou NULL. */
+  groups?: string | null;
 }
 
 export interface SetRow {
@@ -49,6 +52,7 @@ export interface SetRow {
   target_weight_kg: number | null;
   duration_s?: number | null;
   target_duration_s?: number | null;
+  group_key?: string | null;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -70,7 +74,19 @@ export function rowToSet(r: SetRow): WorkoutSet {
     target_weight_kg: r.target_weight_kg,
     duration_s: r.duration_s ?? null,
     target_duration_s: r.target_duration_s ?? null,
+    group_key: r.group_key ?? null,
   };
+}
+
+/** Groupes (supersets / circuits) d'une séance, [] si aucun ou JSON illisible. */
+export function parseGroups(json: string | null | undefined): ExerciseGroup[] {
+  if (!json) return [];
+  try {
+    const v = JSON.parse(json) as unknown;
+    return Array.isArray(v) ? (v as ExerciseGroup[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 /** Séance de l'utilisateur, undefined si absente ou appartenant à un autre utilisateur. */
@@ -103,17 +119,18 @@ export function loadWorkout(db: Db, userId: number, id: string): Workout | null 
     program_day_index: w.program_day_index,
     notes: w.notes,
     location_id: w.location_id,
+    groups: parseGroups(w.groups),
     sets,
     updated_at: w.updated_at,
   };
 }
 
-/** Résumé d'une séance (séries faites, volume hors échauffement, durée). */
+/** Résumé d'une séance (séries de travail faites et volume, hors échauffement ; durée). */
 export function workoutSummary(db: Db, w: WorkoutRow): WorkoutSummary {
   const s = get<{ exercise_count: number; set_count: number | null; volume_kg: number | null }>(
     db,
     `SELECT COUNT(DISTINCT exercise_id) AS exercise_count,
-            SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS set_count,
+            SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN 1 ELSE 0 END) AS set_count,
             SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN COALESCE(reps, 0) * COALESCE(weight_kg, 0) ELSE 0 END) AS volume_kg
        FROM workout_sets WHERE workout_id = ? AND user_id = ?`,
     w.id,
@@ -144,6 +161,7 @@ interface StatSetRow {
   reps: number | null;
   weight_kg: number | null;
   is_warmup: number;
+  duration_s?: number | null;
 }
 
 /** Bilan d'un exercice dans une séance (séries faites, hors échauffement). */
@@ -156,6 +174,9 @@ export interface SessionStats {
   best_e1rm_kg: number;
   volume_kg: number;
   sets: number;
+  /** Phase 20 : meilleure série sans charge (répétitions) et plus longue durée tenue (0 : aucune). */
+  best_reps: number;
+  best_duration_s: number;
 }
 
 /** Séries faites des séances terminées de l'utilisateur, triées chronologiquement (filtrables par exercice). */
@@ -163,7 +184,7 @@ function doneSets(db: Db, userId: number, exerciseId?: string, equipmentId?: num
   const eq = exerciseId && equipmentId !== undefined;
   return all<StatSetRow>(
     db,
-    `SELECT s.workout_id, w.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
+    `SELECT s.workout_id, w.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup, s.duration_s
        FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
       WHERE w.user_id = ? AND s.user_id = ? AND w.status = 'done' AND s.done = 1 ${exerciseId ? 'AND s.exercise_id = ?' : ''}
         ${eq ? 'AND s.equipment_id = ?' : ''}
@@ -175,12 +196,18 @@ function doneSets(db: Db, userId: number, exerciseId?: string, equipmentId?: num
   );
 }
 
-/** Agrège des séries par (séance, exercice), dans l'ordre chronologique. Seules les séances avec ≥ 1 série de travail. */
+/**
+ * Agrège des séries par (séance, exercice), dans l'ordre chronologique. Seules les séances avec ≥ 1 série comptée :
+ * série de travail en charge, série au poids du corps (répétitions sans charge) ou série tenue (phase 20).
+ */
 export function aggregateSessions(rows: StatSetRow[]): SessionStats[] {
   const map = new Map<string, SessionStats>();
   for (const r of rows) {
-    const set = { reps: r.reps, weight_kg: r.weight_kg, is_warmup: r.is_warmup === 1 };
-    if (!isWorkingSet(set)) continue;
+    const set = { reps: r.reps, weight_kg: r.weight_kg, is_warmup: r.is_warmup === 1, duration_s: r.duration_s ?? null };
+    const working = isWorkingSet(set);
+    const bodyweight = isBodyweightRepSet(set);
+    const hold = isHoldSet(set);
+    if (!working && !bodyweight && !hold) continue;
     const key = `${r.workout_id}\u0000${r.exercise_id}`;
     let s = map.get(key);
     if (!s) {
@@ -193,12 +220,17 @@ export function aggregateSessions(rows: StatSetRow[]): SessionStats[] {
         best_e1rm_kg: 0,
         volume_kg: 0,
         sets: 0,
+        best_reps: 0,
+        best_duration_s: 0,
       };
       map.set(key, s);
     }
+    s.sets++;
+    if (bodyweight) s.best_reps = Math.max(s.best_reps, r.reps!);
+    if (hold) s.best_duration_s = Math.max(s.best_duration_s, r.duration_s!);
+    if (!working) continue;
     const w = r.weight_kg!;
     const reps = r.reps!;
-    s.sets++;
     s.volume_kg = r2(s.volume_kg + volume([set]));
     if (w > s.best_weight_kg || (w === s.best_weight_kg && reps > s.best_weight_reps)) {
       s.best_weight_kg = w;
@@ -224,8 +256,20 @@ export function recordFromSessions(exerciseId: string, name: string, sessions: S
         best_e1rm_date: s.date,
         best_volume_kg: s.volume_kg,
         best_volume_date: s.date,
+        max_reps: s.best_reps > 0 ? s.best_reps : null,
+        max_reps_date: s.best_reps > 0 ? s.date : null,
+        max_duration_s: s.best_duration_s > 0 ? s.best_duration_s : null,
+        max_duration_date: s.best_duration_s > 0 ? s.date : null,
       };
       continue;
+    }
+    if (s.best_reps > (rec.max_reps ?? 0)) {
+      rec.max_reps = s.best_reps;
+      rec.max_reps_date = s.date;
+    }
+    if (s.best_duration_s > (rec.max_duration_s ?? 0)) {
+      rec.max_duration_s = s.best_duration_s;
+      rec.max_duration_date = s.date;
     }
     if (
       s.best_weight_kg > rec.max_weight_kg ||
@@ -244,7 +288,7 @@ export function recordFromSessions(exerciseId: string, name: string, sessions: S
       rec.best_volume_date = s.date;
     }
   }
-  if (!rec || (rec.max_weight_kg <= 0 && rec.best_volume_kg <= 0)) return null;
+  if (!rec || (rec.max_weight_kg <= 0 && rec.best_volume_kg <= 0 && !rec.max_reps && !rec.max_duration_s)) return null;
   return rec;
 }
 
@@ -261,6 +305,8 @@ export function exerciseProgress(db: Db, userId: number, exerciseId: string, nam
       best_e1rm_kg: s.best_e1rm_kg,
       volume_kg: s.volume_kg,
       sets: s.sets,
+      best_reps: s.best_reps > 0 ? s.best_reps : null,
+      best_duration_s: s.best_duration_s > 0 ? s.best_duration_s : null,
     })),
     records: recordFromSessions(exerciseId, name, sessions),
   };
@@ -337,7 +383,7 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
   const current = aggregateSessions(
     all<StatSetRow>(
       db,
-      `SELECT s.workout_id, ? AS started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
+      `SELECT s.workout_id, ? AS started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup, s.duration_s
          FROM workout_sets s WHERE s.workout_id = ? AND s.user_id = ? AND s.done = 1
         ORDER BY s.exercise_order, s.set_index`,
       w.started_at,
@@ -350,7 +396,7 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
   const previous = aggregateSessions(
     all<StatSetRow>(
       db,
-      `SELECT s.workout_id, x.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup
+      `SELECT s.workout_id, x.started_at, s.exercise_id, s.reps, s.weight_kg, s.is_warmup, s.duration_s
          FROM workout_sets s JOIN workouts x ON x.id = s.workout_id
         WHERE x.user_id = ? AND s.user_id = ? AND x.status = 'done' AND s.done = 1 AND x.id <> ? AND x.started_at < ?
           AND s.exercise_id IN (${ids.map(() => '?').join(',')})`,
@@ -361,12 +407,14 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
       ...ids,
     ),
   );
-  const best = new Map<string, { weight: number; e1rm: number; volume: number }>();
+  const best = new Map<string, { weight: number; e1rm: number; volume: number; reps: number; duration: number }>();
   for (const p of previous) {
-    const b = best.get(p.exercise_id) ?? { weight: 0, e1rm: 0, volume: 0 };
+    const b = best.get(p.exercise_id) ?? { weight: 0, e1rm: 0, volume: 0, reps: 0, duration: 0 };
     b.weight = Math.max(b.weight, p.best_weight_kg);
     b.e1rm = Math.max(b.e1rm, p.best_e1rm_kg);
     b.volume = Math.max(b.volume, p.volume_kg);
+    b.reps = Math.max(b.reps, p.best_reps);
+    b.duration = Math.max(b.duration, p.best_duration_s);
     best.set(p.exercise_id, b);
   }
   const names = exerciseNames(db, w.user_id, ids);
@@ -383,6 +431,13 @@ export function recordsBeaten(db: Db, w: WorkoutRow): FinishWorkoutResponse['rec
     }
     if (b.volume > 0 && c.volume_kg > b.volume) {
       out.push({ exercise_id: c.exercise_id, exercise_name: name, kind: 'volume', value: c.volume_kg });
+    }
+    // Phase 20 : records au poids du corps (répétitions sans charge, durée tenue).
+    if (b.reps > 0 && c.best_reps > b.reps) {
+      out.push({ exercise_id: c.exercise_id, exercise_name: name, kind: 'reps', value: c.best_reps });
+    }
+    if (b.duration > 0 && c.best_duration_s > b.duration) {
+      out.push({ exercise_id: c.exercise_id, exercise_name: name, kind: 'duration', value: c.best_duration_s });
     }
   }
   return out;

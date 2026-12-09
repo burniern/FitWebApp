@@ -246,6 +246,12 @@ fasts(id PK, user_id → users, client_id /*UUID de l'appareil, UNIQUE (user_id,
       created_at, updated_at)
 photo_corrections(id PK, user_id → users, label_key /*libellé IA replié*/, label, food_id → foods ON DELETE SET NULL, food_name,
       per100 JSON, quantity_factor 0,25–4, uses, applied_count, created_at, updated_at, UNIQUE (user_id, label_key))  -- 200 au plus
+-- Phase 20 (migration 020) : supersets / circuits, programmes maison (docs/ENTRAINEMENT.md)
+workouts          + groups TEXT /*JSON ExerciseGroup[] | NULL*/
+workout_sets      + group_key TEXT /*'A'…'Z' | NULL*/
+workout_templates + groups TEXT NOT NULL DEFAULT '[]'
+programs          + home INTEGER /*0|1 : programme maison au poids du corps*/
+-- calculs partagés : shared/groups.ts (enchaînement, repos), shared/warmup.ts (échauffement), shared/stretches.ts
 ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conservé pour le budget*/, kind TEXT /*photo|program*/, model TEXT, input_tokens, output_tokens, created_at)
 ```
 

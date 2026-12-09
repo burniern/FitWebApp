@@ -105,8 +105,8 @@ describe('programmes tout faits', () => {
   const byId = new Map(exercises.map((e) => [e.id, e]));
 
   it('contiennent 4 programmes, 5 à 7 exercices réels par jour, séries/répétitions/repos réalistes', () => {
-    expect(BUILTIN_PROGRAMS.filter((p) => !p.gentle).map((p) => p.key)).toEqual(['fullbody-3', 'upper-lower-4', 'ppl-6', 'home-dumbbells-3']);
-    for (const p of BUILTIN_PROGRAMS.filter((x) => !x.gentle)) {
+    expect(BUILTIN_PROGRAMS.filter((p) => !p.gentle && !p.home).map((p) => p.key)).toEqual(['fullbody-3', 'upper-lower-4', 'ppl-6', 'home-dumbbells-3']);
+    for (const p of BUILTIN_PROGRAMS.filter((x) => !x.gentle && !x.home)) {
       expect(p.name.length).toBeGreaterThan(3);
       expect(p.description.length).toBeGreaterThan(20);
       for (const d of p.days) {

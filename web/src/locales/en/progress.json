@@ -90,13 +90,15 @@
   },
   "records": {
     "emptyTitle": "No records yet",
-    "emptyText": "Finish workouts with weights: your best performances will appear here.",
+    "emptyText": "Finish workouts: your best performances (weights, reps, holds) will appear here.",
     "filter": "Filter exercises",
     "filterAria": "Filter records by exercise",
     "maxLoad": "Max weight",
     "e1rm": "Estimated 1RM",
     "volume": "Volume",
-    "noMatch": "No matching exercise."
+    "noMatch": "No matching exercise.",
+    "maxReps": "Max reps",
+    "longestHold": "Longest hold"
   },
   "weightSheet": {
     "title": "Add a weigh-in",

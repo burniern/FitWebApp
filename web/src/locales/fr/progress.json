@@ -90,13 +90,15 @@
   },
   "records": {
     "emptyTitle": "Aucun record pour l’instant",
-    "emptyText": "Terminez des séances avec des charges : vos meilleures performances apparaîtront ici.",
+    "emptyText": "Terminez des séances : vos meilleures performances (charges, répétitions, tenues) apparaîtront ici.",
     "filter": "Filtrer les exercices",
     "filterAria": "Filtrer les records par exercice",
     "maxLoad": "Charge max",
     "e1rm": "1RM estimé",
     "volume": "Volume",
-    "noMatch": "Aucun exercice ne correspond."
+    "noMatch": "Aucun exercice ne correspond.",
+    "maxReps": "Max répétitions",
+    "longestHold": "Tenue max"
   },
   "weightSheet": {
     "title": "Ajouter une pesée",

@@ -90,13 +90,15 @@
   },
   "records": {
     "emptyTitle": "Noch keine Rekorde",
-    "emptyText": "Schliessen Sie Trainings mit Gewichten ab: Ihre Bestleistungen erscheinen hier.",
+    "emptyText": "Schliessen Sie Trainings ab: Ihre Bestleistungen (Gewichte, Wiederholungen, Haltezeiten) erscheinen hier.",
     "filter": "Übungen filtern",
     "filterAria": "Rekorde nach Übung filtern",
     "maxLoad": "Max. Gewicht",
     "e1rm": "Geschätztes 1RM",
     "volume": "Volumen",
-    "noMatch": "Keine passende Übung."
+    "noMatch": "Keine passende Übung.",
+    "maxReps": "Max. Wiederholungen",
+    "longestHold": "Längste Haltezeit"
   },
   "weightSheet": {
     "title": "Gewicht erfassen",

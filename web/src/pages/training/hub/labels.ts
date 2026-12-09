@@ -1,4 +1,5 @@
-import type { ExerciseLevel, Program, ProgramGenerateRequest, TemplateExercise, TrainingGoal } from '@shared/types';
+import type { ExerciseGroup, ExerciseLevel, Program, ProgramGenerateRequest, TemplateExercise, TrainingGoal } from '@shared/types';
+import { checkTemplateGroups } from '@shared/groups';
 import { isApiError } from '../../../api/client';
 import i18n from '../../../i18n';
 import { volumeText } from '../../../lib/weight';
@@ -22,6 +23,16 @@ export function formatRest(seconds: number): string {
   const m = Math.floor(seconds / 60);
   const s = seconds % 60;
   return s ? i18n.t('training:rest.minSec', { m, s: String(s).padStart(2, '0') }) : i18n.t('training:rest.minutes', { m });
+}
+
+/** « Superset A · 3 tours · repos 1 min 30 » (phase 20). */
+export function formatGroup(g: ExerciseGroup): string {
+  return i18n.t('training:group.meta', {
+    kind: i18n.t(`training:group.kinds.${g.kind}`),
+    key: g.key,
+    rounds: i18n.t('training:group.roundsCount', { count: g.rounds }),
+    rest: formatRest(g.rest_s),
+  });
 }
 
 /** « 3 × 8-12 · repos 1 min 30 ». */
@@ -59,8 +70,9 @@ export function newTemplateExercise(exercise_id: string): TemplateExercise {
 }
 
 /** Vérifie une liste d'exercices avant envoi, null si valide (message dans la langue courante). */
-export function validateExercises(list: ReadonlyArray<TemplateExercise>): string | null {
+export function validateExercises(list: ReadonlyArray<TemplateExercise>, groups: ReadonlyArray<ExerciseGroup> = []): string | null {
   if (list.length === 0) return i18n.t('training:editor.errors.empty');
+  if (checkTemplateGroups(list, groups)) return i18n.t('training:editor.errors.group');
   for (const e of list) {
     if (!Number.isInteger(e.sets) || e.sets < 1 || e.sets > 20) return i18n.t('training:editor.errors.sets');
     if (!e.reps.trim()) return i18n.t('training:editor.errors.repsMissing');
