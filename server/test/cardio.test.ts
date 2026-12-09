@@ -86,6 +86,8 @@ describe('cardio : saisie et stockage', () => {
       { ...RUN, distance_m: -1 },
       { ...RUN, activity: 'ski' },
       { ...RUN, started_at: 'hier' },
+      { ...RUN, started_at: '2999-01-01T07:00:00.000Z' },
+      { ...RUN, started_at: '1990-01-01T07:00:00.000Z' },
       { ...RUN, notes: 'x'.repeat(1001) },
       { ...RUN, user_id: 2 },
     ]) {

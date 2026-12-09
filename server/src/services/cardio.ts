@@ -41,7 +41,11 @@ const nullableInt = (min: number, max: number, label: string) =>
 export const cardioInputSchema = z
   .object({
     activity: cardioActivitySchema,
-    started_at: dateTimeSchema,
+    // Bornée : une séance future ferait d'un jour à venir un jour d'entraînement.
+    started_at: dateTimeSchema.refine((v) => {
+      const t = Date.parse(v);
+      return t >= Date.UTC(2000, 0, 1) && t <= Date.now() + 24 * 3600 * 1000;
+    }, 'Date de séance : entre l’an 2000 et demain au plus tard.'),
     duration_s: z
       .number({ error: 'Durée invalide.' })
       .int('Durée en secondes entières.')
