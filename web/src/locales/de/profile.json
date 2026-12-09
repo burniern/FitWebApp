@@ -295,6 +295,14 @@
         "title": "Lebensmittel",
         "text": "Quelle: Schweizer Nährwertdatenbank, Bundesamt für Lebensmittelsicherheit und Veterinärwesen (BLV), naehrwertdaten.ch"
       },
+      "dishes": {
+        "title": "Zusammengesetzte Gerichte",
+        "text": "Nährwerttabelle Ciqual 2025, ANSES (französische Agentur für Lebensmittel-, Umwelt- und Arbeitssicherheit), Licence Ouverte / Open Licence 2.0 (Etalab). Auszug: zusammengesetzte Gerichte, Gebäck und Backwaren."
+      },
+      "portions": {
+        "title": "Typische Portionen",
+        "text": "Mediane Portionengrössen der nationalen Erhebung menuCH (BLV, Schweizer Ernährungsbulletin 2021), nur für Suppen, Fondue, Kartoffelsalat und Birchermüesli verwendet."
+      },
       "products": {
         "title": "Verpackte Produkte",
         "text": "Produktdaten: Open Food Facts, Lizenz ODbL"

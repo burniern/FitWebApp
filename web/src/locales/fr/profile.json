@@ -295,6 +295,14 @@
         "title": "Aliments",
         "text": "Source : Base de données suisse des valeurs nutritives, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), naehrwertdaten.ch"
       },
+      "dishes": {
+        "title": "Plats composés",
+        "text": "Table de composition nutritionnelle Ciqual 2025, ANSES (Agence nationale de sécurité sanitaire de l’alimentation, de l’environnement et du travail), Licence Ouverte / Open Licence 2.0 (Etalab). Extrait : plats composés, pâtisseries et viennoiseries."
+      },
+      "portions": {
+        "title": "Portions types",
+        "text": "Tailles de portion médianes de l’enquête nationale menuCH (OSAV, Bulletin nutritionnel suisse 2021), utilisées seulement pour les soupes, la fondue, la salade de pommes de terre et le birchermüesli."
+      },
       "products": {
         "title": "Produits emballés",
         "text": "Données produits : Open Food Facts, licence ODbL"

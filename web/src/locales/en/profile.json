@@ -295,6 +295,14 @@
         "title": "Foods",
         "text": "Source: Swiss Food Composition Database, Federal Food Safety and Veterinary Office (FSVO), naehrwertdaten.ch"
       },
+      "dishes": {
+        "title": "Composite dishes",
+        "text": "Ciqual 2025 food composition table, ANSES (French Agency for Food, Environmental and Occupational Health & Safety), Licence Ouverte / Open Licence 2.0 (Etalab). Extract: composite dishes, pastries and viennoiseries."
+      },
+      "portions": {
+        "title": "Typical portions",
+        "text": "Median portion sizes from the national menuCH survey (FSVO, Swiss Nutrition Bulletin 2021), used only for soups, fondue, potato salad and Bircher muesli."
+      },
       "products": {
         "title": "Packaged products",
         "text": "Product data: Open Food Facts, ODbL licence"
