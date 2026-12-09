@@ -55,6 +55,12 @@ export const PUBLIC_ROUTES = new Set([
   '/api/auth/password/reset',
   // Phase 15 : webhook Stripe (authentifié par la signature Stripe-Signature, routes/webhooks.ts).
   '/api/webhooks/stripe',
+  // Phase 21 : Raccourcis iPhone (authentifiés par un jeton personnel `Authorization: Bearer`, jamais par cookie ;
+  // routes/shortcuts.ts). Le cookie de session n'y est jamais lu.
+  '/api/shortcuts/water',
+  '/api/shortcuts/weight',
+  '/api/shortcuts/steps',
+  '/api/shortcuts/wellbeing',
 ]);
 
 /** Routes permises à une session restreinte (configuration de la 2FA). */

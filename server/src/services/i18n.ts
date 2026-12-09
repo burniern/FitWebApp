@@ -68,6 +68,11 @@ const FR = {
   'reminder.water': 'Eau',
   'reminder.workout': 'Séance d’entraînement',
   'meal.custom': 'Repas {n}',
+
+  'shortcut.water': '{amount} d’eau ajoutés.',
+  'shortcut.weight': 'Poids noté : {amount}.',
+  'shortcut.steps': '{amount} pas notés pour le {date}.',
+  'shortcut.wellbeing': 'Bien-être noté pour le {date}.',
 } as const;
 
 export type MessageKey = keyof typeof FR;
@@ -140,6 +145,11 @@ const DE: Catalog = {
   'reminder.water': 'Wasser',
   'reminder.workout': 'Training',
   'meal.custom': 'Mahlzeit {n}',
+
+  'shortcut.water': '{amount} Wasser hinzugefügt.',
+  'shortcut.weight': 'Gewicht erfasst: {amount}.',
+  'shortcut.steps': '{amount} Schritte für den {date} erfasst.',
+  'shortcut.wellbeing': 'Wohlbefinden für den {date} erfasst.',
 };
 /** Italien : vouvoiement de politesse « Lei » (comme le français), compréhensible au Tessin. */
 const IT: Catalog = {
@@ -203,6 +213,11 @@ const IT: Catalog = {
   'reminder.water': 'Acqua',
   'reminder.workout': 'Sessione di allenamento',
   'meal.custom': 'Pasto {n}',
+
+  'shortcut.water': '{amount} di acqua aggiunti.',
+  'shortcut.weight': 'Peso registrato: {amount}.',
+  'shortcut.steps': '{amount} passi registrati per il {date}.',
+  'shortcut.wellbeing': 'Benessere registrato per il {date}.',
 };
 
 /** Anglais britannique (programme, colour, litre…), ton neutre. */
@@ -267,6 +282,11 @@ const EN: Catalog = {
   'reminder.water': 'Water',
   'reminder.workout': 'Workout',
   'meal.custom': 'Meal {n}',
+
+  'shortcut.water': '{amount} of water added.',
+  'shortcut.weight': 'Weight logged: {amount}.',
+  'shortcut.steps': '{amount} steps logged for {date}.',
+  'shortcut.wellbeing': 'Wellbeing logged for {date}.',
 };
 
 const CATALOGS: Readonly<Record<AppLocale, Catalog>> = { fr: FR, de: DE, it: IT, en: EN };

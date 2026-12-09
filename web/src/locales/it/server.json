@@ -134,7 +134,13 @@
     "donation_already_linked": "Questa donazione è già collegata a un account.",
     "donation_deleted_account": "Questa donazione proviene da un account eliminato.",
     "donation_date_future": "Data della donazione: non nel futuro.",
-    "donation_date_too_old": "Data della donazione: al massimo due anni fa."
+    "donation_date_too_old": "Data della donazione: al massimo due anni fa.",
+    "bp_not_found": "Misurazione della pressione non trovata.",
+    "shortcut_token_not_found": "Token non trovato.",
+    "shortcut_max_tokens": "Al massimo {{max}} token attivi: ne revochi prima uno.",
+    "import_kind_missing": "Tipo di dati da importare mancante o sconosciuto.",
+    "import_too_large": "File troppo grande (al massimo 5 MB).",
+    "diastolic_below_systolic": "La pressione diastolica deve essere inferiore alla sistolica."
   },
   "batch": {
     "warnings": {

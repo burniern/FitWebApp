@@ -3,7 +3,8 @@
  * en-tête `X-FW-Requested-With: fitwebapp` obligatoire, `Origin` (s'il est présent) parmi les origines autorisées,
  * `Sec-Fetch-Site` différent de `cross-site`. Sinon 403 CSRF. Aucun CORS n'est servi.
  *
- * Seule exemption : `POST /api/webhooks/stripe` (phase 15), appelé de serveur à serveur par Stripe, sans cookie ni
+ * Exemptions : `POST /api/webhooks/stripe` (phase 15) et les routes des Raccourcis `POST /api/shortcuts/*` (phase 21,
+ * jeton `Authorization: Bearer`, aucun cookie lu). Webhook, appelé de serveur à serveur par Stripe, sans cookie ni
  * session ; son authenticité est prouvée par la signature HMAC `Stripe-Signature` (routes/webhooks.ts).
  */
 import type { FastifyInstance } from 'fastify';
@@ -13,7 +14,15 @@ export const CSRF_HEADER = 'x-fw-requested-with';
 export const CSRF_VALUE = 'fitwebapp';
 const SAFE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 /** Routes exemptées (motif exact de la route atteinte, jamais un préfixe). */
-export const CSRF_EXEMPT_ROUTES = new Set(['POST /api/webhooks/stripe']);
+export const CSRF_EXEMPT_ROUTES = new Set([
+  'POST /api/webhooks/stripe',
+  // Phase 21 : Raccourcis iPhone, authentifiés par jeton `Authorization: Bearer` (aucun cookie lu : une requête
+  // forgée par un site tiers ne porte pas le jeton).
+  'POST /api/shortcuts/water',
+  'POST /api/shortcuts/weight',
+  'POST /api/shortcuts/steps',
+  'POST /api/shortcuts/wellbeing',
+]);
 
 export function registerCsrf(app: FastifyInstance): void {
   const allowed = new Set(app.deps.config.allowedOrigins);

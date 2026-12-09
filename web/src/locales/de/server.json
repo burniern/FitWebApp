@@ -134,7 +134,13 @@
     "donation_already_linked": "Diese Spende ist bereits einem Konto zugeordnet.",
     "donation_deleted_account": "Diese Spende stammt von einem gelöschten Konto.",
     "donation_date_future": "Spendendatum: nicht in der Zukunft.",
-    "donation_date_too_old": "Spendendatum: höchstens zwei Jahre zurück."
+    "donation_date_too_old": "Spendendatum: höchstens zwei Jahre zurück.",
+    "bp_not_found": "Blutdruckmessung nicht gefunden.",
+    "shortcut_token_not_found": "Token nicht gefunden.",
+    "shortcut_max_tokens": "Höchstens {{max}} aktive Token: Widerrufen Sie zuerst einen.",
+    "import_kind_missing": "Art der zu importierenden Daten fehlt oder ist unbekannt.",
+    "import_too_large": "Datei zu gross (höchstens 5 MB).",
+    "diastolic_below_systolic": "Der diastolische Blutdruck muss tiefer sein als der systolische."
   },
   "batch": {
     "warnings": {

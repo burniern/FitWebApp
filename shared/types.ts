@@ -214,7 +214,12 @@ export type AuditEvent =
   | 'donation_recorded' // don enregistré (saisie manuelle ou webhook Stripe)
   | 'donation_linked' // don non rattaché rattaché à un compte par le super admin
   | 'donation_cancelled' // don annulé par le super admin (ne compte plus pour le statut)
-  | 'donation_refunded'; // remboursement Stripe reçu
+  | 'donation_refunded' // remboursement Stripe reçu
+  // Phase 21 (santé et données)
+  | 'shortcut_token_created' // jeton des Raccourcis iPhone créé
+  | 'shortcut_token_revoked'
+  | 'shortcut_used' // appel d'un Raccourci (portée, autorisé ou non ; jamais la valeur)
+  | 'data_imported'; // import CSV / JSON / MyFitnessPal / Apple Santé
 
 export interface AuditEntry {
   id: number;
@@ -1854,4 +1859,227 @@ export interface UserPreferences {
    * défaut ; l'objectif enregistré n'est jamais modifié). Facultatif en entrée de PUT.
    */
   activity_to_target: boolean;
+}
+
+// ───────────────────────── Santé et données (phase 21, docs/DONNEES.md) ─────────────────────────
+
+/**
+ * Réglages du suivi bien-être (GET/PUT /api/wellbeing/settings). Par défaut : sommeil, pas, énergie et humeur
+ * activés ; tension et fréquence cardiaque au repos désactivées ; carte « Aujourd'hui » désactivée.
+ */
+export interface WellbeingSettings {
+  enabled: boolean;
+  vitals_enabled: boolean;
+  today_card: boolean;
+}
+
+/** Échelle simple de 1 (très mauvais / très bas) à 5 (très bon / très haut). */
+export type Scale5 = 1 | 2 | 3 | 4 | 5;
+
+/** Mesures quotidiennes : une valeur par jour et par mesure (null : non renseignée). */
+export const WELLBEING_FIELDS = ['sleep_min', 'sleep_quality', 'steps', 'energy', 'mood', 'resting_hr'] as const;
+export type WellbeingField = (typeof WELLBEING_FIELDS)[number];
+
+/** Journée de bien-être. Unités : minutes de sommeil, pas, battements par minute. */
+export interface WellbeingDay {
+  date: ISODate;
+  sleep_min: number | null;
+  sleep_quality: number | null; // 1 à 5
+  steps: number | null;
+  energy: number | null; // 1 à 5
+  mood: number | null; // 1 à 5
+  resting_hr: number | null; // bpm
+}
+
+/** PUT /api/wellbeing/day : seules les mesures présentes sont modifiées ; null efface la mesure. */
+export type WellbeingDayInput = { date: ISODate } & Partial<Omit<WellbeingDay, 'date'>>;
+
+/** Mesure de tension artérielle (mmHg), plusieurs par jour possibles. */
+export interface BloodPressureEntry {
+  id: number;
+  measured_at: ISODateTime;
+  date: ISODate; // jour local
+  systolic: number;
+  diastolic: number;
+  pulse: number | null; // bpm
+  note: string | null;
+}
+
+export interface BloodPressureInput {
+  measured_at: ISODateTime;
+  systolic: number;
+  diastolic: number;
+  pulse?: number | null;
+  note?: string | null;
+}
+
+/**
+ * Routes du bien-être (filtrées par utilisateur ; mesure d'autrui → 404) :
+ * GET/PUT /api/wellbeing/settings → WellbeingSettings
+ * GET /api/wellbeing?from=&to= → WellbeingDay[] (jours renseignés seulement, 366 jours au plus)
+ * PUT /api/wellbeing/day → WellbeingDay | null (null : plus aucune mesure ce jour-là)
+ * GET /api/blood-pressure?from=&to= → BloodPressureEntry[] ; POST → 201 BloodPressureEntry ;
+ * DELETE /api/blood-pressure/:id → 204
+ */
+
+// ── Rapport pour le médecin ou le coach (GET /api/report?from=&to=&sections=a,b) ──
+
+export const REPORT_SECTIONS = ['weight', 'measurements', 'nutrition', 'training', 'cardio', 'wellbeing', 'vitals'] as const;
+export type ReportSection = (typeof REPORT_SECTIONS)[number];
+
+export interface ReportStat {
+  avg: number | null;
+  min: number | null;
+  max: number | null;
+  count: number;
+}
+
+export interface HealthReport {
+  from: ISODate;
+  to: ISODate;
+  generated_at: ISODateTime;
+  sections: ReportSection[];
+  user: { display_name: string; birth_year: number | null; sex: Sex | null; height_cm: number | null };
+  weight?: {
+    entries: Array<{ date: ISODate; weight_kg: number }>;
+    first: number | null;
+    last: number | null;
+    change_kg: number | null;
+    stat: ReportStat;
+  };
+  measurements?: { first: Measurement | null; last: Measurement | null; count: number };
+  nutrition?: {
+    days_logged: number;
+    kcal: ReportStat;
+    protein_g: ReportStat;
+    carbs_g: ReportStat;
+    fat_g: ReportStat;
+    water_ml: ReportStat;
+    target_kcal: number | null;
+  };
+  training?: {
+    sessions: number;
+    total_minutes: number;
+    per_week: number;
+    sets: number;
+    recent: Array<{ date: ISODate; name: string; minutes: number; sets: number }>;
+  };
+  cardio?: {
+    sessions: number;
+    duration_s: number;
+    distance_m: number;
+    energy_kcal: number;
+    by_activity: Array<{ activity: CardioActivity; sessions: number; duration_s: number; distance_m: number }>;
+  };
+  wellbeing?: { days: number; sleep_min: ReportStat; sleep_quality: ReportStat; steps: ReportStat; energy: ReportStat; mood: ReportStat };
+  vitals?: { systolic: ReportStat; diastolic: ReportStat; pulse: ReportStat; resting_hr: ReportStat; readings: BloodPressureEntry[] };
+}
+
+// ── Export CSV et import CSV / JSON (docs/DONNEES.md) ──
+
+/** Domaines de l'export CSV : GET /api/data/export?domain=&from=&to=&sep=semicolon|comma (réauthentification). */
+export const EXPORT_DOMAINS = ['diary', 'weights', 'measurements', 'workouts', 'cardio', 'wellbeing', 'blood_pressure'] as const;
+export type ExportDomain = (typeof EXPORT_DOMAINS)[number];
+
+/** Types importables depuis un CSV FitWebApp (une table par fichier). */
+export const IMPORT_KINDS = ['weights', 'measurements', 'diary', 'wellbeing', 'blood_pressure'] as const;
+export type ImportKind = (typeof IMPORT_KINDS)[number];
+
+/**
+ * Source d'un import : `csv` (CSV FitWebApp, `kind` obligatoire), `json` (export du compte ou format
+ * `fitwebapp-import`, y compris les données préparées par l'import Apple Santé dans le navigateur), `mfp`
+ * (MyFitnessPal, fichier « Nutrition Summary »).
+ */
+export type ImportSource = 'csv' | 'json' | 'mfp';
+/** Doublons : `skip` garde la valeur existante, `replace` la remplace. */
+export type ImportMode = 'skip' | 'replace';
+
+/** POST /api/data/import/preview et POST /api/data/import (5 Mo et 20 000 lignes au plus). */
+export interface ImportRequest {
+  source: ImportSource;
+  kind?: ImportKind;
+  content: string;
+  mode?: ImportMode;
+  /** Origine pour le journal d'audit (`apple_health` : export Apple Santé lu dans le navigateur). */
+  origin?: 'file' | 'apple_health';
+}
+
+export interface ImportLineError {
+  line: number; // ligne du fichier (CSV, en-tête = 1) ou rang de l'élément (JSON, à partir de 1)
+  kind: ImportKind | null;
+  message: string; // français
+  key: string; // clé traduisible (espace `health`, `import.errors.<key>`)
+  params?: Record<string, string | number>;
+}
+
+export interface ImportKindCount {
+  kind: ImportKind;
+  rows: number; // lignes valides
+  new: number;
+  duplicates: number; // déjà présentes en base (ou en double dans le fichier)
+}
+
+export interface ImportPreview {
+  counts: ImportKindCount[];
+  errors: ImportLineError[]; // 200 premières erreurs
+  error_count: number;
+  sample: Array<{ kind: ImportKind; line: number; values: Record<string, string | number | null>; duplicate: boolean }>;
+  separator: ';' | ',' | '\t' | null; // séparateur détecté (CSV)
+}
+
+export interface ImportResult {
+  imported: number;
+  replaced: number;
+  skipped: number;
+  errors: number;
+  counts: ImportKindCount[];
+}
+
+// ── Raccourcis iPhone : jetons d'accès personnels (docs/SECURITE.md §6) ──
+
+export const SHORTCUT_SCOPES = ['water:write', 'weight:write', 'steps:write', 'wellbeing:write'] as const;
+export type ShortcutScope = (typeof SHORTCUT_SCOPES)[number];
+export const SHORTCUT_EXPIRY_DAYS = [30, 90, 180, 365] as const;
+export type ShortcutExpiryDays = (typeof SHORTCUT_EXPIRY_DAYS)[number];
+
+export interface ShortcutToken {
+  id: number;
+  name: string;
+  prefix: string; // 8 premiers caractères (« fwa_ab12 »)
+  scopes: ShortcutScope[];
+  created_at: ISODateTime;
+  expires_at: ISODateTime;
+  last_used_at: ISODateTime | null;
+  use_count: number;
+  revoked_at: ISODateTime | null;
+  status: 'active' | 'expired' | 'revoked';
+}
+
+export interface ShortcutTokenInput {
+  name: string;
+  scopes: ShortcutScope[];
+  expires_days: ShortcutExpiryDays;
+}
+
+/**
+ * GET /api/shortcut-tokens → ShortcutToken[] ; POST → 201 ShortcutTokenCreated (réauthentification ; le jeton en
+ * clair n'est renvoyé qu'ici, une seule fois) ; DELETE /api/shortcut-tokens/:id → 204 (révocation).
+ */
+export interface ShortcutTokenCreated {
+  token: string;
+  item: ShortcutToken;
+}
+
+/**
+ * Routes des Raccourcis (en-tête `Authorization: Bearer <jeton>` uniquement, jamais de cookie ; aucune lecture) :
+ * POST /api/shortcuts/water { ml } | { fl_oz } (water:write)
+ * POST /api/shortcuts/weight { kg } | { lb } (weight:write)
+ * POST /api/shortcuts/steps { steps, date? } (steps:write)
+ * POST /api/shortcuts/wellbeing { sleep_min?, sleep_quality?, energy?, mood?, resting_hr?, systolic?, diastolic?, pulse?, date? }
+ * (wellbeing:write) → 200 ShortcutResult ; 401 jeton absent, invalide, expiré ou révoqué ; 403 portée manquante ;
+ * 429 débit dépassé.
+ */
+export interface ShortcutResult {
+  ok: true;
+  message: string; // confirmation dans la langue du compte, sans aucune donnée lue en base
 }

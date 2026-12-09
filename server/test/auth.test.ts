@@ -366,6 +366,11 @@ describe('sessions', () => {
         '/api/auth/password/forgot',
         '/api/auth/password/reset',
         '/api/webhooks/stripe',
+        // Phase 21 : Raccourcis iPhone (jeton personnel, jamais de cookie).
+        '/api/shortcuts/water',
+        '/api/shortcuts/weight',
+        '/api/shortcuts/steps',
+        '/api/shortcuts/wellbeing',
       ].sort(),
     );
   });

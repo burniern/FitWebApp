@@ -102,6 +102,9 @@ interface Ids {
   location: number;
   equipment: number;
   link: number;
+  bloodPressure: number;
+  shortcutToken: number;
+  shortcutSecret: string;
 }
 
 let ctx: TestContext;
@@ -248,6 +251,16 @@ async function createResourcesOfA(): Promise<Ids> {
     202,
   );
   await ctx.app.batch.whenIdle();
+  // Phase 21 : bien-être, tension, réglages et jeton de Raccourci de A.
+  await ok(A('PUT', '/api/wellbeing/settings', { enabled: true, vitals_enabled: true, today_card: true }));
+  await ok(A('PUT', '/api/wellbeing/day', { date: DATE, sleep_min: 444, steps: 4321, mood: 4 }));
+  const bloodPressure = await ok<{ id: number }>(A('POST', '/api/blood-pressure', { measured_at: '2026-12-01T07:00:00Z', systolic: 121, diastolic: 79, note: MARK }), 201);
+  const reauthA = ctx.db.prepare('UPDATE auth_sessions SET reauth_at = ? WHERE user_id = ?');
+  reauthA.run(ctx.clock.now.toISOString(), userIdByName(ctx.db, 'alice'));
+  const shortcut = await ok<{ token: string; item: { id: number } }>(
+    A('POST', '/api/shortcut-tokens', { name: `${MARK} iPhone`, scopes: ['water:write', 'steps:write'], expires_days: 30 }),
+    201,
+  );
   const plan = await ok<BatchPlan>(A('GET', `/api/batch/plans/${summary.id}`));
   expect(plan.status).toBe('done');
   return {
@@ -280,6 +293,9 @@ async function createResourcesOfA(): Promise<Ids> {
     location: location.id,
     equipment: equipment.id,
     link: link.id,
+    bloodPressure: bloodPressure.id,
+    shortcutToken: shortcut.item.id,
+    shortcutSecret: shortcut.token,
   };
 }
 
@@ -336,6 +352,11 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     `/api/exercises/${BENCH}/progress?equipment_id=${ids.equipment}`,
     `/api/exercises/${BENCH}/history`,
     `/api/exercises/${BENCH}/history?equipment_id=${ids.equipment}`,
+    '/api/wellbeing/settings',
+    `/api/wellbeing?from=2026-11-01&to=${DATE}`,
+    `/api/blood-pressure?from=2026-11-01&to=${DATE}`,
+    '/api/shortcut-tokens',
+    `/api/report?from=2026-11-01&to=${DATE}&sections=weight,measurements,nutrition,training,cardio,wellbeing,vitals`,
   ];
   const out: Record<string, unknown> = {};
   for (const url of urls) {
@@ -348,7 +369,7 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
   out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
   out.invite_codes = all(ctx.db, 'SELECT * FROM invite_codes ORDER BY id');
   out.email_tokens = all(ctx.db, 'SELECT * FROM email_tokens ORDER BY id');
-  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets']) {
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets', 'wellbeing_days', 'wellbeing_settings', 'blood_pressure', 'shortcut_tokens', 'water_entries', 'weights']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
   return out;
@@ -464,6 +485,9 @@ const MATRIX: Record<string, Attempt> = {
   'GET /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}` },
   'PUT /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}`, body: () => ({ rep_min: 1, rep_max: 2, work_sets: 1 }) },
   'DELETE /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}` },
+  // Phase 21 : tension artérielle et jetons des Raccourcis.
+  'DELETE /api/blood-pressure/:id': { url: (i) => `/api/blood-pressure/${i.bloodPressure}` },
+  'DELETE /api/shortcut-tokens/:id': { url: (i) => `/api/shortcut-tokens/${i.shortcutToken}` },
 };
 
 /**
@@ -774,6 +798,71 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     bodies.push(session.body);
     for (const b of bodies) expect(b).not.toContain(MARK);
     expect(await snapshotOfA()).toEqual(before);
+  });
+
+  it('santé et données (phase 21) : bien-être, tension, rapport, export et jetons de A invisibles pour B', async () => {
+    const before = await snapshotOfA();
+    const bodies: string[] = [];
+    const getB = async <T>(url: string): Promise<T> => {
+      const res = await B('GET', url);
+      expect(res.statusCode, url).toBe(200);
+      bodies.push(res.body);
+      return res.json<T>();
+    };
+    expect(await getB('/api/wellbeing/settings')).toEqual({ enabled: true, vitals_enabled: false, today_card: false });
+    expect(await getB(`/api/wellbeing?from=2026-11-01&to=${DATE}`)).toEqual([]);
+    expect(await getB(`/api/blood-pressure?from=2026-11-01&to=${DATE}`)).toEqual([]);
+    expect(await getB('/api/shortcut-tokens')).toEqual([]);
+    const report = await getB<{ weight: { entries: unknown[] }; vitals: { readings: unknown[] }; wellbeing: { days: number }; cardio: { sessions: number }; training: { sessions: number } }>(
+      `/api/report?from=2026-11-01&to=${DATE}&sections=weight,measurements,nutrition,training,cardio,wellbeing,vitals`,
+    );
+    expect(report.weight.entries).toEqual([]);
+    expect(report.vitals.readings).toEqual([]);
+    expect(report.wellbeing.days).toBe(0);
+    expect(report.cardio.sessions).toBe(0);
+    // Export CSV de B (mode sensible) : en-têtes seulement, rien de A.
+    for (const domain of ['diary', 'weights', 'measurements', 'workouts', 'cardio', 'wellbeing', 'blood_pressure']) {
+      const res = await B('GET', `/api/data/export?domain=${domain}&from=2026-01-01&to=${DATE}`);
+      expect(res.statusCode, domain).toBe(200);
+      // Séances : celles de B (tests précédents) seulement ; ailleurs, en-têtes seulement.
+      if (domain !== 'workouts') expect(res.body.trim().split('\r\n'), domain).toHaveLength(1);
+      bodies.push(res.body);
+    }
+    // Import par B : écrit chez B seulement, jamais chez A (même date que la pesée de A).
+    const imp = await B('POST', '/api/data/import', { source: 'csv', kind: 'weights', content: 'date;weight_kg\n2026-11-30;80', mode: 'replace' });
+    expect(imp.statusCode, imp.body).toBe(200);
+    expect(imp.json<{ imported: number; replaced: number }>()).toMatchObject({ imported: 1, replaced: 0 });
+    // Un `user_id` glissé dans un JSON importé est ignoré.
+    const uidA = userIdByName(ctx.db, 'alice');
+    const json = JSON.stringify({ format: 'fitwebapp-import', version: 1, weights: [{ date: '2026-11-29', weight_kg: 81, user_id: uidA }] });
+    expect((await B('POST', '/api/data/import', { source: 'json', content: json })).statusCode).toBe(200);
+    expect(get(ctx.db, 'SELECT COUNT(*) AS n FROM weights WHERE user_id = ? AND date = ?', uidA, '2026-11-29')).toEqual({ n: 0 });
+    for (const b of bodies) expect(b).not.toContain(MARK);
+    expect(await snapshotOfA()).toEqual(before);
+  });
+
+  it('jeton de Raccourci de A : écrit toujours chez A, jamais chez B ; inutilisable sur les autres routes', async () => {
+    const uidA = userIdByName(ctx.db, 'alice');
+    const uidB = userIdByName(ctx.db, 'bob');
+    const bearer = { authorization: `Bearer ${ids.shortcutSecret}` };
+    const waterOf = (uid: number) => get<{ n: number }>(ctx.db, 'SELECT COUNT(*) AS n FROM water_entries WHERE user_id = ?', uid)!.n;
+    const [a0, b0] = [waterOf(uidA), waterOf(uidB)];
+    // Cookie de B + jeton de A : le cookie est ignoré, l'eau va chez A (propriétaire du jeton).
+    const res = await ctx.app.inject({ method: 'POST', url: '/api/shortcuts/water', headers: bearer, cookies: { fw_session: bCookie }, payload: { ml: 250 } });
+    expect(res.statusCode, res.body).toBe(200);
+    expect([waterOf(uidA), waterOf(uidB)]).toEqual([a0 + 1, b0]);
+    // Un `user_id` dans le corps est refusé (schéma strict).
+    const forged = await ctx.app.inject({ method: 'POST', url: '/api/shortcuts/water', headers: bearer, payload: { ml: 250, user_id: uidB } });
+    expect(forged.statusCode).toBe(400);
+    // Le jeton n'ouvre aucune route de session (lecture comprise).
+    for (const url of ['/api/weights', '/api/wellbeing', '/api/auth/me', '/api/shortcut-tokens', `/api/diary/${DATE}`]) {
+      expect((await ctx.app.inject({ method: 'GET', url, headers: bearer })).statusCode, url).toBe(401);
+    }
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/diary/water', headers: bearer, payload: { date: DATE, ml: 100 } })).statusCode).toBe(401);
+    // B ne peut pas révoquer le jeton de A ; le jeton reste valable.
+    expect((await B('DELETE', `/api/shortcut-tokens/${ids.shortcutToken}`)).statusCode).toBe(404);
+    expect((await ctx.app.inject({ method: 'POST', url: '/api/shortcuts/steps', headers: bearer, payload: { steps: 5000 } })).statusCode).toBe(200);
+    expect(get(ctx.db, 'SELECT steps FROM wellbeing_days WHERE user_id = ? AND date = ?', uidB, DATE)).toBeUndefined();
   });
 
   it('traduction IA retirée : aucune route /translate ; le journal IA reste par utilisateur', async () => {

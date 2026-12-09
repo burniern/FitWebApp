@@ -134,7 +134,13 @@
     "donation_already_linked": "This donation is already linked to an account.",
     "donation_deleted_account": "This donation comes from a deleted account.",
     "donation_date_future": "Donation date: not in the future.",
-    "donation_date_too_old": "Donation date: two years ago at most."
+    "donation_date_too_old": "Donation date: two years ago at most.",
+    "bp_not_found": "Blood pressure reading not found.",
+    "shortcut_token_not_found": "Token not found.",
+    "shortcut_max_tokens": "{{max}} active tokens at most: revoke one first.",
+    "import_kind_missing": "Type of data to import is missing or unknown.",
+    "import_too_large": "File too large (5 MB at most).",
+    "diastolic_below_systolic": "Diastolic pressure must be lower than systolic pressure."
   },
   "batch": {
     "warnings": {
