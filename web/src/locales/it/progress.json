@@ -91,13 +91,15 @@
   },
   "records": {
     "emptyTitle": "Ancora nessun record",
-    "emptyText": "Termini delle sessioni con carichi: le Sue migliori prestazioni compariranno qui.",
+    "emptyText": "Termini delle sessioni: le Sue migliori prestazioni (carichi, ripetizioni, tenute) compariranno qui.",
     "filter": "Filtra gli esercizi",
     "filterAria": "Filtra i record per esercizio",
     "maxLoad": "Carico max",
     "e1rm": "1RM stimato",
     "volume": "Volume",
-    "noMatch": "Nessun esercizio corrispondente."
+    "noMatch": "Nessun esercizio corrispondente.",
+    "maxReps": "Ripetizioni max",
+    "longestHold": "Tenuta max"
   },
   "weightSheet": {
     "title": "Aggiungi una pesata",

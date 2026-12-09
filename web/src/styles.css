@@ -261,3 +261,12 @@
     break-after: avoid;
   }
 }
+
+/* Ligne défilante sans barre visible (onglets nombreux sur iPhone) ; le défilement reste possible au doigt, à la
+   molette et au clavier. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

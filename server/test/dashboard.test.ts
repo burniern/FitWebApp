@@ -119,7 +119,7 @@ describe('GET /api/dashboard', () => {
       ended_at: null,
       duration_s: null,
       exercise_count: 2,
-      set_count: 3,
+      set_count: 2, // phase 20 : échauffement exclu
       volume_kg: 1360,
       new_records: 0,
     });

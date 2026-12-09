@@ -3,17 +3,26 @@
  * Exercices choisis parmi les identifiants réels de exercises.json (vérifiés par test).
  * Repères : polyarticulaires 3-4 × 5-8, repos 120-180 s ; isolation 3 × 10-15, repos 60-90 s.
  */
-import type { ProgramInput, TemplateExercise } from '../../../shared/types';
+import type { ExerciseGroup, ProgramInput, TemplateExercise } from '../../../shared/types';
 
 export interface BuiltinProgram extends ProgramInput {
   key: string;
   description: string;
   /** Phase 18 : programme doux (seniors), mis en avant en mode grand confort. */
   gentle?: boolean;
+  /** Phase 20 : programme à la maison, sans matériel (poids du corps). */
+  home?: boolean;
 }
 
 const ex = (exercise_id: string, sets: number, reps: string, rest_s: number, notes?: string): TemplateExercise =>
   notes ? { exercise_id, sets, reps, rest_s, notes } : { exercise_id, sets, reps, rest_s };
+/** Membre d'un superset / circuit (phase 20) : séries = tours du groupe, repos géré par le groupe. */
+const gx = (group: string, exercise_id: string, rounds: number, reps: string, notes?: string): TemplateExercise => ({
+  ...ex(exercise_id, rounds, reps, 0, notes),
+  group,
+});
+const superset = (key: string, rounds: number, rest_s: number): ExerciseGroup => ({ key, kind: 'superset', rounds, rest_s });
+const circuit = (key: string, rounds: number, rest_s: number): ExerciseGroup => ({ key, kind: 'circuit', rounds, rest_s });
 
 export const BUILTIN_PROGRAMS: readonly BuiltinProgram[] = [
   {
@@ -314,6 +323,122 @@ export const BUILTIN_PROGRAMS: readonly BuiltinProgram[] = [
           ex('FWA_Seated_Arm_Raise', 2, '12-15', 45),
           ex('FWA_Seated_Trunk_Rotation', 2, '8-10', 30, 'Par côté.'),
           ex('FWA_Seated_Hamstring_Stretch', 1, '20-30 s', 20, 'Par jambe.'),
+        ],
+      },
+    ],
+  },
+  // ───────────── Phase 20 : à la maison, sans matériel (docs/ENTRAINEMENT.md) ─────────────
+  {
+    key: 'home-beginner',
+    home: true,
+    name: 'Maison débutant, sans matériel',
+    description:
+      'Pour commencer chez soi avec le poids du corps : tout le corps à chaque séance, deux séances A et B en alternance, ' +
+      '3 fois par semaine avec un jour de repos entre deux. Quand le haut de la fourchette est atteint partout, passez à la ' +
+      'variante plus difficile (pompes sur les genoux → pompes) ou au programme intermédiaire.',
+    days_per_week: 3,
+    level: 'beginner',
+    goal: 'general',
+    days: [
+      {
+        name: 'Séance A — Squat et pompes inclinées',
+        exercises: [
+          ex('FWA_Jumping_Jack', 1, '30-60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          ex('FWA_Bodyweight_Squat', 3, '10-15', 60),
+          ex('FWA_Incline_Pushup', 3, '8-12', 60),
+          ex('FWA_Glute_Bridge', 3, '12-15', 60),
+          ex('FWA_Bird_Dog', 2, '6-10', 45, 'Par côté.'),
+          ex('FWA_Forearm_Plank', 3, '20-30 s', 45),
+        ],
+      },
+      {
+        name: 'Séance B — Fentes et pompes sur les genoux',
+        exercises: [
+          ex('FWA_Jumping_Jack', 1, '30-60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          ex('FWA_Reverse_Lunge', 3, '8-10', 60, 'Par jambe.'),
+          ex('FWA_Knee_Pushup', 3, '6-12', 60),
+          ex('FWA_Superman', 3, '8-12', 45),
+          ex('FWA_Wall_Sit', 2, '20-40 s', 60),
+          ex('FWA_Dead_Bug', 2, '6-10', 45, 'Par côté.'),
+        ],
+      },
+    ],
+  },
+  {
+    key: 'home-supersets',
+    home: true,
+    name: 'Maison intermédiaire, en supersets',
+    description:
+      'Poids du corps en supersets : deux exercices enchaînés sans pause (A1 puis A2), repos après le second, 3 séances ' +
+      'par semaine en alternance. Les supersets associent des muscles différents pour gagner du temps sans perdre en qualité.',
+    days_per_week: 3,
+    level: 'intermediate',
+    goal: 'hypertrophy',
+    days: [
+      {
+        name: 'Séance A — Pompes et fentes',
+        groups: [superset('A', 3, 90), superset('B', 3, 75), superset('C', 2, 60)],
+        exercises: [
+          ex('FWA_Jumping_Jack', 1, '45-60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          gx('A', 'FWA_Pushup', 3, '8-15'),
+          gx('A', 'FWA_Reverse_Lunge', 3, '10-12', 'Par jambe.'),
+          gx('B', 'FWA_Pike_Pushup', 3, '6-10'),
+          gx('B', 'FWA_Single_Leg_Glute_Bridge', 3, '10-12', 'Par jambe.'),
+          gx('C', 'FWA_Side_Plank', 2, '20-40 s', 'Par côté.'),
+          gx('C', 'FWA_Prone_Y_Raise', 2, '10-12'),
+        ],
+      },
+      {
+        name: 'Séance B — Squats et dips',
+        groups: [superset('A', 3, 75)],
+        exercises: [
+          ex('FWA_Jumping_Jack', 1, '45-60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          ex('FWA_Bodyweight_Squat', 3, '15-20', 60),
+          gx('A', 'FWA_Chair_Dip', 3, '8-12'),
+          gx('A', 'FWA_Superman', 3, '10-12'),
+          ex('FWA_Step_Up', 3, '10-12', 60, 'Par jambe.'),
+          ex('FWA_Forearm_Plank', 3, '30-45 s', 45),
+        ],
+      },
+    ],
+  },
+  {
+    key: 'home-circuit',
+    home: true,
+    name: 'Circuit maison confirmé',
+    description:
+      'Pour les personnes déjà entraînées : un circuit corps entier (tous les exercices enchaînés, repos à la fin du tour) ' +
+      'et une séance de force au poids du corps en supersets, 3 fois par semaine en alternance. Gardez une technique propre ; ' +
+      'réduisez les tours plutôt que de bâcler les mouvements.',
+    days_per_week: 3,
+    level: 'expert',
+    goal: 'fat_loss',
+    days: [
+      {
+        name: 'Séance A — Circuit corps entier',
+        groups: [circuit('A', 4, 120)],
+        exercises: [
+          ex('FWA_Jumping_Jack', 1, '60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          gx('A', 'FWA_Burpee', 4, '8-12'),
+          gx('A', 'FWA_Split_Squat_Chair', 4, '8-12', 'Par jambe.'),
+          gx('A', 'FWA_Diamond_Pushup', 4, '8-15'),
+          gx('A', 'FWA_Single_Leg_Glute_Bridge', 4, '10-15', 'Par jambe.'),
+          gx('A', 'FWA_Mountain_Climber', 4, '30-40 s'),
+          ex('FWA_Side_Plank', 2, '30-45 s', 45, 'Par côté.'),
+        ],
+      },
+      {
+        name: 'Séance B — Force au poids du corps',
+        groups: [superset('A', 4, 90), superset('B', 3, 75), circuit('C', 3, 60)],
+        exercises: [
+          ex('FWA_Jumping_Jack', 1, '60 s', 30, 'Pour s’échauffer, à un rythme tranquille.'),
+          gx('A', 'FWA_Pike_Pushup', 4, '8-12'),
+          gx('A', 'FWA_Split_Squat_Chair', 4, '8-12', 'Par jambe.'),
+          gx('B', 'FWA_Pushup', 3, '12-20'),
+          gx('B', 'FWA_Superman', 3, '12-15'),
+          gx('C', 'FWA_Mountain_Climber', 3, '30-40 s'),
+          gx('C', 'FWA_Forearm_Plank', 3, '45-60 s'),
+          gx('C', 'FWA_Dead_Bug', 3, '10-12', 'Par côté.'),
         ],
       },
     ],

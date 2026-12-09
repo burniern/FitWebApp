@@ -72,7 +72,7 @@ function tableOf(db: Db, userId: number, domain: ExportDomain, r: Range, lang: A
       const rows = all<Record<string, number | string | null>>(
         db,
         `SELECT w.started_at, w.ended_at, w.name AS workout, COALESCE(e.${nameCol}, e.name_fr, e.name_en) AS exercise,
-                s.set_index, s.is_warmup, s.reps, s.weight_kg, s.duration_s, s.done
+                s.set_index, s.is_warmup, s.group_key, s.reps, s.weight_kg, s.duration_s, s.done
            FROM workout_sets s
            JOIN workouts w ON w.id = s.workout_id AND w.user_id = s.user_id
            LEFT JOIN exercises e ON e.id = s.exercise_id AND (e.user_id IS NULL OR e.user_id = s.user_id)
@@ -89,7 +89,9 @@ function tableOf(db: Db, userId: number, domain: ExportDomain, r: Range, lang: A
         return d >= r.from && d <= r.to;
       });
       return {
-        header: ['date', 'started_at', 'ended_at', 'workout', 'exercise', 'set', 'warmup', 'reps', 'weight_kg', 'duration_s', 'done'],
+        // Phase 20 : `set_type` distingue clairement les séries d'échauffement (`warmup`, exclues des récapitulatifs et du
+        // rapport) des séries de travail (`work`) ; `group` : lettre du superset ou du circuit (vide sinon).
+        header: ['date', 'started_at', 'ended_at', 'workout', 'exercise', 'set', 'set_type', 'group', 'reps', 'weight_kg', 'duration_s', 'done'],
         rows: inRange.map((x) => [
           day(String(x.started_at)),
           x.started_at,
@@ -97,7 +99,8 @@ function tableOf(db: Db, userId: number, domain: ExportDomain, r: Range, lang: A
           x.workout,
           x.exercise,
           Number(x.set_index) + 1,
-          x.is_warmup,
+          Number(x.is_warmup) === 1 ? 'warmup' : 'work',
+          x.group_key,
           x.reps,
           x.weight_kg,
           x.duration_s,

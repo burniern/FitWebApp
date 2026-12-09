@@ -9,7 +9,8 @@
  * de l'OMS 2020 sur l'activité physique des 65 ans et plus, Ligue suisse contre le rhumatisme / BPA « équilibre en
  * marche ») sans en reprendre le texte : formulations originales.
  */
-import type { AppLocale, ExerciseMeasure } from '../../../shared/types';
+import type { AppLocale, ExerciseLevel, ExerciseMeasure } from '../../../shared/types';
+import { HOME_EXERCISES, STRETCH_EXERCISES } from './homeExercises';
 
 export interface HouseTexts {
   name: string;
@@ -20,6 +21,8 @@ export interface HouseTexts {
 export interface HouseExercise {
   id: string;
   measure: ExerciseMeasure;
+  /** Phase 20 : niveau (défaut « beginner », exercices doux). */
+  level?: ExerciseLevel;
   category: 'strength' | 'stretching' | 'cardio';
   equipment: 'other' | 'body only';
   force: 'push' | 'pull' | 'static' | null;
@@ -65,7 +68,8 @@ const texts = (
   return out;
 };
 
-export const HOUSE_EXERCISES: readonly HouseExercise[] = [
+/** Exercices doux (phase 18, seniors). */
+export const GENTLE_EXERCISES: readonly HouseExercise[] = [
   {
     id: 'FWA_Single_Leg_Stand',
     measure: 'time',
@@ -984,3 +988,6 @@ export const HOUSE_EXERCISES: readonly HouseExercise[] = [
     ),
   },
 ];
+
+/** Catalogue maison complet : exercices doux (phase 18), poids du corps et étirements (phase 20, `homeExercises.ts`). */
+export const HOUSE_EXERCISES: readonly HouseExercise[] = [...GENTLE_EXERCISES, ...HOME_EXERCISES, ...STRETCH_EXERCISES];

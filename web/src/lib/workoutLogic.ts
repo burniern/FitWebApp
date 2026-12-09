@@ -1,9 +1,11 @@
 /**
  * Logique pure de la séance en cours (pré-remplissage, séries, statistiques). Aucune dépendance React / réseau.
  */
-import type { LastPerformance, TemplateExercise, Workout, WorkoutSet, WorkoutUpsert } from '@shared/types';
+import type { ExerciseGroup, LastPerformance, TemplateExercise, UnitSystem, Workout, WorkoutSet, WorkoutUpsert } from '@shared/types';
+import { normalizeTemplateGroups, repairWorkoutGroups, restAfterSet } from '@shared/groups';
 import { volume } from '@shared/training';
-import { parseDurationRange } from '@shared/coach';
+import { parseDurationRange, type LoadSource } from '@shared/coach';
+import { warmupPlan, type WarmupStep } from '@shared/warmup';
 import i18n from '../i18n';
 import { weightText } from './weight';
 
@@ -69,6 +71,7 @@ export function buildSetsFromTemplate(
     const target = parseTargetReps(ex.reps);
     const duration = parseTargetDuration(ex.reps);
     const n = Math.max(1, ex.sets);
+    const group = ex.group ? { group_key: ex.group } : {};
     for (let i = 0; i < n; i++) {
       const ref = pickLastSet(last[ex.exercise_id], i);
       if (duration !== null) {
@@ -87,6 +90,7 @@ export function buildSetsFromTemplate(
           completed_at: null,
           duration_s: d,
           target_duration_s: d,
+          ...group,
         });
         continue;
       }
@@ -101,6 +105,7 @@ export function buildSetsFromTemplate(
         done: false,
         is_warmup: false,
         completed_at: null,
+        ...group,
       });
     }
   });
@@ -156,6 +161,7 @@ export function toggleSetDone(
   setId: string,
   nowIso: string,
   plan: Record<string, PlanEntry> = {},
+  groups: ReadonlyArray<ExerciseGroup> = [],
 ): CompleteResult {
   const list = normalizeSets(sets);
   const i = list.findIndex((s) => s.id === setId);
@@ -185,7 +191,8 @@ export function toggleSetDone(
     }
   }
   const rest = cur.rest_s ?? plan[cur.exercise_id]?.rest_s ?? DEFAULT_REST_S;
-  return { sets: list, restSeconds: rest > 0 ? rest : null };
+  // Superset / circuit (phase 20) : pas de repos entre les exercices d'un tour, repos du groupe après le dernier.
+  return { sets: list, restSeconds: restAfterSet(list, groups, cur.id, rest) };
 }
 
 export function updateSet(sets: ReadonlyArray<WorkoutSet>, setId: string, patch: Partial<WorkoutSet>): WorkoutSet[] {
@@ -212,6 +219,7 @@ export function addSet(sets: ReadonlyArray<WorkoutSet>, order: number, makeId: (
     equipment_id: lastSet.equipment_id ?? null,
     target_reps: lastSet.target_reps ?? null,
     target_weight_kg: lastSet.target_weight_kg ?? null,
+    ...(lastSet.group_key ? { group_key: lastSet.group_key } : {}),
     ...(isTimedSet(lastSet) ? { duration_s: lastSet.duration_s ?? lastSet.target_duration_s ?? null, target_duration_s: lastSet.target_duration_s ?? null } : {}),
   };
   return normalizeSets([...list, added]);
@@ -357,7 +365,91 @@ export function toUpsert(w: Workout): WorkoutUpsert {
     notes,
     location_id: w.location_id ?? null,
     sets: normalizeSets(w.sets),
+    ...(w.groups?.length ? { groups: w.groups } : {}),
   };
+}
+
+/**
+ * Séries normalisées puis groupes réparés (phase 20) : après un déplacement / une suppression, un groupe doit rester
+ * contigu et compter au moins deux exercices ; sinon ses exercices redeviennent indépendants.
+ */
+export function tidyWorkout(
+  sets: ReadonlyArray<WorkoutSet>,
+  groups: ReadonlyArray<ExerciseGroup> | undefined,
+): { sets: WorkoutSet[]; groups: ExerciseGroup[] } {
+  const out = repairWorkoutGroups(normalizeSets(sets), groups);
+  return { sets: out.sets, groups: syncRounds(out.sets, out.groups) };
+}
+
+/** Lettre de groupe libre suivante (A, B…), null au-delà de Z. */
+export function freeGroupKey(groups: ReadonlyArray<ExerciseGroup> | undefined): string | null {
+  const used = new Set((groups ?? []).map((g) => g.key));
+  for (let c = 65; c <= 90; c++) {
+    const k = String.fromCharCode(c);
+    if (!used.has(k)) return k;
+  }
+  return null;
+}
+
+/**
+ * Lie l'exercice `order` au suivant (phase 20) : rejoint le groupe existant de l'un des deux, sinon crée un superset.
+ * Le nombre de tours suit le membre qui a le plus de séries de travail.
+ */
+export function linkWithNext(
+  sets: ReadonlyArray<WorkoutSet>,
+  groups: ReadonlyArray<ExerciseGroup> | undefined,
+  order: number,
+  restS: number = DEFAULT_REST_S,
+): { sets: WorkoutSet[]; groups: ExerciseGroup[] } {
+  const list = normalizeSets(sets);
+  const a = list.find((s) => s.exercise_order === order);
+  const b = list.find((s) => s.exercise_order === order + 1);
+  const gs = [...(groups ?? [])];
+  if (!a || !b) return { sets: list, groups: gs };
+  let key = a.group_key ?? b.group_key ?? null;
+  if (!key) {
+    key = freeGroupKey(gs);
+    if (!key) return { sets: list, groups: gs };
+    gs.push({ key, kind: 'superset', rounds: 1, rest_s: restS });
+  }
+  const bKey = b.group_key ?? null;
+  const merged = list.map((s) =>
+    s.exercise_order === order || s.exercise_order === order + 1 || (bKey !== null && s.group_key === bKey)
+      ? { ...s, group_key: key }
+      : s,
+  );
+  return tidyWorkout(merged, gs);
+}
+
+/** Retire l'exercice `order` de son groupe (au milieu : les suivants sortent aussi, un groupe reste contigu). */
+export function unlinkExercise(
+  sets: ReadonlyArray<WorkoutSet>,
+  groups: ReadonlyArray<ExerciseGroup> | undefined,
+  order: number,
+): { sets: WorkoutSet[]; groups: ExerciseGroup[] } {
+  const list = normalizeSets(sets);
+  const key = list.find((s) => s.exercise_order === order)?.group_key;
+  if (!key) return tidyWorkout(list, groups);
+  const orders = [...new Set(list.filter((s) => s.group_key === key).map((s) => s.exercise_order))];
+  const first = Math.min(...orders);
+  const cut = list.map((s) =>
+    s.group_key === key && (s.exercise_order === order || (order !== first && s.exercise_order > order))
+      ? { ...s, group_key: null }
+      : s,
+  );
+  return tidyWorkout(cut, groups);
+}
+
+/** Met à jour les tours d'un groupe (nombre de séries de travail du membre le plus long). */
+export function syncRounds(sets: ReadonlyArray<WorkoutSet>, groups: ReadonlyArray<ExerciseGroup>): ExerciseGroup[] {
+  return groups.map((g) => {
+    const members = new Map<number, number>();
+    for (const s of sets) {
+      if (s.group_key === g.key && !s.is_warmup) members.set(s.exercise_order, (members.get(s.exercise_order) ?? 0) + 1);
+    }
+    const rounds = Math.min(20, Math.max(1, ...members.values()));
+    return rounds === g.rounds ? g : { ...g, rounds };
+  });
 }
 
 /** Modèle (TemplateExercise[]) à partir des séries de la séance (séries de travail, plage de reps réalisée). */
@@ -373,11 +465,82 @@ export function templateFromWorkout(sets: ReadonlyArray<WorkoutSet>, plan: Recor
     const fallback = timed ? '20-40 s' : '8-12';
     const repsLabel = plan[b.exercise_id]?.reps ?? (min === null ? fallback : min === max ? `${min}${unit}` : `${min}-${max}${unit}`);
     const rest = b.sets.find((s) => s.rest_s !== null)?.rest_s ?? plan[b.exercise_id]?.rest_s ?? DEFAULT_REST_S;
+    const group = b.sets.find((s) => s.group_key)?.group_key;
     return {
       exercise_id: b.exercise_id,
       sets: Math.min(20, Math.max(1, ref.length)),
       reps: repsLabel,
       rest_s: Math.min(900, Math.max(0, rest)),
+      ...(group ? { group } : {}),
     };
   });
+}
+
+/** Modèle + groupes (phase 20) à partir d'une séance : groupes normalisés (séries des membres = tours). */
+export function templateWithGroups(
+  sets: ReadonlyArray<WorkoutSet>,
+  groups: ReadonlyArray<ExerciseGroup> | undefined,
+  plan: Record<string, PlanEntry> = {},
+): { exercises: TemplateExercise[]; groups: ExerciseGroup[] } {
+  const exercises = templateFromWorkout(sets, plan);
+  const withRounds = (groups ?? [])
+    .filter((g) => exercises.some((e) => e.group === g.key))
+    .map((g) => ({ ...g, rounds: Math.min(20, Math.max(1, ...exercises.filter((e) => e.group === g.key).map((e) => e.sets))) }));
+  const keys = new Set(withRounds.map((g) => g.key));
+  const known = exercises.map(({ group, ...e }) => (group && keys.has(group) ? { ...e, group } : e));
+  return normalizeTemplateGroups(known, withRounds);
+}
+
+// ───────────── Échauffement calculé (phase 20) ─────────────
+
+/** Repos après une série d'échauffement (s) : court, la charge est légère. */
+export const WARMUP_REST_S = 60;
+
+/** Exercice à la barre (catalogue « barbell » / « e-z curl bar » ou barre configurée). */
+export const isBarbellExercise = (catalogEquipment: string | null | undefined, src: LoadSource): boolean =>
+  src.kind === 'barbell' || catalogEquipment === 'barbell' || catalogEquipment === 'e-z curl bar';
+
+/**
+ * Échauffement proposé pour un exercice de la séance : seulement s'il est chargé, sans échauffement déjà saisi,
+ * aucune série de travail validée et une charge de travail renseignée sur la première série.
+ */
+export function warmupFor(
+  block: ExerciseBlock,
+  info: { equipment?: string | null; loadable?: boolean; measure?: string | null } | undefined,
+  src: LoadSource,
+  unit: UnitSystem,
+): WarmupStep[] {
+  if (info?.loadable === false || info?.measure === 'time') return [];
+  if (block.sets.some((s) => s.is_warmup)) return [];
+  const working = block.sets.filter((s) => !s.is_warmup);
+  if (working.some((s) => s.done) || working.some(isTimedSet)) return [];
+  const work = working[0]?.weight_kg ?? null;
+  return warmupPlan(work, src, { unit, barbell: isBarbellExercise(info?.equipment, src) });
+}
+
+/** Insère les séries d'échauffement (non validées, marquées échauffement) en tête de l'exercice `order`. */
+export function insertWarmup(
+  sets: ReadonlyArray<WorkoutSet>,
+  order: number,
+  steps: ReadonlyArray<WarmupStep>,
+  makeId: () => string = newId,
+): WorkoutSet[] {
+  const list = normalizeSets(sets);
+  const first = list.find((s) => s.exercise_order === order);
+  if (!first || steps.length === 0) return list;
+  const added: WorkoutSet[] = steps.map((st, i) => ({
+    id: makeId(),
+    exercise_id: first.exercise_id,
+    exercise_order: order,
+    set_index: i - steps.length,
+    reps: st.reps,
+    weight_kg: st.weight_kg,
+    rest_s: WARMUP_REST_S,
+    done: false,
+    is_warmup: true,
+    completed_at: null,
+    equipment_id: first.equipment_id ?? null,
+    ...(first.group_key ? { group_key: first.group_key } : {}),
+  }));
+  return normalizeSets([...added, ...list]);
 }

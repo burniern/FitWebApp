@@ -40,6 +40,8 @@
 - `npm audit --audit-level=high` : 0 vulnérabilité haute ou critique (server, web, e2e, load) ; gitleaks sur tout l'historique : aucune fuite.
 - Restauration de bout en bout (`scripts/verify-restore.sh`, faux S3 local) : toutes les étapes vertes.
 
+- **Phase 20 (branche `phase/20-entrainement-plus-dev`) — Entraînement +** (`docs/ENTRAINEMENT.md`) : 22 exercices et 11 étirements maison `FWA_*` (4 langues), 3 programmes maison (débutant, supersets, circuit), supersets / circuits dans les modèles, les programmes, la séance et le mode salle (repos après le tour, hors ligne, export), étirements guidés facultatifs après la séance, records au poids du corps (max de répétitions, tenue la plus longue : récapitulatif, toast, Progrès, fiche exercice), échauffement calculé arrondi au matériel (migration 020).
+
 ## En cours
 - Rien : en attente de la liste de contrôle du lancement par le propriétaire (`docs/CHECKLIST_LANCEMENT.md` : association, domaine et Tunnel, NAS, `.env`, super admin, Resend, Turnstile, IA, dons, R2/Litestream, supervision, validation juridique, tests iPhone réels, test seniors, ouverture).
 
@@ -52,7 +54,8 @@
 - Recherche Open Food Facts : jusqu'à 10 lectures de fiches par recherche (l'API de recherche ne renvoie pas les nutriments) ; dépend de la disponibilité d'OFF. Un produit OFF sans énergie connue est enregistré à 0 kcal (visible et corrigeable).
 - Passkeys liées au domaine Cloudflare : l'accès de secours par Tailscale n'accepte que mot de passe + TOTP.
 - Limitation de débit Cloudflare fine (20 req/min) réservée au plan Pro ; en plan Free, la limitation applicative fait l'essentiel.
-- Records uniquement pour les séries avec charge (pas de record de répétitions au poids du corps).
+- Records au poids du corps limités au max de répétitions en une série et à la tenue la plus longue (pas de record de volume au poids du corps).
+- Supersets / circuits : pas de glisser-déposer (boutons « Grouper avec l'exercice suivant » / « Retirer du groupe ») ; les étirements guidés ne sont pas enregistrés.
 - Les photos de repas ne sont pas conservées (choix de confidentialité).
 - Batch cooking : recherche automatique limitée à Marmiton et Swissmilk (autres sites par import de lien) ; adaptateurs dépendants du HTML des sites ; portions en poids cru ; ordre de session perfectible ; doublons possibles dans la liste des courses (« Thym » / « Feuilles de thym ») ; import par lien sans quota quotidien (seulement 1 requête/s par site) ; DNS rebinding théorique (vérification avant connexion, sans épinglage).
 

@@ -2,11 +2,12 @@ import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WorkoutSet } from '@shared/types';
 import { TIME_STEP_S, type LoadSource } from '@shared/coach';
+import { groupPosition } from '@shared/groups';
 import { Button } from '../../../components';
 import { cn } from '../../../lib/cn';
 import { badgeFor, stepDown, stepUp } from '../../../lib/coach';
 import { formatDuration } from '../../../lib/format';
-import { allDone, currentSet, nextSetId, prevSetId, setPosition } from '../../../lib/gymMode';
+import { allDone, currentSet, nextPendingAfter, nextSetId, prevSetId, setPosition } from '../../../lib/gymMode';
 import { useRestTimerState } from '../../../lib/restTimer';
 import { formatLastPerformance, formatSetValue, isTimedSet, parseTargetReps, pickLastSet, stepReps } from '../../../lib/workoutLogic';
 import { weightUnit } from '../../../lib/weight';
@@ -79,6 +80,13 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
   const lastLabel = set ? formatLastPerformance(session.last[set.exercise_id]) : null;
   const next = set ? nextSetId(sets, set.id) : null;
   const prev = set ? prevSetId(sets, set.id) : null;
+  // Phase 20 : superset / circuit — position (A2, tour 2/3) et exercice à enchaîner sans repos.
+  const group = set ? groupPosition(sets, session.workout.groups, set.id) : null;
+  const upcoming = set && group && !set.done ? nextPendingAfter(sets, set.id) : null;
+  const chainTo =
+    upcoming && group && upcoming.group_key === group.key && upcoming.exercise_order !== set?.exercise_order
+      ? (session.exercises[upcoming.exercise_id]?.name ?? t('exercise'))
+      : null;
 
   const validate = () => {
     if (!set) return;
@@ -130,6 +138,12 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
                 {' · '}
                 {pos?.set != null ? t('gym.setOf', { n: pos.set, count: pos.sets }) : t('set.warmup')}
               </p>
+              {group && (
+                <p className="flex flex-wrap items-center gap-2 text-lg font-semibold tabular-nums text-accent" data-testid="gym-group">
+                  <span className="rounded-xl bg-accent/15 px-3 py-1">{t('group.badge', { label: group.label, kind: t(`group.kinds.${group.kind}`) })}</span>
+                  {group.round !== null && <span>{t('group.round', { n: group.round, count: group.rounds })}</span>}
+                </p>
+              )}
               <h1 id="gym-exercise-name" className="break-words text-3xl font-bold leading-tight sm:text-4xl" data-testid="gym-exercise-name">
                 {name}
               </h1>
@@ -157,6 +171,11 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
 
               )}
               {!previous && lastLabel === null && <p className="text-lg text-muted">{t('session.firstTime')}</p>}
+              {chainTo && (
+                <p className="break-words text-xl font-semibold text-text" data-testid="gym-group-next">
+                  {t('group.gymNext', { name: chainTo })}
+                </p>
+              )}
             </div>
 
             <div className={cn('grid gap-4', !noLoad && 'sm:grid-cols-2 landscape:grid-cols-1 xl:landscape:grid-cols-2')}>

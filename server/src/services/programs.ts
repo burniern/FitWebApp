@@ -1,5 +1,6 @@
 /** Programmes d'entraînement : dépôt, conversion, import des programmes tout faits. */
 import type { AppLocale, Dashboard, ExerciseLevel, Program, ProgramDay, TrainingGoal } from '../../../shared/types';
+import { normalizeTemplateGroups } from '../../../shared/groups';
 import { all, get, run, transaction, type Db } from '../db/index';
 import { BUILTIN_PROGRAMS, type BuiltinProgram } from '../seed/programs';
 import { BUILTIN_NOTE_TEXTS, BUILTIN_PROGRAM_TEXTS } from '../seed/programsI18n';
@@ -24,6 +25,19 @@ export interface ProgramRow {
   updated_at: string;
   /** Phase 18 (migration 016) : programme doux (seniors). */
   gentle?: number;
+  /** Phase 20 (migration 020) : programme à la maison, sans matériel. */
+  home?: number;
+}
+
+/**
+ * Jours tels qu'enregistrés (phase 20) : groupes normalisés (séries des membres = tours, groupes vides retirés) ;
+ * pas de clé `groups` pour un jour sans superset ni circuit.
+ */
+export function storedDays(days: ReadonlyArray<ProgramDay>): ProgramDay[] {
+  return days.map((d) => {
+    const { exercises, groups } = normalizeTemplateGroups(d.exercises, d.groups ?? []);
+    return groups.length ? { name: d.name, exercises, groups } : { name: d.name, exercises };
+  });
 }
 
 export function parseDays(json: string): ProgramDay[] {
@@ -103,6 +117,7 @@ export function rowToProgram(r: ProgramRow, lang: AppLocale = 'fr'): Program {
     active: r.active === 1,
     next_day_index: days.length ? r.next_day_index % days.length : 0,
     gentle: r.gentle === 1,
+    home: r.home === 1,
     created_at: r.created_at,
     updated_at: r.updated_at,
   };
@@ -177,8 +192,8 @@ export interface SeedProgramsResult {
   updated: number;
 }
 
-const definitionOf = (p: Pick<BuiltinProgram, 'name' | 'description' | 'days_per_week' | 'level' | 'goal' | 'days' | 'gentle'>) =>
-  JSON.stringify([p.name, p.description, p.days_per_week, p.level, p.goal, p.days, p.gentle === true]);
+const definitionOf = (p: Pick<BuiltinProgram, 'name' | 'description' | 'days_per_week' | 'level' | 'goal' | 'days' | 'gentle' | 'home'>) =>
+  JSON.stringify([p.name, p.description, p.days_per_week, p.level, p.goal, storedDays(p.days), p.gentle === true, p.home === true]);
 
 /**
  * Importe les programmes tout faits (upsert par builtin_key). Un programme existant n'est modifié que si sa
@@ -199,12 +214,12 @@ export function seedPrograms(
         'SELECT * FROM programs WHERE builtin_key = ?',
         p.key,
       );
-      const days = JSON.stringify(p.days);
+      const days = JSON.stringify(storedDays(p.days));
       if (!existing) {
         run(
           db,
           `INSERT INTO programs (user_id, name, description, source, builtin_key, days_per_week, level, goal, days,
-             created_at, updated_at, gentle) VALUES (NULL, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?)`,
+             created_at, updated_at, gentle, home) VALUES (NULL, ?, ?, 'builtin', ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
           p.name,
           p.description,
           p.key,
@@ -215,6 +230,7 @@ export function seedPrograms(
           nowIso,
           nowIso,
           p.gentle ? 1 : 0,
+          p.home ? 1 : 0,
         );
         inserted++;
         continue;
@@ -227,12 +243,13 @@ export function seedPrograms(
         goal: existing.goal as TrainingGoal,
         days: parseDays(existing.days),
         gentle: existing.gentle === 1,
+        home: existing.home === 1,
       });
       if (current === definitionOf(p) && existing.source === 'builtin') continue;
       run(
         db,
         `UPDATE programs SET name = ?, description = ?, source = 'builtin', user_id = NULL, days_per_week = ?, level = ?,
-           goal = ?, days = ?, updated_at = ?, gentle = ?
+           goal = ?, days = ?, updated_at = ?, gentle = ?, home = ?
          WHERE id = ?`,
         p.name,
         p.description,
@@ -242,6 +259,7 @@ export function seedPrograms(
         days,
         nowIso,
         p.gentle ? 1 : 0,
+        p.home ? 1 : 0,
         existing.id,
       );
       clampProgramState(db, existing.id, p.days.length);

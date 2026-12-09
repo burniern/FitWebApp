@@ -4,7 +4,38 @@ import { useTranslation } from 'react-i18next';
 import { useRecords } from '../../api/training';
 import { EmptyState, ErrorState, Spinner } from '../../components';
 import { IconChevronRight, IconProgress } from '../../components/icons';
+import type { PersonalRecord } from '@shared/types';
 import { formatKg, formatShortDate, getFormatLocale } from '../../lib/format';
+import { formatHold } from '../../lib/workoutLogic';
+import i18n from '../../i18n';
+
+interface RecordCell {
+  key: string;
+  label: string;
+  value: string;
+  date: string | null;
+}
+
+/**
+ * Cases affichées pour un exercice : charge max, 1RM estimé et volume si des séries avec charge existent ; depuis la
+ * phase 20, max de répétitions (poids du corps) et tenue la plus longue (gainage…).
+ */
+export function recordCells(r: PersonalRecord): RecordCell[] {
+  const t = (k: 'maxLoad' | 'e1rm' | 'volume' | 'maxReps' | 'longestHold') => i18n.t(`progress:records.${k}`);
+  const out: RecordCell[] = [];
+  if (r.max_weight_kg > 0) {
+    out.push(
+      { key: 'load', label: t('maxLoad'), value: `${formatKg(r.max_weight_kg)} × ${r.max_weight_reps}`, date: r.max_weight_date },
+      { key: 'e1rm', label: t('e1rm'), value: formatKg(r.best_e1rm_kg), date: r.best_e1rm_date },
+      { key: 'volume', label: t('volume'), value: formatKg(r.best_volume_kg, 0), date: r.best_volume_date },
+    );
+  }
+  if (r.max_reps) out.push({ key: 'reps', label: t('maxReps'), value: String(r.max_reps), date: r.max_reps_date ?? null });
+  if (r.max_duration_s) {
+    out.push({ key: 'hold', label: t('longestHold'), value: formatHold(r.max_duration_s), date: r.max_duration_date ?? null });
+  }
+  return out;
+}
 
 /** Onglet « Records » de Progrès : records personnels par exercice → fiche exercice (progression). */
 export function RecordsTab() {
@@ -60,23 +91,13 @@ export function RecordsTab() {
               <span className="min-w-0 flex-1">
                 <span className="block break-words font-semibold">{r.exercise_name}</span>
                 <span className="mt-1 grid grid-cols-3 gap-2 text-sm tabular-nums">
-                  <span>
-                    <span className="block text-xs text-muted">{t('records.maxLoad')}</span>
-                    <span className="block font-medium">
-                      {formatKg(r.max_weight_kg)} × {r.max_weight_reps}
+                  {recordCells(r).map((c) => (
+                    <span key={c.key} data-testid={`records-${c.key}`}>
+                      <span className="block text-xs text-muted">{c.label}</span>
+                      <span className="block font-medium">{c.value}</span>
+                      <span className="block text-xs text-muted">{c.date ? formatShortDate(c.date) : ''}</span>
                     </span>
-                    <span className="block text-xs text-muted">{formatShortDate(r.max_weight_date)}</span>
-                  </span>
-                  <span>
-                    <span className="block text-xs text-muted">{t('records.e1rm')}</span>
-                    <span className="block font-medium">{formatKg(r.best_e1rm_kg)}</span>
-                    <span className="block text-xs text-muted">{formatShortDate(r.best_e1rm_date)}</span>
-                  </span>
-                  <span>
-                    <span className="block text-xs text-muted">{t('records.volume')}</span>
-                    <span className="block font-medium">{formatKg(r.best_volume_kg, 0)}</span>
-                    <span className="block text-xs text-muted">{formatShortDate(r.best_volume_date)}</span>
-                  </span>
+                  ))}
                 </span>
               </span>
               <IconChevronRight size={20} className="shrink-0 text-muted" />

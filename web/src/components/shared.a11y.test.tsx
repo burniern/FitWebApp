@@ -7,7 +7,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { ToastProvider, useToast, type ToastOptions } from './Toast';
-import { SegmentedControl, segmentKeyTarget } from './SegmentedControl';
+import { SegmentedControl, scrollLeftToReveal, segmentKeyTarget } from './SegmentedControl';
 import { ResponsiveDialog, openDialogCount } from './ResponsiveDialog';
 
 afterEach(() => {
@@ -75,6 +75,52 @@ describe('Toast', () => {
 });
 
 describe('SegmentedControl', () => {
+  it('scrollLeftToReveal : ramène l’option choisie dans la ligne défilante, sans bouger si elle est visible', () => {
+    // Conteneur de 390 px ; onglet à droite hors de la vue → défile juste assez (marge de 8 px).
+    expect(scrollLeftToReveal(0, 390, 500, 600)).toBe(218);
+    // Onglet à gauche hors de la vue → revient à son début (moins la marge), jamais négatif.
+    expect(scrollLeftToReveal(300, 390, 100, 200)).toBe(92);
+    expect(scrollLeftToReveal(300, 390, 4, 90)).toBe(0);
+    // Déjà visible → inchangé.
+    expect(scrollLeftToReveal(100, 390, 200, 300)).toBe(100);
+  });
+
+  it('scrollable : une seule ligne défilante, option choisie ramenée en vue au chargement et au clavier', async () => {
+    const user = userEvent.setup();
+    const options = ['a', 'b', 'c', 'd', 'e', 'f', 'g'].map((value) => ({ value, label: `Onglet ${value}` }));
+    function Wide() {
+      const [v, setV] = useState('f');
+      return <SegmentedControl ariaLabel="Onglets" scrollable value={v} onChange={setV} options={options} />;
+    }
+    // jsdom ne calcule pas la mise en page : largeurs simulées (100 px par onglet, conteneur de 250 px).
+    const offsetLeft = vi.spyOn(HTMLElement.prototype, 'offsetLeft', 'get').mockImplementation(function (this: HTMLElement) {
+      const i = Array.from(this.parentElement?.children ?? []).indexOf(this);
+      return i * 100;
+    });
+    const offsetWidth = vi.spyOn(HTMLElement.prototype, 'offsetWidth', 'get').mockReturnValue(100);
+    const clientWidth = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(250);
+    try {
+      render(<Wide />);
+      const list = screen.getByRole('tablist');
+      expect(list.className).toContain('flex-nowrap');
+      expect(list.className).toContain('overflow-x-auto');
+      expect(list.className).not.toContain('flex-wrap ');
+      expect(list).toHaveAttribute('data-scrollable');
+      // Onglet « f » (500–600 px) visible dès le chargement.
+      expect(list.scrollLeft).toBe(358);
+      for (const tab of screen.getAllByRole('tab')) expect(tab.className).toContain('min-h-touch');
+      screen.getByRole('tab', { selected: true }).focus();
+      await user.keyboard('{Home}');
+      expect(screen.getByRole('tab', { name: 'Onglet a' })).toHaveFocus();
+      expect(screen.getByRole('tab', { name: 'Onglet a' })).toHaveAttribute('aria-selected', 'true');
+      expect(list.scrollLeft).toBe(0);
+    } finally {
+      offsetLeft.mockRestore();
+      offsetWidth.mockRestore();
+      clientWidth.mockRestore();
+    }
+  });
+
   it('segmentKeyTarget : flèches avec bouclage, Début/Fin, sens RTL', () => {
     expect(segmentKeyTarget('ArrowRight', 0, 3)).toBe(1);
     expect(segmentKeyTarget('ArrowLeft', 0, 3)).toBe(2);

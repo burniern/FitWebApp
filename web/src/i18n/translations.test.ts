@@ -70,6 +70,8 @@ const SAME_OK: Record<'it' | 'en', Record<string, string>> = {
     'training.cardio.fields.minutes': '« Minutes » : même mot en anglais',
     'training.cardio.fields.distance': '« Distance » : même mot en anglais',
     'training.cardio.stopwatch.pause': '« Pause » : même mot en anglais',
+    'training.group.kinds.superset': '« Superset » : terme de musculation identique en anglais',
+    'training.group.kinds.circuit': '« Circuit » : même mot en anglais',
     'progress.tabs.nutrition': '« Nutrition » : même mot en anglais',
     'health.form.minutes': '« Minutes » : même mot en anglais',
     'health.report.sectionsTitle': '« Sections » : même mot en anglais',

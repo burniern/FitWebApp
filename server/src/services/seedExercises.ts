@@ -130,7 +130,7 @@ export function seedHouseExercises(db: Db, list: readonly HouseExercise[] = HOUS
   const stmt = db.prepare(
     `INSERT INTO exercises (id, user_id, name_en, name_fr, name_de, name_it, category, level, force, mechanic, equipment,
        primary_muscles, secondary_muscles, instructions_en, instructions_fr, images, custom, sort_name, measure, loadable, texts_i18n)
-     VALUES (?, NULL, ?, ?, ?, ?, ?, 'beginner', ?, ?, ?, ?, ?, ?, NULL, '[]', 0, ?, ?, 0, ?)
+     VALUES (?, NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, '[]', 0, ?, ?, 0, ?)
      ON CONFLICT(id) DO UPDATE SET
        name_en = excluded.name_en, name_fr = excluded.name_fr, name_de = excluded.name_de, name_it = excluded.name_it,
        category = excluded.category, level = excluded.level, force = excluded.force, mechanic = excluded.mechanic,
@@ -162,6 +162,7 @@ export function seedHouseExercises(db: Db, list: readonly HouseExercise[] = HOUS
         row.name_de,
         row.name_it,
         e.category,
+        e.level ?? 'beginner',
         e.force,
         e.mechanic,
         e.equipment,

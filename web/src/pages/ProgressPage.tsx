@@ -35,7 +35,8 @@ export function ProgressPage() {
         onChange={(v) => setParams(v === 'poids' ? {} : { onglet: v }, { replace: true })}
         testIdPrefix="progress-tab"
         size="sm"
-        className="mb-4 lg:max-w-2xl"
+        scrollable
+        className="mb-4 lg:max-w-3xl"
       />
       <div role="tabpanel" aria-label={t(`tabs.${tab}`)}>
         {tab === 'poids' ? (

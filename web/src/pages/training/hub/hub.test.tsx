@@ -337,6 +337,7 @@ describe('Modèles', () => {
       name: 'Haut du corps',
       notes: null,
       exercises: [{ exercise_id: BENCH.id, sets: 3, reps: '6-8', rest_s: 120 }],
+      groups: [],
     });
     expect(await screen.findByRole('heading', { name: 'Mes modèles' })).toBeInTheDocument();
   });

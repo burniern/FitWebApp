@@ -35,6 +35,7 @@ Masquer le suivi cache l'onglet *Progrès › Bien-être*, la carte et les secti
 - Une réauthentification récente est requise (comme l'export du compte).
 - Encodage UTF-8 avec BOM (pour Excel). Séparateur `;` par défaut (`,` pour l'anglais), au choix.
 - Valeurs en métrique, avec des en-têtes stables en anglais (`date`, `weight_kg`, `sleep_min`…) : le fichier se réimporte tel quel.
+- **Séances** (`workouts`) : une ligne par série ; la colonne `set_type` vaut `warmup` pour une série d'échauffement et `work` pour une série de travail, `group` donne la lettre du superset ou du circuit (phase 20). Comme le récapitulatif des séances, le rapport ne compte que les séries de travail faites (échauffements exclus).
 - **Protection contre l'injection de formules** : toute cellule texte commençant par `=`, `+`, `-`, `@`, une tabulation ou un retour chariot est préfixée par `'`.
 
 ## 4. Import CSV / JSON

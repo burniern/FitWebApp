@@ -15,6 +15,7 @@ import {
   localizeProgramTexts,
   parseDays,
   rowToProgram,
+  storedDays,
   type ProgramRow,
 } from '../services/programs';
 import { programInputSchema, type ProgramInputParsed } from '../services/trainingSchemas';
@@ -62,7 +63,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
       input.days_per_week,
       input.level,
       input.goal,
-      JSON.stringify(input.days),
+      JSON.stringify(storedDays(input.days)),
       now,
       now,
     );
@@ -86,7 +87,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
         input.days_per_week,
         input.level,
         input.goal,
-        JSON.stringify(input.days),
+        JSON.stringify(storedDays(input.days)),
         app.deps.now().toISOString(),
         id,
         userId,
@@ -116,7 +117,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
     const { lastInsertRowid } = run(
       db,
       `INSERT INTO programs (user_id, name, description, source, builtin_key, days_per_week, level, goal, days,
-         created_at, updated_at, gentle) VALUES (?, ?, ?, 'custom', NULL, ?, ?, ?, ?, ?, ?, ?)`,
+         created_at, updated_at, gentle, home) VALUES (?, ?, ?, 'custom', NULL, ?, ?, ?, ?, ?, ?, ?, ?)`,
       userId,
       `${texts.name} (${COPY_SUFFIX[lang]})`.slice(0, 100),
       texts.description,
@@ -127,6 +128,7 @@ export async function programRoutes(app: FastifyInstance): Promise<void> {
       now,
       now,
       p.gentle ? 1 : 0,
+      p.home ? 1 : 0,
     );
     return reply.status(201).send(rowToProgram(requireProgram(db, userId, lastInsertRowid), lang));
   });

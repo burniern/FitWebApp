@@ -61,7 +61,9 @@
   "records": {
     "weight": "Carico max",
     "e1rm": "1RM stimato",
-    "volume": "Volume"
+    "volume": "Volume",
+    "reps": "Ripetizioni max",
+    "duration": "Tenuta più lunga"
   },
   "sync": {
     "synced": "Sincronizzato",
@@ -198,7 +200,9 @@
     "noRecord": "Nessun nuovo record questa volta. Continui così!",
     "warmupSet": "R {{value}}",
     "noSetDone": "Nessuna serie confermata",
-    "done": "Fatto"
+    "done": "Fatto",
+    "recordToast_one": "{{count}} nuovo record!",
+    "recordToast_other": "{{count}} nuovi record!"
   },
   "saveTemplate": {
     "title": "Salva come modello",
@@ -336,7 +340,8 @@
       "builtin": "Programmi già pronti",
       "ai": "Generati dall’IA",
       "custom": "I miei programmi",
-      "gentle": "Programmi dolci"
+      "gentle": "Programmi dolci",
+      "home": "A casa, senza attrezzi"
     },
     "source": {
       "builtin": "Già pronto",
@@ -363,7 +368,9 @@
     "saved": "Programma salvato",
     "gentleBadge": "Dolce",
     "gentleHint": "Equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo.",
-    "gentleComfortHint": "Consigliati in modalità comfort: equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo."
+    "gentleComfortHint": "Consigliati in modalità comfort: equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo.",
+    "homeBadge": "Casa",
+    "homeHint": "A corpo libero: bastano un tappetino e una sedia stabile."
   },
   "editor": {
     "programName": "Nome del programma",
@@ -397,7 +404,8 @@
       "noDay": "Aggiunga almeno un giorno.",
       "maxDays": "Al massimo 7 giorni.",
       "dayName": "Ogni giorno deve avere un nome.",
-      "inDay": "{{day}}: {{error}}"
+      "inDay": "{{day}}: {{error}}",
+      "group": "Un gruppo deve comprendere almeno due esercizi consecutivi."
     }
   },
   "templates": {
@@ -590,5 +598,64 @@
     "chair": "Tenga a portata di mano una sedia stabile o un piano di lavoro a cui appoggiarsi.",
     "pace": "Si muova lentamente, respiri normalmente e faccia pause tutte le volte che serve.",
     "progress": "Il coach aumenta solo la durata o il numero di ripetizioni, mai il carico."
+  },
+  "group": {
+    "kinds": {
+      "superset": "Superserie",
+      "circuit": "Circuito"
+    },
+    "badge": "{{label}} · {{kind}}",
+    "round": "Giro {{n}}/{{count}}",
+    "next": "Senza pausa, prosegua con: {{name}}",
+    "gymNext": "Poi: {{name}}",
+    "restAfter": "Recupero di {{rest}} dopo l’ultimo esercizio del giro",
+    "linkNext": "Raggruppa con l’esercizio successivo",
+    "unlink": "Togli dal gruppo",
+    "settings": "Impostazioni del gruppo",
+    "settingsTitle": "Gruppo {{key}}",
+    "kind": "Tipo di gruppo",
+    "kindHint": {
+      "superset": "Due o più esercizi in sequenza, recupero dopo l’ultimo.",
+      "circuit": "Più esercizi in giri successivi, recupero tra un giro e l’altro."
+    },
+    "rounds": "Giri",
+    "rest": "Recupero tra i giri (s)",
+    "roundsCount_one": "{{count}} giro",
+    "roundsCount_other": "{{count}} giri",
+    "meta": "{{kind}} {{key}} · {{rounds}} · recupero {{rest}}",
+    "linkNextAria": "Raggruppa {{name}} con l’esercizio successivo",
+    "unlinkAria": "Togli {{name}} dal gruppo",
+    "settingsAria": "Impostazioni del gruppo {{key}}",
+    "apply": "Applica"
+  },
+  "warmup": {
+    "button": "Riscaldamento calcolato",
+    "buttonAria": "Calcola il riscaldamento per {{name}}",
+    "title": "Riscaldamento: {{name}}",
+    "intro": "Progressione prima della Sua prima serie pesante ({{weight}}). Queste serie non contano né nel volume né nei record.",
+    "bar": "Bilanciere scarico",
+    "pct": "{{pct}} del carico di lavoro",
+    "add": "Aggiungi il riscaldamento",
+    "added": "Riscaldamento aggiunto.",
+    "methodBar": "Metodo: bilanciere scarico × 10, poi 40 % × 5, 60 % × 3 e 80 % × 1, arrotondati ai carichi disponibili.",
+    "methodOther": "Metodo: 40 % × 10, poi 60 % × 3 e 80 % × 1, arrotondati ai carichi disponibili."
+  },
+  "stretch": {
+    "title": "Allungamento dolce (facoltativo)",
+    "intro_one": "{{count}} allungamento per i muscoli allenati, circa {{minutes}} min.",
+    "intro_other": "{{count}} allungamenti per i muscoli allenati, circa {{minutes}} min.",
+    "start": "Inizia l’allungamento",
+    "skip": "Salta",
+    "skipAll": "Non questa volta",
+    "step": "Allungamento {{n}} di {{count}}",
+    "side": "Lato {{n}} di 2",
+    "hold": "Mantenere {{time}}",
+    "holdSides": "Mantenere {{time}} per lato",
+    "next": "Allungamento successivo",
+    "otherSide": "Cambiare lato",
+    "finish": "Termina",
+    "done": "Allungamento completato. Ben fatto!",
+    "safety": "Si allunghi senza dolore, respirando con calma; si fermi in caso di fastidio.",
+    "close": "Chiudi"
   }
 }

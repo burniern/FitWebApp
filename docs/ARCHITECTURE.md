@@ -246,6 +246,12 @@ fasts(id PK, user_id → users, client_id /*UUID de l'appareil, UNIQUE (user_id,
       created_at, updated_at)
 photo_corrections(id PK, user_id → users, label_key /*libellé IA replié*/, label, food_id → foods ON DELETE SET NULL, food_name,
       per100 JSON, quantity_factor 0,25–4, uses, applied_count, created_at, updated_at, UNIQUE (user_id, label_key))  -- 200 au plus
+-- Phase 20 (migration 020) : supersets / circuits, programmes maison (docs/ENTRAINEMENT.md)
+workouts          + groups TEXT /*JSON ExerciseGroup[] | NULL*/
+workout_sets      + group_key TEXT /*'A'…'Z' | NULL*/
+workout_templates + groups TEXT NOT NULL DEFAULT '[]'
+programs          + home INTEGER /*0|1 : programme maison au poids du corps*/
+-- calculs partagés : shared/groups.ts (enchaînement, repos), shared/warmup.ts (échauffement), shared/stretches.ts
 -- Phase 21 (migration 021) : santé et données (docs/DONNEES.md, docs/SECURITE.md § 6)
 wellbeing_settings(user_id PK → users, enabled /*1*/, vitals_enabled /*0*/, today_card /*0*/, updated_at)  -- défauts sans ligne
 wellbeing_days(id, user_id → users, date, sleep_min /*0–1440*/, sleep_quality, energy, mood /*1–5*/, steps /*0–150 000*/,

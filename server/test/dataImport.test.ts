@@ -3,11 +3,12 @@
  * Aperçu, doublons, erreurs par ligne, transaction, limites, séparateurs et décimales, injection de formules.
  */
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { DiaryEntry, ImportPreview, ImportResult, WellbeingDay } from '../../shared/types';
+import type { DiaryEntry, HealthReport, ImportPreview, ImportResult, WellbeingDay, WorkoutSummary } from '../../shared/types';
 import { all, get } from '../src/db/index';
 import { neutralizeFormula, parseCsv, toCsv } from '../src/services/csv';
 import { request } from './fixtures';
 import { createUserWithSession, makeApp, userIdByName, type TestContext } from './helpers';
+import { makeTrainingApp, SQUAT, workoutBody } from './training.helpers';
 
 let ctx: TestContext;
 let A: ReturnType<typeof request>;
@@ -291,5 +292,34 @@ describe('imports malveillants et limites', () => {
     const res = await A('POST', '/api/data/import', { source: 'csv', kind: 'weights', content: 'date;weight_kg\n2026-11-01;80\n2026-11-02;81\n2026-11-03;82' });
     expect(res.statusCode).toBe(500);
     expect(get(ctx.db, 'SELECT COUNT(*) AS n FROM weights')).toEqual({ n: 0 });
+  });
+});
+
+describe('séances : échauffement dans l’export et le rapport (phase 20)', () => {
+  it('export : séries marquées warmup / work ; rapport : même nombre de séries que le récapitulatif (échauffement et séries non faites exclus)', async () => {
+    await ctx.app.close();
+    const t = await makeTrainingApp();
+    ctx = t;
+    t.db.prepare('UPDATE auth_sessions SET reauth_at = ? WHERE user_id = ?').run(t.clock.now.toISOString(), t.userId);
+    const body = workoutBody(
+      '6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b',
+      [
+        { exercise_id: SQUAT, reps: 10, weight_kg: 20, is_warmup: true },
+        { exercise_id: SQUAT, reps: 5, weight_kg: 60, is_warmup: true },
+        { exercise_id: SQUAT, reps: 8, weight_kg: 80 },
+        { exercise_id: SQUAT, reps: 8, weight_kg: 80 },
+        { exercise_id: SQUAT, reps: 6, weight_kg: 80, done: false },
+      ],
+      { status: 'done', started_at: '2026-11-20T08:00:00.000Z', ended_at: '2026-11-20T09:00:00.000Z' },
+    );
+    expect((await t.api('PUT', `/api/workouts/${body.id}`, body)).statusCode).toBe(200);
+    const csv = (await t.api('GET', '/api/data/export?domain=workouts&from=2026-11-01&to=2026-11-30')).body.split('\r\n').filter(Boolean);
+    expect(csv[0]).toBe('\ufeffdate;started_at;ended_at;workout;exercise;set;set_type;group;reps;weight_kg;duration_s;done');
+    expect(csv.slice(1).map((l) => l.split(';')[6])).toEqual(['warmup', 'warmup', 'work', 'work', 'work']);
+    const summary = (await t.api('GET', '/api/workouts')).json<WorkoutSummary[]>();
+    expect(summary[0]!.set_count).toBe(2);
+    const report = (await t.api('GET', '/api/report?from=2026-11-01&to=2026-11-30&sections=training')).json<HealthReport>();
+    expect(report.training!.sets).toBe(summary[0]!.set_count);
+    expect(report.training!.recent[0]!.sets).toBe(2);
   });
 });

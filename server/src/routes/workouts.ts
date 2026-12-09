@@ -55,12 +55,12 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
     run(
       db,
       `INSERT INTO workouts (id, user_id, name, status, started_at, ended_at, template_id, program_id, program_day_index,
-         notes, updated_at, location_id)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         notes, updated_at, location_id, groups)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET name = excluded.name, status = excluded.status, started_at = excluded.started_at,
          ended_at = excluded.ended_at, template_id = excluded.template_id, program_id = excluded.program_id,
          program_day_index = excluded.program_day_index, notes = excluded.notes, updated_at = excluded.updated_at,
-         location_id = excluded.location_id
+         location_id = excluded.location_id, groups = excluded.groups
        WHERE workouts.user_id = excluded.user_id`,
       id,
       userId,
@@ -74,6 +74,7 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
       input.notes,
       nowIso,
       input.location_id,
+      input.groups.length ? JSON.stringify(input.groups) : null,
     );
     const keep = input.sets.map((s) => s.id);
     run(
@@ -85,13 +86,13 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
     );
     const stmt = db.prepare(
       `INSERT INTO workout_sets (id, workout_id, user_id, exercise_id, exercise_order, set_index, reps, weight_kg, rest_s,
-         done, is_warmup, completed_at, equipment_id, target_reps, target_weight_kg, duration_s, target_duration_s)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         done, is_warmup, completed_at, equipment_id, target_reps, target_weight_kg, duration_s, target_duration_s, group_key)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET exercise_id = excluded.exercise_id, exercise_order = excluded.exercise_order,
          set_index = excluded.set_index, reps = excluded.reps, weight_kg = excluded.weight_kg, rest_s = excluded.rest_s,
          done = excluded.done, is_warmup = excluded.is_warmup, completed_at = excluded.completed_at,
          equipment_id = excluded.equipment_id, target_reps = excluded.target_reps, target_weight_kg = excluded.target_weight_kg,
-         duration_s = excluded.duration_s, target_duration_s = excluded.target_duration_s
+         duration_s = excluded.duration_s, target_duration_s = excluded.target_duration_s, group_key = excluded.group_key
        WHERE workout_sets.user_id = excluded.user_id AND workout_sets.workout_id = excluded.workout_id`,
     );
     for (const s of input.sets) {
@@ -113,6 +114,7 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
         s.target_weight_kg,
         s.duration_s,
         s.target_duration_s,
+        s.group_key,
       );
     }
     recordLastTargets(db, userId, id, input.sets, nowIso);

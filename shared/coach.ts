@@ -262,7 +262,10 @@ export function isBigJump(current: number, next: number): boolean {
   return jump > current * 0.1 + EPS;
 }
 
-/** Échauffement proposé avant le premier exercice lourd : ~50 % × 8 puis ~75 % × 4 (charges réalisables). */
+/**
+ * Ancien échauffement du coach (phase 11) : ~50 % × 8 puis ~75 % × 4 (charges réalisables).
+ * @deprecated Phase 20 : remplacé par `warmupPlan` (shared/warmup.ts), utilisé par la séance proposée et la séance en cours.
+ */
 export function warmupSets(workKg: number | null, src: LoadSource): Array<{ weight_kg: number; reps: number }> {
   if (workKg === null || workKg < 20) return [];
   const out: Array<{ weight_kg: number; reps: number }> = [];

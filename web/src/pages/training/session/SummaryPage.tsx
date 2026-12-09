@@ -1,19 +1,35 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useQuery } from '@tanstack/react-query';
 import type { FinishWorkoutResponse, Workout } from '@shared/types';
 import { api, errorMessage } from '../../../api/client';
-import { trainingKeys, useSaveTemplate } from '../../../api/training';
+import { trainingKeys, useExerciseMap, useSaveTemplate } from '../../../api/training';
 import { BottomSheet, Button, ErrorState, Input, PageSpinner, useToast } from '../../../components';
 import { ExerciseThumb, useExercise } from '../../../components/training';
 import { formatDuration } from '../../../lib/format';
 import { volumeText, weightText } from '../../../lib/weight';
 import { exerciseOutcome, nextTargetText } from '../../../lib/coach';
-import { formatSetValue, groupByExercise, templateFromWorkout, workoutStats } from '../../../lib/workoutLogic';
+import { formatHold, formatSetValue, groupByExercise, templateWithGroups, workoutStats } from '../../../lib/workoutLogic';
+import { StretchFlow } from './StretchFlow';
 import { useWorkoutStore, workoutStore, type CompletedSummary, type ExerciseInfo } from '../../../lib/workoutStore';
 
 type RecordKind = FinishWorkoutResponse['records'][number]['kind'];
+type BeatenRecord = FinishWorkoutResponse['records'][number];
+
+/** Valeur d'un record : charge, volume, répétitions (poids du corps) ou durée tenue (phase 20). */
+export function recordValueText(r: Pick<BeatenRecord, 'kind' | 'value'>, repsLabel: (n: number) => string): string {
+  switch (r.kind) {
+    case 'volume':
+      return volumeText(r.value);
+    case 'reps':
+      return repsLabel(r.value);
+    case 'duration':
+      return formatHold(r.value);
+    default:
+      return weightText(r.value);
+  }
+}
 
 function TrophyIcon({ size = 24 }: { size?: number }) {
   return (
@@ -69,6 +85,26 @@ function SummaryView({ data }: { data: CompletedSummary }) {
   const volumeKg = response?.summary.volume_kg ?? stats.volume_kg;
   const records = response?.records ?? [];
   const blocks = groupByExercise(workout.sets);
+  const toast = useToast();
+  // Toast « nouveau record » une seule fois, dès que la réponse du serveur est connue.
+  const toasted = useRef(false);
+  useEffect(() => {
+    if (toasted.current || records.length === 0) return;
+    toasted.current = true;
+    toast.show(t('summary.recordToast', { count: records.length }), { variant: 'success' });
+  }, [records.length, t, toast]);
+  // Phase 20 : muscles travaillés (séries de travail validées) → étirements proposés.
+  const ids = useMemo(() => [...new Set(workout.sets.map((s) => s.exercise_id))], [workout.sets]);
+  const fetched = useExerciseMap(ids.filter((id) => !data.exercises[id]));
+  const worked = useMemo(() => {
+    const out: Record<string, number> = {};
+    for (const s of workout.sets) {
+      if (!s.done || s.is_warmup) continue;
+      const muscles = data.exercises[s.exercise_id]?.primary_muscles ?? fetched.get(s.exercise_id)?.primary_muscles ?? [];
+      for (const m of muscles) out[m] = (out[m] ?? 0) + 1;
+    }
+    return out;
+  }, [workout.sets, data.exercises, fetched]);
 
   return (
     <div className="mx-auto min-h-[100dvh] max-w-lg px-4 pb-safe lg:max-w-3xl">
@@ -132,12 +168,16 @@ function SummaryView({ data }: { data: CompletedSummary }) {
                   <span className="block break-words font-semibold">{r.exercise_name}</span>
                   <span className="block text-sm text-muted">{t(`records.${r.kind satisfies RecordKind}`)}</span>
                 </span>
-                <span className="text-lg font-bold tabular-nums text-accent">{r.kind === 'volume' ? volumeText(r.value) : weightText(r.value)}</span>
+                <span className="text-lg font-bold tabular-nums text-accent">
+                  {recordValueText(r, (n) => t('set.repsOnly', { count: n }))}
+                </span>
               </li>
             ))}
           </ul>
         )}
       </section>
+
+      {!data.error && <StretchFlow worked={worked} />}
 
       {blocks.length > 0 && (
         <section className="mt-4 flex flex-col gap-2">
@@ -209,10 +249,10 @@ function SaveTemplateSheet({ open, onClose, data }: { open: boolean; onClose: ()
   const toast = useToast();
   const save = useSaveTemplate();
   const submit = () => {
-    const exercises = templateFromWorkout(data.workout.sets, data.plan);
+    const { exercises, groups } = templateWithGroups(data.workout.sets, data.workout.groups, data.plan);
     if (!name.trim() || exercises.length === 0) return;
     save.mutate(
-      { input: { name: name.trim().slice(0, 100), notes: data.workout.notes, exercises } },
+      { input: { name: name.trim().slice(0, 100), notes: data.workout.notes, exercises, groups } },
       {
         onSuccess: () => {
           toast.show(t('saveTemplate.saved'), { variant: 'success' });

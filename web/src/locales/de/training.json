@@ -61,7 +61,9 @@
   "records": {
     "weight": "Max. Gewicht",
     "e1rm": "Geschätztes 1RM",
-    "volume": "Volumen"
+    "volume": "Volumen",
+    "reps": "Max. Wiederholungen",
+    "duration": "Längste Haltezeit"
   },
   "sync": {
     "synced": "Synchronisiert",
@@ -198,7 +200,9 @@
     "noRecord": "Diesmal kein neuer Rekord. Weiter so!",
     "warmupSet": "A {{value}}",
     "noSetDone": "Kein Satz bestätigt",
-    "done": "Fertig"
+    "done": "Fertig",
+    "recordToast_one": "{{count}} neuer Rekord!",
+    "recordToast_other": "{{count}} neue Rekorde!"
   },
   "saveTemplate": {
     "title": "Als Vorlage speichern",
@@ -336,7 +340,8 @@
       "builtin": "Fertige Programme",
       "ai": "Von der KI erstellt",
       "custom": "Meine Programme",
-      "gentle": "Sanfte Programme"
+      "gentle": "Sanfte Programme",
+      "home": "Zu Hause, ohne Geräte"
     },
     "source": {
       "builtin": "Fertig",
@@ -363,7 +368,9 @@
     "saved": "Programm gespeichert",
     "gentleBadge": "Sanft",
     "gentleHint": "Gleichgewicht, Beweglichkeit und sanfte Kraft, ohne Gewichte, in Ihrem Tempo.",
-    "gentleComfortHint": "Empfohlen im Komfortmodus: Gleichgewicht, Beweglichkeit und sanfte Kraft, ohne Gewichte, in Ihrem Tempo."
+    "gentleComfortHint": "Empfohlen im Komfortmodus: Gleichgewicht, Beweglichkeit und sanfte Kraft, ohne Gewichte, in Ihrem Tempo.",
+    "homeBadge": "Zu Hause",
+    "homeHint": "Mit dem eigenen Körpergewicht: Eine Matte und ein stabiler Stuhl genügen."
   },
   "editor": {
     "programName": "Name des Programms",
@@ -397,7 +404,8 @@
       "noDay": "Fügen Sie mindestens einen Tag hinzu.",
       "maxDays": "Höchstens 7 Tage.",
       "dayName": "Jeder Tag braucht einen Namen.",
-      "inDay": "{{day}}: {{error}}"
+      "inDay": "{{day}}: {{error}}",
+      "group": "Eine Gruppe muss mindestens zwei aufeinanderfolgende Übungen umfassen."
     }
   },
   "templates": {
@@ -590,5 +598,64 @@
     "chair": "Halten Sie einen stabilen Stuhl oder eine Arbeitsfläche in Reichweite, um sich festzuhalten.",
     "pace": "Bewegen Sie sich langsam, atmen Sie normal weiter und machen Sie so oft wie nötig Pausen.",
     "progress": "Der Coach erhöht nur die Dauer oder die Anzahl Wiederholungen, nie das Gewicht."
+  },
+  "group": {
+    "kinds": {
+      "superset": "Supersatz",
+      "circuit": "Zirkel"
+    },
+    "badge": "{{label}} · {{kind}}",
+    "round": "Runde {{n}}/{{count}}",
+    "next": "Ohne Pause weiter mit: {{name}}",
+    "gymNext": "Danach: {{name}}",
+    "restAfter": "{{rest}} Pause nach der letzten Übung der Runde",
+    "linkNext": "Mit der nächsten Übung gruppieren",
+    "unlink": "Aus der Gruppe entfernen",
+    "settings": "Gruppeneinstellungen",
+    "settingsTitle": "Gruppe {{key}}",
+    "kind": "Gruppenart",
+    "kindHint": {
+      "superset": "Zwei oder mehr Übungen nacheinander, Pause nach der letzten.",
+      "circuit": "Mehrere Übungen in aufeinanderfolgenden Runden, Pause zwischen den Runden."
+    },
+    "rounds": "Runden",
+    "rest": "Pause zwischen den Runden (s)",
+    "roundsCount_one": "{{count}} Runde",
+    "roundsCount_other": "{{count}} Runden",
+    "meta": "{{kind}} {{key}} · {{rounds}} · Pause {{rest}}",
+    "linkNextAria": "{{name}} mit der nächsten Übung gruppieren",
+    "unlinkAria": "{{name}} aus der Gruppe entfernen",
+    "settingsAria": "Einstellungen der Gruppe {{key}}",
+    "apply": "Übernehmen"
+  },
+  "warmup": {
+    "button": "Berechnetes Aufwärmen",
+    "buttonAria": "Aufwärmen für {{name}} berechnen",
+    "title": "Aufwärmen: {{name}}",
+    "intro": "Steigerung vor Ihrem ersten schweren Satz ({{weight}}). Diese Sätze zählen weder zum Volumen noch zu den Rekorden.",
+    "bar": "Leere Stange",
+    "pct": "{{pct}} der Arbeitslast",
+    "add": "Aufwärmen hinzufügen",
+    "added": "Aufwärmen hinzugefügt.",
+    "methodBar": "Methode: leere Stange × 10, dann 40 % × 5, 60 % × 3 und 80 % × 1, auf die verfügbaren Gewichte gerundet.",
+    "methodOther": "Methode: 40 % × 10, dann 60 % × 3 und 80 % × 1, auf die verfügbaren Gewichte gerundet."
+  },
+  "stretch": {
+    "title": "Sanftes Dehnen (freiwillig)",
+    "intro_one": "{{count}} Dehnübung für die trainierten Muskeln, etwa {{minutes}} min.",
+    "intro_other": "{{count}} Dehnübungen für die trainierten Muskeln, etwa {{minutes}} min.",
+    "start": "Dehnen starten",
+    "skip": "Überspringen",
+    "skipAll": "Diesmal nicht",
+    "step": "Dehnübung {{n}} von {{count}}",
+    "side": "Seite {{n}} von 2",
+    "hold": "{{time}} halten",
+    "holdSides": "{{time}} pro Seite halten",
+    "next": "Nächste Dehnübung",
+    "otherSide": "Seite wechseln",
+    "finish": "Beenden",
+    "done": "Dehnen abgeschlossen. Gut gemacht!",
+    "safety": "Dehnen Sie ohne Schmerzen und atmen Sie ruhig; hören Sie bei Beschwerden auf.",
+    "close": "Schliessen"
   }
 }
