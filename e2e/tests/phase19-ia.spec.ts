@@ -107,16 +107,21 @@ test('photo : une correction mémorisée est appliquée à la photo suivante (IA
   await expect(again.getByTestId('photo-item-qty')).toHaveValue('150');
   await expect(again.getByTestId('photo-item-memory')).toContainText('Corrigé d’après vos habitudes');
   await expect(page.getByTestId('photo-item').nth(1).getByTestId('photo-item-memory')).toHaveCount(0);
+  await again.getByTestId('photo-item-memory').evaluate((el) => window.scrollBy(0, el.getBoundingClientRect().top - 260));
   await snap(page, '14-photo-memoire-iphone');
+  if (DIR) {
+    // Quota gratuit (3 analyses / semaine) : la vue PC réutilise cette analyse, fenêtre élargie à 1440 px.
+    const mobile = page.viewportSize()!;
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await snap(page, '15-photo-memoire-pc');
+    await page.setViewportSize(mobile);
+  }
   await again.getByTestId('photo-item-memory-undo').click();
   await expect(again.getByTestId('photo-item-name')).toHaveValue('Riz blanc cuit');
   await expect(again.getByTestId('photo-item-qty')).toHaveValue('180');
 
   if (DIR) {
     const pc = await openAs(browser, cookie, PC);
-    await analyze(pc);
-    await expect(pc.getByTestId('photo-item-memory')).toBeVisible();
-    await snap(pc, '15-photo-memoire-pc');
     await pc.goto('/profil/memoire-photo');
     await expect(pc.getByTestId('photo-memory-list')).toContainText('Riz complet cuit');
     await snap(pc, '16-memoire-profil-pc');

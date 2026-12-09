@@ -99,7 +99,8 @@ test.describe('Phase 19 — Nutrition +', () => {
 
     if (DIR) {
       const pc = await openAs(browser, cookie, PC);
-      await pc.goto(`/journal?date=${daysAgoISO(2)}`);
+      // Demain : le dîner (midi) est vide et celui de la veille (aujourd'hui) est noté.
+      await pc.goto(`/journal?date=${localISO(new Date(Date.now() + 86_400_000))}`);
       await expect(pc.getByTestId('journal-shortcut-previous-lunch')).toBeVisible();
       await snap(pc, '04-comme-hier-pc');
       await pc.getByTestId('journal-copy-day').click();
