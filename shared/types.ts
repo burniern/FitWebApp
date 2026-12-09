@@ -1931,6 +1931,15 @@ export interface UserPreferences {
    * défaut ; l'objectif enregistré n'est jamais modifié). Facultatif en entrée de PUT.
    */
   activity_to_target: boolean;
+  /** Phase 22 : régularité et badges affichés (activé par défaut, désactivable). Facultatif en entrée de PUT. */
+  badges: boolean;
+  /**
+   * Phase 22 : saisie vocale proposée (désactivée par défaut ; l'activer suppose d'avoir lu l'avertissement :
+   * l'audio est traité par Apple ou Google via le navigateur). Facultatif en entrée de PUT.
+   */
+  voice_input: boolean;
+  /** Phase 22 : visite guidée terminée ou passée. Facultatif en entrée de PUT. */
+  tour_done: boolean;
 }
 
 // ───────────────────────── Phase 19 « Nutrition + » ─────────────────────────
@@ -2116,4 +2125,271 @@ export interface PhotoMemoryEntry {
   uses: number;
   applied_count: number;
   updated_at: ISODateTime;
+}
+
+// ───────────────────────── Phase 22 « Social et accessibilité » ─────────────────────────
+// Voir docs/SOCIAL.md et docs/SECURITE.md §6. Aucun identifiant interne de compte n'est exposé : un autre
+// utilisateur n'est désigné que par son **pseudo** et un identifiant public opaque (`public_id`, 128 bits aléatoires).
+// Entre amis et dans un groupe : pseudo, avancement des défis, séances terminées (nom, date, durée) seulement.
+
+/** Profil social de l'utilisateur courant (GET/PUT /api/social/profile). `pseudo` null : pas encore choisi. */
+export interface SocialProfile {
+  pseudo: string | null;
+  /** Trouvable par la recherche de pseudo exact (désactivé : réponse identique à « pseudo inconnu »). */
+  discoverable: boolean;
+  /** Mes séances terminées (nom, date, durée) visibles par mes amis et les membres de mes groupes. */
+  show_workouts: boolean;
+}
+export interface SocialProfileInput {
+  pseudo?: string;
+  discoverable?: boolean;
+  show_workouts?: boolean;
+}
+
+/** Relation avec un autre compte, du point de vue de l'utilisateur courant. */
+export type SocialRelation = 'none' | 'friend' | 'request_sent' | 'request_received';
+
+/** Autre utilisateur tel qu'il est visible : pseudo et identifiant public uniquement. */
+export interface SocialPerson {
+  public_id: string;
+  pseudo: string;
+}
+
+/** POST /api/social/search { pseudo } : pseudo exact. `result` null si inconnu, non trouvable ou bloqué (identique). */
+export interface SocialSearchResponse {
+  result: (SocialPerson & { relation: SocialRelation }) | null;
+}
+
+export interface FriendRequest {
+  id: number;
+  person: SocialPerson;
+  created_at: ISODateTime;
+}
+export interface Friend extends SocialPerson {
+  since: ISODateTime;
+}
+/** GET /api/social/friends */
+export interface FriendsOverview {
+  friends: Friend[];
+  incoming: FriendRequest[];
+  outgoing: FriendRequest[];
+  /** Comptes bloqués par l'utilisateur (pseudo actuel). */
+  blocked: Array<SocialPerson & { since: ISODateTime }>;
+}
+
+/** Séance terminée visible par un ami / un membre de groupe : jamais de charges, de notes ni de données de santé. */
+export interface SharedActivity {
+  kind: 'workout' | 'cardio';
+  /** Nom de la séance (musculation) ; null pour le cardio (voir `activity`). */
+  name: string | null;
+  activity: CardioActivity | null;
+  date: ISODate;
+  duration_s: number | null;
+}
+/** GET /api/social/people/:publicId : ami ou membre d'un groupe commun ; sinon 404. */
+export interface PersonActivity {
+  person: SocialPerson;
+  relation: SocialRelation;
+  /** false : la personne ne montre pas ses séances (liste vide). */
+  shows_workouts: boolean;
+  activities: SharedActivity[];
+}
+
+export interface SocialGroupSummary {
+  id: number;
+  name: string;
+  member_count: number;
+  is_owner: boolean;
+}
+export interface SocialGroupMember extends SocialPerson {
+  is_owner: boolean;
+  is_me: boolean;
+}
+export interface SocialGroup extends SocialGroupSummary {
+  members: SocialGroupMember[];
+  /** Invitations en attente (visibles du propriétaire seulement). */
+  pending: SocialPerson[];
+  challenges: ChallengeSummary[];
+}
+export interface GroupInvite {
+  id: number;
+  group_name: string;
+  from: SocialPerson;
+  created_at: ISODateTime;
+}
+
+/** Mesures possibles d'un défi : jamais le poids ni une donnée de santé. */
+export type ChallengeMetric = 'workouts' | 'cardio_minutes' | 'logged_days' | 'active_days';
+export interface ChallengeInput {
+  title: string;
+  metric: ChallengeMetric;
+  /** Objectif facultatif (même unité que la mesure). */
+  target: number | null;
+  start_date: ISODate;
+  end_date: ISODate;
+  /** Classement affiché (désactivable). */
+  leaderboard: boolean;
+  /** Défi de groupe (tous les membres invités) ou défi entre amis (`friends`, identifiants publics). */
+  group_id?: number | null;
+  friends?: string[];
+}
+export type ChallengeStatus = 'upcoming' | 'running' | 'finished';
+export interface ChallengeSummary {
+  id: number;
+  title: string;
+  metric: ChallengeMetric;
+  target: number | null;
+  start_date: ISODate;
+  end_date: ISODate;
+  leaderboard: boolean;
+  status: ChallengeStatus;
+  group_name: string | null;
+  is_owner: boolean;
+  /** 'invited' : invitation à accepter ; 'joined' : participant. */
+  my_state: 'invited' | 'joined';
+  my_value: number;
+}
+export interface ChallengeParticipant extends SocialPerson {
+  is_me: boolean;
+  /** null quand le classement est désactivé (seule ma valeur est affichée). */
+  value: number | null;
+  /** Rang (1 = premier, ex aequo possibles) ; null sans classement. */
+  rank: number | null;
+  reached_target: boolean;
+}
+export interface Challenge extends ChallengeSummary {
+  participants: ChallengeParticipant[];
+  /** Total des participants (affiché avec ou sans classement). */
+  total: number;
+  invited_count: number;
+}
+
+/** Catégories partageables avec un coach / un proche (lecture seule). */
+export type ShareCategory = 'training' | 'nutrition' | 'weight' | 'measurements';
+export type ShareStatus = 'pending' | 'active' | 'revoked' | 'declined' | 'expired' | 'ended';
+export interface ShareInput {
+  /** Ami choisi (identifiant public) : le partage se fait de compte à compte, entre amis seulement. */
+  friend: string;
+  categories: ShareCategory[];
+  /** Dernier jour inclus (facultatif). */
+  expires_on: ISODate | null;
+}
+export interface ShareUpdate {
+  categories?: ShareCategory[];
+  expires_on?: ISODate | null;
+}
+export interface Share {
+  id: number;
+  /** Autre partie : le coach (partage donné) ou le propriétaire des données (partage reçu). */
+  person: SocialPerson;
+  categories: ShareCategory[];
+  status: ShareStatus;
+  expires_on: ISODate | null;
+  created_at: ISODateTime;
+  accepted_at: ISODateTime | null;
+  ended_at: ISODateTime | null;
+  last_viewed_at: ISODateTime | null;
+}
+/** GET /api/shares */
+export interface SharesOverview {
+  given: Share[];
+  received: Share[];
+}
+/** Journal des consultations d'un partage (propriétaire seulement). */
+export interface ShareView {
+  at: ISODateTime;
+  category: ShareCategory;
+}
+/** GET /api/shared/:id (coach) : en-tête du partage reçu. */
+export interface SharedOverview {
+  id: number;
+  owner: SocialPerson;
+  categories: ShareCategory[];
+  expires_on: ISODate | null;
+}
+export interface SharedTraining {
+  workouts: Array<{
+    name: string;
+    date: ISODate;
+    duration_s: number | null;
+    exercises: Array<{ name: string; sets: Array<{ reps: number | null; weight_kg: number | null; duration_s: number | null }> }>;
+  }>;
+  cardio: Array<{ activity: CardioActivity; date: ISODate; duration_s: number; distance_m: number | null }>;
+}
+export interface SharedNutritionDay {
+  date: ISODate;
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  water_ml: number;
+  entries: Array<{ meal: MealKey; name: string; quantity_g: number; kcal: number }>;
+}
+export interface SharedNutrition {
+  days: SharedNutritionDay[];
+}
+export interface SharedWeights {
+  weights: Array<{ date: ISODate; weight_kg: number }>;
+}
+export interface SharedMeasurements {
+  measurements: Array<Omit<Measurement, 'id'>>;
+}
+
+/** Régularité et badges (GET /api/motivation), calculés à la lecture, sans culpabilisation. */
+export type BadgeKey =
+  | 'first_workout'
+  | 'workouts_10'
+  | 'workouts_50'
+  | 'workouts_100'
+  | 'first_cardio'
+  | 'cardio_hours_10'
+  | 'logged_days_7'
+  | 'logged_days_30'
+  | 'logged_days_100'
+  | 'active_weeks_4'
+  | 'active_weeks_12';
+export interface Badge {
+  key: BadgeKey;
+  earned: boolean;
+  value: number;
+  target: number;
+}
+export interface Motivation {
+  /** Préférence `badges` : false → aucune donnée calculée (badges et régularité masqués). */
+  enabled: boolean;
+  /** Jours actifs (séance ou cardio) sur les 7 et 28 derniers jours. */
+  active_days_7: number;
+  active_days_28: number;
+  /** Semaines actives d'affilée jusqu'à cette semaine (ou la précédente si celle-ci n'a pas encore d'activité). */
+  active_weeks_streak: number;
+  active_weeks_total: number;
+  logged_days_total: number;
+  badges: Badge[];
+}
+
+/** Liste de courses manuelle (phase 22), imprimable. Quantités en métrique (g, kg, ml, l) ou en pièces. */
+export type ShoppingUnit = 'g' | 'kg' | 'ml' | 'l' | 'piece';
+export interface ShoppingItem {
+  id: number;
+  label: string;
+  quantity: number | null;
+  unit: ShoppingUnit | null;
+  checked: boolean;
+  position: number;
+}
+export interface ShoppingItemInput {
+  label: string;
+  quantity?: number | null;
+  unit?: ShoppingUnit | null;
+}
+export interface ShoppingItemUpdate {
+  label?: string;
+  quantity?: number | null;
+  unit?: ShoppingUnit | null;
+  checked?: boolean;
+}
+/** POST /api/shopping/from-recipe : ajoute les ingrédients d'une recette personnelle (grammes × facteur de portions). */
+export interface ShoppingFromRecipe {
+  recipe_id: number;
+  servings?: number;
 }
