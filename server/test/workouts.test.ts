@@ -140,7 +140,7 @@ describe('lecture des séances', () => {
       ended_at: '2026-11-12T18:05:30.000Z',
       duration_s: 3930,
       exercise_count: 2,
-      set_count: 2, // échauffement compris, série non faite exclue
+      set_count: 1, // phase 20 : échauffement et série non faite exclus
       volume_kg: 315, // 5 × 63, hors échauffement
       new_records: 3, // charge, 1RM et volume battus (charge croissante à chaque séance)
     });
@@ -199,7 +199,7 @@ describe('POST /api/workouts/:id/finish', () => {
       duration_s: 4500,
       new_records: 3,
       exercise_count: 3,
-      set_count: 5,
+      set_count: 4, // échauffement exclu
       volume_kg: 2247.5,
     });
 

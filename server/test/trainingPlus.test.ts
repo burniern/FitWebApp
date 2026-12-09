@@ -9,6 +9,7 @@ import type {
   PersonalRecord,
   Program,
   Workout,
+  WorkoutSummary,
   WorkoutTemplate,
 } from '../../shared/types';
 import { STRETCHES } from '../../shared/stretches';
@@ -204,6 +205,25 @@ describe('échauffement : séries exclues des volumes et records', () => {
     );
     const rec = (await ctx.api('GET', '/api/records')).json<PersonalRecord[]>()[0]!;
     expect(rec).toMatchObject({ max_weight_kg: 100, best_volume_kg: 500 });
+  });
+
+  it('nombre de séries du récapitulatif et de l’historique : séries de travail seulement', async () => {
+    ctx = await makeTrainingApp();
+    const id = randomUUID();
+    await ctx.api(
+      'PUT',
+      `/api/workouts/${id}`,
+      workoutBody(id, [
+        { exercise_id: SQUAT, reps: 10, weight_kg: 20, is_warmup: true },
+        { exercise_id: SQUAT, reps: 5, weight_kg: 40, is_warmup: true },
+        { exercise_id: SQUAT, reps: 5, weight_kg: 100 },
+        { exercise_id: SQUAT, reps: 5, weight_kg: 100 },
+      ]),
+    );
+    const fin = (await ctx.api('POST', `/api/workouts/${id}/finish`)).json<FinishWorkoutResponse>();
+    expect(fin.summary).toMatchObject({ set_count: 2, volume_kg: 1000, exercise_count: 1 });
+    const list = (await ctx.api('GET', '/api/workouts')).json<WorkoutSummary[]>();
+    expect(list.find((w) => w.id === id)).toMatchObject({ set_count: 2, volume_kg: 1000 });
   });
 });
 

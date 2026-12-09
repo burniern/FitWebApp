@@ -125,12 +125,12 @@ export function loadWorkout(db: Db, userId: number, id: string): Workout | null 
   };
 }
 
-/** Résumé d'une séance (séries faites, volume hors échauffement, durée). */
+/** Résumé d'une séance (séries de travail faites et volume, hors échauffement ; durée). */
 export function workoutSummary(db: Db, w: WorkoutRow): WorkoutSummary {
   const s = get<{ exercise_count: number; set_count: number | null; volume_kg: number | null }>(
     db,
     `SELECT COUNT(DISTINCT exercise_id) AS exercise_count,
-            SUM(CASE WHEN done = 1 THEN 1 ELSE 0 END) AS set_count,
+            SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN 1 ELSE 0 END) AS set_count,
             SUM(CASE WHEN done = 1 AND is_warmup = 0 THEN COALESCE(reps, 0) * COALESCE(weight_kg, 0) ELSE 0 END) AS volume_kg
        FROM workout_sets WHERE workout_id = ? AND user_id = ?`,
     w.id,

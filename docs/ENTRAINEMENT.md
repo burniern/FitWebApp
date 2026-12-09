@@ -79,7 +79,8 @@ première série de travail a une charge, sans échauffement saisi ni série de 
 - Étapes ignorées si elles ne dépassent pas l'étape précédente, atteignent la charge de travail ou passent sous la
   barre ; aucun échauffement pour le poids du corps, les élastiques, une charge ≤ barre ou < 20 kg hors barre.
 - Séries insérées en tête de l'exercice, **marquées échauffement** (`is_warmup`), repos 60 s : exclues du volume, des
-  records et du coach. Le coach (« séance proposée ») utilise désormais le même calcul.
+  records, du nombre de séries (récapitulatif, historique) et du coach. Le coach (« séance proposée ») utilise
+  désormais le même calcul.
 
 Sources : rampe classique des méthodes d'entraînement en force (M. Rippetoe, *Starting Strength*, 3ᵉ éd., 2011 :
 barre à vide puis paliers croissants à répétitions décroissantes) et principe de l'échauffement spécifique de la

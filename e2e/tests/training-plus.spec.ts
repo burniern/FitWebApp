@@ -55,6 +55,10 @@ test('superset dans l’éditeur de modèle, puis en séance et en mode salle : 
   await page.getByTestId('group-rest').fill('45');
   await page.getByTestId('group-apply').click();
   await expect(page.getByTestId('editor-group')).toContainText('Circuit A · 2 tours · repos 45 s');
+  // Bouton « Enregistrer » collant : au-dessus de la barre de navigation mesurée (--nav-height).
+  const nav = (await page.getByRole('navigation', { name: 'Navigation principale' }).boundingBox())!;
+  const save = (await page.getByTestId('template-save').boundingBox())!;
+  expect(save.y + save.height).toBeLessThanOrEqual(nav.y + 1);
   await page.getByTestId('template-save').click();
   await expect(page).toHaveURL(/\/entrainement\/modeles$/);
 
@@ -135,6 +139,8 @@ test('échauffement calculé avant la première série lourde : arrondi aux disq
   await expect(page.getByTestId('summary-volume')).toHaveText(/^500\s?kg$/);
   // Les échauffements restent visibles (préfixe « É ») mais ne pèsent pas dans le volume.
   await expect(page.getByTestId('summary-exercise').first()).toContainText('É 20');
+  // Nombre de séries : séries de travail seulement (comme le volume et les records).
+  await expect(page.getByTestId('summary-sets')).toHaveText('1');
 });
 
 test('record au poids du corps : plus de répétitions que la dernière fois → toast et Progrès', async ({ page }) => {
