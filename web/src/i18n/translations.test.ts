@@ -38,7 +38,7 @@ const INVARIANT = [
   'Plan', 'Instructions', 'Abdominaux', 'Supporter', 'Air fryer', 'Slow cooker', 'Account', 'Backup', 'Hosting', 'Hotel',
   'kcal', 'kJ', 'MB', 'min', 'ml', 'kg', 'lb', 'cm', 'in', 'ft', 'fl oz', 'g', 'h', 's', 'd', 'P', 'W', 'R', 'C', 'F', 'G', 'L', 'M',
   'T', 'S', 'D', 'V', 'J', 'BW', 'CL', 'CHF', 'JSON', 'API', 'HTTPS', 'XXXX-XXXX', 'en-XA', 'Unlicense', 'ODbL', 'naehrwertdaten.ch',
-  'free-exercise-db', 'TDEE', 'BMR', 'IA', 'AI', 'iOS', 'Safari', 'Windows', 'PC', 'Thermomix', 'Cookeo', 'Google Authenticator', '1Password',
+  'free-exercise-db', 'Ciqual', 'ANSES', 'menuCH', 'TDEE', 'BMR', 'IA', 'AI', 'iOS', 'Safari', 'Windows', 'PC', 'Thermomix', 'Cookeo', 'Google Authenticator', '1Password',
 ];
 const INVARIANT_RE = new RegExp(`(?<![\\p{L}])(?:${INVARIANT.join('|')})(?![\\p{L}])`, 'gu');
 /** Reste-t-il du texte traduisible une fois retirés variables, balises et termes invariables ? */

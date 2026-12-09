@@ -8,15 +8,14 @@
  * - L'eau n'est jamais copiée. Date cible au plus J+7 dans le fuseau de l'utilisateur.
  */
 import type { DiaryCopyResponse, DiaryEntry, MealKey, MealShortcut, MealSuggestionSource } from '../../../shared/types';
-import { PREVIOUS_WINDOW_DAYS, USUAL_WINDOW_DAYS, addDays, usualMeal } from '../../../shared/nutritionPlus';
+import { COPY_MAX_FUTURE_DAYS, PREVIOUS_WINDOW_DAYS, USUAL_WINDOW_DAYS, addDays, usualMeal } from '../../../shared/nutritionPlus';
 import { all, get, run, type Db } from '../db/index';
 import { badRequest } from '../errors';
 import { getEntry, listEntries } from './diary';
 import { markFoodUsed } from './foods';
 import { isUserMealKey } from './preferences';
 
-/** Copie au plus une semaine à l'avance. */
-export const COPY_MAX_FUTURE_DAYS = 7;
+export { COPY_MAX_FUTURE_DAYS };
 
 interface CopySource {
   id: number;

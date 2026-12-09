@@ -68,6 +68,7 @@ export function defaultPreferences(languages?: readonly string[]): UserPreferenc
     comfort: false,
     meals: defaultMeals(),
     donation_prompts: true,
+    fasting: false,
   };
 }
 
@@ -83,6 +84,7 @@ export function normalizePreferences(p: Partial<UserPreferences> | null | undefi
     energy_unit: p.energy_unit === 'kj' || p.energy_unit === 'kcal' ? p.energy_unit : base.energy_unit,
     theme: p.theme === 'light' || p.theme === 'dark' || p.theme === 'auto' ? p.theme : base.theme,
     comfort: typeof p.comfort === 'boolean' ? p.comfort : base.comfort,
+    fasting: typeof p.fasting === 'boolean' ? p.fasting : base.fasting,
     meals,
     donation_prompts: typeof p.donation_prompts === 'boolean' ? p.donation_prompts : base.donation_prompts,
   };

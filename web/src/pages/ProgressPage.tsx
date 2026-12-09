@@ -4,17 +4,18 @@ import { PageHeader, SegmentedControl, useWideLayout } from '../components';
 import { MeasurementsTab } from './progress/MeasurementsTab';
 import { NutritionTab } from './progress/NutritionTab';
 import { RecordsTab } from './progress/RecordsTab';
+import { ReviewTab } from './progress/ReviewTab';
 import { WeightTab } from './progress/WeightTab';
 
-type Tab = 'poids' | 'mensurations' | 'nutrition' | 'records';
-const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'records'];
+type Tab = 'poids' | 'mensurations' | 'nutrition' | 'bilan' | 'records';
+const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'bilan', 'records'];
 
-/** Progrès : poids, mensurations, nutrition (moyennes et graphique), records. Grilles sur tablette et PC. */
+/** Progrès : poids, mensurations, nutrition (moyennes et graphique), bilan hebdomadaire (phase 19), records. Grilles sur tablette et PC. */
 export function ProgressPage() {
   const { t } = useTranslation('progress');
   const [params, setParams] = useSearchParams();
   const requested = params.get('onglet');
-  const tab: Tab = requested === 'mensurations' || requested === 'nutrition' || requested === 'records' ? requested : 'poids';
+  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : 'poids';
   useWideLayout();
   return (
     <>
@@ -35,6 +36,8 @@ export function ProgressPage() {
           <MeasurementsTab />
         ) : tab === 'nutrition' ? (
           <NutritionTab />
+        ) : tab === 'bilan' ? (
+          <ReviewTab />
         ) : (
           <RecordsTab />
         )}

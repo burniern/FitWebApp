@@ -20,8 +20,12 @@
       "off": "OFF",
       "custom": "Mine",
       "recipe": "Recipe",
-      "ai": "AI"
-    }
+      "ai": "AI",
+      "ciqual": "Ciqual"
+    },
+    "portionMenuch": "Typical portion: Swiss median from menuCH (FSVO).",
+    "portionNone": "No official portion: values per 100 g, enter the weight.",
+    "sourceCiqual": "Source: Ciqual 2025 table (ANSES), Open Licence."
   },
   "more": {
     "show": "More options",
@@ -82,7 +86,8 @@
     "copySubmit_one": "Copy {{count}} food",
     "copySubmit_other": "Copy {{count}} foods",
     "copied_one": "{{count}} food copied ({{meal}}, {{day}}).",
-    "copied_other": "{{count}} foods copied ({{meal}}, {{day}})."
+    "copied_other": "{{count}} foods copied ({{meal}}, {{day}}).",
+    "alreadyCopied": "Already copied: nothing was duplicated."
   },
   "add": {
     "title": "Add {{into}}",
@@ -123,7 +128,12 @@
     "emptyTitle": "Search for a food",
     "emptyText": "Swiss Food Composition Database, Open Food Facts, your foods and your recipes. Your recent and favourite foods will appear here.",
     "favorites": "Favourites",
-    "recent": "Recent"
+    "recent": "Recent",
+    "scopeLabel": "Search type",
+    "scopeAll": "All foods",
+    "scopeDishes": "Restaurant / dishes",
+    "dishesHint": "Composite dishes from official databases (Ciqual, Swiss database). Adjust the quantity in grams.",
+    "noDishes": "No dishes available"
   },
   "scan": {
     "problems": {
@@ -229,7 +239,12 @@
     "addItem": "Add a food",
     "total": "Total",
     "atLeastOne": "Add at least one food.",
-    "submit": "Add all {{into}}"
+    "submit": "Add all {{into}}",
+    "memory": "Corrected from your habits (suggested: {{name}}).",
+    "memoryUndo": "Undo",
+    "replace": "Replace with a food",
+    "replaceTitle": "Replace with a food",
+    "memoryNote": "Your corrections are remembered for your next photos (Profile › Photo corrections)."
   },
   "details": {
     "title": "Nutrition details",
@@ -340,5 +355,95 @@
       "empty": "Keep at least one food (or delete the favourite).",
       "qty": "Each quantity must be between 0 and {{max}}."
     }
+  },
+  "dayCopy": {
+    "open": "Copy the day to…",
+    "title": "Copy the day",
+    "hint": "Each food stays in its meal. Water is not copied.",
+    "empty": "This day is empty: add some foods first.",
+    "submit_one": "Copy {{count}} food",
+    "submit_other": "Copy {{count}} foods",
+    "copied_one": "{{count}} food copied ({{day}}).",
+    "copied_other": "{{count}} foods copied ({{day}}).",
+    "already": "Already copied: nothing was duplicated."
+  },
+  "shortcuts": {
+    "yesterday": "yesterday",
+    "like": "Same as {{day}}",
+    "usual": "Your usual meal",
+    "usualTitle": "Your usual {{meal}}",
+    "summary_one": "{{count}} food, {{kcal}} ({{day}}).",
+    "summary_other": "{{count}} foods, {{kcal}} ({{day}}).",
+    "confirm_one": "Add {{count}} food",
+    "confirm_other": "Add {{count}} foods",
+    "done_one": "{{count}} food added ({{meal}}).",
+    "done_other": "{{count}} foods added ({{meal}})."
+  },
+  "photoMemory": {
+    "title": "Remembered photo corrections",
+    "intro": "When you correct a food suggested by the photo analysis, the app remembers it and applies the same correction next time, without another AI request.",
+    "emptyTitle": "No remembered corrections",
+    "emptyText": "Correct a food after a photo analysis: it will appear here.",
+    "factor": "Quantity adjusted to {{pct}} %",
+    "sameQuantity": "Same quantity",
+    "applied_one": "applied {{n}} time",
+    "applied_other": "applied {{n}} times",
+    "deleteOne": "Forget the correction for {{label}}",
+    "clear": "Forget everything",
+    "clearTitle": "Forget all corrections?",
+    "clearText": "Your next photo analyses will no longer be corrected from your habits.",
+    "clearConfirm": "Forget everything"
+  },
+  "fasting": {
+    "title": "Intermittent fasting",
+    "duration": "{{hours}} h {{minutes}} min",
+    "disabledTitle": "Feature turned off",
+    "disabledText": "Intermittent fasting tracking is optional. Turn it on here or in Profile › Preferences.",
+    "enable": "Turn on fasting tracking",
+    "warning": "Fasting is not right for everyone: if you are pregnant or breastfeeding, have diabetes, have (or have had) an eating disorder or are under medical treatment, ask your doctor first. This tool is a simple timer, not medical advice.",
+    "pendingSync": "Saved on this device: it will sync when you are back online.",
+    "progressAria": "Fast: {{elapsed}} of {{target}}",
+    "reached": "Goal reached",
+    "elapsed": "Time elapsed",
+    "inProgress": "Fast in progress",
+    "goal": "Goal: {{preset}}",
+    "customGoal": "{{hours}} hours",
+    "startedAt": "Start",
+    "endedAt": "End",
+    "endsAt": "Expected end",
+    "remaining": "{{duration}} to go",
+    "end": "End the fast",
+    "editStart": "Change the start time",
+    "save": "Save",
+    "delete": "Delete this fast",
+    "notify": "Notify me at the end",
+    "notifyHint": "A notification when the duration is reached.",
+    "notifySettings": "Settings",
+    "startTitle": "Start a fast",
+    "presetLabel": "Fast duration",
+    "custom": "Other",
+    "presetHint": {
+      "window": "{{fast}} hours of fasting, then {{eat}} hours to eat.",
+      "custom": "Choose how long to fast (1 to 72 hours)."
+    },
+    "customHours": "Fast duration",
+    "hoursUnit": "hours",
+    "customError": "Between 1 and 72 hours.",
+    "startedEarlier": "Started earlier?",
+    "startedEarlierHint": "Optional: time of your last meal.",
+    "start": "Start the fast",
+    "statsTitle": "Your fasts",
+    "streak": "Streak",
+    "days_one": "{{n}} day",
+    "days_other": "{{n}} days",
+    "completed": "Completed",
+    "longest": "Longest",
+    "historyTitle": "History",
+    "historyEmpty": "No completed fasts yet.",
+    "editAria": "Edit the fast of {{date}}",
+    "editTitle": "Edit the fast",
+    "goalReached": "Goal reached",
+    "goalMissed": "Stopped early",
+    "cardIdle": "No fast in progress. Tap to start one."
   }
 }

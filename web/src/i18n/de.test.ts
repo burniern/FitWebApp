@@ -47,6 +47,7 @@ const SAME_AS_FRENCH = new Set([
   'coach:gear.min',
   'coach:gear.max',
   'journal:food.sources.off', // Open Food Facts
+  'journal:food.sources.ciqual', // Ciqual : nom propre de la table de l'ANSES
   'journal:photo.total',
   'journal:micros.calcium_mg',
   'profile:support.kinds.twint',

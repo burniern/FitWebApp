@@ -198,6 +198,8 @@ const macros = (kcal: number, p: number, c: number, f: number) => ({
 function food(id: number, name: string, m: ReturnType<typeof macros>): Food {
   return {
     id,
+    dish: false,
+    serving_source: null,
     source: 'swiss',
     source_id: null,
     barcode: null,

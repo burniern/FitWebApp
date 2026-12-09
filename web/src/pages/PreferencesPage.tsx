@@ -168,6 +168,18 @@ export function PreferencesPage() {
                 data-testid="pref-donation"
               />
             </div>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-divider pt-4">
+              <div className="min-w-0">
+                <p className="font-semibold">{t('preferences.fasting')}</p>
+                <p className="text-sm text-muted">{t('preferences.fastingHint')}</p>
+              </div>
+              <Switch
+                checked={prefs.fasting}
+                onChange={(fasting) => update({ fasting })}
+                label={t('preferences.fasting')}
+                data-testid="pref-fasting"
+              />
+            </div>
           </Card>
         </div>
       </div>

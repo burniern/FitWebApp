@@ -65,7 +65,9 @@
     "mealsSaved": "Repas enregistrés.",
     "donation": "Cartes de remerciement",
     "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
-    "notSaved": "Préférence non enregistrée : {{error}}"
+    "notSaved": "Préférence non enregistrée : {{error}}",
+    "fasting": "Jeûne intermittent",
+    "fastingHint": "Affiche le minuteur de jeûne (masqué par défaut)."
   },
   "onboardingDisplay": {
     "title": "Affichage",
@@ -247,7 +249,8 @@
     "weight": "Poids",
     "activity": "Activité",
     "targetsManual": "Objectifs manuels",
-    "targetsAuto": "Objectifs automatiques"
+    "targetsAuto": "Objectifs automatiques",
+    "photoMemory": "Corrections photo retenues"
   },
   "goals": {
     "previewError": "Calcul impossible"
@@ -419,6 +422,13 @@
     "time": "Heure",
     "days": "Jours · {{days}}",
     "deleteTitle": "Supprimer ce rappel ?",
-    "deleteText": "« {{label}} » ne sera plus envoyé."
+    "deleteText": "« {{label}} » ne sera plus envoyé.",
+    "review": {
+      "title": "Bilan de la semaine",
+      "text": "Le lundi matin, un résumé de la semaine écoulée.",
+      "toggle": "Notification du bilan de la semaine",
+      "time": "Heure de la notification",
+      "needsPush": "Activez d’abord les notifications sur cet appareil."
+    }
   }
 }

@@ -5,7 +5,8 @@
     "poids": "Peso",
     "mensurations": "Misure",
     "nutrition": "Alimentazione",
-    "records": "Record"
+    "records": "Record",
+    "bilan": "Bilancio"
   },
   "periods": {
     "1m": "1 mese",
@@ -124,5 +125,67 @@
     },
     "saved": "Misure salvate.",
     "tip": "Si misuri al mattino, a digiuno, sempre nello stesso punto per poter confrontare."
+  },
+  "review": {
+    "navLabel": "Settimana del bilancio",
+    "previous": "Settimana precedente",
+    "next": "Settimana successiva",
+    "thisWeek": "Questa settimana",
+    "weekOf": "Dal {{from}} al {{to}}",
+    "insightsTitle": "In breve",
+    "insights": {
+      "logging_full_one": "Diario compilato {{days}} giorno su {{days}}: complimenti!",
+      "logging_full_other": "Diario compilato tutti i {{days}} giorni: complimenti per la costanza!",
+      "logging_good_one": "Diario compilato {{days}} giorno su {{total}}: bella costanza.",
+      "logging_good_other": "Diario compilato {{days}} giorni su {{total}}: bella costanza.",
+      "logging_some_one": "{{days}} giorno registrato su {{total}}. Basta già un pasto al giorno per vederci più chiaro.",
+      "logging_some_other": "{{days}} giorni registrati su {{total}}. Basta già un pasto al giorno per vederci più chiaro.",
+      "logging_none": "Niente registrato questa settimana. Nessun problema: con «Come ieri» si riparte con un tocco.",
+      "target_days_one": "{{days}} giorno su {{total}} nel Suo obiettivo di energia.",
+      "target_days_other": "{{days}} giorni su {{total}} nel Suo obiettivo di energia.",
+      "energy_above": "In media {{kcal}} sopra il Suo obiettivo. Porzioni un po’ più piccole la sera possono aiutare.",
+      "energy_below": "In media {{kcal}} sotto il Suo obiettivo. Pensi a uno spuntino se ha fame.",
+      "protein_good": "Proteine ben coperte: {{grams}} al giorno in media.",
+      "protein_low": "Proteine: {{grams}} al giorno per un obiettivo di {{target}}. Uno yogurt o dei legumi possono completare.",
+      "water_good": "Buona idratazione: {{ml}} al giorno in media.",
+      "water_low": "Acqua: {{ml}} al giorno per un obiettivo di {{target}}. Una borraccia a portata di mano aiuta.",
+      "activity_one": "{{sessions}} sessione questa settimana: continui così.",
+      "activity_other": "{{sessions}} sessioni questa settimana: continui così.",
+      "weight_change": "Peso medio stabile rispetto alla settimana precedente.",
+      "weight_change_up": "Peso medio in aumento di {{kg}} rispetto alla settimana precedente.",
+      "weight_change_down": "Peso medio in calo di {{kg}} rispetto alla settimana precedente.",
+      "weight_change_stable": "Peso medio stabile rispetto alla settimana precedente."
+    },
+    "regularityTitle": "Costanza",
+    "loggedDays": "{{n}} / {{total}} giorni registrati",
+    "daysLabel": "Giorni della settimana",
+    "dayStatus": {
+      "target": "{{day}}: nell’obiettivo",
+      "logged": "{{day}}: registrato",
+      "empty": "{{day}}: niente registrato",
+      "future": "{{day}}: da venire"
+    },
+    "legend": "Cerchio pieno: nell’obiettivo (±10 %). Cerchio chiaro: registrato. Cerchio grigio: niente registrato.",
+    "energyTitle": "Energia",
+    "perDay": "al giorno (giorni registrati)",
+    "targetAvg": "Obiettivo medio: {{kcal}}",
+    "inTarget_one": "{{n}} giorno su {{total}} nell’obiettivo",
+    "inTarget_other": "{{n}} giorni su {{total}} nell’obiettivo",
+    "noData": "Nessuna registrazione questa settimana.",
+    "macrosTitle": "Macronutrienti (media al giorno)",
+    "waterWeightTitle": "Acqua e peso",
+    "waterAvg": "Acqua al giorno",
+    "waterDays_one": "obiettivo raggiunto {{n}} giorno",
+    "waterDays_other": "obiettivo raggiunto {{n}} giorni",
+    "weightAvg": "Peso medio",
+    "weightChange": "{{change}} in una settimana",
+    "activityTitle": "Attività",
+    "noActivity": "Nessuna sessione terminata questa settimana.",
+    "activity": {
+      "strength": "Muscolazione",
+      "other": "Altra attività"
+    },
+    "sessions_one": "{{n}} sessione · {{minutes}} min",
+    "sessions_other": "{{n}} sessioni · {{minutes}} min"
   }
 }

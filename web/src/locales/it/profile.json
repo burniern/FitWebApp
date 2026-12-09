@@ -65,7 +65,9 @@
     "mealsSaved": "Pasti salvati.",
     "donation": "Schede di ringraziamento",
     "donationHint": "Mostra di tanto in tanto una scheda per sostenere l’applicazione.",
-    "notSaved": "Preferenza non salvata: {{error}}"
+    "notSaved": "Preferenza non salvata: {{error}}",
+    "fasting": "Digiuno intermittente",
+    "fastingHint": "Mostra il timer del digiuno (nascosto per impostazione predefinita)."
   },
   "onboardingDisplay": {
     "title": "Visualizzazione",
@@ -247,7 +249,8 @@
     "weight": "Peso",
     "activity": "Attività",
     "targetsManual": "Obiettivi manuali",
-    "targetsAuto": "Obiettivi automatici"
+    "targetsAuto": "Obiettivi automatici",
+    "photoMemory": "Correzioni foto memorizzate"
   },
   "goals": {
     "previewError": "Calcolo impossibile"
@@ -419,6 +422,13 @@
     "time": "Ora",
     "days": "Giorni · {{days}}",
     "deleteTitle": "Eliminare questo promemoria?",
-    "deleteText": "«{{label}}» non verrà più inviato."
+    "deleteText": "«{{label}}» non verrà più inviato.",
+    "review": {
+      "title": "Bilancio della settimana",
+      "text": "Il lunedì mattina, un riepilogo della settimana trascorsa.",
+      "toggle": "Notifica del bilancio della settimana",
+      "time": "Ora della notifica",
+      "needsPush": "Attivi prima le notifiche su questo dispositivo."
+    }
   }
 }

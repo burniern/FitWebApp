@@ -184,6 +184,9 @@ export function ProfilePage() {
                 <RowLink to="/profil/favoris" icon={<IconJournal size={22} />} label={t('page.favorites')} testId="profile-favorites" />
               </li>
               <li>
+                <RowLink to="/profil/memoire-photo" icon={<IconJournal size={22} />} label={t('page.photoMemory')} testId="profile-photo-memory" />
+              </li>
+              <li>
                 <RowLink to="/profil/a-propos" icon={<IconInfo size={22} />} label={t('page.about')} testId="profile-about" />
               </li>
             </ul>

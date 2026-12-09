@@ -65,7 +65,9 @@
     "mealsSaved": "Mahlzeiten gespeichert.",
     "donation": "Dankeskarten",
     "donationHint": "Zeigt ab und zu eine Karte an, um die App zu unterstützen.",
-    "notSaved": "Einstellung nicht gespeichert: {{error}}"
+    "notSaved": "Einstellung nicht gespeichert: {{error}}",
+    "fasting": "Intervallfasten",
+    "fastingHint": "Zeigt den Fasten-Timer an (standardmässig ausgeblendet)."
   },
   "onboardingDisplay": {
     "title": "Anzeige",
@@ -247,7 +249,8 @@
     "weight": "Gewicht",
     "activity": "Aktivität",
     "targetsManual": "Manuelle Ziele",
-    "targetsAuto": "Automatische Ziele"
+    "targetsAuto": "Automatische Ziele",
+    "photoMemory": "Gespeicherte Foto-Korrekturen"
   },
   "goals": {
     "previewError": "Berechnung nicht möglich"
@@ -419,6 +422,13 @@
     "time": "Uhrzeit",
     "days": "Tage · {{days}}",
     "deleteTitle": "Diese Erinnerung löschen?",
-    "deleteText": "«{{label}}» wird nicht mehr gesendet."
+    "deleteText": "«{{label}}» wird nicht mehr gesendet.",
+    "review": {
+      "title": "Wochenrückblick",
+      "text": "Am Montagmorgen eine Zusammenfassung der vergangenen Woche.",
+      "toggle": "Mitteilung zum Wochenrückblick",
+      "time": "Uhrzeit der Mitteilung",
+      "needsPush": "Aktivieren Sie zuerst die Mitteilungen auf diesem Gerät."
+    }
   }
 }

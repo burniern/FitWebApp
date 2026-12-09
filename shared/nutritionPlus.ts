@@ -36,6 +36,8 @@ export const USUAL_MIN_OCCURRENCES = 3;
 export const USUAL_WINDOW_DAYS = 14;
 /** Recherche du dernier repas saisi (« Comme hier », « Comme mardi »). */
 export const PREVIOUS_WINDOW_DAYS = 7;
+/** Copie de repas / journée : au plus une semaine à l'avance. */
+export const COPY_MAX_FUTURE_DAYS = 7;
 
 /** Repli « sans accents ni casse ni ponctuation » d'un libellé (comparaisons de noms). */
 export function foldLabel(s: string): string {

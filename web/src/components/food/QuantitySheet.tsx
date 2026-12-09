@@ -129,6 +129,14 @@ function QuantityForm({
         })}
       </div>
 
+      {(food.serving_source === 'menuch' || food.source === 'ciqual' || (food.dish && food.serving_g === null)) && (
+        <p className="text-sm text-muted" data-testid="qty-source-note">
+          {food.serving_source === 'menuch' ? t('food.portionMenuch') : food.dish && food.serving_g === null ? t('food.portionNone') : ''}
+          {food.serving_source === 'menuch' || (food.dish && food.serving_g === null) ? ' ' : ''}
+          {food.source === 'ciqual' && t('food.sourceCiqual')}
+        </p>
+      )}
+
       <div className="rounded-xl bg-surface2 p-4" aria-live="polite">
         <p className="text-3xl font-bold tabular-nums" data-testid="qty-preview-kcal">
           {preview ? formatKcal(preview.kcal) : '–'}

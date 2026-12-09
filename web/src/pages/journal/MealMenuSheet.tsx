@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { DiaryEntry, MealKey } from '@shared/types';
-import { useAddEntries, useCreateMealFavorite } from '../../api/diary';
+import { useCreateMealFavorite } from '../../api/diary';
+import { useCopyDiary } from '../../api/nutritionPlus';
+import { COPY_MAX_FUTURE_DAYS } from '@shared/nutritionPlus';
 import { errorMessage } from '../../api/client';
 import { BottomSheet, Button, Input, useToast } from '../../components';
-import { addDaysISO, formatRelativeDay } from '../../lib/format';
+import { addDaysISO, formatRelativeDay, todayISO } from '../../lib/format';
 import { mealLabel } from '../../lib/nutrition';
 import { MealPicker } from './EntrySheet';
 
@@ -18,7 +20,10 @@ interface MealMenuSheetProps {
 
 type Mode = 'menu' | 'favorite' | 'copy';
 
-/** Menu d'un repas : enregistrer en repas favori, copier vers une autre date / un autre repas. */
+/** Dernière date cible d'une copie (J+7 dans le fuseau de l'utilisateur ; le serveur le vérifie aussi). */
+export const maxCopyDate = (): string => addDaysISO(todayISO(), COPY_MAX_FUTURE_DAYS);
+
+/** Menu d'un repas : enregistrer en repas favori, copier vers une autre date / un autre repas (copie serveur idempotente). */
 export function MealMenuSheet({ meal, date, entries, onClose }: MealMenuSheetProps) {
   return (
     <BottomSheet open={meal !== null} onClose={onClose} title={meal ? mealLabel(meal) : ''}>
@@ -35,7 +40,7 @@ function MealMenu({ meal, date, entries, onClose }: { meal: MealKey; date: strin
   const [targetDate, setTargetDate] = useState(addDaysISO(date, 1));
   const [targetMeal, setTargetMeal] = useState<MealKey>(meal);
   const createFav = useCreateMealFavorite();
-  const copy = useAddEntries();
+  const copy = useCopyDiary();
 
   if (entries.length === 0) {
     return <p className="pb-4 text-muted">{t('menu.empty')}</p>;
@@ -61,19 +66,11 @@ function MealMenu({ meal, date, entries, onClose }: { meal: MealKey; date: strin
 
   const doCopy = () => {
     copy.mutate(
-      entries.map((e) => ({
-        date: targetDate,
-        meal: targetMeal,
-        quantity_g: e.quantity_g,
-        food_id: e.food_id,
-        name: e.name,
-        per100: e.per100,
-        origin: e.origin,
-      })),
+      { from_date: date, from_meal: meal, to_date: targetDate, to_meal: targetMeal },
       {
-        onSuccess: (created) => {
+        onSuccess: ({ created }) => {
           toast.show(
-            t('menu.copied', {
+            t(created.length === 0 ? 'menu.alreadyCopied' : 'menu.copied', {
               count: created.length,
               meal: mealLabel(targetMeal),
               day: formatRelativeDay(targetDate).toLowerCase(),
@@ -110,8 +107,10 @@ function MealMenu({ meal, date, entries, onClose }: { meal: MealKey; date: strin
           label={t('menu.date')}
           type="date"
           value={targetDate}
+          max={maxCopyDate()}
           onChange={(e) => e.target.value && setTargetDate(e.target.value)}
           hint={formatRelativeDay(targetDate)}
+          data-testid="meal-copy-date"
         />
         <MealPicker value={targetMeal} onChange={setTargetMeal} label={t('menu.targetMeal')} />
         {copy.isError && (
@@ -133,6 +132,61 @@ function MealMenu({ meal, date, entries, onClose }: { meal: MealKey; date: strin
       </Button>
       <Button variant="secondary" size="lg" block onClick={() => setMode('copy')} data-testid="meal-copy">
         {t('menu.copy')}
+      </Button>
+    </div>
+  );
+}
+
+/** « Copier la journée vers… » : chaque aliment garde son repas ; l'eau n'est pas copiée. */
+export function DayCopySheet({ open, date, count, onClose }: { open: boolean; date: string; count: number; onClose: () => void }) {
+  const { t } = useTranslation('journal');
+  return (
+    <BottomSheet open={open} onClose={onClose} title={t('dayCopy.title')}>
+      {open && <DayCopyForm key={date} date={date} count={count} onClose={onClose} />}
+    </BottomSheet>
+  );
+}
+
+function DayCopyForm({ date, count, onClose }: { date: string; count: number; onClose: () => void }) {
+  const { t } = useTranslation('journal');
+  const toast = useToast();
+  const copy = useCopyDiary();
+  const [targetDate, setTargetDate] = useState(addDaysISO(date, 1));
+  if (count === 0) return <p className="pb-4 text-muted">{t('dayCopy.empty')}</p>;
+  const doCopy = () =>
+    copy.mutate(
+      { from_date: date, to_date: targetDate },
+      {
+        onSuccess: ({ created }) => {
+          toast.show(
+            created.length === 0
+              ? t('dayCopy.already')
+              : t('dayCopy.copied', { count: created.length, day: formatRelativeDay(targetDate).toLowerCase() }),
+            { variant: 'success' },
+          );
+          onClose();
+        },
+      },
+    );
+  return (
+    <div className="flex flex-col gap-4 pb-3">
+      <p className="text-sm text-muted">{t('dayCopy.hint')}</p>
+      <Input
+        label={t('menu.date')}
+        type="date"
+        value={targetDate}
+        max={maxCopyDate()}
+        onChange={(e) => e.target.value && setTargetDate(e.target.value)}
+        hint={formatRelativeDay(targetDate)}
+        data-testid="day-copy-date"
+      />
+      {copy.isError && (
+        <p role="alert" className="text-sm text-danger">
+          {errorMessage(copy.error)}
+        </p>
+      )}
+      <Button size="lg" block onClick={doCopy} loading={copy.isPending} data-testid="day-copy-submit">
+        {t('dayCopy.submit', { count })}
       </Button>
     </div>
   );

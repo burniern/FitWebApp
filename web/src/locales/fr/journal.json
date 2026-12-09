@@ -20,8 +20,12 @@
       "off": "OFF",
       "custom": "Perso",
       "recipe": "Recette",
-      "ai": "IA"
-    }
+      "ai": "IA",
+      "ciqual": "Ciqual"
+    },
+    "portionMenuch": "Portion type : médiane suisse menuCH (OSAV).",
+    "portionNone": "Pas de portion officielle : quantité pour 100 g, saisissez le poids.",
+    "sourceCiqual": "Source : table Ciqual 2025 (ANSES), Licence Ouverte."
   },
   "more": {
     "show": "Plus d’options",
@@ -82,7 +86,8 @@
     "copySubmit_one": "Copier {{count}} aliment",
     "copySubmit_other": "Copier {{count}} aliments",
     "copied_one": "{{count}} aliment copié ({{meal}}, {{day}}).",
-    "copied_other": "{{count}} aliments copiés ({{meal}}, {{day}})."
+    "copied_other": "{{count}} aliments copiés ({{meal}}, {{day}}).",
+    "alreadyCopied": "Déjà copié : rien n’a été dupliqué."
   },
   "add": {
     "title": "Ajouter {{into}}",
@@ -123,7 +128,12 @@
     "emptyTitle": "Cherchez un aliment",
     "emptyText": "Base suisse des valeurs nutritives, Open Food Facts, vos aliments et vos recettes. Vos aliments récents et favoris apparaîtront ici.",
     "favorites": "Favoris",
-    "recent": "Récents"
+    "recent": "Récents",
+    "scopeLabel": "Type de recherche",
+    "scopeAll": "Tous les aliments",
+    "scopeDishes": "Restaurant / plats",
+    "dishesHint": "Plats composés des bases officielles (Ciqual, base suisse). Ajustez la quantité en grammes.",
+    "noDishes": "Aucun plat disponible"
   },
   "scan": {
     "problems": {
@@ -229,7 +239,12 @@
     "addItem": "Ajouter un aliment",
     "total": "Total",
     "atLeastOne": "Ajoutez au moins un aliment.",
-    "submit": "Tout ajouter {{into}}"
+    "submit": "Tout ajouter {{into}}",
+    "memory": "Corrigé d’après vos habitudes (proposition : {{name}}).",
+    "memoryUndo": "Annuler",
+    "replace": "Remplacer par un aliment",
+    "replaceTitle": "Remplacer par un aliment",
+    "memoryNote": "Vos corrections sont retenues pour les prochaines photos (Profil › Corrections photo)."
   },
   "details": {
     "title": "Détails nutritionnels",
@@ -340,5 +355,95 @@
       "empty": "Gardez au moins un aliment (ou supprimez le favori).",
       "qty": "Chaque quantité doit être comprise entre 0 et {{max}}."
     }
+  },
+  "dayCopy": {
+    "open": "Copier la journée vers…",
+    "title": "Copier la journée",
+    "hint": "Chaque aliment garde son repas. L’eau n’est pas copiée.",
+    "empty": "Cette journée est vide : ajoutez d’abord des aliments.",
+    "submit_one": "Copier {{count}} aliment",
+    "submit_other": "Copier {{count}} aliments",
+    "copied_one": "{{count}} aliment copié ({{day}}).",
+    "copied_other": "{{count}} aliments copiés ({{day}}).",
+    "already": "Déjà copiée : rien n’a été dupliqué."
+  },
+  "shortcuts": {
+    "yesterday": "hier",
+    "like": "Comme {{day}}",
+    "usual": "Votre repas habituel",
+    "usualTitle": "Votre {{meal}} habituel",
+    "summary_one": "{{count}} aliment, {{kcal}} ({{day}}).",
+    "summary_other": "{{count}} aliments, {{kcal}} ({{day}}).",
+    "confirm_one": "Ajouter {{count}} aliment",
+    "confirm_other": "Ajouter {{count}} aliments",
+    "done_one": "{{count}} aliment ajouté ({{meal}}).",
+    "done_other": "{{count}} aliments ajoutés ({{meal}})."
+  },
+  "photoMemory": {
+    "title": "Corrections photo retenues",
+    "intro": "Quand vous corrigez un aliment proposé par l’analyse photo, l’application s’en souvient et applique la même correction la fois suivante, sans nouvel appel à l’IA.",
+    "emptyTitle": "Aucune correction retenue",
+    "emptyText": "Corrigez un aliment après une analyse photo : il apparaîtra ici.",
+    "factor": "Quantité ajustée à {{pct}} %",
+    "sameQuantity": "Même quantité",
+    "applied_one": "appliquée {{n}} fois",
+    "applied_other": "appliquée {{n}} fois",
+    "deleteOne": "Oublier la correction de {{label}}",
+    "clear": "Tout oublier",
+    "clearTitle": "Oublier toutes les corrections ?",
+    "clearText": "Les prochaines analyses photo ne seront plus corrigées d’après vos habitudes.",
+    "clearConfirm": "Tout oublier"
+  },
+  "fasting": {
+    "title": "Jeûne intermittent",
+    "duration": "{{hours}} h {{minutes}} min",
+    "disabledTitle": "Fonction désactivée",
+    "disabledText": "Le suivi du jeûne intermittent est facultatif. Activez-le ici ou dans Profil › Préférences.",
+    "enable": "Activer le suivi du jeûne",
+    "warning": "Le jeûne ne convient pas à tout le monde : en cas de grossesse ou d’allaitement, de diabète, de troubles alimentaires (passés ou présents) ou de traitement médical, demandez d’abord l’avis de votre médecin. Cet outil est un simple minuteur, pas un conseil médical.",
+    "pendingSync": "Enregistré sur cet appareil : synchronisation dès le retour du réseau.",
+    "progressAria": "Jeûne : {{elapsed}} sur {{target}}",
+    "reached": "Objectif atteint",
+    "elapsed": "Temps écoulé",
+    "inProgress": "Jeûne en cours",
+    "goal": "Objectif : {{preset}}",
+    "customGoal": "{{hours}} h",
+    "startedAt": "Début",
+    "endedAt": "Fin",
+    "endsAt": "Fin prévue",
+    "remaining": "Encore {{duration}}",
+    "end": "Terminer le jeûne",
+    "editStart": "Modifier l’heure de début",
+    "save": "Enregistrer",
+    "delete": "Supprimer ce jeûne",
+    "notify": "Me prévenir à la fin",
+    "notifyHint": "Notification quand la durée est atteinte.",
+    "notifySettings": "Réglages",
+    "startTitle": "Démarrer un jeûne",
+    "presetLabel": "Durée du jeûne",
+    "custom": "Autre",
+    "presetHint": {
+      "window": "{{fast}} h de jeûne, puis {{eat}} h pour manger.",
+      "custom": "Choisissez la durée du jeûne (1 à 72 h)."
+    },
+    "customHours": "Durée du jeûne",
+    "hoursUnit": "h",
+    "customError": "Entre 1 et 72 heures.",
+    "startedEarlier": "Commencé plus tôt ?",
+    "startedEarlierHint": "Facultatif : heure de votre dernier repas.",
+    "start": "Démarrer le jeûne",
+    "statsTitle": "Vos jeûnes",
+    "streak": "Série",
+    "days_one": "{{n}} jour",
+    "days_other": "{{n}} jours",
+    "completed": "Réussis",
+    "longest": "Le plus long",
+    "historyTitle": "Historique",
+    "historyEmpty": "Aucun jeûne terminé pour l’instant.",
+    "editAria": "Modifier le jeûne du {{date}}",
+    "editTitle": "Modifier le jeûne",
+    "goalReached": "Objectif atteint",
+    "goalMissed": "Arrêté avant",
+    "cardIdle": "Aucun jeûne en cours. Touchez pour en démarrer un."
   }
 }
