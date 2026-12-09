@@ -48,7 +48,7 @@ export function rowToReminder(r: ReminderRow, prefs: LabelPrefs): Reminder {
   };
 }
 
-const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export const reminderInputSchema = z.object({
   kind: z.enum(['meal', 'workout', 'water', 'custom'], { error: 'Type de rappel invalide.' }),

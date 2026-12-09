@@ -6,6 +6,7 @@
     "mensurations": "Körpermasse",
     "nutrition": "Ernährung",
     "records": "Rekorde",
+    "bilan": "Rückblick",
     "cardio": "Cardio"
   },
   "periods": {
@@ -127,6 +128,69 @@
     },
     "saved": "Körpermasse gespeichert.",
     "tip": "Messen Sie morgens nüchtern und immer an derselben Stelle, um vergleichen zu können."
+  },
+  "review": {
+    "navLabel": "Woche des Rückblicks",
+    "previous": "Vorherige Woche",
+    "next": "Nächste Woche",
+    "thisWeek": "Diese Woche",
+    "weekOf": "{{from}} bis {{to}}",
+    "insightsTitle": "Kurz gesagt",
+    "insights": {
+      "logging_full_one": "Tagebuch an {{days}} von {{days}} Tag geführt: bravo!",
+      "logging_full_other": "Tagebuch an allen {{days}} Tagen geführt: bravo für die Regelmässigkeit!",
+      "logging_good_one": "Tagebuch an {{days}} von {{total}} Tagen geführt: schöne Regelmässigkeit.",
+      "logging_good_other": "Tagebuch an {{days}} von {{total}} Tagen geführt: schöne Regelmässigkeit.",
+      "logging_some_one": "{{days}} von {{total}} Tagen erfasst. Schon eine Mahlzeit pro Tag schafft mehr Klarheit.",
+      "logging_some_other": "{{days}} von {{total}} Tagen erfasst. Schon eine Mahlzeit pro Tag schafft mehr Klarheit.",
+      "logging_none": "Diese Woche nichts erfasst. Kein Problem: Mit «Wie gestern» geht der Wiedereinstieg mit einem Tipp.",
+      "target_days_one": "{{days}} von {{total}} Tagen in Ihrem Energieziel.",
+      "target_days_other": "{{days}} von {{total}} Tagen in Ihrem Energieziel.",
+      "energy_above": "Im Durchschnitt {{kcal}} über Ihrem Ziel. Etwas kleinere Portionen am Abend können helfen.",
+      "energy_below": "Im Durchschnitt {{kcal}} unter Ihrem Ziel. Denken Sie an einen Snack, wenn Sie Hunger haben.",
+      "protein_good": "Proteine gut abgedeckt: durchschnittlich {{grams}} pro Tag.",
+      "protein_low": "Proteine: {{grams}} pro Tag bei einem Ziel von {{target}}. Ein Joghurt oder Hülsenfrüchte können ergänzen.",
+      "water_good": "Gut getrunken: durchschnittlich {{ml}} pro Tag.",
+      "water_low": "Wasser: {{ml}} pro Tag bei einem Ziel von {{target}}. Eine Trinkflasche in Reichweite hilft.",
+      "activity_one": "{{sessions}} Training diese Woche: Weiter so.",
+      "activity_other": "{{sessions}} Trainings diese Woche: Weiter so.",
+      "weight_change": "Durchschnittsgewicht stabil gegenüber der Vorwoche.",
+      "weight_change_up": "Durchschnittsgewicht {{kg}} höher als in der Vorwoche.",
+      "weight_change_down": "Durchschnittsgewicht {{kg}} tiefer als in der Vorwoche.",
+      "weight_change_stable": "Durchschnittsgewicht stabil gegenüber der Vorwoche."
+    },
+    "regularityTitle": "Regelmässigkeit",
+    "loggedDays": "{{n}} / {{total}} Tage erfasst",
+    "daysLabel": "Wochentage",
+    "dayStatus": {
+      "target": "{{day}}: im Ziel",
+      "logged": "{{day}}: erfasst",
+      "empty": "{{day}}: nichts erfasst",
+      "future": "{{day}}: steht noch bevor"
+    },
+    "legend": "Voller Kreis: im Ziel (±10 %). Heller Kreis: erfasst. Grauer Kreis: nichts erfasst.",
+    "energyTitle": "Energie",
+    "perDay": "pro Tag (erfasste Tage)",
+    "targetAvg": "Durchschnittliches Ziel: {{kcal}}",
+    "inTarget_one": "{{n}} von {{total}} Tagen im Ziel",
+    "inTarget_other": "{{n}} von {{total}} Tagen im Ziel",
+    "noData": "Diese Woche keine Einträge.",
+    "macrosTitle": "Makronährstoffe (Durchschnitt pro Tag)",
+    "waterWeightTitle": "Wasser und Gewicht",
+    "waterAvg": "Wasser pro Tag",
+    "waterDays_one": "Ziel an {{n}} Tag erreicht",
+    "waterDays_other": "Ziel an {{n}} Tagen erreicht",
+    "weightAvg": "Durchschnittsgewicht",
+    "weightChange": "{{change}} in einer Woche",
+    "activityTitle": "Aktivität",
+    "noActivity": "Diese Woche kein abgeschlossenes Training.",
+    "activity": {
+      "strength": "Krafttraining",
+      "cardio": "Cardio",
+      "other": "Andere Aktivität"
+    },
+    "sessions_one": "{{n}} Training · {{minutes}} Min.",
+    "sessions_other": "{{n}} Trainings · {{minutes}} Min."
   },
   "cardioOpen": "Cardio öffnen"
 }

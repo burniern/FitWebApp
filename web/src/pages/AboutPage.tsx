@@ -5,8 +5,10 @@ import { Card, PageHeader } from '../components';
 import { IconChevronRight, IconHeart } from '../components/icons';
 import { LegalLinks } from '../components/LegalLinks';
 
-const SOURCES: ReadonlyArray<{ key: 'foods' | 'products' | 'exercises' | 'ai'; href: string }> = [
+const SOURCES: ReadonlyArray<{ key: 'foods' | 'dishes' | 'portions' | 'products' | 'exercises' | 'ai'; href: string }> = [
   { key: 'foods', href: 'https://naehrwertdaten.ch' },
+  { key: 'dishes', href: 'https://doi.org/10.57745/RDMHWY' },
+  { key: 'portions', href: 'https://www.blv.admin.ch/dam/fr/sd-web/1qzTDVEF8KaC/menuch-portionsgroessen-fr.pdf' },
   { key: 'products', href: 'https://world.openfoodfacts.org' },
   { key: 'exercises', href: 'https://github.com/yuhonas/free-exercise-db' },
   { key: 'ai', href: 'https://www.anthropic.com' },

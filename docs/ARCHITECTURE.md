@@ -237,6 +237,15 @@ user_preferences + activity_to_target           -- 0 par défaut : l'énergie du
 nutrition_cycling(user_id PK → users, enabled, gap_mode /*preset|custom*/, gap_kcal /*0–1500*/, split /*carbs|proportional*/,
           training_days_source /*program|manual*/, training_days_per_week /*1–6*/, updated_at)
 day_types(user_id → users, date TEXT, type /*training|rest*/, updated_at, PK (user_id, date))  -- choix manuel, prioritaire
+-- Phase 19 (migration 018) : Nutrition +
+--   foods : source 'ciqual' ajoutée, dish (plat composé, filtre « Restaurant / plats »), serving_source ('menuch' | NULL)
+--   diary_entries.copy_of : entrée d'origine d'une copie (idempotence, sans clé étrangère)
+review_settings(user_id PK → users, push_enabled, push_time HH:MM, last_sent_on /*lundi local*/, updated_at)
+fasts(id PK, user_id → users, client_id /*UUID de l'appareil, UNIQUE (user_id, client_id)*/, started_at, ended_at /*NULL : en
+      cours, un seul par utilisateur*/, target_minutes 60–4320, preset /*12:12|14:10|16:8|18:6|custom*/, notify, notified,
+      created_at, updated_at)
+photo_corrections(id PK, user_id → users, label_key /*libellé IA replié*/, label, food_id → foods ON DELETE SET NULL, food_name,
+      per100 JSON, quantity_factor 0,25–4, uses, applied_count, created_at, updated_at, UNIQUE (user_id, label_key))  -- 200 au plus
 -- Phase 20 (migration 020) : supersets / circuits, programmes maison (docs/ENTRAINEMENT.md)
 workouts          + groups TEXT /*JSON ExerciseGroup[] | NULL*/
 workout_sets      + group_key TEXT /*'A'…'Z' | NULL*/
@@ -281,6 +290,7 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` (phase 18 : `targets` = objectifs du jour, `training_day` = musculation ou cardio faits/en cours, ou séance prévue (`TRAINING_DAY_SOURCES`), `day_plan` = type retenu, `cardio` = cardio du jour et énergie estimée) |
 | Cardio (phase 18, docs/CARDIO.md) | `GET /api/cardio?activity=&limit=&before=` → `CardioSession[]` · `GET /api/cardio/stats?activity=&weeks=` → `CardioStats` · `GET/PUT/DELETE /api/cardio/:id` (PUT idempotent, renvoie `new_records`) |
 | Jours d'entraînement / de repos (phase 18) | `GET/PUT /api/cycling` → `CyclingResponse` (réglage + plan calculé) · `GET /api/cycling/days?from=&to=` (92 jours au plus) → `DayPlan[]` · `PUT /api/cycling/day {date, type: training\|rest\|auto}` → `DayPlan` ; aucune route à identifiant |
+| Nutrition + (phase 19) | `POST /api/diary/copy {from_date, from_meal?, to_date, to_meal?}` (repas ou journée, J+7 au plus, idempotente) · `GET /api/diary/:date/shortcuts` (« Comme hier », habituel) · `GET /api/foods/dishes?q=` (plats Ciqual + base suisse) · `GET /api/review/week?start=` → `WeeklyReview` · `GET/PUT /api/review/settings` · `GET/POST /api/fasts` (201 créé, 200 rejeu du même `client_id`) · `PUT/DELETE /api/fasts/:id` · `POST /api/fasts/:id/end` · `GET /api/photo-memory` · `POST /api/photo-memory/learn` · `DELETE /api/photo-memory/:id` · `DELETE /api/photo-memory` ; l'analyse photo applique la mémoire |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
 Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source de vérité** du contrat front/back.
@@ -322,6 +332,8 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 |---|---|---|---|
 | Aliments génériques | Base de données suisse des valeurs nutritives V 7.1 (OSAV) | Gratuit, usage commercial permis, **mention de la source obligatoire** | Convertie en JSON (`server/src/seed/swiss-foods.json`, `scripts/convert-swiss-foods.py`) et importée au 1er démarrage. Phase 14 : noms, synonymes et catégories en **4 langues** depuis les 4 fichiers officiels (naehrwertdaten.ch/{fr,de,it,en}/downloads, version 2026/07), téléchargés une fois au développement (aucun téléchargement en production) ; 1246/1246 aliments traduits. Mention dans « À propos ». |
 | Produits emballés | Open Food Facts (API v2) | ODbL (données) | Requêtes en ligne depuis le backend, résultat mis en cache dans `foods` (source `off`). Phase 14 : `lc` (produit) et `langs` (recherche) = langue de l'utilisateur, noms `product_name_{fr,de,it,en}` conservés dans `foods.i18n` (repli : `product_name`). Mention dans « À propos ». |
+| Plats composés (phase 19) | Table Ciqual 2025, ANSES (version 2025-11-03, DOI 10.57745/RDMHWY) | Licence ouverte Etalab 2.0, **mention de la source** | `scripts/convert-ciqual.py` → `server/src/seed/ciqual-foods.json` (519 plats et pâtisseries, noms FR/EN ; DE/IT : repli sur le français), importé au démarrage (source `ciqual`, version dans `meta`). Mention dans « À propos ». |
+| Portions types (phase 19) | menuCH, Bulletin nutritionnel suisse 2021 (OSAV) | Publication officielle, citée | Règles rédigées à la main dans `server/src/seed/portions-menuch.json` (médianes par occasion de consommation), appliquées seulement aux plats désignés sans ambiguïté |
 | Exercices | free-exercise-db (yuhonas) | Unlicense (domaine public) | Métadonnées JSON embarquées (`server/src/seed/exercises.json`) ; noms traduits en français (`exercises-fr.json`), allemand (`exercises-de.json`) et italien (`exercises-it.json`, phase 14, 876/876, traduction rédigée à la main) ; étiquettes en 4 langues (`exercise-labels.json`) ; images téléchargées en tâche de fond au 1er démarrage vers `DATA_DIR/exercises` |
 
 ## 11. Intégration Claude (Anthropic)
@@ -344,4 +356,5 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 | 10 | `phase/10-ouverture` | ouverture au public : inscription libre / codes d'invitation, e-mails Resend, Turnstile, consentement, super admin, quotas IA par palier et budget, batch par import (voir `docs/LANCEMENT_PUBLIC.md`) |
 | 15 | `phase/15-dons-auto` | dons : table `donations`, statut « Soutien » calculé, webhook Stripe signé, saisie manuelle TWINT/PayPal, « Mon soutien », transparence des coûts (voir `docs/DONS.md`) |
 | 9 | `phase/9-batch-cooking` | plans de batch cooking à partir de vraies recettes (JSON-LD), liste des courses, placard |
+| 19 | `phase/19-nutrition-plus-dev` | copie de repas / journée et raccourcis, bilan hebdomadaire, jeûne intermittent, plats Ciqual + portions menuCH, mémoire des corrections photo |
 | 6 | `phase/6-finitions` | E2E complets, robustesse, docs finales |

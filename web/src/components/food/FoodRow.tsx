@@ -11,6 +11,7 @@ const SOURCE_CLASSES: Record<FoodSource, string> = {
   custom: 'border-accent/40 text-accent',
   recipe: 'border-protein/40 text-protein',
   ai: 'border-fat/40 text-fat',
+  ciqual: 'border-water/40 text-water',
 };
 
 export function SourceBadge({ source }: { source: FoodSource }) {

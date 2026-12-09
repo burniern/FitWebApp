@@ -2,7 +2,8 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { EntryOrigin, Food } from '@shared/types';
 import { SEARCH_MIN_CHARS, useFavoriteFoods, useFoodSearch, useRecentFoods } from '../../api/foods';
-import { Button, EmptyState, ErrorState, Input, Spinner } from '../../components';
+import { Button, EmptyState, ErrorState, Input, SegmentedControl, Spinner } from '../../components';
+import { useDishes } from '../../api/nutritionPlus';
 import { IconCloudOff } from '../../components/icons';
 import { FoodRow, IconSearch, QuantitySheet } from '../../components/food';
 import { useDebouncedValue } from '../../lib/useDebouncedValue';
@@ -19,9 +20,14 @@ interface SearchTabProps {
 export function SearchTab({ ctx, onManual }: SearchTabProps) {
   const { t } = useTranslation('journal');
   const [text, setText] = useState('');
+  const [scope, setScope] = useState<'all' | 'dishes'>('all');
   const debounced = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS);
-  const active = debounced.length >= SEARCH_MIN_CHARS;
-  const search = useFoodSearch(active ? debounced : '');
+  const dishesMode = scope === 'dishes';
+  const active = dishesMode || debounced.length >= SEARCH_MIN_CHARS;
+  const foods = useFoodSearch(active && !dishesMode ? debounced : '');
+  // « Restaurant / plats » : plats composés (Ciqual, base suisse) ; liste dès l'ouverture, filtrée par la saisie.
+  const dishes = useDishes(debounced.length >= SEARCH_MIN_CHARS ? debounced : '', dishesMode);
+  const search = dishesMode ? dishes : foods;
   const [selected, setSelected] = useState<{ food: Food; origin: EntryOrigin } | null>(null);
 
   const pick = (via: 'search' | 'favorite') => (food: Food) => setSelected({ food, origin: originForFood(food, via) });
@@ -43,6 +49,19 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
         suffix={search.isFetching && active ? <Spinner size={18} /> : <IconSearch size={20} />}
         data-testid="food-search-input"
       />
+      <SegmentedControl
+        ariaLabel={t('search.scopeLabel')}
+        options={[
+          { value: 'all', label: t('search.scopeAll') },
+          { value: 'dishes', label: t('search.scopeDishes') },
+        ]}
+        value={scope}
+        onChange={setScope}
+        testIdPrefix="search-scope"
+        size="sm"
+        kind="radio"
+      />
+      {dishesMode && <p className="px-1 text-sm text-muted">{t('search.dishesHint')}</p>}
 
       {!active ? (
         <>
@@ -71,7 +90,7 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
           )}
           {search.data.items.length === 0 ? (
             <EmptyState
-              title={t('search.noResults', { query: debounced })}
+              title={dishesMode && !debounced ? t('search.noDishes') : t('search.noResults', { query: debounced })}
               description={t('search.noResultsHint')}
               action={
                 <Button variant="secondary" block onClick={() => onManual(debounced)}>

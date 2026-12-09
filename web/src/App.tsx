@@ -15,6 +15,8 @@ import { LoginPage } from './pages/LoginPage';
 import { AccountPage } from './pages/account/AccountPage';
 import { ReauthProvider } from './components/account/ReauthProvider';
 import { MealFavoritesPage } from './pages/nutrition/MealFavoritesPage';
+import { FastingPage } from './pages/nutrition/FastingPage';
+import { PhotoMemoryPage } from './pages/nutrition/PhotoMemoryPage';
 import { RecipeEditorPage } from './pages/nutrition/RecipeEditorPage';
 import { RecipesPage } from './pages/nutrition/RecipesPage';
 import { AboutPage } from './pages/AboutPage';
@@ -140,6 +142,8 @@ export function AppRoutes() {
           <Route index element={<TodayPage />} />
           <Route path="/journal" element={<JournalPage />} />
           <Route path="/journal/:date/details" element={<NutritionDetailsPage />} />
+          <Route path="/jeune" element={<FastingPage />} />
+          <Route path="/profil/memoire-photo" element={<PhotoMemoryPage />} />
           {trainingHubRoutes()}
           <Route
             path="/progres"

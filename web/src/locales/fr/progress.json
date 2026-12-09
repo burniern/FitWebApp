@@ -6,6 +6,7 @@
     "mensurations": "Mensurations",
     "nutrition": "Nutrition",
     "records": "Records",
+    "bilan": "Bilan",
     "cardio": "Cardio"
   },
   "periods": {
@@ -127,6 +128,69 @@
     },
     "saved": "Mensurations enregistrées.",
     "tip": "Mesurez le matin, à jeun, toujours au même endroit pour comparer."
+  },
+  "review": {
+    "navLabel": "Semaine du bilan",
+    "previous": "Semaine précédente",
+    "next": "Semaine suivante",
+    "thisWeek": "Cette semaine",
+    "weekOf": "Du {{from}} au {{to}}",
+    "insightsTitle": "En bref",
+    "insights": {
+      "logging_full_one": "Journal tenu {{days}} jour sur {{days}} : bravo !",
+      "logging_full_other": "Journal tenu les {{days}} jours : bravo pour la régularité !",
+      "logging_good_one": "Journal tenu {{days}} jour sur {{total}} : belle régularité.",
+      "logging_good_other": "Journal tenu {{days}} jours sur {{total}} : belle régularité.",
+      "logging_some_one": "{{days}} jour noté sur {{total}}. Un repas par jour suffit déjà pour y voir plus clair.",
+      "logging_some_other": "{{days}} jours notés sur {{total}}. Un repas par jour suffit déjà pour y voir plus clair.",
+      "logging_none": "Rien de noté cette semaine. Pas de souci : « Comme hier » permet de reprendre en un geste.",
+      "target_days_one": "{{days}} jour dans votre cible d’énergie sur {{total}}.",
+      "target_days_other": "{{days}} jours dans votre cible d’énergie sur {{total}}.",
+      "energy_above": "En moyenne {{kcal}} au-dessus de votre objectif. Des portions un peu plus petites le soir peuvent aider.",
+      "energy_below": "En moyenne {{kcal}} sous votre objectif. Pensez à une collation si la faim se fait sentir.",
+      "protein_good": "Protéines bien couvertes : {{grams}} par jour en moyenne.",
+      "protein_low": "Protéines : {{grams}} par jour pour un objectif de {{target}}. Un yogourt ou des légumineuses peuvent compléter.",
+      "water_good": "Bonne hydratation : {{ml}} par jour en moyenne.",
+      "water_low": "Eau : {{ml}} par jour pour un objectif de {{target}}. Une gourde à portée de main aide.",
+      "activity_one": "{{sessions}} séance cette semaine : continuez ainsi.",
+      "activity_other": "{{sessions}} séances cette semaine : continuez ainsi.",
+      "weight_change": "Poids moyen stable par rapport à la semaine précédente.",
+      "weight_change_up": "Poids moyen en hausse de {{kg}} par rapport à la semaine précédente.",
+      "weight_change_down": "Poids moyen en baisse de {{kg}} par rapport à la semaine précédente.",
+      "weight_change_stable": "Poids moyen stable par rapport à la semaine précédente."
+    },
+    "regularityTitle": "Régularité",
+    "loggedDays": "{{n}} / {{total}} jours notés",
+    "daysLabel": "Jours de la semaine",
+    "dayStatus": {
+      "target": "{{day}} : dans la cible",
+      "logged": "{{day}} : noté",
+      "empty": "{{day}} : rien de noté",
+      "future": "{{day}} : à venir"
+    },
+    "legend": "Rond plein : dans la cible (±10 %). Rond clair : noté. Rond gris : rien de noté.",
+    "energyTitle": "Énergie",
+    "perDay": "par jour (jours notés)",
+    "targetAvg": "Objectif moyen : {{kcal}}",
+    "inTarget_one": "{{n}} jour dans la cible sur {{total}}",
+    "inTarget_other": "{{n}} jours dans la cible sur {{total}}",
+    "noData": "Aucune saisie cette semaine.",
+    "macrosTitle": "Macronutriments (moyenne par jour)",
+    "waterWeightTitle": "Eau et poids",
+    "waterAvg": "Eau par jour",
+    "waterDays_one": "objectif atteint {{n}} jour",
+    "waterDays_other": "objectif atteint {{n}} jours",
+    "weightAvg": "Poids moyen",
+    "weightChange": "{{change}} sur une semaine",
+    "activityTitle": "Activité",
+    "noActivity": "Aucune séance terminée cette semaine.",
+    "activity": {
+      "strength": "Musculation",
+      "cardio": "Cardio",
+      "other": "Autre activité"
+    },
+    "sessions_one": "{{n}} séance · {{minutes}} min",
+    "sessions_other": "{{n}} séances · {{minutes}} min"
   },
   "cardioOpen": "Ouvrir le cardio"
 }

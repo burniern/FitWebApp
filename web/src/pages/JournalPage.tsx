@@ -1,25 +1,37 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import type { DiaryDay, DiaryEntry, MealKey } from '@shared/types';
+import type { DiaryDay, DiaryEntry, MealKey, MealShortcut, MealSuggestionSource } from '@shared/types';
+import { useCopyDiary, useMealShortcuts } from '../api/nutritionPlus';
 import { useMealLabel } from '../lib/meals';
 import { isPendingWater, useAddWater, useDeleteWater, useDiaryDay } from '../api/diary';
 import { errorMessage } from '../api/client';
-import { Card, ErrorState, MacroBar, PageSpinner, useToast, useWideLayout } from '../components';
+import { BottomSheet, Button, Card, ErrorState, MacroBar, PageSpinner, useToast, useWideLayout } from '../components';
 import { IconChevronRight, IconPlus, IconTrash } from '../components/icons';
 import { IconDrop, IconMore, MoreOptions } from '../components/food';
 import { PlannedMealSlots, usePlannedSlots } from '../components/batch/PlannedSlots';
 import type { PlannedSlot } from '../api/batch';
 import { IconPot } from '../components/icons';
 import { cn } from '../lib/cn';
-import { formatKcal, formatMass, formatQuantity, formatQuantityValue, formatTime, todayISO } from '../lib/format';
+import {
+  addDaysISO,
+  dateFormat,
+  formatKcal,
+  formatList,
+  formatMass,
+  formatQuantity,
+  formatQuantityValue,
+  formatTime,
+  parseISODate,
+  todayISO,
+} from '../lib/format';
 import { pct } from '../lib/nutrition';
-import { useComfort } from '../lib/preferences';
+import { useComfort, usePreferences } from '../lib/preferences';
 import { useBreakpoint } from '../lib/useBreakpoint';
 import { displayUnit } from '../lib/units';
 import { DateNav } from './journal/DateNav';
 import { EntrySheet } from './journal/EntrySheet';
-import { MealMenuSheet } from './journal/MealMenuSheet';
+import { DayCopySheet, MealMenuSheet, maxCopyDate } from './journal/MealMenuSheet';
 
 const ISO_RE = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -46,6 +58,10 @@ export function JournalPage() {
   const navigate = useNavigate();
   const [editing, setEditing] = useState<DiaryEntry | null>(null);
   const [menuMeal, setMenuMeal] = useState<MealKey | null>(null);
+  const [copyingDay, setCopyingDay] = useState(false);
+  const [suggested, setSuggested] = useState<{ meal: MealKey; source: MealSuggestionSource; usual: boolean } | null>(null);
+  // Raccourcis des repas vides (« comme hier », repas habituel) : jusqu'à J+7, comme la copie.
+  const shortcuts = useMealShortcuts(date, date <= maxCopyDate());
   const desktop = useBreakpoint() === 'desktop';
   useWideLayout();
 
@@ -70,6 +86,9 @@ export function JournalPage() {
             onAdd={() => openAdd(m.key)}
             onEdit={setEditing}
             onMenu={() => setMenuMeal(m.key)}
+            date={date}
+            shortcut={shortcuts.data?.date === date ? shortcuts.data.meals[m.key] : undefined}
+            onShortcut={(source, usual) => setSuggested({ meal: m.key, source, usual })}
           />
         ))}
       </div>
@@ -78,7 +97,7 @@ export function JournalPage() {
       <>
         <WaterSection day={data} />
         <MoreOptions testId="journal-more">
-          <JournalLinks date={date} />
+          <JournalLinks date={date} onCopyDay={() => setCopyingDay(true)} />
         </MoreOptions>
       </>
     );
@@ -126,14 +145,36 @@ export function JournalPage() {
         entries={day.data?.entries.filter((e) => e.meal === menuMeal) ?? []}
         onClose={() => setMenuMeal(null)}
       />
+      <DayCopySheet open={copyingDay} date={date} count={day.data?.entries.length ?? 0} onClose={() => setCopyingDay(false)} />
+      <ShortcutSheet suggestion={suggested} date={date} onClose={() => setSuggested(null)} />
     </div>
   );
 }
 
-function JournalLinks({ date }: { date: string }) {
+function JournalLinks({ date, onCopyDay }: { date: string; onCopyDay: () => void }) {
   const { t } = useTranslation('journal');
+  const prefs = usePreferences();
   return (
     <>
+      <button
+        type="button"
+        onClick={onCopyDay}
+        className="flex min-h-touch-lg items-center justify-between gap-3 rounded-2xl border border-divider bg-surface px-4 text-start font-semibold hover:bg-surface2 active:bg-surface2"
+        data-testid="journal-copy-day"
+      >
+        {t('dayCopy.open')}
+        <IconChevronRight className="shrink-0 text-muted" />
+      </button>
+      {prefs.fasting && (
+        <Link
+          to="/jeune"
+          className="flex min-h-touch-lg items-center justify-between gap-3 rounded-2xl border border-divider bg-surface px-4 font-semibold hover:bg-surface2 active:bg-surface2"
+          data-testid="journal-fasting-link"
+        >
+          {t('fasting.title')}
+          <IconChevronRight className="shrink-0 text-muted" />
+        </Link>
+      )}
       <Link
         to={`/journal/${date}/details`}
         className="flex min-h-touch-lg items-center justify-between gap-3 rounded-2xl border border-divider bg-surface px-4 font-semibold hover:bg-surface2 active:bg-surface2"
@@ -229,9 +270,13 @@ interface MealSectionProps {
   onAdd: () => void;
   onEdit: (e: DiaryEntry) => void;
   onMenu: () => void;
+  date: string;
+  shortcut?: MealShortcut;
+  onShortcut: (source: MealSuggestionSource, usual: boolean) => void;
 }
 
-function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEdit, onMenu }: MealSectionProps) {
+function MealSection(props: MealSectionProps) {
+  const { meal, label, kcal, entries, planned, titleOf, onAdd, onEdit, onMenu, date, shortcut, onShortcut } = props;
   const { t } = useTranslation('journal');
   const comfort = useComfort();
   return (
@@ -278,6 +323,7 @@ function MealSection({ meal, label, kcal, entries, planned, titleOf, onAdd, onEd
         </ul>
       )}
       <PlannedMealSlots slots={planned} titleOf={titleOf} />
+      {entries.length === 0 && shortcut && <ShortcutButtons meal={meal} date={date} shortcut={shortcut} onPick={onShortcut} />}
       <button
         type="button"
         onClick={onAdd}
@@ -353,5 +399,105 @@ function WaterSection({ day }: { day: DiaryDay }) {
         </MoreOptions>
       )}
     </section>
+  );
+}
+
+/** Libellé d'un jour source : « hier » ou le nom du jour (« mardi »). */
+function useSourceDay() {
+  const { t } = useTranslation('journal');
+  return (sourceDate: string, date: string) =>
+    sourceDate === addDaysISO(date, -1) ? t('shortcuts.yesterday') : dateFormat({ weekday: 'long' }).format(parseISODate(sourceDate));
+}
+
+interface ShortcutButtonsProps {
+  meal: MealKey;
+  date: string;
+  shortcut: MealShortcut;
+  onPick: (source: MealSuggestionSource, usual: boolean) => void;
+}
+
+/** Raccourcis d'un repas vide : « Comme hier / Comme mardi », et le repas habituel (calcul serveur, sans IA). */
+function ShortcutButtons({ meal, date, shortcut, onPick }: ShortcutButtonsProps) {
+  const { t } = useTranslation('journal');
+  const day = useSourceDay();
+  const { previous, usual } = shortcut;
+  const showUsual = usual !== null && (previous === null || previous.date !== usual.date);
+  return (
+    <div className="flex flex-wrap gap-2 border-t border-divider px-4 py-2" data-testid={`journal-shortcuts-${meal}`}>
+      {previous && (
+        <button
+          type="button"
+          onClick={() => onPick(previous, false)}
+          data-testid={`journal-shortcut-previous-${meal}`}
+          className="min-h-touch rounded-full border border-accent/40 bg-accent/10 px-4 text-sm font-semibold text-accent hover:bg-accent/20 active:bg-accent/20"
+        >
+          {t('shortcuts.like', { day: day(previous.date, date) })}
+        </button>
+      )}
+      {showUsual && usual && (
+        <button
+          type="button"
+          onClick={() => onPick(usual, true)}
+          data-testid={`journal-shortcut-usual-${meal}`}
+          className="min-h-touch rounded-full border border-border bg-surface2 px-4 text-sm font-semibold hover:bg-surface active:bg-surface"
+        >
+          {t('shortcuts.usual')}
+        </button>
+      )}
+    </div>
+  );
+}
+
+/** Confirmation d'un raccourci : ce qui sera copié (aliments, énergie), un seul geste pour valider. */
+function ShortcutSheet({
+  suggestion,
+  date,
+  onClose,
+}: {
+  suggestion: { meal: MealKey; source: MealSuggestionSource; usual: boolean } | null;
+  date: string;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation('journal');
+  const mealName = useMealLabel();
+  const toast = useToast();
+  const copy = useCopyDiary();
+  const day = useSourceDay();
+  const s = suggestion;
+  const confirm = () => {
+    if (!s) return;
+    copy.mutate(
+      { from_date: s.source.date, from_meal: s.source.meal, to_date: date, to_meal: s.meal },
+      {
+        onSuccess: ({ created }) => {
+          toast.show(t('shortcuts.done', { count: created.length, meal: mealName(s.meal) }), { variant: 'success' });
+          onClose();
+        },
+        onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
+      },
+    );
+  };
+  return (
+    <BottomSheet
+      open={s !== null}
+      onClose={onClose}
+      title={s ? (s.usual ? t('shortcuts.usualTitle', { meal: mealName(s.meal) }) : t('shortcuts.like', { day: day(s.source.date, date) })) : ''}
+    >
+      {s && (
+        <div className="flex flex-col gap-4 pb-3" data-testid="shortcut-sheet">
+          <p>
+            {t('shortcuts.summary', {
+              count: s.source.count,
+              kcal: formatKcal(s.source.kcal),
+              day: day(s.source.date, date),
+            })}
+          </p>
+          <p className="text-sm text-muted">{formatList(s.source.names)}</p>
+          <Button size="lg" block onClick={confirm} loading={copy.isPending} data-testid="shortcut-confirm">
+            {t('shortcuts.confirm', { count: s.source.count })}
+          </Button>
+        </div>
+      )}
+    </BottomSheet>
   );
 }

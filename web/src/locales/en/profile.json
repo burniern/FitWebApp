@@ -66,6 +66,8 @@
     "donation": "Thank-you cards",
     "donationHint": "Occasionally shows a card inviting you to support the app.",
     "notSaved": "Preference not saved: {{error}}",
+    "fasting": "Intermittent fasting",
+    "fastingHint": "Shows the fasting timer (hidden by default).",
     "activityToTarget": "Add activity to my daily goal",
     "activityToTargetHint": "The estimated energy from cardio is added to the goal shown that day. Off by default: your goal stays the one from your profile."
   },
@@ -249,7 +251,8 @@
     "weight": "Weight",
     "activity": "Activity",
     "targetsManual": "Manual targets",
-    "targetsAuto": "Automatic targets"
+    "targetsAuto": "Automatic targets",
+    "photoMemory": "Remembered photo corrections"
   },
   "goals": {
     "previewError": "Unable to calculate"
@@ -293,6 +296,14 @@
       "foods": {
         "title": "Foods",
         "text": "Source: Swiss Food Composition Database, Federal Food Safety and Veterinary Office (FSVO), naehrwertdaten.ch"
+      },
+      "dishes": {
+        "title": "Composite dishes",
+        "text": "Ciqual 2025 food composition table, ANSES (French Agency for Food, Environmental and Occupational Health & Safety), Licence Ouverte / Open Licence 2.0 (Etalab). Extract: composite dishes, pastries and viennoiseries."
+      },
+      "portions": {
+        "title": "Typical portions",
+        "text": "Median portion sizes from the national menuCH survey (FSVO, Swiss Nutrition Bulletin 2021), used only for soups, fondue, potato salad and Bircher muesli."
       },
       "products": {
         "title": "Packaged products",
@@ -421,6 +432,13 @@
     "time": "Time",
     "days": "Days · {{days}}",
     "deleteTitle": "Delete this reminder?",
-    "deleteText": "“{{label}}” will no longer be sent."
+    "deleteText": "“{{label}}” will no longer be sent.",
+    "review": {
+      "title": "Weekly review",
+      "text": "On Monday morning, a summary of the past week.",
+      "toggle": "Weekly review notification",
+      "time": "Notification time",
+      "needsPush": "Turn on notifications on this device first."
+    }
   }
 }

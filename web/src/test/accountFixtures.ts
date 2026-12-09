@@ -60,6 +60,7 @@ export function preferencesFixture(overrides: Partial<UserPreferences> = {}): Us
       { key: 'snack', label: null, enabled: true, share: 0.1 },
     ],
     donation_prompts: true,
+    fasting: false,
     activity_to_target: false,
     ...overrides,
   };

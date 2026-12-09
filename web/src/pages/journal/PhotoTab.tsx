@@ -1,17 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import i18n from '../../i18n';
-import type { Macros, PhotoAnalysis, PhotoAnalysisItem } from '@shared/types';
+import type { Food, Macros, PhotoAnalysis, PhotoAnalysisItem, PhotoLearnItem, PhotoMemoryApplied } from '@shared/types';
+import { SEARCH_MIN_CHARS, useFoodSearch } from '../../api/foods';
+import { useLearnPhoto } from '../../api/nutritionPlus';
+import { useDebouncedValue } from '../../lib/useDebouncedValue';
 import { useAddEntries } from '../../api/diary';
 import { useAnalyzePhoto } from '../../api/foods';
 import { errorMessage, isApiError } from '../../api/client';
-import { Button, Input, NumberField, Spinner, UnitInput } from '../../components';
+import { BottomSheet, Button, Input, NumberField, Spinner, UnitInput } from '../../components';
 import { IconJournal, IconPlus, IconTrash } from '../../components/icons';
-import { IconCamera, MacroLine } from '../../components/food';
+import { FoodRow, IconCamera, MacroLine } from '../../components/food';
 import { cn } from '../../lib/cn';
 import { formatKcal } from '../../lib/format';
 import { compressImage, ImageCompressionError } from '../../lib/image';
-import { itemsTotals, per100Error, previewFor, quantityError, toMealLabel } from '../../lib/nutrition';
+import { foodPer100, isValidQuantity, itemsTotals, per100Error, previewFor, quantityError, toMealLabel } from '../../lib/nutrition';
 import type { AddContext } from './AddFoodPage';
 import { AiRemainingNote, type AiFeatureState } from '../../components/AiFeature';
 import { aiQuotaErrorMessage } from '../../lib/ai';
@@ -47,6 +50,39 @@ export interface EditableItem {
   quantity_g: number | null;
   per100: Macros;
   confidence: PhotoAnalysisItem['confidence'] | null;
+  /** Proposition d'origine de l'IA (avant correction) : base de la mémoire des corrections (phase 19). */
+  ai_name: string | null;
+  ai_quantity_g: number | null;
+  /** Aliment du catalogue choisi en remplacement. */
+  food_id: number | null;
+  /** Correction mémorisée appliquée par le serveur (annulable). */
+  memory: PhotoMemoryApplied | null;
+  undone: boolean;
+}
+
+/** Macros seules d'un aliment (l'analyse photo ne porte pas de micronutriments). */
+function macrosOf(food: Food): Macros {
+  const { micros: _micros, ...m } = foodPer100(food);
+  return m;
+}
+
+/** Corrections à mémoriser : aliments proposés par l'IA, avec leurs valeurs finales. */
+export function learnItems(items: readonly EditableItem[]): PhotoLearnItem[] {
+  return items.flatMap((it) =>
+    it.ai_name && it.ai_quantity_g && isValidQuantity(it.quantity_g) && it.name.trim()
+      ? [
+          {
+            ai_name: it.ai_name,
+            ai_quantity_g: it.ai_quantity_g,
+            name: it.name.trim(),
+            quantity_g: it.quantity_g,
+            food_id: it.food_id,
+            per100: it.per100,
+            ...(it.undone ? { undone: true } : {}),
+          },
+        ]
+      : [],
+  );
 }
 
 const CONFIDENCE_CLASSES: Record<PhotoAnalysisItem['confidence'], string> = {
@@ -64,6 +100,11 @@ export function toEditable(analysis: PhotoAnalysis): EditableItem[] {
     quantity_g: it.quantity_g,
     per100: { ...it.per100 },
     confidence: it.confidence,
+    ai_name: it.memory?.original.name ?? it.name,
+    ai_quantity_g: it.memory?.original.quantity_g ?? it.quantity_g,
+    food_id: it.food_id ?? null,
+    memory: it.memory ?? null,
+    undone: false,
   }));
 }
 
@@ -86,6 +127,8 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
   const analyze = useAnalyzePhoto();
   const qc = useQueryClient();
   const addAll = useAddEntries();
+  const learn = useLearnPhoto();
+  const [replacing, setReplacing] = useState<number | null>(null);
 
   useEffect(
     () => () => {
@@ -136,6 +179,11 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
         quantity_g: 100,
         per100: { kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0, fiber_g: null, sugars_g: null, sat_fat_g: null, salt_g: null },
         confidence: null,
+        ai_name: null,
+        ai_quantity_g: null,
+        food_id: null,
+        memory: null,
+        undone: false,
       },
     ]);
 
@@ -155,7 +203,12 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
         origin: 'photo' as const,
       })),
       {
-        onSuccess: (created) => ctx.done(t('add.addedCount', { count: created.length, into: toMealLabel(ctx.meal) })),
+        onSuccess: (created) => {
+          // Mémoire des corrections : en arrière-plan, sans bloquer l'ajout (aucun appel à l'IA).
+          const toLearn = learnItems(items);
+          if (toLearn.length > 0) learn.mutate(toLearn);
+          ctx.done(t('add.addedCount', { count: created.length, into: toMealLabel(ctx.meal) }));
+        },
       },
     );
   };
@@ -250,7 +303,7 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
                       aria-label={t('photo.itemName')}
                       placeholder={t('photo.itemName')}
                       value={it.name}
-                      onChange={(e) => update(it.key, { name: e.target.value })}
+                      onChange={(e) => update(it.key, { name: e.target.value, food_id: null })}
                       data-testid="photo-item-name"
                     />
                     <button
@@ -263,6 +316,33 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
                       <IconTrash size={20} />
                     </button>
                   </div>
+                  {it.memory && (
+                    <div
+                      className="flex flex-wrap items-center gap-2 rounded-xl border border-accent/30 bg-accent/10 px-3 py-1 text-sm"
+                      data-testid="photo-item-memory"
+                    >
+                      <span className="flex-1">
+                        {t('photo.memory', { name: it.memory.original.name })}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          update(it.key, {
+                            name: it.memory!.original.name,
+                            quantity_g: it.memory!.original.quantity_g,
+                            per100: it.memory!.original.per100,
+                            food_id: null,
+                            memory: null,
+                            undone: true,
+                          })
+                        }
+                        className="min-h-touch rounded-full px-3 font-semibold text-accent underline"
+                        data-testid="photo-item-memory-undo"
+                      >
+                        {t('photo.memoryUndo')}
+                      </button>
+                    </div>
+                  )}
                   <div className="flex items-center gap-2">
                     {it.confidence && (
                       <span className={cn('rounded-md border px-1.5 text-xs font-semibold', CONFIDENCE_CLASSES[it.confidence])}>
@@ -280,6 +360,11 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
                     onChange={(v) => update(it.key, { quantity_g: v })}
                     data-testid="photo-item-qty"
                   />
+                  {it.ai_name && (
+                    <Button variant="ghost" onClick={() => setReplacing(it.key)} data-testid="photo-item-replace">
+                      {t('photo.replace')}
+                    </Button>
+                  )}
                   <p className="-mb-1 text-sm font-semibold text-muted">{t('photo.per100')}</p>
                   <div className="grid grid-cols-2 gap-2">
                     <UnitInput
@@ -347,7 +432,55 @@ export function PhotoTab({ ctx, ai, onManual }: { ctx: AddContext; ai: AiFeature
           <Button size="lg" block onClick={submit} loading={addAll.isPending} data-testid="photo-submit">
             {t('photo.submit', { into: toMealLabel(ctx.meal) })}
           </Button>
+          <p className="text-sm text-muted">{t('photo.memoryNote')}</p>
+          <ReplaceSheet
+            open={replacing !== null}
+            onClose={() => setReplacing(null)}
+            onPick={(food) => {
+              if (replacing !== null) update(replacing, { name: food.name, food_id: food.id, memory: null, per100: macrosOf(food) });
+              setReplacing(null);
+            }}
+          />
         </>
+      )}
+    </div>
+  );
+}
+
+/** « Remplacer par un aliment » : recherche dans le catalogue (sans IA) ; la correction sera mémorisée. */
+function ReplaceSheet({ open, onClose, onPick }: { open: boolean; onClose: () => void; onPick: (food: Food) => void }) {
+  const { t } = useTranslation('journal');
+  return (
+    <BottomSheet open={open} onClose={onClose} title={t('photo.replaceTitle')}>
+      {open && <ReplaceSearch onPick={onPick} />}
+    </BottomSheet>
+  );
+}
+
+function ReplaceSearch({ onPick }: { onPick: (food: Food) => void }) {
+  const { t } = useTranslation('journal');
+  const [text, setText] = useState('');
+  const q = useDebouncedValue(text.trim(), 400);
+  const search = useFoodSearch(q.length >= SEARCH_MIN_CHARS ? q : '');
+  return (
+    <div className="flex flex-col gap-3 pb-3">
+      <Input
+        type="search"
+        autoFocus
+        autoComplete="off"
+        aria-label={t('search.label')}
+        placeholder={t('search.placeholder')}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        data-testid="photo-replace-input"
+      />
+      {search.isFetching && <Spinner size={24} className="self-center text-accent" />}
+      {search.data && (
+        <ul className="-mx-3" aria-label={t('search.results')}>
+          {search.data.items.slice(0, 15).map((f) => (
+            <FoodRow key={f.id} food={f} onSelect={onPick} testId="photo-replace-result" />
+          ))}
+        </ul>
       )}
     </div>
   );
