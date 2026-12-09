@@ -190,7 +190,7 @@ describe('Bilan hebdomadaire', () => {
     const uid = userIdByName(ctx.db, 'nina');
     run(
       ctx.db,
-      `INSERT INTO workouts (id, user_id, started_at, ended_at, status) VALUES ('w1', ?, '2026-11-24T17:00:00.000Z', '2026-11-24T18:00:00.000Z', 'done')`,
+      `INSERT INTO workouts (id, user_id, name, started_at, ended_at, status, updated_at) VALUES ('w1', ?, 'Haut du corps', '2026-11-24T17:00:00.000Z', '2026-11-24T18:00:00.000Z', 'done', '2026-11-24T18:00:00.000Z')`,
       uid,
     );
     const r = (await api('GET', '/api/review/week?start=2026-11-23')).json<WeeklyReview>();
@@ -455,7 +455,8 @@ describe('Mémoire des corrections photo', () => {
     // Isolation : un autre utilisateur n'en profite pas.
     const bobCookie = await createUserWithSession(ctx.app, { username: 'bob' });
     const bobResult = (await photoRequest(bobCookie)).json<PhotoAnalysis>();
-    expect(bobResult.items[0]).toMatchObject({ name: 'Riz blanc cuit', quantity_g: 180, memory: null });
+    expect(bobResult.items[0]).toMatchObject({ name: 'Riz blanc cuit', quantity_g: 180 });
+    expect(bobResult.items[0]!.memory ?? null).toBeNull();
 
     // « Annuler » : la correction est oubliée.
     const undo = await api('POST', '/api/photo-memory/learn', {
