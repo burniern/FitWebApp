@@ -1,0 +1,12 @@
+{
+  "source": "Bisig-Inanir D., Pestoni G., Rohrmann S. Taille des portions calculées à partir de la première enquête nationale sur l'alimentation menuCH. Bulletin nutritionnel suisse 2021, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), tableau 1 (médianes en g par occasion de consommation, 2085 adultes de 18 à 75 ans).",
+  "url": "https://www.blv.admin.ch/dam/fr/sd-web/1qzTDVEF8KaC/menuch-portionsgroessen-fr.pdf",
+  "note": "Seules les catégories de menuCH qui désignent sans ambiguïté un plat sont reprises ; elles ne s'appliquent qu'aux plats composés (dish = 1). Les autres plats n'ont pas de portion type : saisie en grammes (100 g par défaut).",
+  "rules": [
+    { "id": "soupes", "menuch": "Soupes", "grams": 220, "ciqual_subgroups": ["0102"], "name_prefixes": ["soupe", "potage", "minestrone", "gazpacho", "velouté"] },
+    { "id": "bouillon", "menuch": "Bouillon", "grams": 220, "name_prefixes": ["bouillon"] },
+    { "id": "fondue", "menuch": "Fondue", "grams": 200, "name_prefixes": ["fondue"] },
+    { "id": "salade-pommes-de-terre", "menuch": "Salade de pommes de terre", "grams": 120, "name_prefixes": ["salade de pommes de terre"] },
+    { "id": "muesli-prepare", "menuch": "Müesli préparé", "grams": 300, "name_prefixes": ["birchermüesli"] }
+  ]
+}

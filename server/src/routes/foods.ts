@@ -12,6 +12,7 @@ import {
   getFood,
   getFoodRow,
   insertFood,
+  listDishes,
   rowToFood,
   searchLocalFoods,
   setFoodFavorite,
@@ -30,6 +31,23 @@ const searchQuerySchema = z.object({
     .trim()
     .min(1, 'Texte de recherche obligatoire.')
     .max(100, 'Texte de recherche trop long (100 caractères au maximum).'),
+  limit: z.coerce
+    .number({ error: 'Limite invalide.' })
+    .int('Limite invalide.')
+    .min(1, 'Limite : minimum 1.')
+    .max(50, 'Limite : maximum 50.')
+    .optional()
+    .default(30),
+});
+
+/** Plats composés (« Restaurant / plats ») : recherche locale seulement (Ciqual, base suisse), texte facultatif. */
+const dishesQuerySchema = z.object({
+  q: z
+    .string({ error: 'Texte de recherche invalide.' })
+    .trim()
+    .max(100, 'Texte de recherche trop long (100 caractères au maximum).')
+    .optional()
+    .default(''),
   limit: z.coerce
     .number({ error: 'Limite invalide.' })
     .int('Limite invalide.')
@@ -114,6 +132,17 @@ export async function foodRoutes(app: FastifyInstance): Promise<void> {
       items.push(f);
     }
     return { items: withUserFavorites(app.deps.db, userId, items), offline: !remote.ok };
+  });
+
+  /** Phase 19 : plats composés (Ciqual, base suisse), sans Open Food Facts ; sans texte, liste alphabétique. */
+  app.get('/api/foods/dishes', async (request): Promise<FoodSearchResponse> => {
+    const { q, limit } = dishesQuerySchema.parse(request.query ?? {});
+    const userId = userIdOf(request);
+    const lang = userLocale(app.deps.db, userId);
+    const items = q
+      ? searchLocalFoods(app.deps.db, userId, q, limit, lang, { dishesOnly: true })
+      : listDishes(app.deps.db, userId, limit, lang);
+    return { items, offline: false };
   });
 
   app.get('/api/foods/recent', async (request): Promise<Food[]> => {

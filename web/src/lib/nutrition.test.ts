@@ -28,6 +28,8 @@ const per100: Macros = {
 
 const food = (over: Partial<Food> = {}): Food => ({
   id: 1,
+  dish: false,
+  serving_source: null,
   source: 'swiss',
   source_id: null,
   barcode: null,

@@ -56,5 +56,6 @@ describe('clés de traduction orphelines', () => {
       }
     }
     expect(orphans, orphans.join('\n')).toEqual([]);
-  });
+    // Une expression régulière par clé sur tout le code (≈ 3 s seul) : marge pour une machine chargée (CI, tests parallèles).
+  }, 30_000);
 });

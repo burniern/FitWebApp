@@ -31,6 +31,8 @@ const P100: Macros = { kcal: 52, protein_g: 0.3, carbs_g: 11.4, fat_g: 0.2, fibe
 
 const APPLE: Food = {
   id: 10,
+  dish: false,
+  serving_source: null,
   source: 'swiss',
   source_id: 'ch-1',
   barcode: null,

@@ -50,6 +50,10 @@ const writeState = () => writeFileSync(stateFile, `${JSON.stringify(state, null,
 writeState();
 console.log(`[e2e] DATA_DIR temporaire : ${dataDir}`);
 
+// Phase 19 : IA simulée (projet E2E « ia ») : faux service Anthropic sur la boucle locale, jamais le service réel.
+const fakeAi = process.env.E2E_FAKE_AI === '1' ? await (await import('./fake-anthropic.mjs')).startFakeAnthropic() : null;
+if (fakeAi) console.log(`[e2e] IA simulée : ${fakeAi.url}`);
+
 // Aucun accès réseau réel : fetch et DNS bloqués hors boucle locale (voir no-network.mjs).
 const noNetwork = pathToFileURL(resolve(e2eDir, 'scripts/no-network.mjs')).href;
 const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', '--import', noNetwork, serverEntry], {
@@ -64,7 +68,8 @@ const child = spawn(process.execPath, ['--disable-warning=ExperimentalWarning', 
     WEB_DIST_DIR: webDist,
     LOG_LEVEL: process.env.LOG_LEVEL ?? 'warn',
     // Aucun service externe réel pendant les E2E.
-    ANTHROPIC_API_KEY: '',
+    ANTHROPIC_API_KEY: fakeAi ? 'sk-ant-e2e-simulee' : '',
+    ...(fakeAi ? { ANTHROPIC_BASE_URL: fakeAi.url } : {}),
     EXERCISE_IMAGES_URL: 'http://127.0.0.1:9/',
     OFF_BASE_URL: 'http://127.0.0.1:9',
     OFF_SEARCH_URL: 'http://127.0.0.1:9/search',
@@ -103,6 +108,7 @@ for (const signal of ['SIGINT', 'SIGTERM']) {
   process.on(signal, () => child.kill(signal));
 }
 child.on('exit', (code, signal) => {
+  fakeAi?.close();
   cleanup();
   process.exit(code ?? (signal ? 0 : 1));
 });

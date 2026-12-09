@@ -6,6 +6,7 @@
     "mensurations": "Measurements",
     "nutrition": "Nutrition",
     "records": "Records",
+    "bilan": "Review",
     "cardio": "Cardio"
   },
   "periods": {
@@ -125,6 +126,69 @@
     },
     "saved": "Measurements saved.",
     "tip": "Measure in the morning, before eating, always at the same spot so you can compare."
+  },
+  "review": {
+    "navLabel": "Review week",
+    "previous": "Previous week",
+    "next": "Next week",
+    "thisWeek": "This week",
+    "weekOf": "{{from}} to {{to}}",
+    "insightsTitle": "At a glance",
+    "insights": {
+      "logging_full_one": "Diary kept {{days}} day out of {{days}}: well done!",
+      "logging_full_other": "Diary kept all {{days}} days: well done for keeping it up!",
+      "logging_good_one": "Diary kept {{days}} day out of {{total}}: nice consistency.",
+      "logging_good_other": "Diary kept {{days}} days out of {{total}}: nice consistency.",
+      "logging_some_one": "{{days}} day logged out of {{total}}. Even one meal a day already gives a clearer picture.",
+      "logging_some_other": "{{days}} days logged out of {{total}}. Even one meal a day already gives a clearer picture.",
+      "logging_none": "Nothing logged this week. No problem: “Same as yesterday” gets you going again in one tap.",
+      "target_days_one": "{{days}} day out of {{total}} within your energy target.",
+      "target_days_other": "{{days}} days out of {{total}} within your energy target.",
+      "energy_above": "On average {{kcal}} above your goal. Slightly smaller evening portions can help.",
+      "energy_below": "On average {{kcal}} below your goal. Consider a snack if you feel hungry.",
+      "protein_good": "Protein well covered: {{grams}} a day on average.",
+      "protein_low": "Protein: {{grams}} a day against a goal of {{target}}. A yoghurt or some pulses can help.",
+      "water_good": "Well hydrated: {{ml}} a day on average.",
+      "water_low": "Water: {{ml}} a day against a goal of {{target}}. Keeping a bottle to hand helps.",
+      "activity_one": "{{sessions}} workout this week: keep it up.",
+      "activity_other": "{{sessions}} workouts this week: keep it up.",
+      "weight_change": "Average weight stable compared with the previous week.",
+      "weight_change_up": "Average weight up {{kg}} compared with the previous week.",
+      "weight_change_down": "Average weight down {{kg}} compared with the previous week.",
+      "weight_change_stable": "Average weight stable compared with the previous week."
+    },
+    "regularityTitle": "Consistency",
+    "loggedDays": "{{n}} / {{total}} days logged",
+    "daysLabel": "Days of the week",
+    "dayStatus": {
+      "target": "{{day}}: within target",
+      "logged": "{{day}}: logged",
+      "empty": "{{day}}: nothing logged",
+      "future": "{{day}}: still to come"
+    },
+    "legend": "Filled circle: within target (±10 %). Light circle: logged. Grey circle: nothing logged.",
+    "energyTitle": "Energy",
+    "perDay": "a day (logged days)",
+    "targetAvg": "Average goal: {{kcal}}",
+    "inTarget_one": "{{n}} day out of {{total}} within target",
+    "inTarget_other": "{{n}} days out of {{total}} within target",
+    "noData": "Nothing logged this week.",
+    "macrosTitle": "Macronutrients (daily average)",
+    "waterWeightTitle": "Water and weight",
+    "waterAvg": "Water a day",
+    "waterDays_one": "goal reached on {{n}} day",
+    "waterDays_other": "goal reached on {{n}} days",
+    "weightAvg": "Average weight",
+    "weightChange": "{{change}} over one week",
+    "activityTitle": "Activity",
+    "noActivity": "No completed workouts this week.",
+    "activity": {
+      "strength": "Strength training",
+      "cardio": "Cardio",
+      "other": "Other activity"
+    },
+    "sessions_one": "{{n}} workout · {{minutes}} min",
+    "sessions_other": "{{n}} workouts · {{minutes}} min"
   },
   "cardioOpen": "Open cardio"
 }

@@ -5,12 +5,13 @@ import { CardioTab } from './progress/CardioTab';
 import { MeasurementsTab } from './progress/MeasurementsTab';
 import { NutritionTab } from './progress/NutritionTab';
 import { RecordsTab } from './progress/RecordsTab';
+import { ReviewTab } from './progress/ReviewTab';
 import { WeightTab } from './progress/WeightTab';
 
-type Tab = 'poids' | 'mensurations' | 'nutrition' | 'records' | 'cardio';
-const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'records', 'cardio'];
+type Tab = 'poids' | 'mensurations' | 'nutrition' | 'bilan' | 'records' | 'cardio';
+const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'bilan', 'records', 'cardio'];
 
-/** Progrès : poids, mensurations, nutrition (moyennes et graphique), records, cardio. Grilles sur tablette et PC. */
+/** Progrès : poids, mensurations, nutrition (moyennes et graphique), bilan hebdomadaire (phase 19), records, cardio. Grilles sur tablette et PC. */
 export function ProgressPage() {
   const { t } = useTranslation('progress');
   const [params, setParams] = useSearchParams();
@@ -36,6 +37,8 @@ export function ProgressPage() {
           <MeasurementsTab />
         ) : tab === 'nutrition' ? (
           <NutritionTab />
+        ) : tab === 'bilan' ? (
+          <ReviewTab />
         ) : tab === 'records' ? (
           <RecordsTab />
         ) : (

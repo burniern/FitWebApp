@@ -1,14 +1,22 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import type { MealKey } from '../../../shared/types';
-import type { DiaryDay, DiaryEntry, DiarySummaryDay, WaterEntry } from '../../../shared/types';
+import type {
+  DiaryCopyResponse,
+  DiaryDay,
+  DiaryEntry,
+  DiaryShortcuts,
+  DiarySummaryDay,
+  WaterEntry,
+} from '../../../shared/types';
 import { all, get, run, transaction, type Db } from '../db/index';
 import { badRequest, notFound } from '../errors';
 import { userIdOf } from '../plugins/auth';
 import { idParamSchema, isoDateSchema } from '../services/dates';
 import { createEntry, dayTotals, listEntries, listWater, mealTotals, updateEntry } from '../services/diary';
 import { nameSchema, per100Schema, quantitySchema } from '../services/foods';
-import { CUSTOM_KEY_RE, isUserMealKey } from '../services/preferences';
+import { CUSTOM_KEY_RE, isUserMealKey, userMeals } from '../services/preferences';
+import { copyEntries, mealShortcuts } from '../services/diaryCopy';
 import { dayClock, dayTargets } from '../services/cycling';
 
 const STANDARD_MEAL_KEYS = ['breakfast', 'lunch', 'dinner', 'snack'] as const;
@@ -86,6 +94,15 @@ const waterSchema = z.object({
 
 const dateParamSchema = z.object({ date: isoDateSchema });
 
+const copySchema = z
+  .object({
+    from_date: isoDateSchema,
+    from_meal: mealSchema.optional(),
+    to_date: isoDateSchema,
+    to_meal: mealSchema.optional(),
+  })
+  .strict();
+
 export const MAX_SUMMARY_DAYS = 366;
 
 const summarySchema = z
@@ -158,6 +175,27 @@ export async function diaryRoutes(app: FastifyInstance): Promise<void> {
     // Objectifs du jour concerné (jour d'entraînement ou de repos, phase 18).
     const targets = dayTargets(db, userId, date, dayClock(db, userId, app.deps.now(), app.deps.config.tz));
     return { date, entries, water, totals: dayTotals(entries, water), byMeal, targets };
+  });
+
+  /** Phase 19 : raccourcis des repas vides (« Comme hier », repas habituel). */
+  app.get('/api/diary/:date/shortcuts', async (request): Promise<DiaryShortcuts> => {
+    const { date } = dateParamSchema.parse(request.params);
+    const { db } = app.deps;
+    const userId = userIdOf(request);
+    const meals = userMeals(db, userId)
+      .filter((m) => m.enabled)
+      .map((m) => m.key);
+    return { date, meals: mealShortcuts(db, userId, date, meals) };
+  });
+
+  /** Phase 19 : copie d'un repas ou d'une journée (idempotente, sans l'eau, au plus J+7). */
+  app.post('/api/diary/copy', async (request, reply): Promise<DiaryCopyResponse> => {
+    const input = copySchema.parse(request.body ?? {});
+    const { db } = app.deps;
+    const userId = userIdOf(request);
+    const { today } = dayClock(db, userId, app.deps.now(), app.deps.config.tz);
+    const result = transaction(db, () => copyEntries(db, userId, input, today, nowIso()));
+    return reply.status(result.created.length > 0 ? 201 : 200).send(result);
   });
 
   app.post('/api/diary/entries', async (request, reply): Promise<DiaryEntry> => {

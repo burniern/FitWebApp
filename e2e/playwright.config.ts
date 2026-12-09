@@ -30,7 +30,9 @@ interface Target {
   /** Appareil simulé (par défaut : iPhone 14). */
   device?: PlaywrightTestConfig['use'];
   /** Specs ignorées. */
-  testIgnore?: RegExp;
+  testIgnore?: RegExp | RegExp[];
+  /** Variables d'environnement propres au serveur de ce projet. */
+  env?: Record<string, string>;
 }
 
 /**
@@ -55,9 +57,14 @@ const TABLET_SPECS = /(navigation|gym-mode)\.spec\.ts/;
  * lui-même. Projection : sous-ensemble par défaut, matrice complète avec E2E_MATRIX=full (voir tests/qualite/).
  */
 const QUALITY_SPECS = /qualite\/.*\.spec\.ts/;
+/**
+ * Phase 19 : mémoire des corrections photo avec une IA SIMULÉE (faux service Anthropic local, voir
+ * scripts/fake-anthropic.mjs). Serveur dédié (port E2E_PORT + 5) : les autres projets restent sans clé IA.
+ */
+const AI_SPECS = /phase19-ia\.spec\.ts/;
 
 const targets: Target[] = [
-  { name: 'iphone', port: PORT, browserName: 'chromium', testIgnore: QUALITY_SPECS },
+  { name: 'iphone', port: PORT, browserName: 'chromium', testIgnore: [QUALITY_SPECS, AI_SPECS] },
   ...(WEBKIT
     ? [
         {
@@ -70,18 +77,19 @@ const targets: Target[] = [
           // de la séance qu'il crée. À remplacer par un `test.skip(browserName === 'webkit', …)` ciblé
           // sur la seule étape hors ligne dans la spec.
           grepInvert: /hors ligne \+ rechargement|seconde séance avec une charge supérieure|hors ligne après chargement/,
-          testIgnore: QUALITY_SPECS,
+          testIgnore: [QUALITY_SPECS, AI_SPECS],
         },
       ]
     : []),
   { name: 'tablette', port: PORT + 2, browserName: 'chromium', testMatch: TABLET_SPECS, device: TABLET },
   { name: 'bureau', port: PORT + 3, browserName: 'chromium', testMatch: RESPONSIVE_SPECS, device: DESKTOP },
   { name: 'qualite', port: PORT + 4, browserName: 'chromium', testMatch: QUALITY_SPECS, device: DESKTOP },
+  { name: 'ia', port: PORT + 5, browserName: 'chromium', testMatch: AI_SPECS, env: { E2E_FAKE_AI: '1' } },
 ];
 
 const webServer: NonNullable<PlaywrightTestConfig['webServer']> = targets.map((t) => ({
   command: 'node scripts/start-server.mjs',
-  env: { E2E_PORT: String(t.port) },
+  env: { E2E_PORT: String(t.port), ...(t.env ?? {}) },
   url: `http://127.0.0.1:${t.port}/api/health`,
   reuseExistingServer: false,
   timeout: 60_000,
