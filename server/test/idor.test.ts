@@ -69,6 +69,7 @@ const PROFILE = {
   sex: 'female', birth_date: '1990-05-05', height_cm: 168, weight_kg: 62, activity_level: 'light',
   goal: 'maintain', weekly_rate_kg: 0, targets_mode: 'auto',
 };
+const CYCLING = { enabled: false, gap_mode: 'custom', gap_kcal: 300, split: 'proportional', training_days_source: 'manual', training_days_per_week: 4 };
 const REMINDER = { kind: 'custom', label: `${MARK} rappel`, time: '18:00', days: [1, 2, 3, 4, 5, 6, 7], enabled: true };
 
 interface Ids {
@@ -146,6 +147,9 @@ async function ok<T>(res: Promise<{ statusCode: number; body: string; json: <U>(
 /** A crée une ressource de chaque type. */
 async function createResourcesOfA(): Promise<Ids> {
   await ok(A('PUT', '/api/profile', PROFILE));
+  // Phase 18 : objectifs jours d'entraînement / de repos et type d'un jour choisi par A.
+  await ok(A('PUT', '/api/cycling', { ...CYCLING, enabled: true }));
+  await ok(A('PUT', '/api/cycling/day', { date: DATE, type: 'training' }));
   const weight = await ok<{ id: number }>(A('POST', '/api/weights', { date: '2026-11-30', weight_kg: 61.5, note: MARK }));
   const measurement = await ok<{ id: number }>(A('POST', '/api/measurements', { date: DATE, waist_cm: 70 }));
   const food = await ok<Food>(A('POST', '/api/foods', FOOD), 201);
@@ -316,6 +320,8 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     `/api/cardio/${ids.cardio}`,
     '/api/reminders',
     `/api/dashboard?date=${DATE}`,
+    '/api/cycling',
+    `/api/cycling/days?from=2026-11-25&to=${DATE}`,
     '/api/batch/plans',
     `/api/batch/plans/${ids.plan}`,
     '/api/batch/library',
@@ -622,6 +628,13 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
       cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
     });
     expect(dash.totals.kcal).toBe(0);
+    expect(dash.day_plan).toMatchObject({ type: 'rest', source: 'none', cycling: false, targets: null });
+    expect(dash.training_day).toBe(false);
+    // Phase 18 : ni le réglage ni le type de jour choisi par A ne sont visibles ou appliqués pour B.
+    const cyclingB = await getB<{ settings: { enabled: boolean; gap_kcal: number }; plan: unknown }>('/api/cycling');
+    expect(cyclingB).toMatchObject({ settings: { enabled: false, gap_kcal: 400 }, plan: null, program_days_per_week: null });
+    const daysB = await getB<Array<{ type: string; source: string }>>(`/api/cycling/days?from=${DATE}&to=${DATE}`);
+    expect(daysB).toEqual([{ date: DATE, type: 'rest', source: 'none', detected: 'rest', cycling: false, targets: null }]);
     for (const b of bodies) expect(b).not.toContain(MARK);
   });
 

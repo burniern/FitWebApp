@@ -6,6 +6,7 @@ import type { CardioSession, CardioStats, CoachSuggestion, Dashboard, Exercise, 
 import { all, get } from '../src/db/index';
 import { HOUSE_EXERCISES } from '../src/seed/houseExercises';
 import { exportAccount } from '../src/services/accountExport';
+import { cardioSessionSource, detectTrainingDay, detectTrainingDays, TRAINING_DAY_SOURCES } from '../src/services/trainingDay';
 import { makeTrainingApp, workoutBody, type TrainingContext } from './training.helpers';
 
 let ctx: TrainingContext;
@@ -163,6 +164,29 @@ describe('tableau de bord : training_day et énergie du cardio', () => {
     const bonus = await ok<Dashboard>(ctx.api('GET', '/api/dashboard'));
     expect(bonus.cardio.added_to_target_kcal).toBe(s.energy_kcal);
     expect(bonus.targets).toEqual(before.targets);
+  });
+
+  it('le cardio est une source de TRAINING_DAY_SOURCES : un cardio fait aujourd’hui fait d’aujourd’hui un jour d’entraînement', async () => {
+    ctx = await makeTrainingApp();
+    expect(TRAINING_DAY_SOURCES).toContain(cardioSessionSource);
+    const dctx = { db: ctx.db, userId: ctx.userId, tz: 'Europe/Zurich', today: '2026-12-01' };
+    expect(detectTrainingDay(dctx, '2026-12-01')).toBeNull();
+    expect((await ok<Dashboard>(ctx.api('GET', '/api/dashboard'))).day_plan.detected).toBe('rest');
+
+    // 23:30 UTC le 30 novembre = 00:30 le 1er décembre à Zurich : jour local de la séance.
+    await ok<CardioSession>(put(randomUUID(), { ...RUN, started_at: '2026-11-30T23:30:00.000Z' }));
+    expect(detectTrainingDay(dctx, '2026-12-01')).toBe('workout');
+    expect(detectTrainingDay(dctx, '2026-11-30')).toBeNull();
+    const dash = await ok<Dashboard>(ctx.api('GET', '/api/dashboard'));
+    expect(dash.training_day).toBe(true);
+    expect(dash.day_plan).toMatchObject({ detected: 'training', source: 'workout' });
+
+    // Historique : jours de cardio passés détectés aussi (plage de dates).
+    await ok<CardioSession>(put(randomUUID(), { ...RUN, started_at: '2026-11-25T08:00:00.000Z' }));
+    expect([...detectTrainingDays(dctx, '2026-11-20', '2026-12-01').keys()].sort()).toEqual(['2026-11-25', '2026-12-01']);
+
+    // Isolation : le cardio d'un autre utilisateur ne compte pas.
+    expect(detectTrainingDay({ ...dctx, userId: ctx.userId + 999 }, '2026-12-01')).toBeNull();
   });
 
   it('séance de musculation du jour ou rappel d’entraînement activé ce jour-là → jour d’entraînement', async () => {

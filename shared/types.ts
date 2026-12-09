@@ -371,6 +371,70 @@ export interface Profile extends Omit<ProfileInput, 'targets'> {
   updated_at: ISODateTime;
 }
 
+// ───── Objectifs différents les jours d'entraînement et de repos (cyclage, phase 18, shared/cycling.ts) ─────
+
+export type DayType = 'training' | 'rest';
+/** 'preset' : écart simple (≈ +10 % / −10 %) ; 'custom' : écart saisi en kcal entre un jour d'entraînement et un jour de repos. */
+export type CyclingGapMode = 'preset' | 'custom';
+/** 'carbs' : l'écart porte surtout sur les glucides ; 'proportional' : glucides et lipides au prorata. Protéines stables. */
+export type CyclingSplit = 'carbs' | 'proportional';
+/** Nombre de jours d'entraînement par semaine : celui du programme suivi (repli sur la saisie) ou celui saisi. */
+export type TrainingDaysSource = 'program' | 'manual';
+
+export interface CyclingSettings {
+  enabled: boolean;
+  gap_mode: CyclingGapMode;
+  /** Écart personnalisé (kcal) entre jour d'entraînement et jour de repos, 0–1500 (utilisé si gap_mode = 'custom'). */
+  gap_kcal: number;
+  split: CyclingSplit;
+  training_days_source: TrainingDaysSource;
+  /** Jours d'entraînement par semaine saisis (1–6). */
+  training_days_per_week: number;
+}
+
+/** Objectifs des deux types de jours ; la moyenne hebdomadaire reste égale à l'objectif de base (à 1 kcal près). */
+export interface CyclingPlan {
+  base: NutritionTargets;
+  training: NutritionTargets;
+  rest: NutritionTargets;
+  training_days_per_week: number;
+  /** Écart effectivement appliqué (kcal), après les bornes de sécurité. */
+  gap_kcal: number;
+  weekly_average_kcal: number;
+  /** Vrai si l'écart demandé a été réduit par une borne de sécurité (plancher d'énergie ou de glucides). */
+  limited: boolean;
+}
+
+/** GET/PUT /api/cycling */
+export interface CyclingResponse {
+  settings: CyclingSettings;
+  /** Jours par semaine du programme suivi (null sans programme actif). */
+  program_days_per_week: number | null;
+  /** Plan calculé (null sans profil). Calculé même désactivé, pour l'aperçu. */
+  plan: CyclingPlan | null;
+}
+
+/** D'où vient le type d'un jour : choix manuel, séance faite ou en cours, séance prévue, ou aucun signal (repos). */
+export type DayTypeSource = 'manual' | 'workout' | 'planned' | 'none';
+
+/** Type d'un jour et objectifs appliqués (GET /api/cycling/days?from=&to=, tableau de bord). */
+export interface DayPlan {
+  date: ISODate;
+  type: DayType;
+  source: DayTypeSource;
+  /** Type détecté sans tenir compte du choix manuel. */
+  detected: DayType;
+  /** Cyclage activé : `targets` dépend du type du jour ; sinon objectifs de base. */
+  cycling: boolean;
+  targets: NutritionTargets | null;
+}
+
+/** PUT /api/cycling/day : type choisi pour un jour (prioritaire sur la détection) ; 'auto' revient à la détection. */
+export interface DayTypeInput {
+  date: ISODate;
+  type: DayType | 'auto';
+}
+
 /** GET /api/profile → Profile | null (null tant que l'onboarding n'est pas fait). */
 export type ProfileResponse = { profile: Profile | null };
 
@@ -907,11 +971,13 @@ export interface Dashboard {
   next_program_day: { program_id: number; program_name: string; day_index: number; day_name: string } | null;
   workouts_this_week: number;
   /**
-   * Phase 18 : jour d'entraînement — séance de musculation (terminée ou en cours) ou cardio commencés ce jour-là,
-   * ou rappel d'entraînement actif pour ce jour de la semaine (séance prévue). Sert aux objectifs nutritionnels
-   * différenciés (jours d'entraînement / de repos).
+   * Phase 18 : jour d'entraînement détecté (sans le choix manuel) — séance de musculation ou de cardio faite ou en
+   * cours ce jour-là, ou séance prévue (rappel « Séance » actif ce jour de la semaine). Sources :
+   * `server/src/services/trainingDay.ts` (`TRAINING_DAY_SOURCES`).
    */
   training_day: boolean;
+  /** Phase 18 : type du jour retenu (choix manuel prioritaire) ; `targets` ci-dessus sont déjà ceux de ce jour. */
+  day_plan: DayPlan;
   /** Phase 18 : cardio du jour (énergie estimée, jamais ajoutée automatiquement à l'objectif). */
   cardio: CardioDay;
 }

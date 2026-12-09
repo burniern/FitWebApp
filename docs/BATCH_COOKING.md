@@ -48,6 +48,7 @@ Robustesse : les adaptateurs de recherche dépendent du HTML des sites ; chaque 
 - Appareils : ceux du profil (modifiables pour ce plan).
 
 Objectif par repas = objectif quotidien × part du repas (petit-déjeuner 25 %, dîner 35 %, souper 30 %, collation 10 %).
+Phase 18 : avec des objectifs différents les jours d'entraînement et de repos, l'objectif quotidien retenu est l'objectif **de base** (moyenne hebdomadaire), car les plats préparés à l'avance sont mangés les deux types de jours.
 
 ## 3. Liste des courses
 

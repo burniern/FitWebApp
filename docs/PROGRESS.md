@@ -27,6 +27,8 @@
 - **Phase 15 — Dons automatiques** (`docs/DONS.md`) : table `donations` et statut « Soutien » calculé, webhook Stripe signé sans SDK à référence opaque, remboursements, saisie manuelle TWINT/PayPal par le super admin, onglet Dons, « Mon soutien », rappel avant expiration, transparence des coûts.
 - **Phase 16 — Production** : réplication hors site Litestream (profil Compose `litestream`, R2 par défaut, SSE-C, image épinglée par digest, conteneur durci), `scripts/restore.sh` (`--check` sans interruption, `--apply` avec confirmation, `--timestamp`, `--from-file`) vérifié de bout en bout par `scripts/verify-restore.sh` contre un faux S3 ; copie locale vérifiée (`quick_check`) avec rétention `BACKUP_RETENTION_DAYS`, commandes `backup` et `check-db` ; `GET /api/health/ready` publique sans détail ; pings Healthchecks.io / Uptime Kuma (liste d'hôtes autorisés) ; alertes push au super admin (une par 24 h et par motif) ; arrêt propre sur SIGTERM (point de contrôle WAL PASSIVE, garde de 20 s) ; tests de charge `load/` et index couvrant des records (migration 015) ; image sans npm ; matrice E2E de qualité visible (390/820/1180/1440 px × fr/de/it/en × clair/sombre/confort) + axe-core, zoom 200 %, clavier, mouvement réduit, workflow `e2e-matrice.yml` ; protocole `docs/TEST_SENIORS.md` ; guides `SAUVEGARDES.md`, `SUPERVISION.md`, `MIGRATION_SERVEUR.md`, `PERFORMANCE.md`, `CHECKLIST_LANCEMENT.md`.
 
+- **Phase 18 (branche `phase/18-nutrition`, en cours de relecture) — objectifs jours d'entraînement / jours de repos** : réglage dans Profil › Objectifs (désactivé par défaut, préréglage ±10 % ou écart personnalisé, glucides ou proportionnel, jours du programme ou saisis, aperçu avec moyenne hebdomadaire égale à l'objectif, bornes de sécurité), détection du jour (séance faite/en cours, rappel « Séance »), badge et changement du type du jour sur Aujourd'hui, objectifs du jour dans le journal, les rappels et Progrès › Nutrition, export du compte, migration 017.
+
 ### Qualité (validation de la phase 16, 2026-12-06)
 - Tests backend (Vitest, intégration via `app.inject`, services externes simulés) : 884 tests (48 fichiers).
 - Tests frontend (Vitest + Testing Library) : 779 tests (58 fichiers).
@@ -62,7 +64,6 @@
 - Export/import des données (CSV/JSON) ; import du poids depuis Apple Santé (l'écriture dans Santé est impossible depuis une web app).
 - Records de répétitions et de durée pour le poids du corps ; suivi du cardio (distance en km, durée).
 - Surcharge progressive suggérée selon les séances précédentes.
-- Objectifs nutritionnels différents les jours d'entraînement et de repos.
 - Traduction en lot de toutes les consignes d'exercices en tâche de fond, et relecture des noms par un coach.
 - Mémorisation des corrections de l'analyse photo pour affiner les estimations suivantes.
 - Bilan hebdomadaire (moyennes, adhérence, volume par groupe musculaire).

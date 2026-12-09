@@ -80,7 +80,12 @@
     "onTargetTitle": "Objectif respecté",
     "onTargetOf_one": "/ {{count}} jour noté",
     "onTargetOf_other": "/ {{count}} jours notés",
-    "onTargetText": "Énergie à ±10 % de l’objectif ({{target}})."
+    "onTargetText": "Énergie à ±10 % de l’objectif ({{target}}).",
+    "dayTarget": "Objectif du jour",
+    "legendCycling": "Ligne : objectif de chaque jour (plus élevé les jours d’entraînement). En rouge : plus de 10 % au-dessus.",
+    "onTargetTextCycling": "Énergie à ±10 % de l’objectif du jour (entraînement ou repos).",
+    "trainingDays_one": "{{count}} jour d’entraînement",
+    "trainingDays_other": "{{count}} jours d’entraînement"
   },
   "records": {
     "emptyTitle": "Aucun record pour l’instant",
