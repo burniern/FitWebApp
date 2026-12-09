@@ -54,7 +54,10 @@ export function ExerciseCard(p: ExerciseCardProps) {
   const name = info?.name ?? t('exercise');
   const lastLabel = formatLastPerformance(last);
   const target = parseTargetReps(plan?.reps);
-  const range = plan?.reps ?? (p.suggestion ? `${p.suggestion.target.rep_min}-${p.suggestion.target.rep_max}` : null);
+  const durationRange = p.suggestion?.duration_range;
+  const range =
+    plan?.reps ??
+    (durationRange ? `${durationRange.min_s}-${durationRange.max_s} s` : p.suggestion ? `${p.suggestion.target.rep_min}-${p.suggestion.target.rep_max}` : null);
   let working = 0;
   const done = block.sets.filter((s) => s.done && !s.is_warmup).length;
   const total = block.sets.filter((s) => !s.is_warmup).length;
@@ -108,6 +111,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
         src={p.src}
         onChangeEquipment={p.onChangeEquipment}
         comfort={comfort}
+        gentle={info?.measure === 'time' || info?.loadable === false}
       />
       <ol className="flex flex-col gap-1.5">
         {block.sets.map((s) => {
@@ -119,6 +123,8 @@ export function ExerciseCard(p: ExerciseCardProps) {
               label={s.is_warmup ? t('set.warmupShort') : String(idx + 1)}
               previous={s.is_warmup ? null : pickLastSet(last, idx)}
               targetReps={s.target_reps ?? target}
+              measure={info?.measure}
+              loadable={info?.loadable}
               src={p.src}
               comfort={comfort}
               onChange={(patch) => p.onChangeSet(s.id, patch)}

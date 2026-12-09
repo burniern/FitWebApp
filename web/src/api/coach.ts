@@ -13,6 +13,7 @@ import type {
   CoachSuggestion,
   ExerciseEquipmentLink,
   ExerciseEquipmentLinkInput,
+  ExerciseMeasure,
   ExerciseTarget,
   ExerciseTargetInput,
   GymEquipment,
@@ -157,6 +158,9 @@ export interface SuggestionRequest {
     /** Fourchette du modèle / programme (« 8-12 »), séries de travail. */
     reps_text?: string | null;
     work_sets?: number | null;
+    /** Phase 18 : exercice au temps / sans charge (calcul local : progression en durée ou en répétitions). */
+    measure?: ExerciseMeasure;
+    loadable?: boolean;
   }>;
   location_id?: number | null;
   template_id?: number | null;
@@ -215,6 +219,8 @@ export async function localSuggestions(req: SuggestionRequest): Promise<CoachSug
         last: e.last !== undefined ? e.last : ((await loadLast(e.id)) ?? null),
         reps_text: e.reps_text ?? null,
         work_sets: e.work_sets ?? null,
+        measure: e.measure,
+        loadable: e.loadable,
       }),
     ),
   );

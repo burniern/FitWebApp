@@ -129,8 +129,11 @@ export function loadProfile(db: Db, userId: number, today: string): Profile | nu
   };
 }
 
-/** Objectifs effectifs du jour (null si profil absent) — réutilisable par le journal et le tableau de bord. */
-export function effectiveTargets(db: Db, userId: number, today: string): NutritionTargets | null {
+/**
+ * Objectifs de base (automatiques ou manuels, null si profil absent) = moyenne hebdomadaire visée.
+ * Objectifs appliqués à un jour (jour d'entraînement / de repos) : `dayTargets` (services/cycling.ts).
+ */
+export function baseTargets(db: Db, userId: number, today: string): NutritionTargets | null {
   return loadProfile(db, userId, today)?.targets ?? null;
 }
 

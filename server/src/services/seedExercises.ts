@@ -3,8 +3,11 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { getMeta, run, setMeta, transaction, type Db } from '../db/index';
 import { SEED_DIR } from '../paths';
+import { HOUSE_EXERCISES, type HouseExercise } from '../seed/houseExercises';
 import { EXERCISE_LABELS_FILE } from './exerciseLabels';
-import { EXERCISE_ID_RE, IMAGE_PATH_RE, rebuildExerciseIndex, sortName } from './exercises';
+import { EXERCISE_ID_RE, IMAGE_PATH_RE, indexExercise, rebuildExerciseIndex, sortName } from './exercises';
+
+export const HOUSE_EXERCISES_META_KEY = 'house_exercises_version';
 
 export const EXERCISES_META_KEY = 'exercises_version';
 export const EXERCISES_FILE = join(SEED_DIR, 'exercises.json');
@@ -61,7 +64,10 @@ export function seedExercises(db: Db, files: ExerciseSeedFiles = DEFAULT_EXERCIS
   const hash = createHash('sha256');
   for (const b of raw) hash.update(b);
   const version = hash.digest('hex').slice(0, 16);
-  if (getMeta(db, EXERCISES_META_KEY) === version) return { imported: 0, version, skipped: true };
+  if (getMeta(db, EXERCISES_META_KEY) === version) {
+    seedHouseExercises(db);
+    return { imported: 0, version, skipped: true };
+  }
 
   const list = JSON.parse(raw[0]!.toString('utf8')) as SeedExercise[];
   const fr = JSON.parse(raw[1]!.toString('utf8')) as Record<string, string>;
@@ -110,7 +116,67 @@ export function seedExercises(db: Db, files: ExerciseSeedFiles = DEFAULT_EXERCIS
     rebuildExerciseIndex(db);
     setMeta(db, EXERCISES_META_KEY, version);
   });
+  seedHouseExercises(db);
   return { imported, version, skipped: false };
+}
+
+/**
+ * Catalogue maison (phase 18, `seed/houseExercises.ts`) : upsert des exercices `FWA_…` (catalogue partagé, sans
+ * charge, consignes traduites dans `texts_i18n`) si leur empreinte change. Appelé par `seedExercises`.
+ */
+export function seedHouseExercises(db: Db, list: readonly HouseExercise[] = HOUSE_EXERCISES): { imported: number; skipped: boolean } {
+  const version = createHash('sha256').update(JSON.stringify(list)).digest('hex').slice(0, 16);
+  if (getMeta(db, HOUSE_EXERCISES_META_KEY) === version) return { imported: 0, skipped: true };
+  const stmt = db.prepare(
+    `INSERT INTO exercises (id, user_id, name_en, name_fr, name_de, name_it, category, level, force, mechanic, equipment,
+       primary_muscles, secondary_muscles, instructions_en, instructions_fr, images, custom, sort_name, measure, loadable, texts_i18n)
+     VALUES (?, NULL, ?, ?, ?, ?, ?, 'beginner', ?, ?, ?, ?, ?, ?, NULL, '[]', 0, ?, ?, 0, ?)
+     ON CONFLICT(id) DO UPDATE SET
+       name_en = excluded.name_en, name_fr = excluded.name_fr, name_de = excluded.name_de, name_it = excluded.name_it,
+       category = excluded.category, level = excluded.level, force = excluded.force, mechanic = excluded.mechanic,
+       equipment = excluded.equipment, primary_muscles = excluded.primary_muscles,
+       secondary_muscles = excluded.secondary_muscles, instructions_en = excluded.instructions_en,
+       instructions_fr = NULL, images = '[]', sort_name = excluded.sort_name, measure = excluded.measure,
+       loadable = 0, texts_i18n = excluded.texts_i18n
+     WHERE exercises.custom = 0`,
+  );
+  transaction(db, () => {
+    for (const e of list) {
+      if (!EXERCISE_ID_RE.test(e.id)) continue;
+      const row = {
+        id: e.id,
+        name_en: e.texts.en.name,
+        name_fr: e.texts.fr.name,
+        name_de: e.texts.de.name,
+        name_it: e.texts.it.name,
+        primary_muscles: JSON.stringify(e.primary_muscles),
+        secondary_muscles: JSON.stringify(e.secondary_muscles),
+      };
+      const i18n = Object.fromEntries(
+        (['fr', 'de', 'it', 'en'] as const).map((l) => [l, { instructions: e.texts[l].instructions, safety: e.texts[l].safety }]),
+      );
+      stmt.run(
+        row.id,
+        row.name_en,
+        row.name_fr,
+        row.name_de,
+        row.name_it,
+        e.category,
+        e.force,
+        e.mechanic,
+        e.equipment,
+        row.primary_muscles,
+        row.secondary_muscles,
+        JSON.stringify(e.texts.en.instructions),
+        sortName(row.name_fr),
+        e.measure,
+        JSON.stringify(i18n),
+      );
+      indexExercise(db, row);
+    }
+    setMeta(db, HOUSE_EXERCISES_META_KEY, version);
+  });
+  return { imported: list.length, skipped: false };
 }
 
 /** Pour les tests : force une réimportation au prochain appel. */

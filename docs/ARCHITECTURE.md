@@ -226,6 +226,17 @@ push_subscriptions(id INTEGER PK, endpoint TEXT UNIQUE, p256dh, auth, user_agent
 reminders(id INTEGER PK, kind TEXT /*meal|workout|water|custom*/, label TEXT, time TEXT /*HH:MM*/,
           days TEXT /*JSON [1..7], 1=lundi*/, enabled INTEGER, last_fired_on TEXT)
 scheduled_pushes(id INTEGER PK, kind TEXT /*rest_timer*/, fire_at TEXT, payload TEXT, sent INTEGER DEFAULT 0)
+-- Phase 18 (migration 016) : cardio, exercices doux au temps, programmes doux (docs/CARDIO.md, docs/SENIORS.md)
+cardio_sessions(id TEXT PK /*UUID client*/, user_id → users ON DELETE CASCADE, activity, started_at, date /*jour local*/,
+          duration_s /*1–86 400*/, distance_m, elevation_m, avg_hr, rpe /*1–10*/, notes, met, energy_kcal, created_at, updated_at)
+exercises     + measure /*reps|time*/, loadable /*0 : exercice doux sans charge*/, texts_i18n /*catalogue maison FWA_*/
+workout_sets  + duration_s, target_duration_s   -- séries au temps
+programs      + gentle                          -- programmes doux (seniors)
+user_preferences + activity_to_target           -- 0 par défaut : l'énergie du cardio n'est jamais ajoutée à l'objectif
+-- Phase 18 (migration 017) : objectifs jours d'entraînement / jours de repos (shared/cycling.ts)
+nutrition_cycling(user_id PK → users, enabled, gap_mode /*preset|custom*/, gap_kcal /*0–1500*/, split /*carbs|proportional*/,
+          training_days_source /*program|manual*/, training_days_per_week /*1–6*/, updated_at)
+day_types(user_id → users, date TEXT, type /*training|rest*/, updated_at, PK (user_id, date))  -- choix manuel, prioritaire
 ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conservé pour le budget*/, kind TEXT /*photo|program*/, model TEXT, input_tokens, output_tokens, created_at)
 ```
 
@@ -261,7 +272,9 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Super admin (phase 10, rôle `superadmin` + 2FA + réauthentification, 404 pour les autres) | `GET/PUT /api/superadmin/settings` · `GET /api/superadmin/stats` · `GET /api/superadmin/health` · `GET /api/superadmin/users?q=&status=&role=&supporter=&before=&limit=` · `POST /api/superadmin/users/:id/supporter` (compatibilité : crée un don manuel sans montant ; `months: 0` annule) · `GET /api/superadmin/donations?status=&unlinked=&user=&before=&limit=` · `GET /api/superadmin/donations/stats` · `POST /api/superadmin/users/:id/donations` · `POST /api/superadmin/donations/:id/cancel` · `PUT /api/superadmin/donations/:id/user/:userId` (phase 15) · `POST /api/superadmin/users/:id/reset-email` · `GET/POST /api/superadmin/invite-codes` · `DELETE /api/superadmin/invite-codes/:id` |
 | Batch cooking (phase 9, voir `docs/BATCH_COOKING.md`, sans IA) | `GET/POST /api/batch/plans` · `GET/DELETE /api/batch/plans/:id` · `POST /api/batch/plans/:id/recipes/:recipeId/replace` · `PATCH /api/batch/plans/:id/shopping/:key` · `GET /api/batch/slots?date=` · `POST /api/batch/slots/:slotId/log|skip` · `GET/POST /api/batch/library` · `DELETE /api/batch/library/:id` · `GET/PUT /api/batch/kitchen` (phase 10 : `GET /api/batch/image/:recipeId` supprimée, `image_url` = URL d'origine) |
 | Soutien (phase 15, `docs/DONS.md`) | `GET /api/support` → `SupportOverview` (statut, historique de SES dons, coûts du mois agrégés) · `POST /api/support/stripe-link` → `StripeLinkResponse` (lien personnel à référence opaque, 24 h ; 20/h) · `POST /api/webhooks/stripe` (**public**, authentifié par la signature Stripe, exempté de l'en-tête anti-CSRF ; 404 sans `STRIPE_WEBHOOK_SECRET`) |
-| Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` |
+| Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` (phase 18 : `targets` = objectifs du jour, `training_day` = musculation ou cardio faits/en cours, ou séance prévue (`TRAINING_DAY_SOURCES`), `day_plan` = type retenu, `cardio` = cardio du jour et énergie estimée) |
+| Cardio (phase 18, docs/CARDIO.md) | `GET /api/cardio?activity=&limit=&before=` → `CardioSession[]` · `GET /api/cardio/stats?activity=&weeks=` → `CardioStats` · `GET/PUT/DELETE /api/cardio/:id` (PUT idempotent, renvoie `new_records`) |
+| Jours d'entraînement / de repos (phase 18) | `GET/PUT /api/cycling` → `CyclingResponse` (réglage + plan calculé) · `GET /api/cycling/days?from=&to=` (92 jours au plus) → `DayPlan[]` · `PUT /api/cycling/day {date, type: training\|rest\|auto}` → `DayPlan` ; aucune route à identifiant |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
 Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source de vérité** du contrat front/back.
@@ -272,6 +285,9 @@ Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source 
 - **TDEE** = BMR × facteur (sédentaire 1,2 · léger 1,375 · modéré 1,55 · actif 1,725 · très actif 1,9).
 - **Objectif** : perte → TDEE − (rythme kg/sem × 7700 / 7), plancher max(BMR×1,0 ; 1200 femme / 1500 homme) ; maintien → TDEE ; prise → TDEE + (rythme × 7700 / 7), rythme plafonné à 0,5 kg/sem. Arrondi à 10 kcal.
 - **Macros** : protéines 2,0 g/kg (perte), 1,8 (maintien), 1,8 (prise) ; lipides 25 % des kcal (min 0,6 g/kg) ; glucides = reste. Fibres 14 g / 1000 kcal. Eau 35 ml/kg (arrondi 250 ml).
+- **Jours d'entraînement / de repos** (`shared/cycling.ts`, phase 18) : écart D (préréglage 20 % de l'objectif B, ou saisi), N jours d'entraînement : repos = B − N·D/7, entraînement = repos + D (moyenne hebdomadaire = B) ; écart réduit pour garder repos ≥ max(1200 kcal, 75 % B), glucides ≥ min(50 g, base), lipides ≥ 50 % ; l'écart porte sur les glucides (défaut) ou glucides + lipides au prorata ; protéines, fibres, eau inchangées.
+- **Cardio** (`shared/cardio.ts`, phase 18) : allure s/km ou s/mi, vitesse km/h ou mph, MET (table de vitesse ou effort ressenti, Compendium of Physical Activities), énergie ≈ MET × kg × h (estimation), records (distance, durée, meilleure allure moyenne sur ≥ 1/5/10 km), semaines.
+- **Coach doux** (`suggestGentle`, `shared/coach.ts`) : exercices sans charge ou au temps, progression en répétitions (+1) ou en durée (+5 s), jamais en charge (docs/SENIORS.md).
 - **1RM Epley** : `charge × (1 + reps/30)` (reps = 1 → charge). Volume = Σ reps × charge (séries d'échauffement exclues).
 
 ## 8. Écrans (mobile d'abord, navigation basse à 5 onglets)

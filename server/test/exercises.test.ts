@@ -44,7 +44,7 @@ describe('GET /api/exercises', () => {
     expect(items.map((e) => e.id)).toContain(BENCH);
     expect(items[0]).toMatchObject({ category: 'strength', custom: false, images: [] });
     expect(Object.keys(items[0]!).sort()).toEqual(
-      ['category', 'custom', 'equipment', 'id', 'images', 'level', 'name', 'primary_muscles'].sort(),
+      ['category', 'custom', 'equipment', 'id', 'images', 'level', 'loadable', 'measure', 'name', 'primary_muscles'].sort(),
     );
   });
 
@@ -99,13 +99,13 @@ describe('GET /api/exercises', () => {
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b)));
 
     const stretch = (await ctx.api('GET', '/api/exercises?category=stretching&limit=200')).json<ExerciseSummary[]>();
-    expect(stretch).toHaveLength(123);
+    expect(stretch).toHaveLength(123 + 6); // + 6 étirements du catalogue maison (phase 18)
     const cardio = (await ctx.api('GET', '/api/exercises?category=cardio')).json<ExerciseSummary[]>();
-    expect(cardio).toHaveLength(14);
+    expect(cardio).toHaveLength(14 + 1); // + marche sur place assise (catalogue maison)
 
     // « Poids du corps » inclut les exercices sans matériel indiqué
     const bw = (await ctx.api('GET', '/api/exercises?equipment=body%20only&limit=200')).json<ExerciseSummary[]>();
-    expect(bw.length).toBe(188);
+    expect(bw.length).toBe(188 + 6); // + 6 exercices maison au poids du corps (phase 18)
     expect(bw.every((e) => e.equipment === 'body only' || e.equipment === null)).toBe(true);
 
     const page1 = (await ctx.api('GET', '/api/exercises?limit=10&offset=0')).json<ExerciseSummary[]>();

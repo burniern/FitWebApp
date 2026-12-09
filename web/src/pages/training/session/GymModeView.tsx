@@ -1,20 +1,20 @@
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { WorkoutSet } from '@shared/types';
-import type { LoadSource } from '@shared/coach';
+import { TIME_STEP_S, type LoadSource } from '@shared/coach';
 import { Button } from '../../../components';
 import { cn } from '../../../lib/cn';
 import { badgeFor, stepDown, stepUp } from '../../../lib/coach';
 import { formatDuration } from '../../../lib/format';
 import { allDone, currentSet, nextSetId, prevSetId, setPosition } from '../../../lib/gymMode';
 import { useRestTimerState } from '../../../lib/restTimer';
-import { formatLastPerformance, formatSetValue, parseTargetReps, pickLastSet, stepReps } from '../../../lib/workoutLogic';
+import { formatLastPerformance, formatSetValue, isTimedSet, parseTargetReps, pickLastSet, stepReps } from '../../../lib/workoutLogic';
 import { weightUnit } from '../../../lib/weight';
 import type { ActiveSession, SyncStatus } from '../../../lib/workoutStore';
 import { BADGE_TONES } from './CoachPanel';
 import { NumInput } from './NumInput';
 import { BigRestTimer } from './RestTimerBar';
-import { CheckIcon, useWeightStepLabels } from './SetRow';
+import { CheckIcon, HoldTimer, useWeightStepLabels } from './SetRow';
 import { SyncStatusBadge } from './SyncStatusBadge';
 import { WeightInput } from './WeightInput';
 
@@ -72,7 +72,10 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
   const working = set && !set.is_warmup ? (pos?.set ?? 1) - 1 : -1;
   const previous = set && !set.is_warmup ? pickLastSet(session.last[set.exercise_id], working) : null;
   const targetReps = set ? (set.target_reps ?? parseTargetReps(session.plan[set.exercise_id]?.reps)) : null;
-  const hasTarget = set && (set.target_reps != null || set.target_weight_kg != null);
+  // Phase 18 : exercice au temps (durée) ou sans charge (exercice doux).
+  const timed = set ? info?.measure === 'time' || isTimedSet(set) : false;
+  const noLoad = timed || info?.loadable === false;
+  const hasTarget = set && (set.target_reps != null || set.target_weight_kg != null || set.target_duration_s != null);
   const lastLabel = set ? formatLastPerformance(session.last[set.exercise_id]) : null;
   const next = set ? nextSetId(sets, set.id) : null;
   const prev = set ? prevSetId(sets, set.id) : null;
@@ -132,7 +135,11 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
               </h1>
               {hasTarget && set && (
                 <p className="break-words text-2xl font-semibold tabular-nums text-accent" data-testid="gym-target">
-                  {t('set.target', { value: formatSetValue({ reps: set.target_reps ?? null, weight_kg: set.target_weight_kg ?? null }) })}
+                  {t('set.target', {
+                    value: formatSetValue(
+                      timed ? { reps: null, weight_kg: null, duration_s: set.target_duration_s ?? null } : { reps: set.target_reps ?? null, weight_kg: set.target_weight_kg ?? null },
+                    ),
+                  })}
                 </p>
               )}
               <div className="flex flex-wrap items-center gap-2">
@@ -152,7 +159,60 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
               {!previous && lastLabel === null && <p className="text-lg text-muted">{t('session.firstTime')}</p>}
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2 landscape:grid-cols-1 xl:landscape:grid-cols-2">
+            <div className={cn('grid gap-4', !noLoad && 'sm:grid-cols-2 landscape:grid-cols-1 xl:landscape:grid-cols-2')}>
+              {timed && (
+                <div className="flex flex-col gap-3">
+                  <BigStepper
+                    label={t('set.durationLabel')}
+                    minus={
+                      <button
+                        type="button"
+                        className={HUGE_BTN}
+                        aria-label={t('set.durationDown', { step: TIME_STEP_S })}
+                        data-testid="gym-duration-down"
+                        onClick={() => onChangeSet(set.id, { duration_s: Math.max(0, (set.duration_s ?? set.target_duration_s ?? 0) - TIME_STEP_S) })}
+                      >
+                        −
+                      </button>
+                    }
+                    plus={
+                      <button
+                        type="button"
+                        className={HUGE_BTN}
+                        aria-label={t('set.durationUp', { step: TIME_STEP_S })}
+                        data-testid="gym-duration-up"
+                        onClick={() => onChangeSet(set.id, { duration_s: Math.min(3600, (set.duration_s ?? set.target_duration_s ?? 0) + TIME_STEP_S) })}
+                      >
+                        +
+                      </button>
+                    }
+                  >
+                    <NumInput
+                      key={`d-${set.id}`}
+                      value={set.duration_s ?? null}
+                      onChange={(v) => onChangeSet(set.id, { duration_s: v })}
+                      decimals={0}
+                      max={3600}
+                      ariaLabel={t('set.durationAria')}
+                      placeholder={set.target_duration_s != null ? String(set.target_duration_s) : '0'}
+                      data-testid="gym-duration"
+                      className="h-24 rounded-2xl sm:h-28"
+                      textClass="text-6xl sm:text-7xl"
+                    />
+                  </BigStepper>
+                  <HoldTimer
+                    key={`t-${set.id}`}
+                    seconds={Math.max(set.duration_s ?? 0, set.target_duration_s ?? 0) || previous?.duration_s || 30}
+                    comfort
+                    disabled={set.done}
+                    onStop={(held, finishedHold) => {
+                      onChangeSet(set.id, { duration_s: held });
+                      if (finishedHold && !set.done) validate();
+                    }}
+                  />
+                </div>
+              )}
+              {!noLoad && (
               <BigStepper
                 label={t('set.weightLabel', { unit: weightUnit() })}
                 minus={
@@ -191,6 +251,8 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
                   textClass="text-6xl sm:text-7xl"
                 />
               </BigStepper>
+              )}
+              {!timed && (
               <BigStepper
                 label={t('set.repsLabel')}
                 minus={
@@ -217,6 +279,7 @@ export function GymModeView({ session, elapsed, status, lastError, srcFor, onCha
                   textClass="text-6xl sm:text-7xl"
                 />
               </BigStepper>
+              )}
             </div>
           </section>
 

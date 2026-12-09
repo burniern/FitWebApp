@@ -5,8 +5,10 @@ import { all, get, type Db } from '../db/index';
 import { userIdOf } from '../plugins/auth';
 import { isoDateSchema, localDate } from '../services/dates';
 import { dayTotals, listEntries, listWater, mealTotals } from '../services/diary';
-import { userTimeZone } from '../services/preferences';
-import { effectiveTargets, latestWeight } from '../services/profile';
+import { cardioDay } from '../services/cardio';
+import { dayPlan } from '../services/cycling';
+import { getPreferences, userTimeZone } from '../services/preferences';
+import { latestWeight } from '../services/profile';
 import { nextProgramDay } from '../services/programs';
 import { workoutSummary, type WorkoutRow } from '../services/workouts';
 
@@ -70,10 +72,15 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       const local = localDate(d, tz);
       return local >= monday && local <= sunday;
     }).length;
+    const cardio = cardioDay(db, userId, date, getPreferences(db, userId, config.tz).activity_to_target);
+
+    // Type du jour (choix manuel > séance faite ou en cours > séance prévue) et objectifs de ce jour (phase 18).
+    const clock = { tz, today: localDate(app.deps.now(), tz) };
+    const plan = dayPlan(db, userId, date, clock);
 
     return {
       date,
-      targets: effectiveTargets(db, userId, date),
+      targets: plan.targets,
       totals: dayTotals(entries, listWater(db, userId, date)),
       by_meal: mealTotals(db, userId, entries),
       latest_weight: latest ?? null,
@@ -81,6 +88,10 @@ export async function dashboardRoutes(app: FastifyInstance): Promise<void> {
       active_workout: active ? workoutSummary(db, active) : null,
       next_program_day: nextProgramDay(db, userId),
       workouts_this_week: workoutsThisWeek,
+      // Détection seule (services/trainingDay.ts : musculation, cardio, séance prévue), sans le choix manuel.
+      training_day: plan.detected === 'training',
+      day_plan: plan,
+      cardio,
     };
   });
 }

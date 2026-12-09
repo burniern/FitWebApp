@@ -71,6 +71,16 @@ export function ExerciseInfoSheet({ exerciseId, local, onClose }: ExerciseInfoSh
 
           )}
         </section>
+        {ex?.safety && ex.safety.length > 0 && (
+          <section className="rounded-xl border border-carbs/50 bg-carbs/10 p-3" data-testid="exercise-safety">
+            <h3 className="mb-2 font-semibold">{t('info.safety')}</h3>
+            <ul className="flex list-disc flex-col gap-1.5 ps-5 text-[15px] leading-relaxed">
+              {ex.safety.map((line, i) => (
+                <li key={i}>{line}</li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </BottomSheet>
   );

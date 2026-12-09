@@ -6,6 +6,7 @@ import { useDashboard } from '../api/dashboard';
 import { Button, Card, ErrorState, PageHeader, Spinner, useWideLayout } from '../components';
 import { WeightSheet } from '../components/body/WeightSheet';
 import { CaloriesCard } from '../components/dashboard/CaloriesCard';
+import { DayTypeCard } from '../components/dashboard/DayTypeCard';
 import { MealsCard } from '../components/dashboard/MealsCard';
 import { MoreOptions } from '../components/food';
 import { mealForTime } from '../components/dashboard/logic';
@@ -45,8 +46,9 @@ export function TodayPage() {
           {comfort ? (
             // Grand confort : l'essentiel en grand, le reste derrière un seul « Plus d'options ».
             <div className="flex flex-col gap-4 lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-2xl">
+              <DayTypeCard plan={dashboard.data.day_plan} />
               {dashboard.data.targets ? (
-                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} activityKcal={dashboard.data.cardio?.added_to_target_kcal ?? 0} />
               ) : (
                 <NoTargetsCard kcal={dashboard.data.totals.kcal} />
               )}
@@ -61,8 +63,9 @@ export function TodayPage() {
           ) : (
             <>
               <div className="flex flex-col gap-4">
+                <DayTypeCard plan={dashboard.data.day_plan} />
                 {dashboard.data.targets ? (
-                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} activityKcal={dashboard.data.cardio?.added_to_target_kcal ?? 0} />
                 ) : (
                   <NoTargetsCard kcal={dashboard.data.totals.kcal} />
                 )}

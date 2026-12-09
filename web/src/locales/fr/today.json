@@ -21,7 +21,8 @@
     "remaining": "{{unit}} restantes",
     "ofTarget": "sur {{target}}",
     "consumed": "Consommé",
-    "target": "Objectif"
+    "target": "Objectif",
+    "activityBonus": "Objectif + {{value}} {{unit}} d’activité (estimation)"
   },
   "water": {
     "title": "Eau",
@@ -40,7 +41,9 @@
     "resume": "Reprendre la séance",
     "next": "Prochaine séance : {{day}}",
     "startThis": "Démarrer cette séance",
-    "start": "Démarrer une séance"
+    "start": "Démarrer une séance",
+    "cardioEnergy": "Énergie estimée dépensée : {{energy}} (estimation)",
+    "addCardio": "Saisir une activité cardio"
   },
   "meals": {
     "title": "Par repas",
@@ -78,6 +81,55 @@
     "macroEnergy": "Les macros font {{energy}} ({{perGramCarbs}}/g pour les protéines et les glucides, {{perGramFat}}/g pour les lipides).",
     "macrosUnder": "Les macros font {{energy}} de moins que l’objectif.",
     "macrosOver": "Les macros dépassent l’objectif de {{energy}}.",
-    "reset": "Reprendre les valeurs calculées"
+    "reset": "Reprendre les valeurs calculées",
+    "cycling": {
+      "title": "Jours d’entraînement et jours de repos",
+      "toggle": "Objectifs différents les jours d’entraînement",
+      "explain": "Le cyclage, c’est manger un peu plus les jours où vous vous entraînez et un peu moins les jours de repos, sans changer le total de la semaine.",
+      "gap": "Écart d’énergie",
+      "gapModes": {
+        "preset": "Simple (+10 % / −10 %)",
+        "custom": "Personnalisé"
+      },
+      "gapLabel": "Écart entre un jour d’entraînement et un jour de repos",
+      "split": "Répartition de l’écart",
+      "splits": {
+        "carbs": "Surtout les glucides",
+        "proportional": "Glucides et lipides"
+      },
+      "splitHint": "Les protéines restent les mêmes tous les jours.",
+      "daysTitle": "Jours d’entraînement par semaine",
+      "sources": {
+        "program": "Selon mon programme",
+        "manual": "Je choisis"
+      },
+      "programDays_one": "Votre programme prévoit {{count}} séance par semaine.",
+      "programDays_other": "Votre programme prévoit {{count}} séances par semaine.",
+      "noProgram": "Aucun programme suivi : le nombre choisi ci-dessous est utilisé.",
+      "daysPerWeek": "Nombre de jours",
+      "training": "Jour d’entraînement",
+      "rest": "Jour de repos",
+      "average": "Moyenne de la semaine",
+      "averageNote_one": "Avec {{count}} jour d’entraînement par semaine, la moyenne reste égale à votre objectif.",
+      "averageNote_other": "Avec {{count}} jours d’entraînement par semaine, la moyenne reste égale à votre objectif.",
+      "limited": "Écart réduit pour rester au-dessus d’un minimum raisonnable (au moins {{energy}} et 75 % de votre objectif les jours de repos, au moins 50 g de glucides).",
+      "detection": "Un jour compte comme jour d’entraînement si vous y faites une séance ou si votre rappel « Séance » est prévu ce jour-là. Vous pouvez changer le type du jour sur l’écran Aujourd’hui.",
+      "needTargets": "Complétez d’abord votre profil pour calculer ces objectifs.",
+      "saveError": "Le réglage des jours d’entraînement n’a pas pu être enregistré."
+    }
+  },
+  "dayType": {
+    "training": "Jour d’entraînement",
+    "rest": "Jour de repos",
+    "target": "Objectif du jour : {{energy}}",
+    "source": {
+      "workout": "Séance du jour",
+      "planned": "Séance prévue",
+      "manual": "Choisi par vous",
+      "none": "Aucune séance prévue"
+    },
+    "toRest": "Passer en jour de repos",
+    "toTraining": "Passer en jour d’entraînement",
+    "changed": "Objectif du jour mis à jour."
   }
 }

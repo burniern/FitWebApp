@@ -54,7 +54,8 @@ export const SUMMARY_KEY = 'workout-summary';
 
 // ───────────── Types ─────────────
 
-export type ExerciseInfo = Pick<ExerciseSummary, 'id' | 'name' | 'images' | 'primary_muscles' | 'equipment'>;
+/** Phase 18 : `measure` (répétitions ou durée) et `loadable` (false : exercice doux, sans charge). */
+export type ExerciseInfo = Pick<ExerciseSummary, 'id' | 'name' | 'images' | 'primary_muscles' | 'equipment' | 'measure' | 'loadable'>;
 
 export interface ActiveSession {
   /** `updated_at` = horodatage de la dernière modification locale. */

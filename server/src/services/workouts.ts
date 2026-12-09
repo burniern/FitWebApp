@@ -47,6 +47,8 @@ export interface SetRow {
   equipment_id: number | null;
   target_reps: number | null;
   target_weight_kg: number | null;
+  duration_s?: number | null;
+  target_duration_s?: number | null;
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100;
@@ -66,6 +68,8 @@ export function rowToSet(r: SetRow): WorkoutSet {
     equipment_id: r.equipment_id,
     target_reps: r.target_reps,
     target_weight_kg: r.target_weight_kg,
+    duration_s: r.duration_s ?? null,
+    target_duration_s: r.target_duration_s ?? null,
   };
 }
 
@@ -301,9 +305,9 @@ export function lastPerformance(db: Db, userId: number, exerciseId: string, equi
   const byEquipment = equipmentId !== undefined ? find(true) : undefined;
   const w = byEquipment ?? find(false);
   if (!w) return null;
-  const sets = all<{ reps: number | null; weight_kg: number | null; is_warmup: number; equipment_id: number | null }>(
+  const sets = all<{ reps: number | null; weight_kg: number | null; is_warmup: number; equipment_id: number | null; duration_s: number | null }>(
     db,
-    `SELECT reps, weight_kg, is_warmup, equipment_id FROM workout_sets
+    `SELECT reps, weight_kg, is_warmup, equipment_id, duration_s FROM workout_sets
       WHERE workout_id = ? AND user_id = ? AND exercise_id = ? AND done = 1 ${byEquipment ? 'AND equipment_id = ?' : ''}
       ORDER BY exercise_order, set_index`,
     w.id,
@@ -314,7 +318,13 @@ export function lastPerformance(db: Db, userId: number, exerciseId: string, equi
   return {
     workout_id: w.id,
     date: w.started_at,
-    sets: sets.map((s) => ({ reps: s.reps, weight_kg: s.weight_kg, is_warmup: s.is_warmup === 1, equipment_id: s.equipment_id })),
+    sets: sets.map((s) => ({
+      reps: s.reps,
+      weight_kg: s.weight_kg,
+      is_warmup: s.is_warmup === 1,
+      equipment_id: s.equipment_id,
+      ...(s.duration_s !== null ? { duration_s: s.duration_s } : {}),
+    })),
     ...(equipmentId !== undefined ? { equipment_match: byEquipment !== undefined } : {}),
   };
 }
@@ -414,12 +424,14 @@ export function exerciseHistory(
         equipment_id: number | null;
         target_reps: number | null;
         target_weight_kg: number | null;
+        duration_s: number | null;
+        target_duration_s: number | null;
         eq_name: string | null;
         eq_kind: ExerciseHistorySession['equipment'][number]['kind'] | null;
       }>(
         db,
         `SELECT s.workout_id, s.reps, s.weight_kg, s.is_warmup, e.id AS equipment_id, s.target_reps, s.target_weight_kg,
-                e.name AS eq_name, e.kind AS eq_kind
+                s.duration_s, s.target_duration_s, e.name AS eq_name, e.kind AS eq_kind
            FROM workout_sets s LEFT JOIN gym_equipment e ON e.id = s.equipment_id AND e.user_id = s.user_id
           WHERE s.user_id = ? AND s.exercise_id = ? AND s.done = 1 ${eq ? 'AND s.equipment_id = ?' : ''}
             AND s.workout_id IN (${page.map(() => '?').join(',')})
@@ -452,6 +464,8 @@ export function exerciseHistory(
         equipment_id: s.equipment_id,
         target_reps: s.target_reps,
         target_weight_kg: s.target_weight_kg,
+        duration_s: s.duration_s,
+        target_duration_s: s.target_duration_s,
       })),
     };
   });

@@ -82,6 +82,7 @@ export function defaultPreferences(timezone: string): UserPreferences {
     comfort: false,
     meals: defaultMeals(),
     donation_prompts: true,
+    activity_to_target: false,
   };
 }
 
@@ -187,6 +188,7 @@ export const preferencesUpdateSchema = z
     comfort: z.boolean({ error: 'Mode grand confort : booléen attendu.' }).optional(),
     meals: mealsSchema.optional(),
     donation_prompts: z.boolean({ error: 'Cartes de remerciement : booléen attendu.' }).optional(),
+    activity_to_target: z.boolean({ error: 'Ajout de l’activité à l’objectif : booléen attendu.' }).optional(),
   })
   .strict();
 
@@ -208,6 +210,7 @@ interface PreferencesRow {
   comfort: number;
   meals: string;
   donation_prompts: number;
+  activity_to_target?: number;
 }
 
 function parseMeals(raw: string): MealSlotPreference[] {
@@ -236,6 +239,7 @@ export function getPreferences(db: Db, userId: number, defaultTimeZone: string):
     comfort: row.comfort === 1,
     meals: parseMeals(row.meals),
     donation_prompts: row.donation_prompts === 1,
+    activity_to_target: row.activity_to_target === 1,
   };
 }
 
@@ -244,12 +248,12 @@ export function savePreferences(db: Db, userId: number, p: UserPreferences, nowI
   run(
     db,
     `INSERT INTO user_preferences (user_id, locale, region, timezone, unit_system, energy_unit, theme, comfort, meals,
-       donation_prompts, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       donation_prompts, updated_at, activity_to_target)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (user_id) DO UPDATE SET locale = excluded.locale, region = excluded.region, timezone = excluded.timezone,
        unit_system = excluded.unit_system, energy_unit = excluded.energy_unit, theme = excluded.theme,
        comfort = excluded.comfort, meals = excluded.meals, donation_prompts = excluded.donation_prompts,
-       updated_at = excluded.updated_at`,
+       updated_at = excluded.updated_at, activity_to_target = excluded.activity_to_target`,
     userId,
     p.locale,
     p.region,
@@ -261,6 +265,7 @@ export function savePreferences(db: Db, userId: number, p: UserPreferences, nowI
     JSON.stringify(p.meals),
     p.donation_prompts ? 1 : 0,
     nowIso,
+    p.activity_to_target ? 1 : 0,
   );
 }
 

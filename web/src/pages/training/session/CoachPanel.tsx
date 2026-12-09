@@ -28,6 +28,8 @@ interface CoachPanelProps {
   onChangeEquipment: (equipmentId: number | null) => void;
   /** Mode grand confort : sélecteur d'équipement masqué s'il n'y a qu'un choix possible. */
   comfort?: boolean;
+  /** Phase 18 : exercice doux (sans charge) ou au temps — ni équipement ni chargement de barre. */
+  gentle?: boolean;
 }
 
 /** Sélecteur d'équipement trié par type puis par nom (langue courante). */
@@ -105,16 +107,16 @@ export function StagnationSheet({ open, onClose, exerciseName }: { open: boolean
 }
 
 /** Badge du coach (avec explication au toucher), stagnation, sélecteur d'équipement et chargement de barre. */
-export function CoachPanel({ exerciseName, suggestion, block, equipment, equipmentId, src, onChangeEquipment, comfort }: CoachPanelProps) {
+export function CoachPanel({ exerciseName, suggestion, block, equipment, equipmentId, src, onChangeEquipment, comfort, gentle }: CoachPanelProps) {
   const { t } = useTranslation(['coach', 'common']);
   const [explain, setExplain] = useState(false);
   const [stagnation, setStagnation] = useState(false);
   const badge = suggestion ? badgeFor(suggestion) : null;
   const current = block.find((s) => !s.done && !s.is_warmup) ?? block.find((s) => !s.is_warmup);
   const barWeight = current?.weight_kg ?? suggestion?.weight_kg ?? null;
-  const loading = src.kind === 'barbell' && barWeight !== null ? plateLoading(barWeight, src.bar_kg, src.plates_kg) : null;
+  const loading = !gentle && src.kind === 'barbell' && barWeight !== null ? plateLoading(barWeight, src.bar_kg, src.plates_kg) : null;
   // Grand confort : pas de sélecteur s'il n'y a aucun équipement configuré (un seul choix possible).
-  const showSelect = !comfort || equipment.length > 0;
+  const showSelect = !gentle && (!comfort || equipment.length > 0);
 
   return (
     <div className="flex flex-col gap-2 px-1.5 pb-2">

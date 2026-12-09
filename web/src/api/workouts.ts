@@ -73,6 +73,8 @@ export const toExerciseInfo = (e: ExerciseSummary | Exercise): ExerciseInfo => (
   images: e.images,
   primary_muscles: e.primary_muscles,
   equipment: e.equipment,
+  ...(e.measure ? { measure: e.measure } : {}),
+  ...(e.loadable === false ? { loadable: false } : {}),
 });
 
 /** Dernière performance d'un exercice (null si jamais fait ou hors ligne). */
@@ -133,6 +135,8 @@ export async function prepareSession(
         last: last[e.exercise_id] ?? null,
         reps_text: e.reps,
         work_sets: e.sets,
+        measure: exercises[e.exercise_id]?.measure,
+        loadable: exercises[e.exercise_id]?.loadable,
       })),
       location_id: locationId,
       template_id: opts.template_id ?? null,

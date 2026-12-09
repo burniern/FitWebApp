@@ -41,6 +41,9 @@ const DASHBOARD: Dashboard = {
   active_workout: null,
   next_program_day: null,
   workouts_this_week: 0,
+  training_day: false,
+  cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
+  day_plan: { date: '2026-12-01', type: 'rest', source: 'none', detected: 'rest', cycling: false, targets: null },
 };
 
 function routes(prefs: UserPreferences = preferencesFixture(), extra: Record<string, Handler> = {}) {

@@ -65,7 +65,9 @@
     "mealsSaved": "Repas enregistrés.",
     "donation": "Cartes de remerciement",
     "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
-    "notSaved": "Préférence non enregistrée : {{error}}"
+    "notSaved": "Préférence non enregistrée : {{error}}",
+    "activityToTarget": "Ajouter l’activité à mon objectif du jour",
+    "activityToTargetHint": "L’énergie estimée du cardio s’ajoute à l’objectif affiché ce jour-là. Désactivé par défaut : l’objectif reste celui de votre profil."
   },
   "onboardingDisplay": {
     "title": "Affichage",

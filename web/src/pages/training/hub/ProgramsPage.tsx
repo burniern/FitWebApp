@@ -3,25 +3,36 @@ import { useTranslation } from 'react-i18next';
 import type { Program } from '@shared/types';
 import { useAiFeature } from '../../../components/AiFeature';
 import { usePrograms } from '../../../api/training';
+import { cn } from '../../../lib/cn';
+import { useComfort } from '../../../lib/preferences';
 import { EmptyState, ErrorState, PageHeader, useWideLayout } from '../../../components';
 import { IconChevronRight, IconPlus, IconSparkle, IconTraining } from '../../../components/icons';
 import { goalLabel, levelLabel, sourceLabel } from './labels';
 import { Badge, LinkButton, LoadingBlock } from './ui';
 
-const GROUPS: ReadonlyArray<Program['source']> = ['builtin', 'ai', 'custom'];
+/** Groupes affichés : `gentle` = programmes doux tout faits (phase 18, seniors), en tête en mode grand confort. */
+type Group = Program['source'] | 'gentle';
+const GROUPS: ReadonlyArray<Group> = ['builtin', 'gentle', 'ai', 'custom'];
+const COMFORT_GROUPS: ReadonlyArray<Group> = ['gentle', 'builtin', 'ai', 'custom'];
+const groupOf = (p: Program): Group => (p.gentle && p.source === 'builtin' ? 'gentle' : p.source);
 
-function ProgramRow({ p }: { p: Program }) {
+function ProgramRow({ p, highlight }: { p: Program; highlight?: boolean }) {
   const { t } = useTranslation(['training', 'common']);
   return (
     <Link
       to={`/entrainement/programmes/${p.id}`}
       data-testid="program-item"
-      className="flex h-full min-h-[72px] items-center gap-3 rounded-2xl border border-divider bg-surface px-4 py-3 active:bg-surface2"
+      data-gentle={p.gentle || undefined}
+      className={cn(
+        'flex h-full min-h-[72px] items-center gap-3 rounded-2xl border bg-surface px-4 py-3 active:bg-surface2',
+        highlight ? 'border-2 border-accent/60' : 'border-divider',
+      )}
     >
       <span className="min-w-0 flex-1">
         <span className="flex flex-wrap items-center gap-2">
           <span className="break-words font-medium">{p.name}</span>
           {p.active && <Badge tone="accent">{t('programs.active')}</Badge>}
+          {p.gentle && <Badge tone="accent">{t('programs.gentleBadge')}</Badge>}
         </span>
         <span className="block text-sm text-muted">
           {t('programs.meta', { perWeek: t('programs.perWeek', { count: p.days_per_week }), level: levelLabel(p.level), goal: goalLabel(p.goal) })}
@@ -38,6 +49,7 @@ export function ProgramsPage() {
   const { t } = useTranslation(['training', 'common']);
   const programs = usePrograms();
   const ai = useAiFeature('program');
+  const comfort = useComfort();
   useWideLayout();
 
   return (
@@ -79,16 +91,22 @@ export function ProgramsPage() {
         ) : programs.data.length === 0 ? (
           <EmptyState icon={<IconTraining />} title={t('programs.emptyTitle')} description={t('programs.emptyText')} />
         ) : (
-          GROUPS.map((source) => {
-            const list = programs.data.filter((p) => p.source === source);
+          (comfort ? COMFORT_GROUPS : GROUPS).map((group) => {
+            const list = programs.data.filter((p) => groupOf(p) === group);
             if (list.length === 0) return null;
+            const highlight = comfort && group === 'gentle';
             return (
-              <section key={source}>
-                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{t(`programs.groups.${source}`)}</h2>
+              <section
+                key={group}
+                data-testid={`programs-group-${group}`}
+                className={cn(highlight && 'rounded-2xl bg-accent/10 p-3')}
+              >
+                <h2 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{t(`programs.groups.${group}`)}</h2>
+                {group === 'gentle' && <p className="mb-2 text-sm text-muted">{highlight ? t('programs.gentleComfortHint') : t('programs.gentleHint')}</p>}
                 <ul className="grid grid-cols-1 gap-2 md:grid-cols-2 xl:grid-cols-3">
                   {list.map((p) => (
                     <li key={p.id} className="min-w-0">
-                      <ProgramRow p={p} />
+                      <ProgramRow p={p} highlight={highlight} />
                     </li>
                   ))}
                 </ul>

@@ -13,6 +13,9 @@ export const IN_PER_FT = 12;
 export const ML_PER_FL_OZ = 29.5735295625;
 export const G_PER_OZ = 28.349523125;
 export const KJ_PER_KCAL = 4.184;
+/** Mile international et pied (phase 18, cardio). */
+export const M_PER_MI = 1609.344;
+export const M_PER_FT = 0.3048;
 
 export const kgToLb = (kg: number): number => kg / KG_PER_LB;
 export const lbToKg = (lb: number): number => lb * KG_PER_LB;
@@ -27,6 +30,11 @@ export const fToC = (f: number): number => ((f - 32) * 5) / 9;
 export const ozToG = (oz: number): number => oz * G_PER_OZ;
 export const kcalToKj = (kcal: number): number => kcal * KJ_PER_KCAL;
 export const kjToKcal = (kj: number): number => kj / KJ_PER_KCAL;
+export const mToKm = (m: number): number => m / 1000;
+export const mToMi = (m: number): number => m / M_PER_MI;
+export const miToM = (mi: number): number => mi * M_PER_MI;
+export const mToFt = (m: number): number => m / M_PER_FT;
+export const ftToM = (ft: number): number => ft * M_PER_FT;
 
 /** 180 cm → { ft: 5, in: 10.9 } (pouces arrondis à `inDecimals` ; 12 pouces reportés sur les pieds). */
 export function cmToFtIn(cm: number, inDecimals = 0): { ft: number; in: number } {
@@ -45,9 +53,10 @@ export const ftInToCm = (ft: number, inches: number): number => inToCm(ft * IN_P
 
 /**
  * Grandeurs convertibles. `length` : mensurations (cm ↔ in) ; `height` : taille (cm ↔ ft + in) ;
- * `mass` : portions d'aliments (g ↔ oz ; les nutriments restent en grammes).
+ * `mass` : portions d'aliments (g ↔ oz ; les nutriments restent en grammes). Phase 18 (cardio) : `distance`
+ * (stockée en mètres, affichée en km ↔ mi) et `elevation` (dénivelé, m ↔ ft).
  */
-export type Quantity = 'weight' | 'mass' | 'length' | 'height' | 'volume' | 'energy' | 'temperature';
+export type Quantity = 'weight' | 'mass' | 'length' | 'height' | 'volume' | 'energy' | 'temperature' | 'distance' | 'elevation';
 
 export interface UnitPreferences {
   system: UnitSystem;
@@ -96,6 +105,10 @@ export function displayUnit(q: Quantity, u: UnitPreferences = currentUnits): str
       return u.energy === 'kj' ? 'kJ' : 'kcal';
     case 'temperature':
       return imperial ? '°F' : '°C';
+    case 'distance':
+      return imperial ? 'mi' : 'km';
+    case 'elevation':
+      return imperial ? 'ft' : 'm';
   }
 }
 
@@ -116,6 +129,10 @@ export function toDisplay(q: Quantity, metric: number, u: UnitPreferences = curr
       return u.energy === 'kj' ? kcalToKj(metric) : metric;
     case 'temperature':
       return imperial ? cToF(metric) : metric;
+    case 'distance':
+      return imperial ? mToMi(metric) : mToKm(metric);
+    case 'elevation':
+      return imperial ? mToFt(metric) : metric;
   }
 }
 
@@ -136,6 +153,10 @@ export function fromDisplay(q: Quantity, value: number, u: UnitPreferences = cur
       return u.energy === 'kj' ? kjToKcal(value) : value;
     case 'temperature':
       return imperial ? fToC(value) : value;
+    case 'distance':
+      return imperial ? miToM(value) : value * 1000;
+    case 'elevation':
+      return imperial ? ftToM(value) : value;
   }
 }
 
@@ -155,6 +176,10 @@ export function defaultDecimals(q: Quantity, u: UnitPreferences = currentUnits):
       return 0;
     case 'temperature':
       return 1;
+    case 'distance':
+      return 2;
+    case 'elevation':
+      return 0;
   }
 }
 

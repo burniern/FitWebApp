@@ -11,6 +11,8 @@ import { getUserRow, toAuthUser } from './users';
 export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   profile: '*',
   user_preferences: '*',
+  nutrition_cycling: '*',
+  day_types: '*',
   weights: '*',
   measurements: '*',
   foods: '*',
@@ -25,6 +27,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   workout_templates: '*',
   workouts: '*',
   workout_sets: '*',
+  cardio_sessions: '*',
   gym_locations: '*',
   gym_equipment: '*',
   exercise_equipment_link: '*',
@@ -84,7 +87,7 @@ export function exportAccount(db: Db, userId: number, now: Date, version: string
     version: 1,
     app_version: version,
     exported_at: now.toISOString(),
-    units: { mass: 'g/kg', volume: 'ml', energy: 'kcal', length: 'cm' },
+    units: { mass: 'g/kg', volume: 'ml', energy: 'kcal', length: 'cm', distance: 'm', duration: 's' },
     account: {
       ...toAuthUser(db, user),
       status: user.status,
