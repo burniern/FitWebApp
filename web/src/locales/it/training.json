@@ -518,6 +518,7 @@
     "lessOptions": "Meno opzioni",
     "pace": "Passo",
     "speed": "Velocità",
+    "labelValue": "{{label}}: {{value}}",
     "save": "Salva",
     "saved": "Attività salvata.",
     "savedOffline": "Salvata sul dispositivo: verrà sincronizzata al ritorno della rete.",

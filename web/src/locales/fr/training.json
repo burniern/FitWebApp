@@ -518,6 +518,7 @@
     "lessOptions": "Moins d’options",
     "pace": "Allure",
     "speed": "Vitesse",
+    "labelValue": "{{label}} : {{value}}",
     "save": "Enregistrer",
     "saved": "Activité enregistrée.",
     "savedOffline": "Enregistrée sur l’appareil : elle sera synchronisée au retour du réseau.",

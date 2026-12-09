@@ -518,6 +518,7 @@
     "lessOptions": "Fewer options",
     "pace": "Pace",
     "speed": "Speed",
+    "labelValue": "{{label}}: {{value}}",
     "save": "Save",
     "saved": "Activity saved.",
     "savedOffline": "Saved on this device: it will sync when you are back online.",

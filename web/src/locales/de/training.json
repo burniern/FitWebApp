@@ -518,6 +518,7 @@
     "lessOptions": "Weniger Optionen",
     "pace": "Pace",
     "speed": "Geschwindigkeit",
+    "labelValue": "{{label}}: {{value}}",
     "save": "Speichern",
     "saved": "Aktivität gespeichert.",
     "savedOffline": "Auf dem Gerät gespeichert: Sie wird synchronisiert, sobald das Netz zurück ist.",

@@ -135,7 +135,10 @@ export function WeekSummary({ weeks }: { weeks: CardioWeek[] }) {
           <ol className="flex h-28 items-end gap-1" aria-label={useDistance ? t('cardio.week.chartDistance') : t('cardio.week.chartTime')}>
             {weeks.map((w) => {
               const v = useDistance ? w.distance_m : w.duration_s;
-              const label = `${t('cardio.week.of', { date: formatShortDate(w.week_start) })} : ${useDistance ? formatDistance(w.distance_m, 1) : formatDurationText(w.duration_s)}`;
+              const label = t('cardio.labelValue', {
+                label: t('cardio.week.of', { date: formatShortDate(w.week_start) }),
+                value: useDistance ? formatDistance(w.distance_m, 1) : formatDurationText(w.duration_s),
+              });
               return (
                 <li key={w.week_start} className="flex h-full min-w-0 flex-1 flex-col justify-end" aria-label={label} title={label}>
                   <span

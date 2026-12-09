@@ -227,7 +227,7 @@ function CardioForm({ existing }: { existing: CardioSession | null }) {
             )}
             {rate && (
               <p className="rounded-xl bg-surface2 px-4 py-3 text-base" data-testid="cardio-rate">
-                <span className="text-muted">{rateLabel(draft.activity)} : </span>
+                <span className="text-muted">{t('cardio.labelValue', { label: rateLabel(draft.activity), value: '' }).trimEnd()}</span>{' '}
                 <span className="font-semibold tabular-nums">{rate}</span>
               </p>
             )}
