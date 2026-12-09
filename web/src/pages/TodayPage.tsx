@@ -49,7 +49,7 @@ export function TodayPage() {
             <div className="flex flex-col gap-4 lg:col-span-2 lg:mx-auto lg:w-full lg:max-w-2xl">
               <DayTypeCard plan={dashboard.data.day_plan} />
               {dashboard.data.targets ? (
-                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} activityKcal={dashboard.data.cardio?.added_to_target_kcal ?? 0} />
               ) : (
                 <NoTargetsCard kcal={dashboard.data.totals.kcal} />
               )}
@@ -67,7 +67,7 @@ export function TodayPage() {
               <div className="flex flex-col gap-4">
                 <DayTypeCard plan={dashboard.data.day_plan} />
                 {dashboard.data.targets ? (
-                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} />
+                  <CaloriesCard totals={dashboard.data.totals} targets={dashboard.data.targets} activityKcal={dashboard.data.cardio?.added_to_target_kcal ?? 0} />
                 ) : (
                   <NoTargetsCard kcal={dashboard.data.totals.kcal} />
                 )}

@@ -1,21 +1,22 @@
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { PageHeader, SegmentedControl, useWideLayout } from '../components';
+import { CardioTab } from './progress/CardioTab';
 import { MeasurementsTab } from './progress/MeasurementsTab';
 import { NutritionTab } from './progress/NutritionTab';
 import { RecordsTab } from './progress/RecordsTab';
 import { ReviewTab } from './progress/ReviewTab';
 import { WeightTab } from './progress/WeightTab';
 
-type Tab = 'poids' | 'mensurations' | 'nutrition' | 'bilan' | 'records';
-const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'bilan', 'records'];
+type Tab = 'poids' | 'mensurations' | 'nutrition' | 'bilan' | 'records' | 'cardio';
+const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'bilan', 'records', 'cardio'];
 
-/** Progrès : poids, mensurations, nutrition (moyennes et graphique), bilan hebdomadaire (phase 19), records. Grilles sur tablette et PC. */
+/** Progrès : poids, mensurations, nutrition (moyennes et graphique), bilan hebdomadaire (phase 19), records, cardio. Grilles sur tablette et PC. */
 export function ProgressPage() {
   const { t } = useTranslation('progress');
   const [params, setParams] = useSearchParams();
   const requested = params.get('onglet');
-  const tab: Tab = TABS.includes(requested as Tab) ? (requested as Tab) : 'poids';
+  const tab: Tab = (TABS as readonly string[]).includes(requested ?? '') ? (requested as Tab) : 'poids';
   useWideLayout();
   return (
     <>
@@ -38,8 +39,10 @@ export function ProgressPage() {
           <NutritionTab />
         ) : tab === 'bilan' ? (
           <ReviewTab />
-        ) : (
+        ) : tab === 'records' ? (
           <RecordsTab />
+        ) : (
+          <CardioTab />
         )}
       </div>
     </>

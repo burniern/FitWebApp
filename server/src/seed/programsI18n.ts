@@ -108,6 +108,108 @@ export const BUILTIN_PROGRAM_TEXTS: Readonly<Record<string, Readonly<Record<Lang
       days: ['Session A', 'Session B'],
     },
   },
+  'senior-balance': {
+    de: {
+      name: 'Gleichgewicht und Sturzprävention',
+      description:
+        'Sanftes Programm nach anerkannten Grundsätzen der Sturzprävention (Otago-Programm, Empfehlungen der WHO): ' +
+        'Kräftigung der Beine und Gleichgewichtsübungen, 3-mal pro Woche, mit langsamer Steigerung. Halten Sie immer einen ' +
+        'stabilen Stuhl oder eine Arbeitsfläche in Reichweite. Wenn möglich, gehen Sie zusätzlich zweimal pro Woche 20 bis ' +
+        '30 Minuten spazieren. Fragen Sie im Zweifelsfall Ihre Ärztin oder Ihren Arzt.',
+      days: ['Einheit A – Gleichgewicht und Beine', 'Einheit B – Gehen und Stabilität'],
+    },
+    it: {
+      name: 'Equilibrio e prevenzione delle cadute',
+      description:
+        'Programma dolce ispirato ai principi riconosciuti di prevenzione delle cadute (programma Otago, raccomandazioni ' +
+        'dell’OMS): rafforzamento delle gambe ed esercizi di equilibrio, 3 volte a settimana, con una progressione lenta. ' +
+        'Tenga sempre una sedia stabile o un piano di lavoro a portata di mano. Se possibile, aggiunga una camminata di 20–30 ' +
+        'minuti due volte a settimana. In caso di dubbio, chieda il parere del Suo medico.',
+      days: ['Seduta A – Equilibrio e gambe', 'Seduta B – Camminata e stabilità'],
+    },
+    en: {
+      name: 'Balance and falls prevention',
+      description:
+        'Gentle programme based on recognised falls-prevention principles (Otago programme, WHO recommendations): leg ' +
+        'strengthening and balance exercises, 3 times a week, progressing slowly. Always keep a sturdy chair or a worktop ' +
+        'within reach. If you can, add a 20 to 30-minute walk twice a week. If in doubt, ask your doctor.',
+      days: ['Session A – Balance and legs', 'Session B – Walking and stability'],
+    },
+  },
+  'senior-mobility': {
+    de: {
+      name: 'Sanfte Beweglichkeit',
+      description:
+        'Langsame Bewegungen, um Nacken, Schultern, Rücken, Hüften und Fussgelenke beweglich zu halten, vor allem im Sitzen. ' +
+        'Eine kurze Einheit für 3-mal pro Woche oder sogar täglich. Bewegen Sie sich ohne Ruck und ohne Schmerzen. ' +
+        'Fragen Sie im Zweifelsfall Ihre Ärztin oder Ihren Arzt.',
+      days: ['Beweglichkeit von Kopf bis Fuss'],
+    },
+    it: {
+      name: 'Mobilità dolce',
+      description:
+        'Movimenti lenti per mantenere sciolti collo, spalle, schiena, fianchi e caviglie, soprattutto da seduti. Una seduta ' +
+        'breve da fare 3 volte a settimana, o anche ogni giorno. Si muova senza scatti e senza dolore. In caso di dubbio, ' +
+        'chieda il parere del Suo medico.',
+      days: ['Mobilità dalla testa ai piedi'],
+    },
+    en: {
+      name: 'Gentle mobility',
+      description:
+        'Slow movements to keep your neck, shoulders, back, hips and ankles supple, mostly while seated. A short session ' +
+        'to do 3 times a week, or even every day. Move without jerking and without pain. If in doubt, ask your doctor.',
+      days: ['Mobility from head to toe'],
+    },
+  },
+  'senior-chair-strength': {
+    de: {
+      name: 'Sanfte Kraft mit dem Stuhl',
+      description:
+        'Kräftigung von Beinen, Armen und Oberkörper mit einem einfachen Stuhl und einer Wand, 2-mal pro Woche. Die ' +
+        'Wiederholungen steigen nach und nach, ohne Gewichte. Fragen Sie im Zweifelsfall Ihre Ärztin oder Ihren Arzt.',
+      days: ['Einheit mit dem Stuhl'],
+    },
+    it: {
+      name: 'Forza dolce con la sedia',
+      description:
+        'Rafforzamento di gambe, braccia e parte superiore del corpo con una semplice sedia e un muro, 2 volte a settimana. ' +
+        'Le ripetizioni aumentano poco a poco, senza pesi. In caso di dubbio, chieda il parere del Suo medico.',
+      days: ['Seduta con la sedia'],
+    },
+    en: {
+      name: 'Gentle chair strength',
+      description:
+        'Strengthening for the legs, arms and upper body with just a chair and a wall, twice a week. The reps go up little ' +
+        'by little, without weights. If in doubt, ask your doctor.',
+      days: ['Chair session'],
+    },
+  },
+  'senior-fit-60': {
+    de: {
+      name: 'Fit ab 60',
+      description:
+        'Schrittweiser Wiedereinstieg für Menschen ab 60: eine Einheit für Kraft und Gleichgewicht, eine für Beweglichkeit ' +
+        'und Ausdauer, 3 Einheiten pro Woche im Wechsel. Gehen Sie zusätzlich 2- bis 3-mal pro Woche 20 bis 30 Minuten ' +
+        'spazieren (unter Cardio eintragen). Fragen Sie im Zweifelsfall Ihre Ärztin oder Ihren Arzt.',
+      days: ['Einheit A – Kraft und Gleichgewicht', 'Einheit B – Beweglichkeit und Ausdauer'],
+    },
+    it: {
+      name: 'In forma dopo i 60',
+      description:
+        'Ripresa graduale per chi ha 60 anni e più: una seduta di forza ed equilibrio e una di mobilità e resistenza, ' +
+        '3 sedute a settimana alternate. Aggiunga 2 o 3 camminate di 20–30 minuti a settimana (da registrare in Cardio). ' +
+        'In caso di dubbio, chieda il parere del Suo medico.',
+      days: ['Seduta A – Forza ed equilibrio', 'Seduta B – Mobilità e resistenza'],
+    },
+    en: {
+      name: 'Fitness 60+',
+      description:
+        'A gradual return to exercise for people aged 60 and over: one strength and balance session and one mobility and ' +
+        'endurance session, 3 sessions a week in turn. Add 2 or 3 walks of 20 to 30 minutes a week (log them in Cardio). ' +
+        'If in doubt, ask your doctor.',
+      days: ['Session A – Strength and balance', 'Session B – Mobility and endurance'],
+    },
+  },
 };
 
 /** Notes d'exercices des programmes tout faits : texte français → traductions. */
@@ -126,4 +228,9 @@ export const BUILTIN_NOTE_TEXTS: Readonly<Record<string, Readonly<Record<Lang, s
   '8 répétitions par bras.': { de: '8 Wiederholungen pro Arm.', it: '8 ripetizioni per braccio.', en: '8 reps per arm.' },
   'Sur les genoux si nécessaire.': { de: 'Bei Bedarf auf den Knien.', it: 'Sulle ginocchia se necessario.', en: 'On your knees if needed.' },
   '10 répétitions par côté.': { de: '10 Wiederholungen pro Seite.', it: '10 ripetizioni per lato.', en: '10 reps per side.' },
+  // Phase 18 — programmes doux.
+  'Par jambe.': { de: 'Pro Bein.', it: 'Per gamba.', en: 'Per leg.' },
+  'Par côté.': { de: 'Pro Seite.', it: 'Per lato.', en: 'Per side.' },
+  'Par pied, dans chaque sens.': { de: 'Pro Fuss, in beide Richtungen.', it: 'Per piede, in entrambi i sensi.', en: 'Per foot, in each direction.' },
+  'Pour s’échauffer, à un rythme tranquille.': { de: 'Zum Aufwärmen, in ruhigem Tempo.', it: 'Per riscaldarsi, a ritmo tranquillo.', en: 'To warm up, at an easy pace.' },
 };

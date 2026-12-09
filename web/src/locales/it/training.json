@@ -93,7 +93,14 @@
     "repsLabel": "Ripetizioni",
     "repsAria": "Ripetizioni",
     "repsDown": "Togli una ripetizione",
-    "repsUp": "Aggiungi una ripetizione"
+    "repsUp": "Aggiungi una ripetizione",
+    "durationLabel": "Durata (s)",
+    "durationAria": "Durata in secondi",
+    "durationDown": "Togliere {{step}} s",
+    "durationUp": "Aggiungere {{step}} s",
+    "timerStart": "Avviare il timer ({{time}})",
+    "timerRemaining": "Tempo rimanente: {{time}}",
+    "timerStop": "Fermare"
   },
   "session": {
     "defaultName": "Sessione",
@@ -178,7 +185,8 @@
     "instructions": "Istruzioni",
     "offline": "Istruzioni non disponibili offline.",
     "english": "Istruzioni originali in inglese.",
-    "none": "Nessuna istruzione per questo esercizio."
+    "none": "Nessuna istruzione per questo esercizio.",
+    "safety": "Sicurezza"
   },
   "summary": {
     "title": "Sessione terminata",
@@ -235,7 +243,9 @@
     "navProgramsText": "Già pronti, personali o generati dall’IA",
     "navTemplatesText": "Le Sue sessioni tipo",
     "navExercisesText": "Libreria, istruzioni e progressi",
-    "navHistoryText": "Sessioni terminate"
+    "navHistoryText": "Sessioni terminate",
+    "cardioAdd": "Attività cardio",
+    "navCardioText": "Corsa, bici, camminata, nuoto: cronometro e primati"
   },
   "exercises": {
     "title": "Esercizi",
@@ -325,7 +335,8 @@
     "groups": {
       "builtin": "Programmi già pronti",
       "ai": "Generati dall’IA",
-      "custom": "I miei programmi"
+      "custom": "I miei programmi",
+      "gentle": "Programmi dolci"
     },
     "source": {
       "builtin": "Già pronto",
@@ -349,7 +360,10 @@
     "newTitle": "Nuovo programma",
     "readOnlyTitle": "Programma non modificabile",
     "readOnlyText": "Duplichi questo programma già pronto per ottenerne una copia modificabile.",
-    "saved": "Programma salvato"
+    "saved": "Programma salvato",
+    "gentleBadge": "Dolce",
+    "gentleHint": "Equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo.",
+    "gentleComfortHint": "Consigliati in modalità comfort: equilibrio, mobilità e forza dolce, senza carichi, al Suo ritmo."
   },
   "editor": {
     "programName": "Nome del programma",
@@ -467,5 +481,114 @@
       "rateLimited": "Troppe richieste ravvicinate. Attenda un po’ prima di riprovare.",
       "unexpected": "Si è verificato un errore imprevisto."
     }
+  },
+  "cardio": {
+    "title": "Cardio",
+    "add": "Registra un’attività",
+    "newTitle": "Nuova attività",
+    "editTitle": "Attività cardio",
+    "activity": {
+      "run": "Corsa",
+      "ride_outdoor": "Bici (all’aperto)",
+      "ride_indoor": "Rulli / cyclette",
+      "walk": "Camminata",
+      "hike": "Escursionismo",
+      "swim": "Nuoto",
+      "row": "Vogatore",
+      "elliptical": "Ellittica",
+      "other": "Altra attività"
+    },
+    "fields": {
+      "activity": "Attività",
+      "duration": "Durata",
+      "hours": "Ore",
+      "minutes": "Minuti",
+      "seconds": "Secondi",
+      "distance": "Distanza",
+      "date": "Data",
+      "time": "Ora di inizio",
+      "elevation": "Dislivello positivo",
+      "avgHr": "Frequenza cardiaca media",
+      "rpe": "Sforzo percepito (da 1 a 10)",
+      "notes": "Note personali"
+    },
+    "optional": "Facoltativo",
+    "rpeHint": "1 = molto facile, 10 = sforzo massimo.",
+    "moreOptions": "Altre opzioni",
+    "lessOptions": "Meno opzioni",
+    "pace": "Passo",
+    "speed": "Velocità",
+    "labelValue": "{{label}}: {{value}}",
+    "save": "Salva",
+    "saved": "Attività salvata.",
+    "savedOffline": "Salvata sul dispositivo: verrà sincronizzata al ritorno della rete.",
+    "newRecord": "Nuovo record: {{list}}!",
+    "recordKind": {
+      "distance": "distanza più lunga",
+      "duration": "durata più lunga",
+      "pace_1000": "miglior passo su 1 km",
+      "pace_5000": "miglior passo su 5 km",
+      "pace_10000": "miglior passo su 10 km"
+    },
+    "durationRequired": "Indichi una durata.",
+    "durationTooLong": "Durata: massimo 24 ore.",
+    "dateInvalid": "Data o ora non valida.",
+    "delete": "Elimina l’attività",
+    "deleteConfirm": "Eliminare questa attività?",
+    "deleteMessage": "Scomparirà dallo storico e dai record.",
+    "deleted": "Attività eliminata.",
+    "energy": "Energia stimata consumata",
+    "energyValue": "≈ {{energy}} (stima)",
+    "energyNoWeight": "Inserisca il Suo peso per stimare l’energia consumata.",
+    "energyHint": "Stima basata su attività, intensità, durata e peso (valori MET). Non viene aggiunta all’obiettivo del giorno, a meno che non l’abbia scelto nelle preferenze.",
+    "pendingSync": "In attesa di sincronizzazione",
+    "filter": "Attività",
+    "filterAll": "Tutte",
+    "stopwatch": {
+      "title": "Cronometro",
+      "start": "Avvia il cronometro",
+      "pause": "Pausa",
+      "resume": "Riprendi",
+      "finish": "Termina",
+      "cancel": "Annulla il cronometro",
+      "cancelConfirm": "Annullare il cronometro? Il tempo non verrà salvato.",
+      "hint": "Il cronometro continua anche se chiude l’app o perde la rete.",
+      "running": "In corso",
+      "paused": "In pausa",
+      "elapsedAria": "Tempo trascorso: {{time}}"
+    },
+    "week": {
+      "title": "Questa settimana",
+      "sessions": "Attività svolte",
+      "chartDistance": "Distanza per settimana",
+      "chartTime": "Durata per settimana",
+      "of": "Settimana del {{date}}"
+    },
+    "records": {
+      "title": "Primati",
+      "sessions_one": "{{count}} attività",
+      "sessions_other": "{{count}} attività",
+      "longestDistance": "Distanza più lunga",
+      "longestDuration": "Durata più lunga",
+      "bestPace": "Miglior passo ({{km}} km e oltre)",
+      "paceNote": "Passo: media di un’attività di almeno questa distanza.",
+      "empty": "Ancora nessun primato: registri una prima attività."
+    },
+    "progress": {
+      "title": "Progressi",
+      "aria": "Grafico: {{what}} per attività"
+    },
+    "history": {
+      "title": "Storico",
+      "emptyTitle": "Nessuna attività cardio",
+      "emptyText": "Corsa, bici, camminata, nuoto… registri un’attività a posteriori o usi il cronometro."
+    }
+  },
+  "gentle": {
+    "doctor": "In caso di dubbio, chieda il parere del Suo medico.",
+    "stop": "Interrompa l’esercizio in caso di dolore, vertigini o affanno insolito.",
+    "chair": "Tenga a portata di mano una sedia stabile o un piano di lavoro a cui appoggiarsi.",
+    "pace": "Si muova lentamente, respiri normalmente e faccia pause tutte le volte che serve.",
+    "progress": "Il coach aumenta solo la durata o il numero di ripetizioni, mai il carico."
   }
 }

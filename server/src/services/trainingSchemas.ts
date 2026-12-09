@@ -120,6 +120,9 @@ export const workoutSetSchema = z.object({
   equipment_id: z.number({ error: 'Équipement invalide.' }).int('Équipement invalide.').positive('Équipement invalide.').nullable().optional().default(null),
   target_reps: z.number({ error: 'Cible de répétitions invalide.' }).int('Cible de répétitions : nombre entier attendu.').min(0, 'Cible de répétitions invalide.').max(1000, 'Cible de répétitions : 1000 au maximum.').nullable().optional().default(null),
   target_weight_kg: z.number({ error: 'Charge cible invalide.' }).min(0, 'Charge cible : minimum 0 kg.').max(1000, 'Charge cible : 1000 kg au maximum.').nullable().optional().default(null),
+  // Phase 18 : exercices au temps (durée tenue et durée cible, secondes).
+  duration_s: z.number({ error: 'Durée invalide.' }).int('Durée en secondes entières.').min(0, 'Durée invalide.').max(3600, 'Durée : 3600 s au maximum.').nullable().optional().default(null),
+  target_duration_s: z.number({ error: 'Durée cible invalide.' }).int('Durée cible en secondes entières.').min(0, 'Durée cible invalide.').max(3600, 'Durée cible : 3600 s au maximum.').nullable().optional().default(null),
 });
 
 export const workoutUpsertSchema = z

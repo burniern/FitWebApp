@@ -54,7 +54,15 @@
     "hard_session": "Tough workout last time (one set under {{min}} reps): staying at {{weight}}, aim for at least {{min}} reps.",
     "bodyweight_variant": "All sets at the maximum ({{reps}}): +1 rep per set, or move on to a harder variation.",
     "band_next_level": "You did {{reps}} last time → move on to the stronger band.",
-    "adjusted": "{{from}} is not possible with this equipment: nearest weight {{to}}."
+    "adjusted": "{{from}} is not possible with this equipment: nearest weight {{to}}.",
+    "gentle_first_time": "First time: aim for {{min}} to {{max}} slow, controlled reps, without straining.",
+    "gentle_add_rep": "Last time: {{last}}. +1 rep on set {{set}} ({{target}}), if it feels comfortable.",
+    "gentle_hold": "Goal reached ({{last}}): keep {{max}} reps; add a set if it feels comfortable.",
+    "gentle_hard": "Last time: {{last}}. Same goal ({{min}} reps), without straining.",
+    "time_first_time": "First time: hold for {{min}} s (up to {{max}} s if comfortable), with support within reach.",
+    "add_time": "Last time: {{last}}. +{{step}} s on set {{set}} ({{target}} s).",
+    "time_hold": "Goal reached ({{last}}): keep {{max}} s; add a set if it feels comfortable.",
+    "time_hard": "Last time: {{last}}. Same goal ({{min}} s), without straining."
   },
   "why": {
     "program": "Planned in “{{day}}” of your programme.",
@@ -73,19 +81,25 @@
     "nextBand": "Next band",
     "reps_one": "+{{count}} rep",
     "reps_other": "+{{count}} reps",
-    "same": "Same weight"
+    "same": "Same weight",
+    "time": "+{{seconds}} s",
+    "sameGoal": "Same goal"
   },
   "target": {
     "band": "Band × {{reps}}",
     "choose": "Weight of your choice × {{reps}}",
     "bodyweight": "Bodyweight × {{reps}}",
-    "weight": "{{weight}} × {{reps}}"
+    "weight": "{{weight}} × {{reps}}",
+    "time": "Hold {{list}}",
+    "gentle": "No weight × {{reps}}"
   },
   "next": {
     "band": "Next time: next band × {{reps}}",
     "choose": "Next time: weight of your choice × {{reps}}",
     "bodyweight": "Next time: bodyweight × {{reps}}",
-    "weight": "Next time: {{weight}} × {{reps}}"
+    "weight": "Next time: {{weight}} × {{reps}}",
+    "time": "Next time: hold {{list}}",
+    "gentle": "Next time: no weight × {{reps}}"
   },
   "plates": {
     "barOnly": "Bar only ({{bar}})",
@@ -119,7 +133,11 @@
     "same": "Same performance as last time",
     "fewerReps_one": "{{count}} rep compared with last time",
     "fewerReps_other": "{{count}} reps compared with last time",
-    "lighter": "Lighter weight than last time ({{weight}})"
+    "lighter": "Lighter weight than last time ({{weight}})",
+    "moreTime": "+{{seconds}} s compared with last time",
+    "lessTime": "−{{seconds}} s compared with last time",
+    "moreRepsGentle_one": "+{{count}} rep compared with last time",
+    "moreRepsGentle_other": "+{{count}} reps compared with last time"
   },
   "panel": {
     "equipment": "Equipment",

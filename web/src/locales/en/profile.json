@@ -67,7 +67,9 @@
     "donationHint": "Occasionally shows a card inviting you to support the app.",
     "notSaved": "Preference not saved: {{error}}",
     "fasting": "Intermittent fasting",
-    "fastingHint": "Shows the fasting timer (hidden by default)."
+    "fastingHint": "Shows the fasting timer (hidden by default).",
+    "activityToTarget": "Add activity to my daily goal",
+    "activityToTargetHint": "The estimated energy from cardio is added to the goal shown that day. Off by default: your goal stays the one from your profile."
   },
   "onboardingDisplay": {
     "title": "Display",

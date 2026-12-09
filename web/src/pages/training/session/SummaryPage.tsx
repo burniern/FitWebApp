@@ -155,6 +155,8 @@ function SummaryView({ data }: { data: CompletedSummary }) {
               reps_text: data.plan[b.exercise_id]?.reps ?? null,
               workout_id: workout.id,
               date: workout.started_at,
+              measure: info?.measure,
+              loadable: info?.loadable,
             });
             return (
               <div key={`${b.order}-${b.exercise_id}`} className="flex items-start gap-3 rounded-2xl bg-surface p-3" data-testid="summary-exercise">

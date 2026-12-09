@@ -85,12 +85,13 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
     );
     const stmt = db.prepare(
       `INSERT INTO workout_sets (id, workout_id, user_id, exercise_id, exercise_order, set_index, reps, weight_kg, rest_s,
-         done, is_warmup, completed_at, equipment_id, target_reps, target_weight_kg)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+         done, is_warmup, completed_at, equipment_id, target_reps, target_weight_kg, duration_s, target_duration_s)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
        ON CONFLICT(id) DO UPDATE SET exercise_id = excluded.exercise_id, exercise_order = excluded.exercise_order,
          set_index = excluded.set_index, reps = excluded.reps, weight_kg = excluded.weight_kg, rest_s = excluded.rest_s,
          done = excluded.done, is_warmup = excluded.is_warmup, completed_at = excluded.completed_at,
-         equipment_id = excluded.equipment_id, target_reps = excluded.target_reps, target_weight_kg = excluded.target_weight_kg
+         equipment_id = excluded.equipment_id, target_reps = excluded.target_reps, target_weight_kg = excluded.target_weight_kg,
+         duration_s = excluded.duration_s, target_duration_s = excluded.target_duration_s
        WHERE workout_sets.user_id = excluded.user_id AND workout_sets.workout_id = excluded.workout_id`,
     );
     for (const s of input.sets) {
@@ -110,6 +111,8 @@ function upsertWorkout(db: Db, userId: number, id: string, input: WorkoutUpsertP
         s.equipment_id,
         s.target_reps,
         s.target_weight_kg,
+        s.duration_s,
+        s.target_duration_s,
       );
     }
     recordLastTargets(db, userId, id, input.sets, nowIso);

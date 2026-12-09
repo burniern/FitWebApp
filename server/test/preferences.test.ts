@@ -37,6 +37,7 @@ const DEFAULTS: UserPreferences = {
   ],
   donation_prompts: true,
   fasting: false,
+  activity_to_target: false,
 };
 
 interface SentCall {

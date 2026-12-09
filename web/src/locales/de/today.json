@@ -21,7 +21,8 @@
     "remaining": "{{unit}} übrig",
     "ofTarget": "von {{target}}",
     "consumed": "Aufgenommen",
-    "target": "Ziel"
+    "target": "Ziel",
+    "activityBonus": "Ziel + {{value}} {{unit}} Aktivität (Schätzung)"
   },
   "water": {
     "title": "Wasser",
@@ -40,7 +41,9 @@
     "resume": "Training fortsetzen",
     "next": "Nächstes Training: {{day}}",
     "startThis": "Dieses Training starten",
-    "start": "Training starten"
+    "start": "Training starten",
+    "cardioEnergy": "Geschätzter Energieverbrauch: {{energy}} (Schätzung)",
+    "addCardio": "Cardio-Aktivität erfassen"
   },
   "meals": {
     "title": "Nach Mahlzeit",

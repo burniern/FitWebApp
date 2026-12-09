@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next';
+import { useCardioSync } from '../../api/cardio';
 import { useEffect, useRef } from 'react';
 import { Outlet } from 'react-router-dom';
 import { fetchLast, toExerciseInfo, useResumePrompt } from '../../api/workouts';
@@ -110,6 +111,7 @@ function ResumeSheet() {
  * restauration IndexedDB + synchro, déblocage audio, fin du minuteur de repos, feuille de reprise.
  */
 export function WorkoutRuntime() {
+  useCardioSync(); // phase 18 : file hors ligne du cardio
   useEffect(() => {
     installAudioUnlock();
     void workoutStore.init();

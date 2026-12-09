@@ -10,11 +10,18 @@ import { ProgressRing } from '../ProgressRing';
 interface CaloriesCardProps {
   totals: DayTotals;
   targets: NutritionTargets;
+  /**
+   * Phase 18 : énergie d'activité estimée ajoutée à l'objectif affiché, seulement si l'utilisateur l'a choisi
+   * (préférence `activity_to_target`, désactivée par défaut). L'objectif enregistré n'est jamais modifié.
+   */
+  activityKcal?: number;
 }
 
 /** Anneau « kcal restantes » + barres macros et fibres (énergie en kcal ou kJ selon les préférences). */
-export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
+export function CaloriesCard({ totals, targets: base, activityKcal = 0 }: CaloriesCardProps) {
   const { t } = useTranslation(['today', 'common']);
+  const bonus = Math.max(0, Math.round(activityKcal));
+  const targets = bonus > 0 ? { ...base, kcal: base.kcal + bonus } : base;
   const remaining = kcalRemaining(totals.kcal, targets.kcal);
   const over = remaining < 0;
   const unit = displayUnit('energy');
@@ -44,6 +51,11 @@ export function CaloriesCard({ totals, targets }: CaloriesCardProps) {
           </span>
           <span className="mt-0.5 text-xs tabular-nums text-muted">{t('calories.ofTarget', { target: energy(targets.kcal) })}</span>
         </ProgressRing>
+        {bonus > 0 && (
+          <p className="mt-2 text-center text-sm tabular-nums text-muted" data-testid="dash-activity-bonus">
+            {t('calories.activityBonus', { value: energy(bonus), unit })}
+          </p>
+        )}
         <dl className="mt-4 grid w-full grid-cols-[repeat(auto-fit,minmax(min(9rem,100%),1fr))] gap-2 text-center">
           <div className="rounded-xl bg-surface2 px-3 py-2">
             <dt className="text-xs text-muted">{t('calories.consumed')}</dt>

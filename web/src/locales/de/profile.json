@@ -67,7 +67,9 @@
     "donationHint": "Zeigt ab und zu eine Karte an, um die App zu unterstützen.",
     "notSaved": "Einstellung nicht gespeichert: {{error}}",
     "fasting": "Intervallfasten",
-    "fastingHint": "Zeigt den Fasten-Timer an (standardmässig ausgeblendet)."
+    "fastingHint": "Zeigt den Fasten-Timer an (standardmässig ausgeblendet).",
+    "activityToTarget": "Aktivität zu meinem Tagesziel addieren",
+    "activityToTargetHint": "Der geschätzte Energieverbrauch des Cardios wird an diesem Tag zum angezeigten Ziel addiert. Standardmässig aus: Das Ziel bleibt dasjenige Ihres Profils."
   },
   "onboardingDisplay": {
     "title": "Anzeige",

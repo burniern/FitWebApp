@@ -64,6 +64,9 @@ const SAME_AS_FRENCH = new Set([
   'training:detail.min',
   'training:detail.max',
   'training:editor.level', // « Niveau »
+  'training:cardio.title', // « Cardio » : même mot en allemand
+  'progress:tabs.cardio',
+  'progress:review.activity.cardio',
 ]);
 
 /** Valeur sans mot à traduire : variables, balises, unités, symboles et chiffres seulement. */

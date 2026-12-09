@@ -1,9 +1,11 @@
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import type { WorkoutSet } from '@shared/types';
-import type { LoadSource } from '@shared/coach';
+import type { ExerciseMeasure, WorkoutSet } from '@shared/types';
+import { TIME_STEP_S, type LoadSource } from '@shared/coach';
 import { cn } from '../../../lib/cn';
 import { kgText, stepDown, stepUp } from '../../../lib/coach';
-import { formatSetValue, stepReps } from '../../../lib/workoutLogic';
+import { playBeep } from '../../../lib/sound';
+import { formatHold, formatSetValue, isTimedSet, stepReps, type SetValue } from '../../../lib/workoutLogic';
 import { weightNum, weightUnit } from '../../../lib/weight';
 import { IconTrash } from '../../../components/icons';
 import { NumInput } from './NumInput';
@@ -13,8 +15,11 @@ interface SetRowProps {
   set: WorkoutSet;
   /** Libellé du numéro (« 1 », « 2 »… ou « É » pour l'échauffement). */
   label: string;
-  previous: { reps: number | null; weight_kg: number | null } | null;
+  previous: SetValue | null;
   targetReps: number | null;
+  /** Phase 18 : mesure de l'exercice (répétitions ou durée) et charge possible (false : exercice doux, sans charge). */
+  measure?: ExerciseMeasure;
+  loadable?: boolean;
   /** Charges réellement disponibles (équipement de l'exercice, sinon pas standard). */
   src: LoadSource;
   /** Mode grand confort : champs pleine largeur, textes non tronqués, moins d'options. */
@@ -45,13 +50,95 @@ export function useWeightStepLabels(weight: number | null, up: number | null, do
   };
 }
 
-/** Ligne de série : numéro (tap = échauffement), précédent, cible, charge / répétitions avec −/+, validation. */
-export function SetRow({ set, label, previous, targetReps, src, comfort, onChange, onToggleDone, onToggleWarmup, onRemove }: SetRowProps) {
+const stepDuration = (v: number | null, delta: number): number => Math.max(0, Math.min(3600, (v ?? 0) + delta));
+
+/**
+ * Minuteur d'une série au temps (phase 18) : compte à rebours de la durée visée, bip à la fin, durée enregistrée
+ * et série validée. « Arrêter » enregistre le temps tenu.
+ */
+export function HoldTimer({ seconds, comfort, disabled, onStop }: { seconds: number; comfort?: boolean; disabled?: boolean; onStop: (held: number, finished: boolean) => void }) {
+  const { t } = useTranslation(['training', 'common']);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const done = useRef(false);
+  const elapsed = startedAt === null ? 0 : Math.min(seconds, Math.floor((now - startedAt) / 1000));
+  const remaining = Math.max(0, seconds - elapsed);
+  useEffect(() => {
+    if (startedAt === null) return;
+    const id = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(id);
+  }, [startedAt]);
+  useEffect(() => {
+    if (startedAt !== null && remaining === 0 && !done.current) {
+      done.current = true;
+      playBeep();
+      setStartedAt(null);
+      onStop(seconds, true);
+    }
+  }, [remaining, startedAt, seconds, onStop]);
+
+  if (startedAt === null) {
+    return (
+      <button
+        type="button"
+        disabled={disabled || seconds <= 0}
+        onClick={() => {
+          done.current = false;
+          setNow(Date.now());
+          setStartedAt(Date.now());
+        }}
+        data-testid="set-timer-start"
+        className={cn(
+          'flex w-full items-center justify-center gap-2 rounded-xl border border-accent/60 bg-accent/10 px-4 font-semibold text-accent active:bg-accent/20 disabled:opacity-40',
+          comfort ? 'min-h-touch-lg text-lg' : 'min-h-touch text-base',
+        )}
+      >
+        <span aria-hidden="true">▶</span>
+        {t('set.timerStart', { time: formatHold(seconds) })}
+      </button>
+    );
+  }
+  return (
+    <div className="flex items-center gap-2 rounded-xl bg-accent/10 p-1.5" data-testid="set-timer">
+      <span
+        role="timer"
+        aria-live="off"
+        aria-label={t('set.timerRemaining', { time: formatHold(remaining) })}
+        className={cn('flex-1 text-center font-bold tabular-nums text-accent', comfort ? 'text-4xl' : 'text-3xl')}
+        data-testid="set-timer-remaining"
+      >
+        {remaining}
+      </span>
+      <button
+        type="button"
+        onClick={() => {
+          done.current = true;
+          setStartedAt(null);
+          onStop(elapsed, false);
+        }}
+        data-testid="set-timer-stop"
+        className="min-h-touch rounded-xl border border-border bg-surface2 px-4 font-semibold active:bg-border"
+      >
+        {t('set.timerStop')}
+      </button>
+    </div>
+  );
+}
+
+/** Ligne de série : numéro (tap = échauffement), précédent, cible, charge / répétitions (ou durée) avec −/+, validation. */
+export function SetRow({ set, label, previous, targetReps, measure, loadable, src, comfort, onChange, onToggleDone, onToggleWarmup, onRemove }: SetRowProps) {
   const { t } = useTranslation(['training', 'common']);
   const up = stepUp(set.weight_kg, src);
   const down = stepDown(set.weight_kg, src);
   const labels = useWeightStepLabels(set.weight_kg, up, down);
-  const hasTarget = set.target_reps != null || set.target_weight_kg != null;
+  const timed = measure === 'time' || isTimedSet(set);
+  const noLoad = timed || loadable === false;
+  const hasTarget = set.target_reps != null || set.target_weight_kg != null || set.target_duration_s != null;
+  const targetValue = timed
+    ? { reps: null, weight_kg: null, duration_s: set.target_duration_s ?? null }
+    : { reps: set.target_reps ?? null, weight_kg: set.target_weight_kg ?? null };
+  // Minuteur : la plus longue des durées saisie / visée (« + » allonge, un arrêt anticipé ne raccourcit pas la cible).
+  const holdTarget = Math.max(set.duration_s ?? 0, set.target_duration_s ?? 0) || previous?.duration_s || 30;
   return (
     <li
       data-testid="set-row"
@@ -92,7 +179,7 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
           </span>
           {hasTarget && (
             <span className="block break-words tabular-nums text-accent" data-testid="set-target">
-              {t('set.target', { value: formatSetValue({ reps: set.target_reps ?? null, weight_kg: set.target_weight_kg ?? null }) })}
+              {t('set.target', { value: formatSetValue(targetValue) })}
             </span>
           )}
         </div>
@@ -122,7 +209,54 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
         </button>
       </div>
       {/* Confort : un champ par ligne (charge puis répétitions) pour des chiffres jamais coupés. */}
-      <div className={cn('mt-1.5 grid gap-1.5', comfort ? 'grid-cols-1' : 'grid-cols-2')}>
+      <div className={cn('mt-1.5 grid gap-1.5', comfort || noLoad ? 'grid-cols-1' : 'grid-cols-2')}>
+        {timed ? (
+          <div className="flex min-w-0 flex-col gap-1">
+            <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">{t('set.durationLabel')}</span>
+            <div className="flex items-center gap-0.5">
+              <button
+                type="button"
+                className={step}
+                aria-label={t('set.durationDown', { step: TIME_STEP_S })}
+                data-testid="set-duration-down"
+                onClick={() => onChange({ duration_s: stepDuration(set.duration_s ?? set.target_duration_s ?? null, -TIME_STEP_S) })}
+              >
+                −
+              </button>
+              <NumInput
+                value={set.duration_s ?? null}
+                onChange={(v) => onChange({ duration_s: v })}
+                decimals={0}
+                max={3600}
+                ariaLabel={t('set.durationAria')}
+                placeholder={set.target_duration_s != null ? String(set.target_duration_s) : '0'}
+                data-testid="set-duration"
+                className={comfort ? 'h-14' : undefined}
+                textClass={comfort ? 'text-2xl' : undefined}
+              />
+              <button
+                type="button"
+                className={step}
+                aria-label={t('set.durationUp', { step: TIME_STEP_S })}
+                data-testid="set-duration-up"
+                onClick={() => onChange({ duration_s: stepDuration(set.duration_s ?? set.target_duration_s ?? null, TIME_STEP_S) })}
+              >
+                +
+              </button>
+            </div>
+            <HoldTimer
+              key={set.id}
+              seconds={holdTarget}
+              comfort={comfort}
+              disabled={set.done}
+              onStop={(held, finished) => {
+                onChange({ duration_s: held });
+                if (finished && !set.done) onToggleDone();
+              }}
+            />
+          </div>
+        ) : null}
+        {!noLoad && (
         <div className="flex min-w-0 flex-col gap-1">
           <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">{t('set.weightLabel', { unit: weightUnit() })}</span>
           <div className="flex items-center gap-0.5">
@@ -157,6 +291,8 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
             </button>
           </div>
         </div>
+        )}
+        {!timed && (
         <div className="flex min-w-0 flex-col gap-1">
           <span className="px-1 text-xs font-medium uppercase tracking-wide text-muted">{t('set.repsLabel')}</span>
           <div className="flex items-center gap-0.5">
@@ -179,6 +315,7 @@ export function SetRow({ set, label, previous, targetReps, src, comfort, onChang
             </button>
           </div>
         </div>
+        )}
       </div>
     </li>
   );

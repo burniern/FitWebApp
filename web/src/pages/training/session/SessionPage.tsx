@@ -29,6 +29,7 @@ import {
 } from '../../../lib/workoutLogic';
 import { useWorkoutStore, workoutStore, type ActiveSession } from '../../../lib/workoutStore';
 import { ExerciseCard } from './ExerciseCard';
+import { GentleNotice } from './GentleNotice';
 import { ExerciseInfoSheet } from './ExerciseInfoSheet';
 import { GymModeView } from './GymModeView';
 import { useElapsed, useWakeLock } from './hooks';
@@ -357,6 +358,8 @@ function ActiveSessionView({
             </div>
           </div>
         )}
+        {/* Phase 18 : exercices doux (sans charge) — rappel de prudence, sans conseil médical. */}
+        {Object.values(session.exercises).some((e) => e.loadable === false) && <GentleNotice />}
         {blocks.length === 0 && <EmptyState title={t('session.emptyTitle')} description={t('session.emptyText')} className="py-8" />}
         {(locations.data?.length ?? 0) > 1 || location ? (
           <button

@@ -6,7 +6,8 @@
     "mensurations": "Mensurations",
     "nutrition": "Nutrition",
     "records": "Records",
-    "bilan": "Bilan"
+    "bilan": "Bilan",
+    "cardio": "Cardio"
   },
   "periods": {
     "1m": "1 mois",
@@ -183,9 +184,11 @@
     "noActivity": "Aucune séance terminée cette semaine.",
     "activity": {
       "strength": "Musculation",
+      "cardio": "Cardio",
       "other": "Autre activité"
     },
     "sessions_one": "{{n}} séance · {{minutes}} min",
     "sessions_other": "{{n}} séances · {{minutes}} min"
-  }
+  },
+  "cardioOpen": "Ouvrir le cardio"
 }

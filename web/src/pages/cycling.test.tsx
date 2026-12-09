@@ -155,6 +155,7 @@ function dashboard(plan: DayPlan): Dashboard {
     workouts_this_week: 1,
     training_day: plan.detected === 'training',
     day_plan: plan,
+    cardio: { sessions: [], duration_s: 0, distance_m: 0, energy_kcal: 0, added_to_target_kcal: 0 },
   };
 }
 

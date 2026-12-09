@@ -54,8 +54,23 @@ export const strengthActivitySource: ReviewActivitySource = {
   },
 };
 
-/** Sources d'activités du bilan. Le cardio s'ajoute ici. */
-export const REVIEW_ACTIVITY_SOURCES: ReviewActivitySource[] = [strengthActivitySource];
+/** Séances de cardio (phase 18) : jour local enregistré avec la séance, durée saisie. */
+export const cardioActivitySource: ReviewActivitySource = {
+  kind: 'cardio',
+  summary({ db, userId, from, to }) {
+    const row = get<{ sessions: number; seconds: number | null }>(
+      db,
+      'SELECT COUNT(*) AS sessions, SUM(duration_s) AS seconds FROM cardio_sessions WHERE user_id = ? AND date >= ? AND date <= ?',
+      userId,
+      from,
+      to,
+    );
+    return row && row.sessions > 0 ? { kind: 'cardio', sessions: row.sessions, minutes: Math.round((row.seconds ?? 0) / 60) } : null;
+  },
+};
+
+/** Sources d'activités du bilan. */
+export const REVIEW_ACTIVITY_SOURCES: ReviewActivitySource[] = [strengthActivitySource, cardioActivitySource];
 
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const r0 = (n: number) => Math.round(n);

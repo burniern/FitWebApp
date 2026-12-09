@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { all, get, getMeta, openDb, run } from '../src/db/index';
 import { migrate } from '../src/db/migrate';
+import { HOUSE_EXERCISES } from '../src/seed/houseExercises';
 import { BUILTIN_PROGRAMS } from '../src/seed/programs';
 import { exerciseLabels } from '../src/services/exerciseLabels';
 import { seedPrograms } from '../src/services/programs';
@@ -32,8 +33,9 @@ describe('import des exercices', () => {
     expect(performance.now() - t0).toBeLessThan(3000);
     expect(r).toMatchObject({ imported: 876, skipped: false });
     expect(getMeta(db, EXERCISES_META_KEY)).toBe(r.version);
-    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM exercises')!.n).toBe(876);
-    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM exercises_fts')!.n).toBe(876);
+    // 876 exercices importés + catalogue maison (phase 18, exercices doux sans charge)
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM exercises')!.n).toBe(876 + HOUSE_EXERCISES.length);
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM exercises_fts')!.n).toBe(876 + HOUSE_EXERCISES.length);
 
     const bench = get<{ name_fr: string; name_en: string; images: string; equipment: string; custom: number; sort_name: string }>(
       db,
@@ -103,8 +105,8 @@ describe('programmes tout faits', () => {
   const byId = new Map(exercises.map((e) => [e.id, e]));
 
   it('contiennent 4 programmes, 5 à 7 exercices réels par jour, séries/répétitions/repos réalistes', () => {
-    expect(BUILTIN_PROGRAMS.map((p) => p.key)).toEqual(['fullbody-3', 'upper-lower-4', 'ppl-6', 'home-dumbbells-3']);
-    for (const p of BUILTIN_PROGRAMS) {
+    expect(BUILTIN_PROGRAMS.filter((p) => !p.gentle).map((p) => p.key)).toEqual(['fullbody-3', 'upper-lower-4', 'ppl-6', 'home-dumbbells-3']);
+    for (const p of BUILTIN_PROGRAMS.filter((x) => !x.gentle)) {
       expect(p.name.length).toBeGreaterThan(3);
       expect(p.description.length).toBeGreaterThan(20);
       for (const d of p.days) {
@@ -132,7 +134,7 @@ describe('programmes tout faits', () => {
 
   it('import idempotent, mise à jour si la définition change (état conservé)', () => {
     const db = fresh();
-    expect(seedPrograms(db, '2026-12-01T00:00:00Z')).toEqual({ inserted: 4, updated: 0 });
+    expect(seedPrograms(db, '2026-12-01T00:00:00Z')).toEqual({ inserted: BUILTIN_PROGRAMS.length, updated: 0 });
     expect(seedPrograms(db, '2026-12-02T00:00:00Z')).toEqual({ inserted: 0, updated: 0 });
     const pid = get<{ id: number }>(db, "SELECT id FROM programs WHERE builtin_key = 'upper-lower-4'")!.id;
     run(

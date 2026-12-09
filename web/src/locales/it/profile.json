@@ -67,7 +67,9 @@
     "donationHint": "Mostra di tanto in tanto una scheda per sostenere l’applicazione.",
     "notSaved": "Preferenza non salvata: {{error}}",
     "fasting": "Digiuno intermittente",
-    "fastingHint": "Mostra il timer del digiuno (nascosto per impostazione predefinita)."
+    "fastingHint": "Mostra il timer del digiuno (nascosto per impostazione predefinita).",
+    "activityToTarget": "Aggiungere l’attività all’obiettivo del giorno",
+    "activityToTargetHint": "L’energia stimata del cardio si aggiunge all’obiettivo mostrato quel giorno. Disattivato per impostazione predefinita: l’obiettivo resta quello del profilo."
   },
   "onboardingDisplay": {
     "title": "Visualizzazione",

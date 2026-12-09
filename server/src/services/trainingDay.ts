@@ -5,12 +5,13 @@
  *
  * Sources actuelles, par ordre de priorité (la première qui signale un jour donne sa `source`) :
  * 1. `workout` — séance de musculation faite ou en cours ce jour-là (date locale du début de séance) ;
- * 2. `planned` — séance prévue ce jour-là : les programmes n'ont pas de jours de la semaine (rotation A/B/C…),
+ * 2. `workout` (cardio) — séance de cardio faite ce jour-là (date locale enregistrée avec la séance) ;
+ * 3. `planned` — séance prévue ce jour-là : les programmes n'ont pas de jours de la semaine (rotation A/B/C…),
  *    la seule notion de jours prévus est le **rappel « Séance » activé** pour ce jour de la semaine. Comptée
  *    seulement pour aujourd'hui et les jours à venir : un jour passé prévu mais sans séance redevient un jour de repos.
  *
- * Point d'extension : le cardio (autre branche de la phase 18) ajoute une source `{ key: 'workout', dates }`
- * (séance de cardio faite) — ou une séance prévue (`planned`) — dans `TRAINING_DAY_SOURCES`, sans autre changement.
+ * Point d'extension : une nouvelle source s'ajoute dans `TRAINING_DAY_SOURCES`, sans autre changement (le cardio,
+ * `cardioSessionSource`, signale ses jours avec la clé `workout`).
  */
 import type { DayTypeSource } from '../../../shared/types';
 import { all, type Db } from '../db/index';
@@ -55,6 +56,15 @@ export const strengthWorkoutSource: TrainingDaySource = {
   },
 };
 
+/** Séances de cardio (phase 18) : la date locale est enregistrée avec la séance (fuseau de l'utilisateur). */
+export const cardioSessionSource: TrainingDaySource = {
+  key: 'workout',
+  dates({ db, userId }, from, to) {
+    const rows = all<{ date: string }>(db, 'SELECT DISTINCT date FROM cardio_sessions WHERE user_id = ? AND date >= ? AND date <= ?', userId, from, to);
+    return new Set(rows.map((r) => r.date));
+  },
+};
+
 /** Séance prévue : rappel « Séance » activé ce jour de la semaine (aujourd'hui et jours à venir seulement). */
 export const plannedWorkoutSource: TrainingDaySource = {
   key: 'planned',
@@ -72,8 +82,8 @@ export const plannedWorkoutSource: TrainingDaySource = {
   },
 };
 
-/** Sources agrégées, par ordre de priorité. Le cardio s'ajoute ici. */
-export const TRAINING_DAY_SOURCES: ReadonlyArray<TrainingDaySource> = [strengthWorkoutSource, plannedWorkoutSource];
+/** Sources agrégées, par ordre de priorité. */
+export const TRAINING_DAY_SOURCES: ReadonlyArray<TrainingDaySource> = [strengthWorkoutSource, cardioSessionSource, plannedWorkoutSource];
 
 /** Jours d'entraînement détectés dans [from, to] → source (la première source qui signale le jour). */
 export function detectTrainingDays(

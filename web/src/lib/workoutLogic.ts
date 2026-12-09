@@ -3,6 +3,7 @@
  */
 import type { LastPerformance, TemplateExercise, Workout, WorkoutSet, WorkoutUpsert } from '@shared/types';
 import { volume } from '@shared/training';
+import { parseDurationRange } from '@shared/coach';
 import i18n from '../i18n';
 import { weightText } from './weight';
 
@@ -37,11 +38,20 @@ export function parseTargetReps(reps: string | undefined | null): number | null 
   return n > 0 && n <= 1000 ? n : null;
 }
 
+/** Durée visée d'une consigne au temps (« 10-30 s » → 10, « 1-2 min » → 60), sinon null (phase 18). */
+export function parseTargetDuration(reps: string | undefined | null): number | null {
+  return reps ? (parseDurationRange(reps)?.min_s ?? null) : null;
+}
+
+/** Valeur d'une série pour l'affichage (« précédent », cible) : répétitions et charge, ou durée. */
+export interface SetValue {
+  reps: number | null;
+  weight_kg: number | null;
+  duration_s?: number | null;
+}
+
 /** Série de référence de la dernière fois : même index (hors échauffement), sinon dernière série. */
-export function pickLastSet(
-  last: LastPerformance | null | undefined,
-  index: number,
-): { reps: number | null; weight_kg: number | null } | null {
+export function pickLastSet(last: LastPerformance | null | undefined, index: number): SetValue | null {
   if (!last || last.sets.length === 0) return null;
   const working = last.sets.filter((s) => !s.is_warmup);
   const list = working.length ? working : last.sets;
@@ -57,9 +67,29 @@ export function buildSetsFromTemplate(
   const sets: WorkoutSet[] = [];
   template.forEach((ex, order) => {
     const target = parseTargetReps(ex.reps);
+    const duration = parseTargetDuration(ex.reps);
     const n = Math.max(1, ex.sets);
     for (let i = 0; i < n; i++) {
       const ref = pickLastSet(last[ex.exercise_id], i);
+      if (duration !== null) {
+        // Exercice au temps (phase 18) : durée cible, ni charge ni répétitions.
+        const d = ref?.duration_s ?? duration;
+        sets.push({
+          id: makeId(),
+          exercise_id: ex.exercise_id,
+          exercise_order: order,
+          set_index: i,
+          reps: null,
+          weight_kg: null,
+          rest_s: ex.rest_s,
+          done: false,
+          is_warmup: false,
+          completed_at: null,
+          duration_s: d,
+          target_duration_s: d,
+        });
+        continue;
+      }
       sets.push({
         id: makeId(),
         exercise_id: ex.exercise_id,
@@ -135,15 +165,24 @@ export function toggleSetDone(
     list[i] = { ...cur, done: false, completed_at: null };
     return { sets: list, restSeconds: null };
   }
-  let reps = cur.reps;
-  if (reps === null) reps = cur.target_reps ?? parseTargetReps(plan[cur.exercise_id]?.reps);
-  list[i] = { ...cur, reps, done: true, completed_at: nowIso };
   const next = list[i + 1];
-  if (next && next.exercise_order === cur.exercise_order && !next.done) {
-    const patch: Partial<WorkoutSet> = {};
-    if (next.weight_kg === null && cur.weight_kg !== null) patch.weight_kg = cur.weight_kg;
-    if (next.reps === null && reps !== null) patch.reps = reps;
-    if (Object.keys(patch).length) list[i + 1] = { ...next, ...patch };
+  if (isTimedSet(cur)) {
+    // Série au temps (phase 18) : la durée tenue (sinon la durée cible) est enregistrée, sans répétitions.
+    const duration = cur.duration_s ?? cur.target_duration_s ?? parseTargetDuration(plan[cur.exercise_id]?.reps);
+    list[i] = { ...cur, duration_s: duration, done: true, completed_at: nowIso };
+    if (next && next.exercise_order === cur.exercise_order && !next.done && next.duration_s == null && duration != null) {
+      list[i + 1] = { ...next, duration_s: duration };
+    }
+  } else {
+    let reps = cur.reps;
+    if (reps === null) reps = cur.target_reps ?? parseTargetReps(plan[cur.exercise_id]?.reps);
+    list[i] = { ...cur, reps, done: true, completed_at: nowIso };
+    if (next && next.exercise_order === cur.exercise_order && !next.done) {
+      const patch: Partial<WorkoutSet> = {};
+      if (next.weight_kg === null && cur.weight_kg !== null) patch.weight_kg = cur.weight_kg;
+      if (next.reps === null && reps !== null) patch.reps = reps;
+      if (Object.keys(patch).length) list[i + 1] = { ...next, ...patch };
+    }
   }
   const rest = cur.rest_s ?? plan[cur.exercise_id]?.rest_s ?? DEFAULT_REST_S;
   return { sets: list, restSeconds: rest > 0 ? rest : null };
@@ -173,6 +212,7 @@ export function addSet(sets: ReadonlyArray<WorkoutSet>, order: number, makeId: (
     equipment_id: lastSet.equipment_id ?? null,
     target_reps: lastSet.target_reps ?? null,
     target_weight_kg: lastSet.target_weight_kg ?? null,
+    ...(isTimedSet(lastSet) ? { duration_s: lastSet.duration_s ?? lastSet.target_duration_s ?? null, target_duration_s: lastSet.target_duration_s ?? null } : {}),
   };
   return normalizeSets([...list, added]);
 }
@@ -244,8 +284,22 @@ export function stepReps(reps: number | null, delta: number): number {
 
 const kg = (v: number) => weightText(v);
 
-/** « 60 kg × 8 », « 8 rép. », « — » (charge dans l'unité de l'utilisateur). */
-export function formatSetValue(s: { reps: number | null; weight_kg: number | null } | null | undefined): string {
+/** Série au temps (phase 18) : durée ou durée cible renseignée. */
+export function isTimedSet(s: Pick<WorkoutSet, 'duration_s' | 'target_duration_s'>): boolean {
+  return s.duration_s != null || s.target_duration_s != null;
+}
+
+/** « 30 s », « 1 min 30 s » (durées des exercices au temps). */
+export function formatHold(seconds: number): string {
+  const v = Math.max(0, Math.round(seconds));
+  const m = Math.floor(v / 60);
+  const s = v % 60;
+  return m > 0 ? (s > 0 ? `${m} min ${s} s` : `${m} min`) : `${s} s`;
+}
+
+/** « 60 kg × 8 », « 8 rép. », « 30 s », « — » (charge dans l'unité de l'utilisateur). */
+export function formatSetValue(s: SetValue | null | undefined): string {
+  if (s && s.duration_s != null) return formatHold(s.duration_s);
   if (!s || (s.reps === null && s.weight_kg === null)) return '—';
   if (s.weight_kg === null) return i18n.t('training:set.repsOnly', { count: s.reps ?? 0 });
   if (s.reps === null) return kg(s.weight_kg);
@@ -258,6 +312,10 @@ export function formatLastPerformance(last: LastPerformance | null | undefined):
   const working = last.sets.filter((s) => !s.is_warmup);
   const list = working.length ? working : last.sets;
   const first = list[0]!;
+  if (list.every((s) => s.duration_s != null)) {
+    const sameHold = list.every((s) => s.duration_s === first.duration_s);
+    return sameHold ? `${list.length} × ${formatHold(first.duration_s!)}` : list.map(formatSetValue).join(', ');
+  }
   const same = list.every((s) => s.reps === first.reps && s.weight_kg === first.weight_kg);
   if (same && first.reps !== null) {
     return first.weight_kg !== null
@@ -307,10 +365,13 @@ export function templateFromWorkout(sets: ReadonlyArray<WorkoutSet>, plan: Recor
   return groupByExercise(sets).map((b) => {
     const working = b.sets.filter((s) => !s.is_warmup);
     const ref = working.some((s) => s.done) ? working.filter((s) => s.done) : working.length ? working : b.sets;
-    const reps = ref.map((s) => s.reps).filter((r): r is number => r !== null && r > 0);
-    const min = reps.length ? Math.min(...reps) : null;
-    const max = reps.length ? Math.max(...reps) : null;
-    const repsLabel = plan[b.exercise_id]?.reps ?? (min === null ? '8-12' : min === max ? String(min) : `${min}-${max}`);
+    const timed = ref.some((s) => isTimedSet(s));
+    const values = ref.map((s) => (timed ? (s.duration_s ?? s.target_duration_s ?? null) : s.reps)).filter((r): r is number => r !== null && r > 0);
+    const min = values.length ? Math.min(...values) : null;
+    const max = values.length ? Math.max(...values) : null;
+    const unit = timed ? ' s' : '';
+    const fallback = timed ? '20-40 s' : '8-12';
+    const repsLabel = plan[b.exercise_id]?.reps ?? (min === null ? fallback : min === max ? `${min}${unit}` : `${min}-${max}${unit}`);
     const rest = b.sets.find((s) => s.rest_s !== null)?.rest_s ?? plan[b.exercise_id]?.rest_s ?? DEFAULT_REST_S;
     return {
       exercise_id: b.exercise_id,

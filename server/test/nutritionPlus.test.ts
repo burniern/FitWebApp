@@ -193,8 +193,26 @@ describe('Bilan hebdomadaire', () => {
       `INSERT INTO workouts (id, user_id, name, started_at, ended_at, status, updated_at) VALUES ('w1', ?, 'Haut du corps', '2026-11-24T17:00:00.000Z', '2026-11-24T18:00:00.000Z', 'done', '2026-11-24T18:00:00.000Z')`,
       uid,
     );
+    // Cardio (phase 18) : jour local de la séance ; la séance du lundi suivant n'est pas comptée.
+    for (const [id, date, seconds] of [['c1', '2026-11-25', 1800], ['c2', '2026-11-29', 2700], ['c3', '2026-11-30', 600]] as const) {
+      run(
+        ctx.db,
+        `INSERT INTO cardio_sessions (id, user_id, activity, started_at, date, duration_s, met, created_at, updated_at)
+         VALUES (?, ?, 'run', ?, ?, ?, 9.8, ?, ?)`,
+        id,
+        uid,
+        `${date}T07:00:00.000Z`,
+        date,
+        seconds,
+        `${date}T08:00:00.000Z`,
+        `${date}T08:00:00.000Z`,
+      );
+    }
     const r = (await api('GET', '/api/review/week?start=2026-11-23')).json<WeeklyReview>();
-    expect(r.activities).toEqual([{ kind: 'strength', sessions: 1, minutes: 60 }]);
+    expect(r.activities).toEqual([
+      { kind: 'strength', sessions: 1, minutes: 60 },
+      { kind: 'cardio', sessions: 2, minutes: 75 },
+    ]);
   });
 
   it('réglage de la notification du lundi : désactivée par défaut, validée', async () => {

@@ -6,7 +6,8 @@
     "mensurations": "Measurements",
     "nutrition": "Nutrition",
     "records": "Records",
-    "bilan": "Review"
+    "bilan": "Review",
+    "cardio": "Cardio"
   },
   "periods": {
     "1m": "1 month",
@@ -183,9 +184,11 @@
     "noActivity": "No completed workouts this week.",
     "activity": {
       "strength": "Strength training",
+      "cardio": "Cardio",
       "other": "Other activity"
     },
     "sessions_one": "{{n}} workout · {{minutes}} min",
     "sessions_other": "{{n}} workouts · {{minutes}} min"
-  }
+  },
+  "cardioOpen": "Open cardio"
 }

@@ -6,7 +6,8 @@
     "mensurations": "Körpermasse",
     "nutrition": "Ernährung",
     "records": "Rekorde",
-    "bilan": "Rückblick"
+    "bilan": "Rückblick",
+    "cardio": "Cardio"
   },
   "periods": {
     "1m": "1 Monat",
@@ -183,9 +184,11 @@
     "noActivity": "Diese Woche kein abgeschlossenes Training.",
     "activity": {
       "strength": "Krafttraining",
+      "cardio": "Cardio",
       "other": "Andere Aktivität"
     },
     "sessions_one": "{{n}} Training · {{minutes}} Min.",
     "sessions_other": "{{n}} Trainings · {{minutes}} Min."
-  }
+  },
+  "cardioOpen": "Cardio öffnen"
 }

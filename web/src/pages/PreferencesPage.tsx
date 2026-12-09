@@ -180,6 +180,18 @@ export function PreferencesPage() {
                 data-testid="pref-fasting"
               />
             </div>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-divider pt-4">
+              <div className="min-w-0">
+                <p className="font-semibold">{t('preferences.activityToTarget')}</p>
+                <p className="text-sm text-muted">{t('preferences.activityToTargetHint')}</p>
+              </div>
+              <Switch
+                checked={prefs.activity_to_target}
+                onChange={(activity_to_target) => update({ activity_to_target })}
+                label={t('preferences.activityToTarget')}
+                data-testid="pref-activity-to-target"
+              />
+            </div>
           </Card>
         </div>
       </div>

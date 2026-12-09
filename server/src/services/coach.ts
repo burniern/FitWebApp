@@ -12,6 +12,7 @@ import {
   defaultRepRange,
   DEFAULT_WORK_SETS,
   movementPattern,
+  parseDurationRange,
   parseRepRange,
   pickEquipment,
   suggestNext,
@@ -20,6 +21,7 @@ import {
   type CoachHistorySession,
   type CoachTarget,
   type ComposeInput,
+  type DurationRange,
 } from '../../../shared/coach';
 import { COACH_EQUIPMENT_NONE } from '../../../shared/types';
 import type {
@@ -426,16 +428,17 @@ interface HistoryRow {
   reps: number;
   weight_kg: number | null;
   equipment_id: number | null;
+  duration_s: number | null;
 }
 
-/** Séries de travail faites (séances terminées) d'un exercice, chronologiques. */
+/** Séries de travail faites (séances terminées) d'un exercice, chronologiques (répétitions ou durée renseignées). */
 function historyRows(db: Db, userId: number, exerciseId: string): HistoryRow[] {
   return all<HistoryRow>(
     db,
-    `SELECT s.workout_id, w.started_at, w.location_id, s.reps, s.weight_kg, s.equipment_id
+    `SELECT s.workout_id, w.started_at, w.location_id, COALESCE(s.reps, 0) AS reps, s.weight_kg, s.equipment_id, s.duration_s
        FROM workout_sets s JOIN workouts w ON w.id = s.workout_id
       WHERE w.user_id = ? AND s.user_id = ? AND w.status = 'done' AND s.done = 1 AND s.is_warmup = 0
-        AND s.exercise_id = ? AND s.reps > 0
+        AND s.exercise_id = ? AND (s.reps > 0 OR s.duration_s > 0)
       ORDER BY w.started_at, w.id, s.exercise_order, s.set_index`,
     userId,
     userId,
@@ -451,7 +454,7 @@ function group(rows: HistoryRow[]): CoachHistorySession[] {
       s = { workout_id: r.workout_id, date: r.started_at, sets: [] };
       map.set(r.workout_id, s);
     }
-    s.sets.push({ reps: r.reps, weight_kg: r.weight_kg });
+    s.sets.push(r.duration_s !== null ? { reps: r.reps, weight_kg: r.weight_kg, duration_s: r.duration_s } : { reps: r.reps, weight_kg: r.weight_kg });
   }
   return [...map.values()];
 }
@@ -479,6 +482,30 @@ export interface SuggestionItem {
   target?: Omit<CoachTarget, 'method'>;
 }
 
+/** Mesure et charge des exercices visibles (phase 18 : exercices au temps, exercices sans charge). */
+export function exerciseTraits(db: Db, userId: number, ids: string[]): Map<string, { measure: 'reps' | 'time'; loadable: boolean }> {
+  const out = new Map<string, { measure: 'reps' | 'time'; loadable: boolean }>();
+  if (!ids.length) return out;
+  for (const r of all<{ id: string; measure: string | null; loadable: number | null }>(
+    db,
+    `SELECT id, measure, loadable FROM exercises WHERE (user_id IS NULL OR user_id = ?) AND id IN (${ids.map(() => '?').join(',')})`,
+    userId,
+    ...ids,
+  )) {
+    out.set(r.id, { measure: r.measure === 'time' ? 'time' : 'reps', loadable: r.loadable !== 0 });
+  }
+  return out;
+}
+
+/** Fourchette de durée d'un exercice au temps : texte « 10-30 s » du modèle / jour de programme, sinon null (défaut). */
+function durationRangeOf(exerciseId: string, ctx: TargetContext, tp: TrainingProfile): DurationRange | null {
+  for (const list of [ctx.template, ctx.programDay, tp.program?.day.exercises, tp.program?.days.flatMap((d) => d.exercises)]) {
+    const te = list?.find((e) => e.exercise_id === exerciseId);
+    if (te) return parseDurationRange(te.reps);
+  }
+  return null;
+}
+
 /** Suggestions de charge pour une liste d'exercices dans un lieu (même ordre). */
 export function buildSuggestions(
   db: Db,
@@ -490,10 +517,13 @@ export function buildSuggestions(
 ): CoachSuggestion[] {
   const located = listEquipment(db, userId, locationId);
   const links = new Map(listLinks(db, userId, { location_id: locationId }).map((l) => [l.exercise_id, l.equipment_id]));
+  const traits = exerciseTraits(db, userId, [...new Set(items.map((i) => i.exercise_id))]);
   return items.map((item) => {
     const rows = historyRows(db, userId, item.exercise_id);
+    const trait = traits.get(item.exercise_id) ?? { measure: 'reps' as const, loadable: true };
+    const gentle = trait.measure === 'time' || !trait.loadable;
     let equipment: GymEquipment | null = null;
-    if (item.equipment_id === COACH_EQUIPMENT_NONE) {
+    if (gentle || item.equipment_id === COACH_EQUIPMENT_NONE) {
       equipment = null;
     } else if (item.equipment_id) {
       equipment = loadEquipment(db, userId, item.equipment_id);
@@ -512,6 +542,7 @@ export function buildSuggestions(
       target: { rep_min: target.rep_min, rep_max: target.rep_max, work_sets: target.work_sets, source: target.source },
       history,
       history_match: match,
+      ...(gentle ? { measure: trait.measure, loadable: trait.loadable, duration_range: durationRangeOf(item.exercise_id, ctx, tp) } : {}),
     });
   });
 }
@@ -585,6 +616,7 @@ function candidateRows(db: Db, userId: number, extraIds: string[]): { rows: Exer
     if (r.id) inPrograms.add(r.id);
   }
   const ids = [...new Set([...COACH_STAPLES, ...inPrograms, ...practiced, ...extraIds])];
+  const wanted = new Set(extraIds);
   const rows: ExerciseRow[] = [];
   for (let i = 0; i < ids.length; i += 500) {
     const chunk = ids.slice(i, i + 500);
@@ -594,7 +626,7 @@ function candidateRows(db: Db, userId: number, extraIds: string[]): { rows: Exer
         `SELECT * FROM exercises WHERE (user_id IS NULL OR user_id = ?) AND id IN (${chunk.map(() => '?').join(',')}) ORDER BY id`,
         userId,
         ...chunk,
-      ),
+      ).filter((r) => r.loadable !== 0 || wanted.has(r.id)), // catalogue maison (sans charge) : seulement s'il est demandé (programme)
     );
   }
   return { rows, practiced, inPrograms };
@@ -617,6 +649,7 @@ const toCandidate = (
   secondary_muscles: parseStringArray(r.secondary_muscles),
   practiced: practiced.has(r.id),
   in_programs: inPrograms.has(r.id),
+  ...(r.loadable === 0 ? { gentle: true } : {}),
 });
 
 /** Heures depuis le dernier travail lourd de chaque muscle principal (72 dernières heures) et séries sur 7 jours. */
@@ -729,6 +762,23 @@ export function proposeSession(
       sets.push({ ...base, id: randomUUID(), set_index: index++, reps: w.reps, weight_kg: w.weight_kg, rest_s: 60, is_warmup: true, target_reps: w.reps, target_weight_kg: w.weight_kg });
     }
     for (let i = 0; i < workSets; i++) {
+      if (suggestion.measure === 'time') {
+        const duration = suggestion.durations_s?.[i] ?? suggestion.duration_range?.min_s ?? null;
+        sets.push({
+          ...base,
+          id: randomUUID(),
+          set_index: index++,
+          reps: null,
+          weight_kg: null,
+          rest_s: e.rest_s,
+          is_warmup: false,
+          target_reps: null,
+          target_weight_kg: null,
+          duration_s: duration,
+          target_duration_s: duration,
+        });
+        continue;
+      }
       const reps = suggestion.reps[i] ?? suggestion.target.rep_min;
       sets.push({
         ...base,

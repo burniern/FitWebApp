@@ -242,7 +242,7 @@ function Activities({ review }: { review: WeeklyReview }) {
         <ul className="flex flex-col gap-1">
           {review.activities.map((a) => (
             <li key={a.kind} className="flex justify-between gap-2">
-              <span>{t(`review.activity.${a.kind === 'strength' ? 'strength' : 'other'}`)}</span>
+              <span>{t(`review.activity.${a.kind === 'strength' || a.kind === 'cardio' ? a.kind : 'other'}`)}</span>
               <span className="tabular-nums">
                 {t('review.sessions', { count: a.sessions, n: formatNumber(a.sessions, 0), minutes: formatNumber(a.minutes, 0) })}
               </span>

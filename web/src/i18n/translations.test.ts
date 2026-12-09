@@ -38,7 +38,7 @@ const INVARIANT = [
   'Plan', 'Instructions', 'Abdominaux', 'Supporter', 'Air fryer', 'Slow cooker', 'Account', 'Backup', 'Hosting', 'Hotel',
   'kcal', 'kJ', 'MB', 'min', 'ml', 'kg', 'lb', 'cm', 'in', 'ft', 'fl oz', 'g', 'h', 's', 'd', 'P', 'W', 'R', 'C', 'F', 'G', 'L', 'M',
   'T', 'S', 'D', 'V', 'J', 'BW', 'CL', 'CHF', 'JSON', 'API', 'HTTPS', 'XXXX-XXXX', 'en-XA', 'Unlicense', 'ODbL', 'naehrwertdaten.ch',
-  'free-exercise-db', 'Ciqual', 'ANSES', 'menuCH', 'TDEE', 'BMR', 'IA', 'AI', 'iOS', 'Safari', 'Windows', 'PC', 'Thermomix', 'Cookeo', 'Google Authenticator', '1Password',
+  'free-exercise-db', 'Ciqual', 'ANSES', 'menuCH', 'TDEE', 'BMR', 'IA', 'AI', 'Cardio', 'MET', 'iOS', 'Safari', 'Windows', 'PC', 'Thermomix', 'Cookeo', 'Google Authenticator', '1Password',
 ];
 const INVARIANT_RE = new RegExp(`(?<![\\p{L}])(?:${INVARIANT.join('|')})(?![\\p{L}])`, 'gu');
 /** Reste-t-il du texte traduisible une fois retirés variables, balises et termes invariables ? */
@@ -66,6 +66,9 @@ const SAME_OK: Record<'it' | 'en', Record<string, string>> = {
     'training.info.imageAlt': '« position » : même mot en anglais',
     'training.exercises.allMuscles': '« Muscles » : même mot en anglais',
     'training.programs.title': '« Programmes » : orthographe britannique, identique au français',
+    'training.cardio.fields.minutes': '« Minutes » : même mot en anglais',
+    'training.cardio.fields.distance': '« Distance » : même mot en anglais',
+    'training.cardio.stopwatch.pause': '« Pause » : même mot en anglais',
     'progress.tabs.nutrition': '« Nutrition » : même mot en anglais',
     'profile.page.version': '« version » : même mot en anglais',
     'profile.notif.type': '« Type » : même mot en anglais',
