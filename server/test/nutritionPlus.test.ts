@@ -277,6 +277,19 @@ describe('Jeûne intermittent', () => {
     expect((await api('DELETE', `/api/fasts/${fast.id}`)).statusCode).toBe(204);
     expect((await api('DELETE', `/api/fasts/${fast.id}`)).statusCode).toBe(404);
   });
+
+  it('jeûne oublié plus de 72 h : la fin est ramenée à 72 h au lieu d’être refusée', async () => {
+    const api = await setup();
+    // Démarré 97 h avant l'horloge des tests (2026-12-01T10:00Z).
+    const fast = (
+      await api('POST', '/api/fasts', { client_id: UUID1, started_at: '2026-11-27T09:00:00.000Z', target_minutes: 960, preset: '16:8' })
+    ).json<Fast>();
+    // L'appareil envoie toujours l'heure de fin (maintenant) : acceptée, bornée à 72 h.
+    const ended = await api('POST', `/api/fasts/${fast.id}/end`, { ended_at: '2026-12-01T10:00:00.000Z' });
+    expect(ended.statusCode, ended.body).toBe(200);
+    expect(ended.json<Fast>()).toMatchObject({ ended_at: '2026-11-30T09:00:00.000Z', completed: true });
+    expect((await api('GET', '/api/fasts')).json<FastingState>().active).toBeNull();
+  });
 });
 
 // ───────────── Notifications du planificateur ─────────────

@@ -159,7 +159,11 @@ export function updateFast(db: Db, userId: number, id: number, patch: z.infer<ty
 export function endFast(db: Db, userId: number, id: number, endedAt: string | undefined, now: Date): Fast {
   const cur = requireFast(db, userId, id);
   if (cur.ended_at !== null) throw new AppError(409, 'CONFLICT', 'Ce jeûne est déjà terminé.');
-  const end = endedAt ?? now.toISOString();
+  let end = endedAt ?? now.toISOString();
+  // Jeûne oublié au-delà de la durée maximale : clos à 72 h plutôt que refusé (sinon le jeûne en cours ne pourrait
+  // plus jamais être terminé depuis l'appareil, qui rejouerait la fin indéfiniment).
+  const maxEnd = Date.parse(cur.started_at) + FAST_MAX_DURATION_MS;
+  if (Date.parse(end) > maxEnd) end = new Date(maxEnd).toISOString();
   assertTimes(cur.started_at, end, now);
   run(db, 'UPDATE fasts SET ended_at = ?, updated_at = ? WHERE id = ? AND user_id = ?', end, now.toISOString(), id, userId);
   return getFast(db, userId, id);
