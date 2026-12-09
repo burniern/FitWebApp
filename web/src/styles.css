@@ -186,3 +186,72 @@
     bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px);
   }
 }
+
+/*
+ * Rapport imprimable (phase 21, /rapport) : feuille blanche, texte noir, gros caractères, quel que soit le thème.
+ * « Imprimer / Enregistrer en PDF » passe par le navigateur (aucun service externe, aucune bibliothèque).
+ */
+.report-sheet {
+  background: #fff;
+  color: #111;
+  font-size: 1.05rem;
+  line-height: 1.5;
+}
+.report-sheet h2 {
+  font-size: 1.35rem;
+  font-weight: 700;
+  border-bottom: 2px solid #111;
+  padding-bottom: 0.2rem;
+  margin: 1.4rem 0 0.6rem;
+}
+.report-sheet table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.report-sheet th,
+.report-sheet td {
+  border-bottom: 1px solid #bbb;
+  padding: 0.35rem 0.5rem;
+  text-align: start;
+  vertical-align: top;
+}
+.report-sheet th {
+  font-weight: 600;
+}
+.report-sheet .num {
+  text-align: end;
+  white-space: nowrap;
+}
+.report-sheet .muted {
+  color: #444;
+}
+
+@media print {
+  @page {
+    size: A4;
+    margin: 14mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #111 !important;
+    font-size: 12.5pt !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .report-sheet {
+    box-shadow: none !important;
+    border: 0 !important;
+    padding: 0 !important;
+    max-width: none !important;
+  }
+  .report-sheet section,
+  .report-sheet tr {
+    break-inside: avoid;
+  }
+  .report-sheet h2 {
+    break-after: avoid;
+  }
+}

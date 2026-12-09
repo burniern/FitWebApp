@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import type { Dashboard } from '@shared/types';
 import { useDashboard } from '../api/dashboard';
+import { useWellbeingSettings } from '../api/health';
 import { Button, Card, ErrorState, PageHeader, Spinner, useWideLayout } from '../components';
 import { WeightSheet } from '../components/body/WeightSheet';
 import { CaloriesCard } from '../components/dashboard/CaloriesCard';
@@ -12,6 +13,7 @@ import { MoreOptions } from '../components/food';
 import { mealForTime } from '../components/dashboard/logic';
 import { WaterCard } from '../components/dashboard/WaterCard';
 import { WorkoutCard } from '../components/dashboard/WorkoutCard';
+import { WellbeingCard } from '../components/health/WellbeingCard';
 import { PlannedTodayCard } from '../components/batch/PlannedSlots';
 import { IconPlus } from '../components/icons';
 import { formatDate, formatQuantityValue, formatRelativeDay, todayISO } from '../lib/format';
@@ -20,7 +22,7 @@ import { displayUnit } from '../lib/units';
 
 /**
  * Aujourd'hui : énergie et macros, eau, poids ; énergie par repas (prises supplémentaires comprises), repas prévus,
- * séance. Mode « grand confort » : énergie, eau et poids d'abord, le reste derrière « Plus d'options ».
+ * séance, bien-être (si la carte est activée). Mode « grand confort » : énergie, eau et poids d'abord, le reste derrière « Plus d'options ».
  */
 export function TodayPage() {
   const { t } = useTranslation('today');
@@ -29,6 +31,8 @@ export function TodayPage() {
   const [addingWeight, setAddingWeight] = useState(false);
   const addMealHref = `/journal/ajouter?date=${date}&repas=${mealForTime()}`;
   const comfort = useComfort();
+  const wellbeing = useWellbeingSettings();
+  const showWellbeing = Boolean(wellbeing.data?.enabled && wellbeing.data.today_card);
   // Tablette / PC : deux colonnes (énergie à gauche, eau / séance / poids à droite).
   useWideLayout();
 
@@ -58,6 +62,7 @@ export function TodayPage() {
                 {dashboard.data.by_meal && <MealsCard date={date} byMeal={dashboard.data.by_meal} />}
                 <PlannedTodayCard date={date} />
                 <WorkoutCard dashboard={dashboard.data} />
+                {showWellbeing && <WellbeingCard date={date} />}
               </MoreOptions>
             </div>
           ) : (
@@ -76,6 +81,7 @@ export function TodayPage() {
                 <WaterCard date={date} totalMl={dashboard.data.totals.water_ml} targetMl={dashboard.data.targets?.water_ml ?? null} />
                 <WorkoutCard dashboard={dashboard.data} />
                 <WeightCard dashboard={dashboard.data} onAdd={() => setAddingWeight(true)} />
+                {showWellbeing && <WellbeingCard date={date} />}
               </div>
             </>
           )}

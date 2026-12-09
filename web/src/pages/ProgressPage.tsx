@@ -1,19 +1,26 @@
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
+import { useWellbeingSettings } from '../api/health';
 import { PageHeader, SegmentedControl, useWideLayout } from '../components';
 import { CardioTab } from './progress/CardioTab';
 import { MeasurementsTab } from './progress/MeasurementsTab';
 import { NutritionTab } from './progress/NutritionTab';
 import { RecordsTab } from './progress/RecordsTab';
 import { WeightTab } from './progress/WeightTab';
+import { WellbeingTab } from './progress/WellbeingTab';
 
-type Tab = 'poids' | 'mensurations' | 'nutrition' | 'records' | 'cardio';
-const TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'records', 'cardio'];
+type Tab = 'poids' | 'mensurations' | 'nutrition' | 'records' | 'cardio' | 'bien-etre';
+const BASE_TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'records', 'cardio'];
 
-/** Progrès : poids, mensurations, nutrition (moyennes et graphique), records, cardio. Grilles sur tablette et PC. */
+/**
+ * Progrès : poids, mensurations, nutrition (moyennes et graphique), records, cardio et bien-être (phase 21, masquable
+ * dans les préférences). Grilles sur tablette et PC.
+ */
 export function ProgressPage() {
   const { t } = useTranslation('progress');
   const [params, setParams] = useSearchParams();
+  const settings = useWellbeingSettings();
+  const TABS: readonly Tab[] = settings.data?.enabled ? [...BASE_TABS, 'bien-etre'] : BASE_TABS;
   const requested = params.get('onglet');
   const tab: Tab = (TABS as readonly string[]).includes(requested ?? '') ? (requested as Tab) : 'poids';
   useWideLayout();
@@ -38,8 +45,10 @@ export function ProgressPage() {
           <NutritionTab />
         ) : tab === 'records' ? (
           <RecordsTab />
-        ) : (
+        ) : tab === 'cardio' ? (
           <CardioTab />
+        ) : (
+          settings.data && <WellbeingTab settings={settings.data} />
         )}
       </div>
     </>

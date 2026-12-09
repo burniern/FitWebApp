@@ -79,7 +79,7 @@ describe('règles de compte', () => {
 
 describe('journal de sécurité', () => {
   it('chaque événement a un libellé français', () => {
-    expect(AUDIT_EVENTS).toHaveLength(39);
+    expect(AUDIT_EVENTS).toHaveLength(43);
     for (const e of AUDIT_EVENTS) expect(AUDIT_LABELS[e]).toMatch(/\S/);
     expect(auditLabel('login_failure')).toBe('Échec de connexion');
     expect(auditLabel('inconnu')).toBe('inconnu');

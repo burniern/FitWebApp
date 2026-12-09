@@ -39,6 +39,8 @@ export const MIGRATED = [
   'pages/account',
   'pages/legal',
   'pages/batch',
+  // Phase 21 — santé et données (rapport, import / export, Raccourcis).
+  'pages/health',
 ];
 
 const ATTRIBUTES = new Set([

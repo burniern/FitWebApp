@@ -54,6 +54,11 @@ const EmailResetPage = lazy(() => emailPages().then((m) => ({ default: m.EmailRe
 const LegalPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then((m) => ({ default: m.SupportPage })));
 const MySupportPage = lazy(() => import('./pages/account/MySupportPage').then((m) => ({ default: m.MySupportPage })));
+// Santé et données (phase 21) : rapport, import / export, Raccourcis.
+const ReportPage = lazy(() => import('./pages/health/ReportPage').then((m) => ({ default: m.ReportPage })));
+const ReportPrintPage = lazy(() => import('./pages/health/ReportPrintPage').then((m) => ({ default: m.ReportPrintPage })));
+const DataPage = lazy(() => import('./pages/health/DataPage').then((m) => ({ default: m.DataPage })));
+const ShortcutsPage = lazy(() => import('./pages/health/ShortcutsPage').then((m) => ({ default: m.ShortcutsPage })));
 
 const lazyPage = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
 
@@ -136,6 +141,8 @@ export function AppRoutes() {
         <Route path="/journal/ajouter" element={<AddFoodPage />} />
         <Route path="/entrainement/seance" element={<SessionPage />} />
         <Route path="/entrainement/seance/:id/resume" element={<SummaryPage />} />
+        {/* Rapport imprimable : hors de la coquille (ni navigation ni en-tête à l'impression). */}
+        <Route path="/rapport" element={lazyPage(<ReportPrintPage />)} />
         <Route element={<AppLayout />}>
           <Route index element={<TodayPage />} />
           <Route path="/journal" element={<JournalPage />} />
@@ -171,6 +178,9 @@ export function AppRoutes() {
           <Route path="/superadmin" element={lazyPage(<SuperAdminPage />)} />
           <Route path="/soutenir" element={lazyPage(<SupportPage />)} />
           <Route path="/profil/soutien" element={lazyPage(<MySupportPage />)} />
+          <Route path="/profil/rapport" element={lazyPage(<ReportPage />)} />
+          <Route path="/profil/donnees" element={lazyPage(<DataPage />)} />
+          <Route path="/profil/raccourcis" element={lazyPage(<ShortcutsPage />)} />
         </Route>
        </Route>
       </Route>

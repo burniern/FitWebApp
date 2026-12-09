@@ -44,7 +44,11 @@
       "donation_recorded": "Spende erfasst",
       "donation_linked": "Spende einem Konto zugeordnet",
       "donation_cancelled": "Spende storniert",
-      "donation_refunded": "Spende zurückerstattet (Stripe)"
+      "donation_refunded": "Spende zurückerstattet (Stripe)",
+      "shortcut_token_created": "Kurzbefehl-Token erstellt",
+      "shortcut_token_revoked": "Kurzbefehl-Token widerrufen",
+      "shortcut_used": "Kurzbefehl verwendet",
+      "data_imported": "Daten importiert"
     },
     "methods": {
       "passkey": "Passkey",
@@ -95,7 +99,19 @@
       "amount_cents": "Betrag (Rappen)",
       "currency": "Währung",
       "previous": "Vorheriger Zustand",
-      "supporter_months": "Dauer des Status (Monate)"
+      "supporter_months": "Dauer des Status (Monate)",
+      "scopes": "Berechtigungen",
+      "scope": "Berechtigung",
+      "allowed": "Erlaubt",
+      "id": "Kennung",
+      "format": "Dateiformat",
+      "domain": "Bereich",
+      "rows": "Zeilen",
+      "kind": "Datentyp",
+      "imported": "Hinzugefügt",
+      "replaced": "Ersetzt",
+      "skipped": "Übersprungen",
+      "errors": "Fehler"
     },
     "values": {
       "method": {

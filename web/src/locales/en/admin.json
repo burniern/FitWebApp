@@ -44,7 +44,11 @@
       "donation_recorded": "Donation recorded",
       "donation_linked": "Donation linked to an account",
       "donation_cancelled": "Donation cancelled",
-      "donation_refunded": "Donation refunded (Stripe)"
+      "donation_refunded": "Donation refunded (Stripe)",
+      "shortcut_token_created": "Shortcut token created",
+      "shortcut_token_revoked": "Shortcut token revoked",
+      "shortcut_used": "Shortcut used",
+      "data_imported": "Data imported"
     },
     "methods": {
       "passkey": "Passkey",
@@ -95,7 +99,19 @@
       "amount_cents": "Amount (cents)",
       "currency": "Currency",
       "previous": "Previous state",
-      "supporter_months": "Status duration (months)"
+      "supporter_months": "Status duration (months)",
+      "scopes": "Permissions",
+      "scope": "Permission",
+      "allowed": "Allowed",
+      "id": "Identifier",
+      "format": "File format",
+      "domain": "Area",
+      "rows": "Lines",
+      "kind": "Data type",
+      "imported": "Added",
+      "replaced": "Replaced",
+      "skipped": "Skipped",
+      "errors": "Errors"
     },
     "values": {
       "method": {

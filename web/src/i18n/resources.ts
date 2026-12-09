@@ -8,6 +8,7 @@ import batch from '../locales/fr/batch.json';
 import coach from '../locales/fr/coach.json';
 import common from '../locales/fr/common.json';
 import errors from '../locales/fr/errors.json';
+import health from '../locales/fr/health.json';
 import journal from '../locales/fr/journal.json';
 import legal from '../locales/fr/legal.json';
 import profile from '../locales/fr/profile.json';
@@ -16,5 +17,5 @@ import progress from '../locales/fr/progress.json';
 import today from '../locales/fr/today.json';
 import training from '../locales/fr/training.json';
 
-export const frResources = { common, auth, today, journal, training, coach, progress, profile, batch, admin, legal, errors, server };
+export const frResources = { common, auth, today, journal, training, coach, progress, profile, batch, admin, legal, errors, server, health };
 export type Resources = typeof frResources;

@@ -65,10 +65,11 @@ const SAME_AS_FRENCH = new Set([
   'training:editor.level', // « Niveau »
   'training:cardio.title', // « Cardio » : même mot en allemand
   'progress:tabs.cardio',
+  'health:import.sources.mfp', // MyFitnessPal (nom de marque)
 ]);
 
 /** Valeur sans mot à traduire : variables, balises, unités, symboles et chiffres seulement. */
-const UNITS = /\b(?:g|kg|ml|cm|in|ft|s|kcal|kJ|XXXX)\b/g;
+const UNITS = /\b(?:g|kg|ml|cm|in|ft|s|kcal|kJ|XXXX|bpm|mmHg|min|h)\b/g;
 function isFormatOnly(v: string): boolean {
   const rest = v
     .replace(/\{\{[^}]+\}\}/g, '')

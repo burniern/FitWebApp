@@ -7,7 +7,7 @@ import { useHealth, useMe, useProfile } from '../api/hooks';
 import { useLogout } from '../api/account';
 import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast, useWideLayout } from '../components';
-import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShield, IconTraining, IconSliders } from '../components/icons';
+import { IconBell, IconChevronRight, IconClose, IconFile, IconHeart, IconInfo, IconJournal, IconKey, IconPot, IconPrint, IconProfile, IconShield, IconTraining, IconSliders } from '../components/icons';
 import { isAdminRole, ROLE_LABELS } from '../lib/audit';
 import {
   dismissReminder,
@@ -185,6 +185,20 @@ export function ProfilePage() {
               </li>
               <li>
                 <RowLink to="/profil/a-propos" icon={<IconInfo size={22} />} label={t('page.about')} testId="profile-about" />
+              </li>
+            </ul>
+          </nav>
+
+          <nav aria-label={t('page.dataNav')} className="overflow-hidden rounded-2xl border border-divider bg-surface">
+            <ul className="divide-y divide-divider">
+              <li>
+                <RowLink to="/profil/rapport" icon={<IconPrint size={22} />} label={t('page.report')} detail={t('page.reportDetail')} testId="profile-report" />
+              </li>
+              <li>
+                <RowLink to="/profil/donnees" icon={<IconFile size={22} />} label={t('page.data')} detail={t('page.dataDetail')} testId="profile-data" />
+              </li>
+              <li>
+                <RowLink to="/profil/raccourcis" icon={<IconKey size={22} />} label={t('page.shortcuts')} detail={t('page.shortcutsDetail')} testId="profile-shortcuts" />
               </li>
             </ul>
           </nav>

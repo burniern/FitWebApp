@@ -249,7 +249,14 @@
     "weight": "Peso",
     "activity": "Attività",
     "targetsManual": "Obiettivi manuali",
-    "targetsAuto": "Obiettivi automatici"
+    "targetsAuto": "Obiettivi automatici",
+    "dataNav": "Salute e dati",
+    "report": "Rapporto stampabile",
+    "reportDetail": "Medico, coach",
+    "data": "Importazione ed esportazione",
+    "dataDetail": "CSV, MyFitnessPal, Apple Salute",
+    "shortcuts": "Comandi Rapidi per iPhone",
+    "shortcutsDetail": "Token di accesso"
   },
   "goals": {
     "previewError": "Calcolo impossibile"

@@ -39,6 +39,7 @@ const INVARIANT = [
   'kcal', 'kJ', 'MB', 'min', 'ml', 'kg', 'lb', 'cm', 'in', 'ft', 'fl oz', 'g', 'h', 's', 'd', 'P', 'W', 'R', 'C', 'F', 'G', 'L', 'M',
   'T', 'S', 'D', 'V', 'J', 'BW', 'CL', 'CHF', 'JSON', 'API', 'HTTPS', 'XXXX-XXXX', 'en-XA', 'Unlicense', 'ODbL', 'naehrwertdaten.ch',
   'free-exercise-db', 'TDEE', 'BMR', 'IA', 'AI', 'Cardio', 'MET', 'iOS', 'Safari', 'Windows', 'PC', 'Thermomix', 'Cookeo', 'Google Authenticator', '1Password',
+  'MyFitnessPal', 'mmHg', 'bpm', 'CSV',
 ];
 const INVARIANT_RE = new RegExp(`(?<![\\p{L}])(?:${INVARIANT.join('|')})(?![\\p{L}])`, 'gu');
 /** Reste-t-il du texte traduisible une fois retirés variables, balises et termes invariables ? */
@@ -70,6 +71,9 @@ const SAME_OK: Record<'it' | 'en', Record<string, string>> = {
     'training.cardio.fields.distance': '« Distance » : même mot en anglais',
     'training.cardio.stopwatch.pause': '« Pause » : même mot en anglais',
     'progress.tabs.nutrition': '« Nutrition » : même mot en anglais',
+    'health.form.minutes': '« Minutes » : même mot en anglais',
+    'health.report.sectionsTitle': '« Sections » : même mot en anglais',
+    'health.import.columns.date': '« date » : même mot en anglais (nom de colonne)',
     'profile.page.version': '« version » : même mot en anglais',
     'profile.notif.type': '« Type » : même mot en anglais',
     'batch.new.exclusions': '« Exclusions » : même mot en anglais',
