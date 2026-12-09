@@ -552,7 +552,10 @@ export const MICRONUTRIENTS: ReadonlyArray<{ key: MicroKey; label: string; unit:
 
 // ───────────────────────── Aliments ─────────────────────────
 
-export type FoodSource = 'swiss' | 'off' | 'custom' | 'recipe' | 'ai';
+/** Phase 19 : `ciqual` = table Ciqual 2025 de l'ANSES (plats composés et pâtisseries, catalogue partagé). */
+export type FoodSource = 'swiss' | 'off' | 'ciqual' | 'custom' | 'recipe' | 'ai';
+/** Origine documentée d'une portion du catalogue : 'menuch' = médiane menuCH (Bulletin nutritionnel suisse 2021, OSAV). */
+export type ServingSource = 'menuch';
 
 export interface Food extends Macros {
   id: number;
@@ -566,9 +569,13 @@ export interface Food extends Macros {
   serving_label: string | null; // ex. « 1 tranche (30 g) »
   micros: Micros;
   favorite: boolean;
+  /** Phase 19 : plat composé (« Restaurant / plats ») — Ciqual, catégorie « Plats » de la base suisse. */
+  dish: boolean;
+  /** Phase 19 : source officielle de `serving_g` pour un aliment du catalogue (sinon null). */
+  serving_source: ServingSource | null;
 }
 
-export type FoodInput = Omit<Food, 'id' | 'source' | 'source_id' | 'favorite'> & { favorite?: boolean };
+export type FoodInput = Omit<Food, 'id' | 'source' | 'source_id' | 'favorite' | 'dish' | 'serving_source'> & { favorite?: boolean };
 
 export interface FoodSearchResponse {
   items: Food[]; // résultats locaux (base suisse, cache OFF, perso, recettes) puis OFF en ligne, dédoublonnés
@@ -710,6 +717,20 @@ export interface PhotoAnalysisItem {
   quantity_g: number; // estimation
   per100: Macros; // valeurs pour 100 g
   confidence: 'low' | 'medium' | 'high';
+  /** Phase 19 : aliment du catalogue ou personnel retenu par la mémoire des corrections (sinon null). */
+  food_id?: number | null;
+  /** Phase 19 : correction appliquée d'après les habitudes de l'utilisateur (valeurs d'origine de l'IA pour l'annuler). */
+  memory?: PhotoMemoryApplied | null;
+}
+
+/** Correction mémorisée appliquée à un aliment de l'analyse photo (« corrigé d'après vos habitudes »). */
+export interface PhotoMemoryApplied {
+  /** Proposition d'origine de l'IA (pour « Annuler »). */
+  original: { name: string; quantity_g: number; per100: Macros };
+  /** L'aliment a été remplacé (sinon seule la quantité a été ajustée). */
+  replaced: boolean;
+  /** Facteur de quantité appliqué (1 = inchangée). */
+  quantity_factor: number;
 }
 export interface PhotoAnalysis {
   items: PhotoAnalysisItem[];
@@ -1854,11 +1875,198 @@ export interface UserPreferences {
   comfort: boolean; // mode « grand confort »
   meals: MealSlotPreference[];
   donation_prompts: boolean; // carte de remerciement occasionnelle
+  /** Phase 19 : jeûne intermittent affiché (masqué par défaut). */
+  fasting: boolean;
   /**
    * Phase 18 : ajouter l'énergie estimée des activités cardio à l'objectif calorique affiché du jour (désactivé par
    * défaut ; l'objectif enregistré n'est jamais modifié). Facultatif en entrée de PUT.
    */
   activity_to_target: boolean;
+}
+
+// ───────────────────────── Phase 19 « Nutrition + » ─────────────────────────
+
+/**
+ * POST /api/diary/copy : copie un repas (`from_meal`) ou toute une journée (`from_meal` absent) vers une date (et un
+ * repas pour la copie d'un repas). L'eau n'est jamais copiée. Idempotent : une entrée déjà copiée dans la cible
+ * n'est pas recopiée. Date cible au plus J+7 (fuseau de l'utilisateur).
+ */
+export interface DiaryCopyRequest {
+  from_date: ISODate;
+  from_meal?: MealKey;
+  to_date: ISODate;
+  /** Obligatoire avec `from_meal` ; interdit pour la copie d'une journée (chaque repas garde le sien). */
+  to_meal?: MealKey;
+}
+export interface DiaryCopyResponse {
+  created: DiaryEntry[];
+  /** Entrées déjà présentes dans la cible (copie précédente) : non recopiées. */
+  skipped: number;
+}
+
+/** Repas récent ou habituel proposé pour un repas vide (calcul serveur, sans IA). */
+export interface MealSuggestionSource {
+  date: ISODate;
+  meal: MealKey;
+  count: number; // nombre d'aliments
+  kcal: number;
+  names: string[]; // aperçu (5 au plus)
+}
+export interface MealShortcut {
+  /** Dernier jour (7 jours au plus avant) où ce repas a été saisi : « Comme hier » / « Comme mardi ». */
+  previous: MealSuggestionSource | null;
+  /** Même ensemble d'aliments au moins 3 fois sur les 14 derniers jours : « votre petit-déjeuner habituel ». */
+  usual: (MealSuggestionSource & { occurrences: number }) | null;
+}
+/** GET /api/diary/:date/shortcuts → raccourcis des repas vides de ce jour (repas avec des entrées : absents). */
+export interface DiaryShortcuts {
+  date: ISODate;
+  meals: Partial<Record<MealKey, MealShortcut>>;
+}
+
+/** Séances de la semaine par type d'activité (point d'extension : cardio). */
+export interface WeeklyActivity {
+  kind: string; // 'strength' (musculation), 'cardio' (phase 18)
+  sessions: number;
+  minutes: number;
+}
+export interface WeeklyReviewDay {
+  date: ISODate;
+  logged: boolean; // au moins une entrée de journal
+  kcal: number;
+  protein_g: number;
+  carbs_g: number;
+  fat_g: number;
+  water_ml: number;
+  day_type: DayType;
+  targets: NutritionTargets | null;
+  /** Énergie à ±10 % de l'objectif du jour (null : jour non saisi, sans objectif ou à venir). */
+  in_target: boolean | null;
+  future: boolean;
+}
+export type ReviewInsightKey =
+  | 'logging_full'
+  | 'logging_good'
+  | 'logging_some'
+  | 'logging_none'
+  | 'target_days'
+  | 'energy_above'
+  | 'energy_below'
+  | 'protein_good'
+  | 'protein_low'
+  | 'water_good'
+  | 'water_low'
+  | 'activity'
+  | 'weight_change';
+export interface ReviewInsight {
+  key: ReviewInsightKey;
+  tone: 'positive' | 'neutral' | 'tip';
+  /** Paramètres métriques (kcal, g, ml, kg, nombres) ; le client les formate dans les unités de l'utilisateur. */
+  params: Record<string, number>;
+}
+/** GET /api/review/week?start=YYYY-MM-DD (lundi ; défaut : semaine précédente complète) → WeeklyReview. */
+export interface WeeklyReview {
+  week_start: ISODate; // lundi
+  week_end: ISODate; // dimanche
+  today: ISODate;
+  current: boolean; // semaine en cours
+  days_elapsed: number; // jours écoulés (aujourd'hui compris)
+  days: WeeklyReviewDay[];
+  logged_days: number;
+  in_target_days: number;
+  /** Moyennes des jours saisis (null si aucun) et objectifs moyens des mêmes jours. */
+  averages: { kcal: number; protein_g: number; carbs_g: number; fat_g: number } | null;
+  target_averages: { kcal: number; protein_g: number; carbs_g: number; fat_g: number } | null;
+  water: { avg_ml: number; days_reached: number; target_ml: number | null };
+  /** Pesées de la semaine : moyenne, première et dernière, écart avec la moyenne de la semaine précédente. */
+  weight: {
+    avg_kg: number;
+    first_kg: number;
+    last_kg: number;
+    entries: number;
+    previous_avg_kg: number | null;
+    change_kg: number | null;
+  } | null;
+  activities: WeeklyActivity[];
+  insights: ReviewInsight[];
+  /** Semaine suivante consultable (pas au-delà de la semaine en cours). */
+  has_next: boolean;
+}
+/** GET/PUT /api/review/settings : notification facultative du lundi matin (désactivée par défaut). */
+export interface ReviewSettings {
+  push_enabled: boolean;
+  push_time: string; // HH:MM, heure locale, le lundi
+}
+
+export type FastPreset = '12:12' | '14:10' | '16:8' | '18:6' | 'custom';
+export interface Fast {
+  id: number;
+  client_id: string;
+  started_at: ISODateTime;
+  ended_at: ISODateTime | null;
+  target_minutes: number;
+  preset: FastPreset;
+  notify: boolean;
+  /** Jeûne terminé ayant atteint sa durée cible. */
+  completed: boolean;
+}
+/** GET /api/fasts → jeûne en cours, historique (30 derniers terminés), série et statistiques. */
+export interface FastingState {
+  active: Fast | null;
+  history: Fast[];
+  /** Jours consécutifs (jusqu'à aujourd'hui ou hier) avec un jeûne terminé ayant atteint sa cible. */
+  streak_days: number;
+  completed_count: number;
+  longest_minutes: number;
+}
+/** POST /api/fasts : démarre un jeûne (idempotent par `client_id`). */
+export interface FastStartRequest {
+  client_id: string;
+  started_at?: ISODateTime; // défaut : maintenant ; jamais dans le futur
+  target_minutes: number; // 60 à 4320
+  preset: FastPreset;
+  notify?: boolean;
+}
+/** PUT /api/fasts/:id : corrige le début, la fin (jeûne terminé), la cible ou la notification. */
+export interface FastUpdateRequest {
+  started_at?: ISODateTime;
+  ended_at?: ISODateTime;
+  target_minutes?: number;
+  preset?: FastPreset;
+  notify?: boolean;
+}
+/** POST /api/fasts/:id/end : termine le jeûne en cours (défaut : maintenant). */
+export interface FastEndRequest {
+  ended_at?: ISODateTime;
+}
+
+/** POST /api/photo-memory/learn : aliments enregistrés après une analyse photo (corrections à mémoriser). */
+export interface PhotoLearnItem {
+  /** Libellé et quantité proposés à l'origine par l'IA. */
+  ai_name: string;
+  ai_quantity_g: number;
+  /** Valeurs finales enregistrées. */
+  name: string;
+  quantity_g: number;
+  food_id?: number | null;
+  per100: Macros;
+  /** La correction mémorisée appliquée a été annulée par l'utilisateur : elle est oubliée. */
+  undone?: boolean;
+}
+export interface PhotoLearnResponse {
+  learned: number;
+  forgotten: number;
+}
+/** GET /api/photo-memory → corrections mémorisées (profil). */
+export interface PhotoMemoryEntry {
+  id: number;
+  label: string;
+  food_id: number | null;
+  food_name: string | null;
+  quantity_factor: number;
+  uses: number;
+  applied_count: number;
+  updated_at: ISODateTime;
 }
 
 // ───────────────────────── Santé et données (phase 21, docs/DONNEES.md) ─────────────────────────

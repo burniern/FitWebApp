@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import type { Reminder, ReminderInput, ReminderKind } from '@shared/types';
+import type { Reminder, ReminderInput, ReminderKind, ReviewSettings } from '@shared/types';
+import { useReviewSettings, useSaveReviewSettings } from '../api/nutritionPlus';
 import { api, errorMessage } from '../api/client';
 import { notifKeys, useDeleteReminder, usePushStatus, useReminders, useSaveReminder, useToggleReminder } from '../api/reminders';
 import {
@@ -58,6 +59,7 @@ export function NotificationsPage() {
       <div className="grid grid-cols-1 gap-4 pb-4 lg:grid-cols-[minmax(0,24rem)_minmax(0,1fr)] lg:items-start">
         <div className="flex flex-col gap-4">
           <PushStatusCard status={status.data} loading={status.isPending} />
+          <WeeklyReviewPushCard subscribed={status.data === 'subscribed'} />
           <Card>
             <p className="text-sm text-muted">
               <Trans t={t} i18nKey="notif.restTimer" components={STRONG} />
@@ -67,6 +69,46 @@ export function NotificationsPage() {
         <RemindersSection subscribed={status.data === 'subscribed'} statusKnown={status.isSuccess} />
       </div>
     </>
+  );
+}
+
+// ───────────── Bilan hebdomadaire (phase 19) ─────────────
+
+/** Notification du bilan de la semaine, le lundi matin (désactivée par défaut). */
+function WeeklyReviewPushCard({ subscribed }: { subscribed: boolean }) {
+  const { t } = useTranslation('profile');
+  const settings = useReviewSettings();
+  const save = useSaveReviewSettings();
+  const toast = useToast();
+  const s = settings.data;
+  const update = (patch: Partial<ReviewSettings>) => {
+    if (!s) return;
+    save.mutate({ ...s, ...patch }, { onError: (e) => toast.show(errorMessage(e), { variant: 'error' }) });
+  };
+  return (
+    <Card title={t('notif.review.title')} data-testid="review-push-card">
+      <div className="flex items-center justify-between gap-3">
+        <p className="min-w-0 text-sm text-muted">{t('notif.review.text')}</p>
+        <Switch
+          checked={s?.push_enabled ?? false}
+          disabled={!s || save.isPending}
+          onChange={(push_enabled) => update({ push_enabled })}
+          label={t('notif.review.toggle')}
+          data-testid="review-push-toggle"
+        />
+      </div>
+      {s?.push_enabled && (
+        <Input
+          className="mt-3"
+          type="time"
+          label={t('notif.review.time')}
+          value={s.push_time}
+          onChange={(e) => /^\d{2}:\d{2}$/.test(e.target.value) && update({ push_time: e.target.value })}
+          data-testid="review-push-time"
+        />
+      )}
+      {s?.push_enabled && !subscribed && <p className="mt-2 text-sm text-muted">{t('notif.review.needsPush')}</p>}
+    </Card>
   );
 }
 

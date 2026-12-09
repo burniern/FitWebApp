@@ -20,8 +20,12 @@
       "off": "OFF",
       "custom": "Personale",
       "recipe": "Ricetta",
-      "ai": "IA"
-    }
+      "ai": "IA",
+      "ciqual": "Ciqual"
+    },
+    "portionMenuch": "Porzione tipo: mediana svizzera menuCH (USAV).",
+    "portionNone": "Nessuna porzione ufficiale: valori per 100 g, inserisca il peso.",
+    "sourceCiqual": "Fonte: tabella Ciqual 2025 (ANSES), Licence Ouverte."
   },
   "more": {
     "show": "Altre opzioni",
@@ -82,7 +86,8 @@
     "copySubmit_one": "Copia {{count}} alimento",
     "copySubmit_other": "Copia {{count}} alimenti",
     "copied_one": "{{count}} alimento copiato ({{meal}}, {{day}}).",
-    "copied_other": "{{count}} alimenti copiati ({{meal}}, {{day}})."
+    "copied_other": "{{count}} alimenti copiati ({{meal}}, {{day}}).",
+    "alreadyCopied": "Già copiato: nulla è stato duplicato."
   },
   "add": {
     "title": "Aggiungi {{into}}",
@@ -123,7 +128,12 @@
     "emptyTitle": "Cerchi un alimento",
     "emptyText": "Banca dati svizzera dei valori nutritivi, Open Food Facts, i Suoi alimenti e le Sue ricette. Qui compariranno i Suoi alimenti recenti e preferiti.",
     "favorites": "Preferiti",
-    "recent": "Recenti"
+    "recent": "Recenti",
+    "scopeLabel": "Tipo di ricerca",
+    "scopeAll": "Tutti gli alimenti",
+    "scopeDishes": "Ristorante / piatti",
+    "dishesHint": "Piatti composti delle banche dati ufficiali (Ciqual, banca dati svizzera). Regoli la quantità in grammi.",
+    "noDishes": "Nessun piatto disponibile"
   },
   "scan": {
     "problems": {
@@ -229,7 +239,12 @@
     "addItem": "Aggiungi un alimento",
     "total": "Totale",
     "atLeastOne": "Aggiunga almeno un alimento.",
-    "submit": "Aggiungi tutto {{into}}"
+    "submit": "Aggiungi tutto {{into}}",
+    "memory": "Corretto in base alle Sue abitudini (proposta: {{name}}).",
+    "memoryUndo": "Annulla",
+    "replace": "Sostituisci con un alimento",
+    "replaceTitle": "Sostituisci con un alimento",
+    "memoryNote": "Le Sue correzioni vengono memorizzate per le prossime foto (Profilo › Correzioni foto)."
   },
   "details": {
     "title": "Dettagli nutrizionali",
@@ -340,5 +355,95 @@
       "empty": "Mantenga almeno un alimento (o elimini il preferito).",
       "qty": "Ogni quantità deve essere compresa tra 0 e {{max}}."
     }
+  },
+  "dayCopy": {
+    "open": "Copia la giornata in…",
+    "title": "Copia la giornata",
+    "hint": "Ogni alimento mantiene il suo pasto. L’acqua non viene copiata.",
+    "empty": "Questa giornata è vuota: aggiunga prima degli alimenti.",
+    "submit_one": "Copia {{count}} alimento",
+    "submit_other": "Copia {{count}} alimenti",
+    "copied_one": "{{count}} alimento copiato ({{day}}).",
+    "copied_other": "{{count}} alimenti copiati ({{day}}).",
+    "already": "Già copiata: nulla è stato duplicato."
+  },
+  "shortcuts": {
+    "yesterday": "ieri",
+    "like": "Come {{day}}",
+    "usual": "Il Suo pasto abituale",
+    "usualTitle": "{{meal}} abituale",
+    "summary_one": "{{count}} alimento, {{kcal}} ({{day}}).",
+    "summary_other": "{{count}} alimenti, {{kcal}} ({{day}}).",
+    "confirm_one": "Aggiungi {{count}} alimento",
+    "confirm_other": "Aggiungi {{count}} alimenti",
+    "done_one": "{{count}} alimento aggiunto ({{meal}}).",
+    "done_other": "{{count}} alimenti aggiunti ({{meal}})."
+  },
+  "photoMemory": {
+    "title": "Correzioni foto memorizzate",
+    "intro": "Quando corregge un alimento proposto dall’analisi della foto, l’app lo ricorda e applica la stessa correzione la volta successiva, senza nuove chiamate all’IA.",
+    "emptyTitle": "Nessuna correzione memorizzata",
+    "emptyText": "Corregga un alimento dopo un’analisi della foto: apparirà qui.",
+    "factor": "Quantità adattata al {{pct}} %",
+    "sameQuantity": "Stessa quantità",
+    "applied_one": "applicata {{n}} volta",
+    "applied_other": "applicata {{n}} volte",
+    "deleteOne": "Dimentica la correzione di {{label}}",
+    "clear": "Dimentica tutto",
+    "clearTitle": "Dimenticare tutte le correzioni?",
+    "clearText": "Le prossime analisi delle foto non verranno più corrette in base alle Sue abitudini.",
+    "clearConfirm": "Dimentica tutto"
+  },
+  "fasting": {
+    "title": "Digiuno intermittente",
+    "duration": "{{hours}} h {{minutes}} min",
+    "disabledTitle": "Funzione disattivata",
+    "disabledText": "Il monitoraggio del digiuno intermittente è facoltativo. Lo attivi qui o in Profilo › Preferenze.",
+    "enable": "Attiva il monitoraggio del digiuno",
+    "warning": "Il digiuno non è adatto a tutti: in caso di gravidanza o allattamento, diabete, disturbi alimentari (passati o presenti) o terapie mediche, chieda prima il parere del Suo medico. Questo strumento è un semplice timer, non un consiglio medico.",
+    "pendingSync": "Salvato su questo dispositivo: sincronizzazione al ritorno della rete.",
+    "progressAria": "Digiuno: {{elapsed}} su {{target}}",
+    "reached": "Obiettivo raggiunto",
+    "elapsed": "Tempo trascorso",
+    "inProgress": "Digiuno in corso",
+    "goal": "Obiettivo: {{preset}}",
+    "customGoal": "{{hours}} ore",
+    "startedAt": "Inizio",
+    "endedAt": "Fine",
+    "endsAt": "Fine prevista",
+    "remaining": "Ancora {{duration}}",
+    "end": "Termina il digiuno",
+    "editStart": "Modifica l’ora di inizio",
+    "save": "Salva",
+    "delete": "Elimina questo digiuno",
+    "notify": "Avvisami alla fine",
+    "notifyHint": "Notifica quando la durata è raggiunta.",
+    "notifySettings": "Impostazioni",
+    "startTitle": "Inizia un digiuno",
+    "presetLabel": "Durata del digiuno",
+    "custom": "Altro",
+    "presetHint": {
+      "window": "{{fast}} ore di digiuno, poi {{eat}} ore per mangiare.",
+      "custom": "Scelga la durata del digiuno (da 1 a 72 ore)."
+    },
+    "customHours": "Durata del digiuno",
+    "hoursUnit": "ore",
+    "customError": "Tra 1 e 72 ore.",
+    "startedEarlier": "Iniziato prima?",
+    "startedEarlierHint": "Facoltativo: ora del Suo ultimo pasto.",
+    "start": "Inizia il digiuno",
+    "statsTitle": "I Suoi digiuni",
+    "streak": "Serie",
+    "days_one": "{{n}} giorno",
+    "days_other": "{{n}} giorni",
+    "completed": "Riusciti",
+    "longest": "Il più lungo",
+    "historyTitle": "Cronologia",
+    "historyEmpty": "Ancora nessun digiuno terminato.",
+    "editAria": "Modifica il digiuno del {{date}}",
+    "editTitle": "Modifica il digiuno",
+    "goalReached": "Obiettivo raggiunto",
+    "goalMissed": "Interrotto prima",
+    "cardIdle": "Nessun digiuno in corso. Tocchi per iniziarne uno."
   }
 }

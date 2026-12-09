@@ -15,6 +15,8 @@ import { dayTargets } from './cycling';
 import { nextProgramDay } from './programs';
 import { REMINDER_OPTIONS, REST_TIMER_OPTIONS, sendToUser, type PushPayload } from './push';
 import { localClock, parseReminderDays, reminderLabel, timeToMinutes, type LocalClock, type ReminderRow } from './reminders';
+import { addDays, weekStart } from '../../../shared/nutritionPlus';
+import { dueFastNotifications } from './fasting';
 
 export const SCHEDULER_INTERVAL_MS = 15_000;
 /** Un minuteur de repos en retard de plus de 2 min n'a plus de sens : il est supprimé sans envoi. */
@@ -33,6 +35,10 @@ export interface SchedulerDeps {
 export interface TickResult {
   restTimers: number;
   reminders: number;
+  /** Notifications de fin de jeûne (phase 19). */
+  fasts: number;
+  /** Notifications du bilan hebdomadaire du lundi (phase 19). */
+  reviews: number;
 }
 
 interface ScheduledRow {
@@ -195,11 +201,89 @@ async function fireReminders(deps: SchedulerDeps, now: Date): Promise<number> {
   return fired;
 }
 
+/** Fin de jeûne atteinte : une seule notification par jeûne (marqué avant l'envoi), si la fonction est active. */
+async function fireFastEnds(deps: SchedulerDeps, now: Date): Promise<number> {
+  const { db } = deps;
+  let fired = 0;
+  for (const f of dueFastNotifications(db, now)) {
+    if (run(db, 'UPDATE fasts SET notified = 1 WHERE id = ? AND notified = 0', f.id).changes === 0) continue;
+    const prefs = getPreferences(db, f.user_id, deps.tz);
+    if (!prefs.fasting) continue;
+    try {
+      const hours = formatterFor(prefs).number(Math.round((f.target_minutes / 60) * 10) / 10);
+      const payload: PushPayload = {
+        title: t(prefs.locale, 'push.fast.title'),
+        body: t(prefs.locale, 'push.fast.body', { hours }),
+        tag: `fast-${f.id}`,
+        url: '/jeune',
+      };
+      await sendToUser(db, deps.push, f.user_id, payload, REMINDER_OPTIONS, deps.log);
+      fired++;
+    } catch (err) {
+      deps.log?.('Échec d’une notification de fin de jeûne', { id: f.id, err: String(err) });
+    }
+  }
+  return fired;
+}
+
+/** Bilan de la semaine écoulée, le lundi à l'heure choisie (désactivé par défaut). */
+async function fireWeeklyReviews(deps: SchedulerDeps, now: Date): Promise<number> {
+  const { db } = deps;
+  const rows = all<{ user_id: number; push_time: string; last_sent_on: string | null }>(
+    db,
+    `SELECT s.user_id, s.push_time, s.last_sent_on FROM review_settings s JOIN users u ON u.id = s.user_id
+      WHERE s.push_enabled = 1 AND u.status <> 'disabled'`,
+  );
+  let fired = 0;
+  for (const r of rows) {
+    const prefs = getPreferences(db, r.user_id, deps.tz);
+    const clock = localClock(now, prefs.timezone);
+    if (clock.isoDay !== 1 || r.last_sent_on === clock.date) continue;
+    const late = clock.minutes - timeToMinutes(r.push_time);
+    if (late < 0) continue;
+    if (
+      run(
+        db,
+        'UPDATE review_settings SET last_sent_on = ? WHERE user_id = ? AND (last_sent_on IS NULL OR last_sent_on <> ?)',
+        clock.date,
+        r.user_id,
+        clock.date,
+      ).changes === 0
+    ) {
+      continue;
+    }
+    if (late > REMINDER_MAX_LATE_MIN) continue;
+    try {
+      const start = addDays(weekStart(clock.date), -7);
+      const logged = all<{ date: string }>(
+        db,
+        'SELECT DISTINCT date FROM diary_entries WHERE user_id = ? AND date BETWEEN ? AND ?',
+        r.user_id,
+        start,
+        addDays(start, 6),
+      ).length;
+      const payload: PushPayload = {
+        title: t(prefs.locale, 'push.review.title'),
+        body: t(prefs.locale, 'push.review.body', { logged: formatterFor(prefs).number(logged) }),
+        tag: `review-${start}`,
+        url: `/progres?onglet=bilan&semaine=${start}`,
+      };
+      await sendToUser(db, deps.push, r.user_id, payload, REMINDER_OPTIONS, deps.log);
+      fired++;
+    } catch (err) {
+      deps.log?.('Échec d’une notification de bilan', { userId: r.user_id, err: String(err) });
+    }
+  }
+  return fired;
+}
+
 /** Un passage du planificateur à l'instant `now`. */
 export async function tick(deps: SchedulerDeps, now: Date): Promise<TickResult> {
   const restTimers = await fireRestTimers(deps, now);
   const reminders = await fireReminders(deps, now);
-  return { restTimers, reminders };
+  const fasts = await fireFastEnds(deps, now);
+  const reviews = await fireWeeklyReviews(deps, now);
+  return { restTimers, reminders, fasts, reviews };
 }
 
 /** Démarre le planificateur (un tick immédiat puis toutes les 15 s, sans chevauchement). Renvoie la fonction d'arrêt. */

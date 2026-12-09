@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '../../api/hooks';
@@ -65,6 +65,22 @@ export function useWideLayout(enabled = true): void {
 /** Barre de navigation basse à 5 onglets (respecte safe-area-inset-bottom). */
 export function BottomNav() {
   const { t } = useTranslation();
+  const list = useRef<HTMLUListElement>(null);
+  // Hauteur réelle de la barre (libellés sur deux lignes en grand confort ou avec un texte agrandi) : l'espace réservé
+  // sous le contenu (`pb-nav`) et sous les barres collantes suit, le bas d'une page longue n'est jamais masqué.
+  useLayoutEffect(() => {
+    const el = list.current;
+    const root = document.documentElement;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const update = () => root.style.setProperty('--nav-height', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    update();
+    const ro = new ResizeObserver(update);
+    ro.observe(el);
+    return () => {
+      ro.disconnect();
+      root.style.removeProperty('--nav-height');
+    };
+  }, []);
   return (
     <nav
       aria-label={t('nav.main')}
@@ -72,7 +88,7 @@ export function BottomNav() {
       style={{ paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}
       data-testid="bottom-nav"
     >
-      <ul className="mx-auto flex max-w-lg items-stretch" style={{ minHeight: 'var(--nav-height)' }}>
+      <ul ref={list} className="mx-auto flex max-w-lg items-stretch" style={{ minHeight: 'var(--nav-base)' }}>
         {SECTIONS.map(({ to, label, testId, Icon, end }) => (
           <li key={to} className="min-w-0 flex-1">
             <NavLink

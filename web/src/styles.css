@@ -16,8 +16,11 @@
     --safe-right: env(safe-area-inset-right, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
-    /* Hauteur de la barre de navigation basse (0 sur tablette/PC : rail ou barre latérale). */
-    --nav-height: 64px;
+    /* Hauteur minimale de la barre de navigation basse (0 sur tablette/PC : rail ou barre latérale). `--nav-height`
+       (espace réservé sous le contenu et sous les barres collantes) vaut cette base, ou la hauteur réelle de la barre
+       mesurée par BottomNav quand ses libellés passent sur deux lignes (grand confort, taille de texte du système). */
+    --nav-base: 64px;
+    --nav-height: var(--nav-base);
     --text-scale: 1;
     --touch-min: 48px;
     --touch-lg: 56px;
@@ -35,6 +38,7 @@
 
   @media (min-width: 640px) {
     :root {
+      --nav-base: 0px;
       --nav-height: 0px;
       --toast-offset: calc(var(--safe-bottom) + 24px);
     }
@@ -45,11 +49,13 @@
     --touch-min: 3.5rem;
     --touch-lg: 3.75rem;
     /* Libellés d'onglets plus grands (sur deux lignes au besoin). */
-    --nav-height: 84px;
+    --nav-base: 84px;
+    --nav-height: var(--nav-base);
     --toast-offset: calc(var(--nav-height) + var(--safe-bottom) + 12px);
   }
   @media (min-width: 640px) {
     :root[data-comfort='true'] {
+      --nav-base: 0px;
       --nav-height: 0px;
       --toast-offset: calc(var(--safe-bottom) + 24px);
     }

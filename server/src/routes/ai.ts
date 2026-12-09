@@ -7,6 +7,8 @@ import { profileForAi } from '../services/aiProfile';
 import { generateProgram } from '../services/aiTraining';
 import { analyzeMealPhoto, type ImageMediaType } from '../services/claude';
 import { programGenerateSchema } from '../services/trainingSchemas';
+import { applyCorrections } from '../services/photoMemory';
+import { userLocale } from '../services/preferences';
 
 export const MAX_PHOTO_BYTES = 4 * 1024 * 1024;
 
@@ -64,13 +66,15 @@ export async function aiRoutes(app: FastifyInstance): Promise<void> {
     if (!type) throw new AppError(415, 'VALIDATION', 'Format d’image non pris en charge (JPEG, PNG ou WebP).');
 
     const claude = app.deps.claude;
-    return withAiQuota(app.deps, userId, 'photo', () =>
+    const analysis = await withAiQuota(app.deps, userId, 'photo', () =>
       analyzeMealPhoto(
         { claude, db: app.deps.db, userId, model: app.deps.config.claudeModelPhoto, now: app.deps.now },
         buf,
         type,
       ),
     );
+    // Mémoire des corrections de l'utilisateur, appliquée côté serveur sans nouvel appel à l'IA (phase 19).
+    return applyCorrections(app.deps.db, userId, analysis, userLocale(app.deps.db, userId), app.deps.now().toISOString());
   });
 
   app.post('/api/ai/generate-program', async (request): Promise<ProgramDraft> => {

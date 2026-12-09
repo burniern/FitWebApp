@@ -66,6 +66,8 @@
     "donation": "Cartes de remerciement",
     "donationHint": "Affiche de temps en temps une carte pour soutenir l’application.",
     "notSaved": "Préférence non enregistrée : {{error}}",
+    "fasting": "Jeûne intermittent",
+    "fastingHint": "Affiche le minuteur de jeûne (masqué par défaut).",
     "activityToTarget": "Ajouter l’activité à mon objectif du jour",
     "activityToTargetHint": "L’énergie estimée du cardio s’ajoute à l’objectif affiché ce jour-là. Désactivé par défaut : l’objectif reste celui de votre profil."
   },
@@ -250,6 +252,7 @@
     "activity": "Activité",
     "targetsManual": "Objectifs manuels",
     "targetsAuto": "Objectifs automatiques",
+    "photoMemory": "Corrections photo retenues",
     "dataNav": "Santé et données",
     "report": "Rapport imprimable",
     "reportDetail": "Médecin, coach",
@@ -300,6 +303,14 @@
       "foods": {
         "title": "Aliments",
         "text": "Source : Base de données suisse des valeurs nutritives, Office fédéral de la sécurité alimentaire et des affaires vétérinaires (OSAV), naehrwertdaten.ch"
+      },
+      "dishes": {
+        "title": "Plats composés",
+        "text": "Table de composition nutritionnelle Ciqual 2025, ANSES (Agence nationale de sécurité sanitaire de l’alimentation, de l’environnement et du travail), Licence Ouverte / Open Licence 2.0 (Etalab). Extrait : plats composés, pâtisseries et viennoiseries."
+      },
+      "portions": {
+        "title": "Portions types",
+        "text": "Tailles de portion médianes de l’enquête nationale menuCH (OSAV, Bulletin nutritionnel suisse 2021), utilisées seulement pour les soupes, la fondue, la salade de pommes de terre et le birchermüesli."
       },
       "products": {
         "title": "Produits emballés",
@@ -428,6 +439,13 @@
     "time": "Heure",
     "days": "Jours · {{days}}",
     "deleteTitle": "Supprimer ce rappel ?",
-    "deleteText": "« {{label}} » ne sera plus envoyé."
+    "deleteText": "« {{label}} » ne sera plus envoyé.",
+    "review": {
+      "title": "Bilan de la semaine",
+      "text": "Le lundi matin, un résumé de la semaine écoulée.",
+      "toggle": "Notification du bilan de la semaine",
+      "time": "Heure de la notification",
+      "needsPush": "Activez d’abord les notifications sur cet appareil."
+    }
   }
 }

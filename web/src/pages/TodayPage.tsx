@@ -13,6 +13,7 @@ import { MoreOptions } from '../components/food';
 import { mealForTime } from '../components/dashboard/logic';
 import { WaterCard } from '../components/dashboard/WaterCard';
 import { WorkoutCard } from '../components/dashboard/WorkoutCard';
+import { FastingCard } from '../components/dashboard/FastingCard';
 import { WellbeingCard } from '../components/health/WellbeingCard';
 import { PlannedTodayCard } from '../components/batch/PlannedSlots';
 import { IconPlus } from '../components/icons';
@@ -62,6 +63,7 @@ export function TodayPage() {
                 {dashboard.data.by_meal && <MealsCard date={date} byMeal={dashboard.data.by_meal} />}
                 <PlannedTodayCard date={date} />
                 <WorkoutCard dashboard={dashboard.data} />
+                <FastingCard />
                 {showWellbeing && <WellbeingCard date={date} />}
               </MoreOptions>
             </div>
@@ -79,6 +81,7 @@ export function TodayPage() {
               </div>
               <div className="flex flex-col gap-4">
                 <WaterCard date={date} totalMl={dashboard.data.totals.water_ml} targetMl={dashboard.data.targets?.water_ml ?? null} />
+                <FastingCard />
                 <WorkoutCard dashboard={dashboard.data} />
                 <WeightCard dashboard={dashboard.data} onAdd={() => setAddingWeight(true)} />
                 {showWellbeing && <WellbeingCard date={date} />}

@@ -66,6 +66,8 @@
     "donation": "Dankeskarten",
     "donationHint": "Zeigt ab und zu eine Karte an, um die App zu unterstützen.",
     "notSaved": "Einstellung nicht gespeichert: {{error}}",
+    "fasting": "Intervallfasten",
+    "fastingHint": "Zeigt den Fasten-Timer an (standardmässig ausgeblendet).",
     "activityToTarget": "Aktivität zu meinem Tagesziel addieren",
     "activityToTargetHint": "Der geschätzte Energieverbrauch des Cardios wird an diesem Tag zum angezeigten Ziel addiert. Standardmässig aus: Das Ziel bleibt dasjenige Ihres Profils."
   },
@@ -250,6 +252,7 @@
     "activity": "Aktivität",
     "targetsManual": "Manuelle Ziele",
     "targetsAuto": "Automatische Ziele",
+    "photoMemory": "Gespeicherte Foto-Korrekturen",
     "dataNav": "Gesundheit und Daten",
     "report": "Druckbarer Bericht",
     "reportDetail": "Ärztin, Arzt, Coach",
@@ -300,6 +303,14 @@
       "foods": {
         "title": "Lebensmittel",
         "text": "Quelle: Schweizer Nährwertdatenbank, Bundesamt für Lebensmittelsicherheit und Veterinärwesen (BLV), naehrwertdaten.ch"
+      },
+      "dishes": {
+        "title": "Zusammengesetzte Gerichte",
+        "text": "Nährwerttabelle Ciqual 2025, ANSES (französische Agentur für Lebensmittel-, Umwelt- und Arbeitssicherheit), Licence Ouverte / Open Licence 2.0 (Etalab). Auszug: zusammengesetzte Gerichte, Gebäck und Backwaren."
+      },
+      "portions": {
+        "title": "Typische Portionen",
+        "text": "Mediane Portionengrössen der nationalen Erhebung menuCH (BLV, Schweizer Ernährungsbulletin 2021), nur für Suppen, Fondue, Kartoffelsalat und Birchermüesli verwendet."
       },
       "products": {
         "title": "Verpackte Produkte",
@@ -428,6 +439,13 @@
     "time": "Uhrzeit",
     "days": "Tage · {{days}}",
     "deleteTitle": "Diese Erinnerung löschen?",
-    "deleteText": "«{{label}}» wird nicht mehr gesendet."
+    "deleteText": "«{{label}}» wird nicht mehr gesendet.",
+    "review": {
+      "title": "Wochenrückblick",
+      "text": "Am Montagmorgen eine Zusammenfassung der vergangenen Woche.",
+      "toggle": "Mitteilung zum Wochenrückblick",
+      "time": "Uhrzeit der Mitteilung",
+      "needsPush": "Aktivieren Sie zuerst die Mitteilungen auf diesem Gerät."
+    }
   }
 }

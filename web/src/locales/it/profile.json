@@ -66,6 +66,8 @@
     "donation": "Schede di ringraziamento",
     "donationHint": "Mostra di tanto in tanto una scheda per sostenere l’applicazione.",
     "notSaved": "Preferenza non salvata: {{error}}",
+    "fasting": "Digiuno intermittente",
+    "fastingHint": "Mostra il timer del digiuno (nascosto per impostazione predefinita).",
     "activityToTarget": "Aggiungere l’attività all’obiettivo del giorno",
     "activityToTargetHint": "L’energia stimata del cardio si aggiunge all’obiettivo mostrato quel giorno. Disattivato per impostazione predefinita: l’obiettivo resta quello del profilo."
   },
@@ -250,6 +252,7 @@
     "activity": "Attività",
     "targetsManual": "Obiettivi manuali",
     "targetsAuto": "Obiettivi automatici",
+    "photoMemory": "Correzioni foto memorizzate",
     "dataNav": "Salute e dati",
     "report": "Rapporto stampabile",
     "reportDetail": "Medico, coach",
@@ -300,6 +303,14 @@
       "foods": {
         "title": "Alimenti",
         "text": "Fonte: Banca dati svizzera dei valori nutritivi, Ufficio federale della sicurezza alimentare e di veterinaria (USAV), naehrwertdaten.ch"
+      },
+      "dishes": {
+        "title": "Piatti composti",
+        "text": "Tabella di composizione nutrizionale Ciqual 2025, ANSES (agenzia francese per la sicurezza sanitaria dell’alimentazione, dell’ambiente e del lavoro), Licence Ouverte / Open Licence 2.0 (Etalab). Estratto: piatti composti, pasticceria e prodotti da forno dolci."
+      },
+      "portions": {
+        "title": "Porzioni tipo",
+        "text": "Dimensioni mediane delle porzioni dell’indagine nazionale menuCH (USAV, Bollettino nutrizionale svizzero 2021), usate solo per zuppe, fondue, insalata di patate e birchermüesli."
       },
       "products": {
         "title": "Prodotti confezionati",
@@ -428,6 +439,13 @@
     "time": "Ora",
     "days": "Giorni · {{days}}",
     "deleteTitle": "Eliminare questo promemoria?",
-    "deleteText": "«{{label}}» non verrà più inviato."
+    "deleteText": "«{{label}}» non verrà più inviato.",
+    "review": {
+      "title": "Bilancio della settimana",
+      "text": "Il lunedì mattina, un riepilogo della settimana trascorsa.",
+      "toggle": "Notifica del bilancio della settimana",
+      "time": "Ora della notifica",
+      "needsPush": "Attivi prima le notifiche su questo dispositivo."
+    }
   }
 }

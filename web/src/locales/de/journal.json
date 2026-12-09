@@ -20,8 +20,12 @@
       "off": "OFF",
       "custom": "Eigen",
       "recipe": "Rezept",
-      "ai": "KI"
-    }
+      "ai": "KI",
+      "ciqual": "Ciqual"
+    },
+    "portionMenuch": "Typische Portion: Schweizer Median menuCH (BLV).",
+    "portionNone": "Keine offizielle Portion: Werte pro 100 g, geben Sie das Gewicht ein.",
+    "sourceCiqual": "Quelle: Ciqual-Tabelle 2025 (ANSES), Licence Ouverte."
   },
   "more": {
     "show": "Mehr Optionen",
@@ -82,7 +86,8 @@
     "copySubmit_one": "{{count}} Lebensmittel kopieren",
     "copySubmit_other": "{{count}} Lebensmittel kopieren",
     "copied_one": "{{count}} Lebensmittel kopiert ({{meal}}, {{day}}).",
-    "copied_other": "{{count}} Lebensmittel kopiert ({{meal}}, {{day}})."
+    "copied_other": "{{count}} Lebensmittel kopiert ({{meal}}, {{day}}).",
+    "alreadyCopied": "Bereits kopiert: Es wurde nichts doppelt erfasst."
   },
   "add": {
     "title": "{{into}} hinzufügen",
@@ -123,7 +128,12 @@
     "emptyTitle": "Lebensmittel suchen",
     "emptyText": "Schweizer Nährwertdatenbank, Open Food Facts, Ihre Lebensmittel und Ihre Rezepte. Ihre zuletzt verwendeten Lebensmittel und Favoriten erscheinen hier.",
     "favorites": "Favoriten",
-    "recent": "Zuletzt verwendet"
+    "recent": "Zuletzt verwendet",
+    "scopeLabel": "Suchbereich",
+    "scopeAll": "Alle Lebensmittel",
+    "scopeDishes": "Restaurant / Gerichte",
+    "dishesHint": "Zusammengesetzte Gerichte aus offiziellen Datenbanken (Ciqual, Schweizer Datenbank). Passen Sie die Menge in Gramm an.",
+    "noDishes": "Keine Gerichte verfügbar"
   },
   "scan": {
     "problems": {
@@ -229,7 +239,12 @@
     "addItem": "Lebensmittel hinzufügen",
     "total": "Total",
     "atLeastOne": "Fügen Sie mindestens ein Lebensmittel hinzu.",
-    "submit": "Alles hinzufügen {{into}}"
+    "submit": "Alles hinzufügen {{into}}",
+    "memory": "Nach Ihren Gewohnheiten korrigiert (Vorschlag: {{name}}).",
+    "memoryUndo": "Rückgängig",
+    "replace": "Durch ein Lebensmittel ersetzen",
+    "replaceTitle": "Durch ein Lebensmittel ersetzen",
+    "memoryNote": "Ihre Korrekturen werden für die nächsten Fotos gespeichert (Profil › Foto-Korrekturen)."
   },
   "details": {
     "title": "Nährwertdetails",
@@ -340,5 +355,95 @@
       "empty": "Behalten Sie mindestens ein Lebensmittel (oder löschen Sie den Favoriten).",
       "qty": "Jede Menge muss zwischen 0 und {{max}} liegen."
     }
+  },
+  "dayCopy": {
+    "open": "Tag kopieren nach…",
+    "title": "Tag kopieren",
+    "hint": "Jedes Lebensmittel behält seine Mahlzeit. Wasser wird nicht kopiert.",
+    "empty": "Dieser Tag ist leer: Fügen Sie zuerst Lebensmittel hinzu.",
+    "submit_one": "{{count}} Lebensmittel kopieren",
+    "submit_other": "{{count}} Lebensmittel kopieren",
+    "copied_one": "{{count}} Lebensmittel kopiert ({{day}}).",
+    "copied_other": "{{count}} Lebensmittel kopiert ({{day}}).",
+    "already": "Bereits kopiert: Es wurde nichts doppelt erfasst."
+  },
+  "shortcuts": {
+    "yesterday": "gestern",
+    "like": "Wie {{day}}",
+    "usual": "Ihre übliche Mahlzeit",
+    "usualTitle": "Ihr übliches {{meal}}",
+    "summary_one": "{{count}} Lebensmittel, {{kcal}} ({{day}}).",
+    "summary_other": "{{count}} Lebensmittel, {{kcal}} ({{day}}).",
+    "confirm_one": "{{count}} Lebensmittel hinzufügen",
+    "confirm_other": "{{count}} Lebensmittel hinzufügen",
+    "done_one": "{{count}} Lebensmittel hinzugefügt ({{meal}}).",
+    "done_other": "{{count}} Lebensmittel hinzugefügt ({{meal}})."
+  },
+  "photoMemory": {
+    "title": "Gespeicherte Foto-Korrekturen",
+    "intro": "Wenn Sie ein von der Fotoanalyse vorgeschlagenes Lebensmittel korrigieren, merkt sich die App dies und wendet dieselbe Korrektur beim nächsten Mal an, ohne erneuten KI-Aufruf.",
+    "emptyTitle": "Keine gespeicherten Korrekturen",
+    "emptyText": "Korrigieren Sie nach einer Fotoanalyse ein Lebensmittel: Es erscheint dann hier.",
+    "factor": "Menge angepasst auf {{pct}} %",
+    "sameQuantity": "Gleiche Menge",
+    "applied_one": "{{n}}-mal angewendet",
+    "applied_other": "{{n}}-mal angewendet",
+    "deleteOne": "Korrektur für {{label}} vergessen",
+    "clear": "Alles vergessen",
+    "clearTitle": "Alle Korrekturen vergessen?",
+    "clearText": "Die nächsten Fotoanalysen werden nicht mehr nach Ihren Gewohnheiten korrigiert.",
+    "clearConfirm": "Alles vergessen"
+  },
+  "fasting": {
+    "title": "Intervallfasten",
+    "duration": "{{hours}} Std. {{minutes}} Min.",
+    "disabledTitle": "Funktion deaktiviert",
+    "disabledText": "Das Erfassen von Intervallfasten ist freiwillig. Aktivieren Sie es hier oder unter Profil › Einstellungen.",
+    "enable": "Fasten-Erfassung aktivieren",
+    "warning": "Fasten ist nicht für alle geeignet: Bei Schwangerschaft oder Stillzeit, Diabetes, (früheren oder aktuellen) Essstörungen oder einer medizinischen Behandlung fragen Sie zuerst Ihre Ärztin oder Ihren Arzt. Dieses Werkzeug ist ein einfacher Timer, keine medizinische Beratung.",
+    "pendingSync": "Auf diesem Gerät gespeichert: Synchronisierung, sobald wieder eine Verbindung besteht.",
+    "progressAria": "Fasten: {{elapsed}} von {{target}}",
+    "reached": "Ziel erreicht",
+    "elapsed": "Verstrichene Zeit",
+    "inProgress": "Fasten läuft",
+    "goal": "Ziel: {{preset}}",
+    "customGoal": "{{hours}} Std.",
+    "startedAt": "Beginn",
+    "endedAt": "Ende",
+    "endsAt": "Geplantes Ende",
+    "remaining": "Noch {{duration}}",
+    "end": "Fasten beenden",
+    "editStart": "Beginn ändern",
+    "save": "Speichern",
+    "delete": "Dieses Fasten löschen",
+    "notify": "Am Ende benachrichtigen",
+    "notifyHint": "Mitteilung, wenn die Dauer erreicht ist.",
+    "notifySettings": "Einstellungen",
+    "startTitle": "Fasten starten",
+    "presetLabel": "Fastendauer",
+    "custom": "Andere",
+    "presetHint": {
+      "window": "{{fast}} Std. fasten, dann {{eat}} Std. essen.",
+      "custom": "Wählen Sie die Fastendauer (1 bis 72 Std.)."
+    },
+    "customHours": "Fastendauer",
+    "hoursUnit": "Std.",
+    "customError": "Zwischen 1 und 72 Stunden.",
+    "startedEarlier": "Früher begonnen?",
+    "startedEarlierHint": "Freiwillig: Zeit Ihrer letzten Mahlzeit.",
+    "start": "Fasten starten",
+    "statsTitle": "Ihr Fasten",
+    "streak": "Serie",
+    "days_one": "{{n}} Tag",
+    "days_other": "{{n}} Tage",
+    "completed": "Geschafft",
+    "longest": "Am längsten",
+    "historyTitle": "Verlauf",
+    "historyEmpty": "Noch kein beendetes Fasten.",
+    "editAria": "Fasten vom {{date}} bearbeiten",
+    "editTitle": "Fasten bearbeiten",
+    "goalReached": "Ziel erreicht",
+    "goalMissed": "Vorher beendet",
+    "cardIdle": "Kein laufendes Fasten. Tippen Sie, um eines zu starten."
   }
 }

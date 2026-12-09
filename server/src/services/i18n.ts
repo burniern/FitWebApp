@@ -66,6 +66,10 @@ const FR = {
   'push.ops.replication_stale': 'La réplication hors site (Litestream) semble arrêtée.',
 
   'reminder.water': 'Eau',
+  'push.review.title': 'Votre bilan de la semaine',
+  'push.review.body': '{logged} jour(s) noté(s) sur 7. Découvrez vos moyennes et vos progrès.',
+  'push.fast.title': 'Jeûne terminé',
+  'push.fast.body': 'Votre jeûne de {hours} h est atteint. Bravo !',
   'reminder.workout': 'Séance d’entraînement',
   'meal.custom': 'Repas {n}',
 
@@ -143,6 +147,10 @@ const DE: Catalog = {
   'push.ops.replication_stale': 'Die externe Replikation (Litestream) scheint angehalten.',
 
   'reminder.water': 'Wasser',
+  'push.review.title': 'Ihr Wochenrückblick',
+  'push.review.body': '{logged} von 7 Tagen eingetragen. Entdecken Sie Ihre Durchschnittswerte und Fortschritte.',
+  'push.fast.title': 'Fasten beendet',
+  'push.fast.body': 'Ihr Fasten von {hours} Std. ist erreicht. Bravo!',
   'reminder.workout': 'Training',
   'meal.custom': 'Mahlzeit {n}',
 
@@ -211,6 +219,10 @@ const IT: Catalog = {
   'push.ops.replication_stale': 'La replica esterna (Litestream) sembra ferma.',
 
   'reminder.water': 'Acqua',
+  'push.review.title': 'Il Suo bilancio della settimana',
+  'push.review.body': '{logged} giorni su 7 registrati. Scopra le Sue medie e i Suoi progressi.',
+  'push.fast.title': 'Digiuno terminato',
+  'push.fast.body': 'Ha raggiunto il Suo digiuno di {hours} h. Complimenti!',
   'reminder.workout': 'Sessione di allenamento',
   'meal.custom': 'Pasto {n}',
 
@@ -280,6 +292,10 @@ const EN: Catalog = {
   'push.ops.replication_stale': 'Off-site replication (Litestream) appears to have stopped.',
 
   'reminder.water': 'Water',
+  'push.review.title': 'Your weekly review',
+  'push.review.body': '{logged} of 7 days logged. See your averages and progress.',
+  'push.fast.title': 'Fast complete',
+  'push.fast.body': 'You have reached your {hours} h fast. Well done!',
   'reminder.workout': 'Workout',
   'meal.custom': 'Meal {n}',
 

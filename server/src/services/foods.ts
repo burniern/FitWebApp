@@ -113,6 +113,9 @@ export interface FoodBaseRow {
   micros: string;
   /** Noms, catégories et synonymes par langue (JSON `FoodI18n`, migration 013) ; NULL pour un aliment personnel. */
   i18n: string | null;
+  /** Phase 19 (migration 018) : plat composé (1) et origine documentée de la portion du catalogue. */
+  dish: number;
+  serving_source: string | null;
   created_at: string;
   updated_at: string;
 }
@@ -219,6 +222,8 @@ export function rowToFood(r: FoodBaseRow & { favorite?: number }, lang: AppLocal
     salt_g: r.salt_g,
     micros: parseMicros(r.micros),
     favorite: r.favorite === 1,
+    dish: r.dish === 1,
+    serving_source: r.serving_source === 'menuch' ? 'menuch' : null,
   };
 }
 
@@ -448,6 +453,29 @@ export function nameTier(name: string, terms: string[]): number | null {
   return 2;
 }
 
+/** Rang de source à pertinence égale (0 = d'abord). */
+const SOURCE_RANK: Partial<Record<FoodSource, number>> = { ciqual: 1, off: 2 };
+
+/**
+ * Plats composés (« Restaurant / plats ») sans texte de recherche : favoris et plats déjà utilisés d'abord, puis
+ * ordre alphabétique du nom affiché (langue de l'utilisateur).
+ */
+export function listDishes(db: Db, userId: number, limit: number, lang: AppLocale = 'fr'): Food[] {
+  const rows = all<FoodRow>(
+    db,
+    `${FOOD_SELECT} WHERE f.dish = 1 AND ${VISIBLE}
+      ORDER BY favorite DESC, use_count DESC, f.name COLLATE NOCASE, f.id LIMIT 2000`,
+    userId,
+    userId,
+  );
+  const collator = new Intl.Collator(lang, { sensitivity: 'base' });
+  return rows
+    .map((r) => ({ r, food: rowToFood(r, lang) }))
+    .sort((a, b) => b.r.favorite - a.r.favorite || b.r.use_count - a.r.use_count || collator.compare(a.food.name, b.food.name))
+    .slice(0, limit)
+    .map((x) => x.food);
+}
+
 /** Nombre maximal de candidats FTS reclassés en mémoire. */
 const SEARCH_CANDIDATES = 200;
 
@@ -465,9 +493,17 @@ function foodBm25Weights(lang: AppLocale): string {
  * égalité, les aliments de référence (base suisse, perso, recettes) avant le cache Open Food Facts, puis le rang bm25
  * (langue de l'utilisateur pondérée), puis la longueur du nom.
  */
-export function searchLocalFoods(db: Db, userId: number, q: string, limit: number, lang: AppLocale = 'fr'): Food[] {
+export function searchLocalFoods(
+  db: Db,
+  userId: number,
+  q: string,
+  limit: number,
+  lang: AppLocale = 'fr',
+  opts: { dishesOnly?: boolean } = {},
+): Food[] {
   const match = ftsQuery(q);
   if (!match) return [];
+  const dishFilter = opts.dishesOnly ? 'AND f.dish = 1' : '';
   // Catalogue partagé + aliments de l'utilisateur uniquement ; favoris et compteurs de l'utilisateur.
   const rows = all<FoodRow>(
     db,
@@ -475,7 +511,7 @@ export function searchLocalFoods(db: Db, userId: number, q: string, limit: numbe
        FROM foods_fts
        JOIN foods f ON f.id = foods_fts.rowid
        LEFT JOIN user_food_stats s ON s.food_id = f.id AND s.user_id = ?
-      WHERE foods_fts MATCH ? AND ${VISIBLE}
+      WHERE foods_fts MATCH ? AND ${VISIBLE} ${dishFilter}
       ORDER BY favorite DESC, use_count DESC, bm25(foods_fts, ${foodBm25Weights(lang)}) ASC, length(f.name) ASC, f.id ASC
       LIMIT ?`,
     userId,
@@ -487,9 +523,10 @@ export function searchLocalFoods(db: Db, userId: number, q: string, limit: numbe
   return rows
     .map((r, i) => {
       const food = rowToFood(r, lang);
-      return { r, food, i, t: nameTier(food.name, terms) ?? 3, off: r.source === 'off' ? 1 : 0 };
+      return { r, food, i, t: nameTier(food.name, terms) ?? 3, off: SOURCE_RANK[r.source] ?? 0 };
     })
-    // À pertinence égale, les aliments de référence (base suisse, perso, recettes) passent avant le cache OFF.
+    // À pertinence égale, les aliments de référence (base suisse, perso, recettes) passent avant Ciqual (plats
+    // français, noms en français et en anglais seulement), puis le cache OFF.
     .sort(
       (a, b) =>
         b.r.favorite - a.r.favorite || b.r.use_count - a.r.use_count || a.t - b.t || a.off - b.off || a.i - b.i,

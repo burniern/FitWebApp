@@ -6,15 +6,16 @@ import { CardioTab } from './progress/CardioTab';
 import { MeasurementsTab } from './progress/MeasurementsTab';
 import { NutritionTab } from './progress/NutritionTab';
 import { RecordsTab } from './progress/RecordsTab';
+import { ReviewTab } from './progress/ReviewTab';
 import { WeightTab } from './progress/WeightTab';
 import { WellbeingTab } from './progress/WellbeingTab';
 
-type Tab = 'poids' | 'mensurations' | 'nutrition' | 'records' | 'cardio' | 'bien-etre';
-const BASE_TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'records', 'cardio'];
+type Tab = 'poids' | 'mensurations' | 'nutrition' | 'bilan' | 'records' | 'cardio' | 'bien-etre';
+const BASE_TABS: readonly Tab[] = ['poids', 'mensurations', 'nutrition', 'bilan', 'records', 'cardio'];
 
 /**
- * Progrès : poids, mensurations, nutrition (moyennes et graphique), records, cardio et bien-être (phase 21, masquable
- * dans les préférences). Grilles sur tablette et PC.
+ * Progrès : poids, mensurations, nutrition (moyennes et graphique), bilan hebdomadaire (phase 19), records, cardio et
+ * bien-être (phase 21, masquable dans les préférences). Grilles sur tablette et PC.
  */
 export function ProgressPage() {
   const { t } = useTranslation('progress');
@@ -43,6 +44,8 @@ export function ProgressPage() {
           <MeasurementsTab />
         ) : tab === 'nutrition' ? (
           <NutritionTab />
+        ) : tab === 'bilan' ? (
+          <ReviewTab />
         ) : tab === 'records' ? (
           <RecordsTab />
         ) : tab === 'cardio' ? (
