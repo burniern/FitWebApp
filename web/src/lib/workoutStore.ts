@@ -8,7 +8,7 @@ import { useSyncExternalStore } from 'react';
 import { del as idbDel, get as idbGet, set as idbSet } from 'idb-keyval';
 import type { CoachSuggestion, ExerciseSummary, FinishWorkoutResponse, GymEquipment, Workout, WorkoutUpsert } from '@shared/types';
 import { api, errorMessage, isApiError } from '../api/client';
-import { normalizeSets, toUpsert, type LastMap, type PlanEntry } from './workoutLogic';
+import { normalizeSets, tidyWorkout, toUpsert, type LastMap, type PlanEntry } from './workoutLogic';
 
 // ───────────── Stockage clé-valeur ─────────────
 
@@ -361,9 +361,16 @@ export class WorkoutStore {
     if (!this.active) return;
     const next = mut(this.active);
     if (next === this.active) return;
+    // Phase 20 : groupes (supersets, circuits) réparés après chaque modification (déplacement, suppression…).
+    const tidy = tidyWorkout(next.workout.sets, next.workout.groups);
     this.active = {
       ...next,
-      workout: { ...next.workout, sets: normalizeSets(next.workout.sets), updated_at: this.now().toISOString() },
+      workout: {
+        ...next.workout,
+        sets: tidy.sets,
+        ...(tidy.groups.length || next.workout.groups ? { groups: tidy.groups } : {}),
+        updated_at: this.now().toISOString(),
+      },
     };
     void this.persistActive();
     this.scheduleSync();

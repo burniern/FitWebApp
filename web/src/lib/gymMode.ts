@@ -2,11 +2,16 @@
  * Mode salle (phase 13) : tablette posée ou fixée en salle, une série à la fois en très gros.
  * - préférence mémorisée sur l'appareil (`on` / `off`), proposée automatiquement sur tablette (≥ 768 px)
  *   tant que l'utilisateur n'a pas choisi ;
- * - navigation de série en série dans l'ordre de la séance (logique pure, testée).
+ * - navigation de série en série dans l'ordre de la séance (logique pure, testée) ; depuis la phase 20, les supersets /
+ *   circuits s'enchaînent tour par tour (A1, A2, A1, A2…) via `workoutSequence`.
  */
 import { useSyncExternalStore } from 'react';
 import type { WorkoutSet } from '@shared/types';
+import { workoutSequence } from '@shared/groups';
 import { normalizeSets } from './workoutLogic';
+
+/** Ordre d'enchaînement : exercice par exercice, groupes tour par tour. */
+const ordered = (sets: ReadonlyArray<WorkoutSet>): WorkoutSet[] => workoutSequence(normalizeSets(sets));
 
 export const GYM_MODE_KEY = 'fitwebapp.gymMode';
 /** Largeur à partir de laquelle le mode salle est proposé (tablette). */
@@ -65,7 +70,7 @@ export function useGymMode(): { on: boolean; suggest: boolean; set: (on: boolean
 
 /** Série affichée : celle choisie (si elle existe encore), sinon la première non validée, sinon la dernière. */
 export function currentSet(sets: ReadonlyArray<WorkoutSet>, cursor: string | null): WorkoutSet | null {
-  const list = normalizeSets(sets);
+  const list = ordered(sets);
   if (cursor) {
     const c = list.find((s) => s.id === cursor);
     if (c) return c;
@@ -75,14 +80,14 @@ export function currentSet(sets: ReadonlyArray<WorkoutSet>, cursor: string | nul
 
 /** Série suivante dans l'ordre de la séance (null : dernière). */
 export function nextSetId(sets: ReadonlyArray<WorkoutSet>, id: string): string | null {
-  const list = normalizeSets(sets);
+  const list = ordered(sets);
   const i = list.findIndex((s) => s.id === id);
   return i >= 0 ? (list[i + 1]?.id ?? null) : null;
 }
 
 /** Série précédente (null : première). */
 export function prevSetId(sets: ReadonlyArray<WorkoutSet>, id: string): string | null {
-  const list = normalizeSets(sets);
+  const list = ordered(sets);
   const i = list.findIndex((s) => s.id === id);
   return i > 0 ? (list[i - 1]?.id ?? null) : null;
 }
@@ -110,6 +115,14 @@ export function setPosition(sets: ReadonlyArray<WorkoutSet>, id: string): SetPos
     set: s.is_warmup ? null : working.findIndex((x) => x.id === id) + 1,
     sets: working.length,
   };
+}
+
+/** Prochaine série non validée après `id` dans l'ordre d'enchaînement (null : aucune). */
+export function nextPendingAfter(sets: ReadonlyArray<WorkoutSet>, id: string): WorkoutSet | null {
+  const list = ordered(sets);
+  const i = list.findIndex((s) => s.id === id);
+  if (i < 0) return null;
+  return list.slice(i + 1).find((s) => !s.done) ?? list.slice(0, i).find((s) => !s.done) ?? null;
 }
 
 /** Toutes les séries sont validées. */

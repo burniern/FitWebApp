@@ -61,7 +61,9 @@
   "records": {
     "weight": "Max weight",
     "e1rm": "Estimated 1RM",
-    "volume": "Volume"
+    "volume": "Volume",
+    "reps": "Max reps",
+    "duration": "Longest hold"
   },
   "sync": {
     "synced": "Synced",
@@ -198,7 +200,9 @@
     "noRecord": "No new record this time. Keep it up!",
     "warmupSet": "W {{value}}",
     "noSetDone": "No sets completed",
-    "done": "Done"
+    "done": "Done",
+    "recordToast_one": "{{count}} new record!",
+    "recordToast_other": "{{count}} new records!"
   },
   "saveTemplate": {
     "title": "Save as template",
@@ -336,7 +340,8 @@
       "builtin": "Ready-made programmes",
       "ai": "AI-generated",
       "custom": "My programmes",
-      "gentle": "Gentle programmes"
+      "gentle": "Gentle programmes",
+      "home": "At home, no equipment"
     },
     "source": {
       "builtin": "Ready-made",
@@ -363,7 +368,9 @@
     "saved": "Programme saved",
     "gentleBadge": "Gentle",
     "gentleHint": "Balance, mobility and gentle strength, with no weights, at your own pace.",
-    "gentleComfortHint": "Recommended in comfort mode: balance, mobility and gentle strength, with no weights, at your own pace."
+    "gentleComfortHint": "Recommended in comfort mode: balance, mobility and gentle strength, with no weights, at your own pace.",
+    "homeBadge": "Home",
+    "homeHint": "Bodyweight only: a mat and a sturdy chair are all you need."
   },
   "editor": {
     "programName": "Programme name",
@@ -397,7 +404,8 @@
       "noDay": "Add at least one day.",
       "maxDays": "7 days maximum.",
       "dayName": "Each day must have a name.",
-      "inDay": "{{day}}: {{error}}"
+      "inDay": "{{day}}: {{error}}",
+      "group": "A group must contain at least two consecutive exercises."
     }
   },
   "templates": {
@@ -590,5 +598,66 @@
     "chair": "Keep a sturdy chair or a worktop within reach to hold on to.",
     "pace": "Move slowly, breathe normally and take breaks as often as you need.",
     "progress": "The coach only increases the duration or the number of repetitions, never the weight."
+  },
+  "group": {
+    "kinds": {
+      "superset": "Superset",
+      "circuit": "Circuit"
+    },
+    "badge": "{{label}} · {{kind}}",
+    "round": "Round {{n}}/{{count}}",
+    "next": "No rest, go straight to: {{name}}",
+    "gymNext": "Next: {{name}}",
+    "restAfter": "Rest {{rest}} after the last exercise of each round",
+    "linkNext": "Group with the next exercise",
+    "unlink": "Remove from group",
+    "settings": "Group settings",
+    "settingsTitle": "Group {{key}}",
+    "kind": "Group type",
+    "kindHint": {
+      "superset": "Two or more exercises back to back, rest after the last one.",
+      "circuit": "Several exercises in successive rounds, rest between rounds."
+    },
+    "rounds": "Rounds",
+    "rest": "Rest between rounds (s)",
+    "roundsCount_one": "{{count}} round",
+    "roundsCount_other": "{{count}} rounds",
+    "meta": "{{kind}} {{key}} · {{rounds}} · rest {{rest}}",
+    "linkNextAria": "Group {{name}} with the next exercise",
+    "unlinkAria": "Remove {{name}} from the group",
+    "settingsAria": "Settings for group {{key}}",
+    "apply": "Apply"
+  },
+  "warmup": {
+    "button": "Calculated warm-up",
+    "buttonAria": "Calculate the warm-up for {{name}}",
+    "title": "Warm-up: {{name}}",
+    "intro": "Build-up before your first heavy set ({{weight}}). These sets count towards neither volume nor records.",
+    "bar": "Empty bar",
+    "pct": "{{pct}} of working weight",
+    "add": "Add the warm-up",
+    "added": "Warm-up added.",
+    "methodBar": "Method: empty bar × 10, then 40% × 5, 60% × 3 and 80% × 1, rounded to the weights available.",
+    "methodOther": "Method: 40% × 10, then 60% × 3 and 80% × 1, rounded to the weights available."
+  },
+  "stretch": {
+    "title": "Gentle stretches (optional)",
+    "intro_one": "{{count}} stretch for the muscles you worked, about {{minutes}} min.",
+    "intro_other": "{{count}} stretches for the muscles you worked, about {{minutes}} min.",
+    "start": "Start stretching",
+    "skip": "Skip",
+    "skipAll": "Not this time",
+    "step": "Stretch {{n}} of {{count}}",
+    "side": "Side {{n}} of 2",
+    "hold": "Hold for {{time}}",
+    "holdSides": "Hold for {{time}} on each side",
+    "go": "Start the timer",
+    "timeLeft": "Time remaining: {{time}}",
+    "next": "Next stretch",
+    "otherSide": "Switch sides",
+    "finish": "Finish",
+    "done": "Stretching done. Well done!",
+    "safety": "Stretch without pain, breathing calmly; stop if anything feels wrong.",
+    "close": "Close"
   }
 }

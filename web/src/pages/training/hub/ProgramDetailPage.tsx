@@ -112,7 +112,7 @@ export function ProgramDetailPage() {
               action={p.active && i === p.next_day_index ? <Badge tone="accent">{t('programs.next')}</Badge> : undefined}
               data-testid="program-day"
             >
-              <PrescriptionList exercises={d.exercises} map={map} />
+              <PrescriptionList exercises={d.exercises} groups={d.groups} map={map} />
             </Card>
           ))}
         </div>

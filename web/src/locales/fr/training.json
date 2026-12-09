@@ -61,7 +61,9 @@
   "records": {
     "weight": "Charge max",
     "e1rm": "1RM estimé",
-    "volume": "Volume"
+    "volume": "Volume",
+    "reps": "Max de répétitions",
+    "duration": "Tenue la plus longue"
   },
   "sync": {
     "synced": "Synchronisé",
@@ -198,7 +200,9 @@
     "noRecord": "Pas de nouveau record cette fois-ci. Continuez comme ça !",
     "warmupSet": "É {{value}}",
     "noSetDone": "Aucune série validée",
-    "done": "Terminé"
+    "done": "Terminé",
+    "recordToast_one": "{{count}} nouveau record !",
+    "recordToast_other": "{{count}} nouveaux records !"
   },
   "saveTemplate": {
     "title": "Enregistrer comme modèle",
@@ -336,7 +340,8 @@
       "builtin": "Programmes tout faits",
       "ai": "Générés par l’IA",
       "custom": "Mes programmes",
-      "gentle": "Programmes doux"
+      "gentle": "Programmes doux",
+      "home": "À la maison, sans matériel"
     },
     "source": {
       "builtin": "Tout fait",
@@ -363,7 +368,9 @@
     "saved": "Programme enregistré",
     "gentleBadge": "Doux",
     "gentleHint": "Équilibre, mobilité et force douce, sans charge, à votre rythme.",
-    "gentleComfortHint": "Conseillés en mode grand confort : équilibre, mobilité et force douce, sans charge, à votre rythme."
+    "gentleComfortHint": "Conseillés en mode grand confort : équilibre, mobilité et force douce, sans charge, à votre rythme.",
+    "homeBadge": "Maison",
+    "homeHint": "Au poids du corps : un tapis et une chaise stable suffisent."
   },
   "editor": {
     "programName": "Nom du programme",
@@ -397,7 +404,8 @@
       "noDay": "Ajoutez au moins un jour.",
       "maxDays": "7 jours au maximum.",
       "dayName": "Chaque jour doit avoir un nom.",
-      "inDay": "{{day}} : {{error}}"
+      "inDay": "{{day}} : {{error}}",
+      "group": "Un groupe doit réunir au moins deux exercices qui se suivent."
     }
   },
   "templates": {
@@ -590,5 +598,66 @@
     "chair": "Gardez une chaise stable ou un plan de travail à portée de main pour vous tenir.",
     "pace": "Bougez lentement, respirez normalement et faites des pauses aussi souvent que nécessaire.",
     "progress": "Le coach augmente seulement la durée ou le nombre de répétitions, jamais la charge."
+  },
+  "group": {
+    "kinds": {
+      "superset": "Superset",
+      "circuit": "Circuit"
+    },
+    "badge": "{{label}} · {{kind}}",
+    "round": "Tour {{n}}/{{count}}",
+    "next": "Sans repos, enchaînez : {{name}}",
+    "gymNext": "Ensuite : {{name}}",
+    "restAfter": "Repos {{rest}} après le dernier exercice du tour",
+    "linkNext": "Grouper avec l’exercice suivant",
+    "unlink": "Retirer du groupe",
+    "settings": "Réglages du groupe",
+    "settingsTitle": "Groupe {{key}}",
+    "kind": "Type de groupe",
+    "kindHint": {
+      "superset": "Deux exercices ou plus enchaînés, repos après le dernier.",
+      "circuit": "Plusieurs exercices en tours successifs, repos entre les tours."
+    },
+    "rounds": "Tours",
+    "rest": "Repos entre les tours (s)",
+    "roundsCount_one": "{{count}} tour",
+    "roundsCount_other": "{{count}} tours",
+    "meta": "{{kind}} {{key}} · {{rounds}} · repos {{rest}}",
+    "linkNextAria": "Grouper {{name}} avec l’exercice suivant",
+    "unlinkAria": "Retirer {{name}} du groupe",
+    "settingsAria": "Réglages du groupe {{key}}",
+    "apply": "Appliquer"
+  },
+  "warmup": {
+    "button": "Échauffement calculé",
+    "buttonAria": "Calculer l’échauffement de {{name}}",
+    "title": "Échauffement : {{name}}",
+    "intro": "Montée en charge avant votre première série lourde ({{weight}}). Ces séries ne comptent ni dans le volume ni dans les records.",
+    "bar": "Barre à vide",
+    "pct": "{{pct}} de la charge de travail",
+    "add": "Ajouter l’échauffement",
+    "added": "Échauffement ajouté.",
+    "methodBar": "Méthode : barre à vide × 10, puis 40 % × 5, 60 % × 3 et 80 % × 1, arrondis aux charges disponibles.",
+    "methodOther": "Méthode : 40 % × 10, puis 60 % × 3 et 80 % × 1, arrondis aux charges disponibles."
+  },
+  "stretch": {
+    "title": "Étirements doux (facultatif)",
+    "intro_one": "{{count}} étirement pour les muscles travaillés, environ {{minutes}} min.",
+    "intro_other": "{{count}} étirements pour les muscles travaillés, environ {{minutes}} min.",
+    "start": "Commencer les étirements",
+    "skip": "Passer",
+    "skipAll": "Pas cette fois",
+    "step": "Étirement {{n}} sur {{count}}",
+    "side": "Côté {{n}} sur 2",
+    "hold": "Tenir {{time}}",
+    "holdSides": "Tenir {{time}} de chaque côté",
+    "go": "Lancer le minuteur",
+    "timeLeft": "Temps restant : {{time}}",
+    "next": "Étirement suivant",
+    "otherSide": "Changer de côté",
+    "finish": "Terminer",
+    "done": "Étirements terminés. Bien joué !",
+    "safety": "Étirez sans douleur, en respirant calmement ; arrêtez en cas de gêne.",
+    "close": "Fermer"
   }
 }

@@ -89,7 +89,7 @@ function ActiveProgramCard({ program }: { program: Program }) {
       {day ? (
         <>
           <p className="mb-2 font-semibold">{t('hub.nextSession', { name: day.name })}</p>
-          <PrescriptionList exercises={day.exercises} map={map} compact />
+          <PrescriptionList exercises={day.exercises} groups={day.groups} map={map} compact />
           <Button
             size="lg"
             block

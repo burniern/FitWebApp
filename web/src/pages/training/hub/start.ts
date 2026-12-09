@@ -27,10 +27,17 @@ export function useHubStart(): { start: (s: HubStart) => void; pendingKey: strin
         s.kind === 'empty'
           ? { name: i18n.t('training:hub.freeSession') }
           : s.kind === 'template'
-            ? { name: s.template.name, template: s.template.exercises, template_id: s.template.id, exercises: s.exercises }
+            ? {
+                name: s.template.name,
+                template: s.template.exercises,
+                groups: s.template.groups,
+                template_id: s.template.id,
+                exercises: s.exercises,
+              }
             : {
                 name: s.program.days[s.dayIndex]?.name ?? s.program.name,
                 template: s.program.days[s.dayIndex]?.exercises ?? [],
+                groups: s.program.days[s.dayIndex]?.groups,
                 program_id: s.program.id,
                 program_day_index: s.dayIndex,
                 exercises: s.exercises,
