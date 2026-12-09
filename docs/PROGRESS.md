@@ -28,6 +28,7 @@
 - **Phase 16 — Production** : réplication hors site Litestream (profil Compose `litestream`, R2 par défaut, SSE-C, image épinglée par digest, conteneur durci), `scripts/restore.sh` (`--check` sans interruption, `--apply` avec confirmation, `--timestamp`, `--from-file`) vérifié de bout en bout par `scripts/verify-restore.sh` contre un faux S3 ; copie locale vérifiée (`quick_check`) avec rétention `BACKUP_RETENTION_DAYS`, commandes `backup` et `check-db` ; `GET /api/health/ready` publique sans détail ; pings Healthchecks.io / Uptime Kuma (liste d'hôtes autorisés) ; alertes push au super admin (une par 24 h et par motif) ; arrêt propre sur SIGTERM (point de contrôle WAL PASSIVE, garde de 20 s) ; tests de charge `load/` et index couvrant des records (migration 015) ; image sans npm ; matrice E2E de qualité visible (390/820/1180/1440 px × fr/de/it/en × clair/sombre/confort) + axe-core, zoom 200 %, clavier, mouvement réduit, workflow `e2e-matrice.yml` ; protocole `docs/TEST_SENIORS.md` ; guides `SAUVEGARDES.md`, `SUPERVISION.md`, `MIGRATION_SERVEUR.md`, `PERFORMANCE.md`, `CHECKLIST_LANCEMENT.md`.
 
 - **Phase 18 (branche `phase/18-nutrition`, en cours de relecture) — objectifs jours d'entraînement / jours de repos** : réglage dans Profil › Objectifs (désactivé par défaut, préréglage ±10 % ou écart personnalisé, glucides ou proportionnel, jours du programme ou saisis, aperçu avec moyenne hebdomadaire égale à l'objectif, bornes de sécurité), détection du jour (séance faite/en cours, rappel « Séance »), badge et changement du type du jour sur Aujourd'hui, objectifs du jour dans le journal, les rappels et Progrès › Nutrition, export du compte, migration 017.
+- **Phase 19 (branche `phase/19-nutrition-plus-dev`, en cours de relecture) — Nutrition +** : copie d'un repas ou d'une journée (jusqu'à J+7, sans l'eau, idempotente), raccourcis « Comme hier » / « Comme mardi » et « repas habituel » sur un repas vide (confirmation avant ajout) ; Progrès › Bilan (moyennes des jours notés, régularité, protéines, poids, entraînement, constats, navigation entre semaines) et push facultatif du lundi ; jeûne intermittent masqué par défaut (préréglages 12:12 à 18:6 ou durée libre, minuteur hors ligne qui survit au rechargement, push de fin facultatif, avertissement bienveillant, historique modifiable) ; 519 plats composés et pâtisseries de la table **Ciqual 2025** (ANSES, licence Etalab 2.0) et portions types **menuCH** (OSAV), filtre « Restaurant / plats », source affichée ; mémoire des corrections de l'analyse photo (par utilisateur, annulable, consultable et supprimable dans le profil, exportée) ; migration 018 ; E2E avec un faux service Anthropic local.
 
 ### Qualité (validation de la phase 16, 2026-12-06)
 - Tests backend (Vitest, intégration via `app.inject`, services externes simulés) : 884 tests (48 fichiers).
@@ -60,12 +61,13 @@
 - La route publique `/api/health/ready` révèle (états seulement) si la réplication hors site est utilisée et si la dernière sauvegarde est récente ; choix assumé pour la supervision externe.
 - Dons : limitation de débit du webhook en mémoire (remise à zéro au redémarrage) ; remboursement partiel sans effet ; conversion EUR/USD à taux fixes ; Cloudflare Access/WAF doivent exempter `/api/webhooks/stripe` ; TWINT et PayPal reconnus à la main.
 
+- Phase 19 : plats Ciqual nommés en français et en anglais seulement (l'ANSES ne publie ni allemand ni italien ; repli sur le nom français) ; portion type menuCH seulement quand une catégorie désigne le plat sans ambiguïté (sinon saisie en grammes) ; la mémoire photo ne reconnaît que des libellés identiques après normalisation (pas de rapprochement « riz » / « riz blanc ») ; jeûne hors ligne : en conflit avec un jeûne démarré sur un autre appareil, celui du serveur l'emporte ; à 390 px, les 5 onglets de Progrès passent sur deux lignes.
+
 ## Idées d'amélioration
 - Export/import des données (CSV/JSON) ; import du poids depuis Apple Santé (l'écriture dans Santé est impossible depuis une web app).
 - Records de répétitions et de durée pour le poids du corps ; suivi du cardio (distance en km, durée).
 - Surcharge progressive suggérée selon les séances précédentes.
 - Traduction en lot de toutes les consignes d'exercices en tâche de fond, et relecture des noms par un coach.
-- Mémorisation des corrections de l'analyse photo pour affiner les estimations suivantes.
-- Bilan hebdomadaire (moyennes, adhérence, volume par groupe musculaire).
+- Bilan hebdomadaire : volume par groupe musculaire (la phase 19 couvre la nutrition, la régularité et le nombre de séances).
 - Raccourci Apple « Ajouter 250 ml d'eau » via une URL dédiée.
 - Persistance de la limitation des connexions et journal des connexions.
