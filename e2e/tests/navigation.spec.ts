@@ -123,7 +123,8 @@ test('bas d’une page longue (normal puis grand confort) : navigation sur toute
     await expect(page.getByRole('heading', { level: 1, name: 'Profil' })).toBeVisible();
     // Préférences appliquées (la barre basse mesure alors sa hauteur réelle) avant de défiler jusqu'en bas.
     await expect(page.locator('html')).toHaveAttribute('data-comfort', String(comfort));
-    await page.waitForTimeout(100);
+    // Contenu chargé (cartes du profil arrivant après le titre) : sinon la page s'allonge après le défilement.
+    await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
     await page.waitForTimeout(200);
     const viewport = page.viewportSize()!;
