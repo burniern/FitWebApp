@@ -651,8 +651,6 @@
     "side": "Seite {{n}} von 2",
     "hold": "{{time}} halten",
     "holdSides": "{{time}} pro Seite halten",
-    "go": "Timer starten",
-    "timeLeft": "Verbleibende Zeit: {{time}}",
     "next": "Nächste Dehnübung",
     "otherSide": "Seite wechseln",
     "finish": "Beenden",

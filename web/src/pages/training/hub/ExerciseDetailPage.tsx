@@ -21,6 +21,7 @@ import { usePreferences } from '../../../lib/preferences';
 import { kgToLb, unitPreferencesOf } from '../../../lib/units';
 import { weightText, weightUnit } from '../../../lib/weight';
 import { formatVolume, levelLabel } from './labels';
+import { formatHold } from '../../../lib/workoutLogic';
 import { Badge, LoadingBlock } from './ui';
 
 /** Alterne les images (début / fin du mouvement) toutes les secondes pour simuler l'animation. */
@@ -85,23 +86,41 @@ function ProgressSection({ progress }: { progress: ExerciseProgress }) {
       {r && (
         <Card title={t('detail.records')} data-testid="exercise-records">
           <dl className="grid grid-cols-1 gap-3 text-center min-[400px]:grid-cols-3">
-            <div>
-              <dt className="text-xs text-muted">{t('records.weight')}</dt>
-              <dd className="text-lg font-bold tabular-nums">{weightText(r.max_weight_kg)}</dd>
-              <dd className="text-xs tabular-nums text-muted">
-                × {r.max_weight_reps} · {formatDateWithYear(r.max_weight_date)}
-              </dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('records.e1rm')}</dt>
-              <dd className="text-lg font-bold tabular-nums">{weightText(r.best_e1rm_kg)}</dd>
-              <dd className="text-xs text-muted">{formatDateWithYear(r.best_e1rm_date)}</dd>
-            </div>
-            <div>
-              <dt className="text-xs text-muted">{t('detail.bestVolume')}</dt>
-              <dd className="text-lg font-bold tabular-nums">{formatVolume(r.best_volume_kg)}</dd>
-              <dd className="text-xs text-muted">{formatDateWithYear(r.best_volume_date)}</dd>
-            </div>
+            {r.max_weight_kg > 0 && (
+              <>
+                <div>
+                  <dt className="text-xs text-muted">{t('records.weight')}</dt>
+                  <dd className="text-lg font-bold tabular-nums">{weightText(r.max_weight_kg)}</dd>
+                  <dd className="text-xs tabular-nums text-muted">
+                    × {r.max_weight_reps} · {formatDateWithYear(r.max_weight_date)}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">{t('records.e1rm')}</dt>
+                  <dd className="text-lg font-bold tabular-nums">{weightText(r.best_e1rm_kg)}</dd>
+                  <dd className="text-xs text-muted">{formatDateWithYear(r.best_e1rm_date)}</dd>
+                </div>
+                <div>
+                  <dt className="text-xs text-muted">{t('detail.bestVolume')}</dt>
+                  <dd className="text-lg font-bold tabular-nums">{formatVolume(r.best_volume_kg)}</dd>
+                  <dd className="text-xs text-muted">{formatDateWithYear(r.best_volume_date)}</dd>
+                </div>
+              </>
+            )}
+            {r.max_reps ? (
+              <div data-testid="exercise-record-reps">
+                <dt className="text-xs text-muted">{t('records.reps')}</dt>
+                <dd className="text-lg font-bold tabular-nums">{t('set.repsOnly', { count: r.max_reps })}</dd>
+                {r.max_reps_date && <dd className="text-xs text-muted">{formatDateWithYear(r.max_reps_date)}</dd>}
+              </div>
+            ) : null}
+            {r.max_duration_s ? (
+              <div data-testid="exercise-record-hold">
+                <dt className="text-xs text-muted">{t('records.duration')}</dt>
+                <dd className="text-lg font-bold tabular-nums">{formatHold(r.max_duration_s)}</dd>
+                {r.max_duration_date && <dd className="text-xs text-muted">{formatDateWithYear(r.max_duration_date)}</dd>}
+              </div>
+            ) : null}
           </dl>
         </Card>
       )}

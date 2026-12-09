@@ -651,8 +651,6 @@
     "side": "Lato {{n}} di 2",
     "hold": "Mantenere {{time}}",
     "holdSides": "Mantenere {{time}} per lato",
-    "go": "Avvia il timer",
-    "timeLeft": "Tempo rimanente: {{time}}",
     "next": "Allungamento successivo",
     "otherSide": "Cambiare lato",
     "finish": "Termina",

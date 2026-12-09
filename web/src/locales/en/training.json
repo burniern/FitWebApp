@@ -651,8 +651,6 @@
     "side": "Side {{n}} of 2",
     "hold": "Hold for {{time}}",
     "holdSides": "Hold for {{time}} on each side",
-    "go": "Start the timer",
-    "timeLeft": "Time remaining: {{time}}",
     "next": "Next stretch",
     "otherSide": "Switch sides",
     "finish": "Finish",

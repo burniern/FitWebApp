@@ -503,8 +503,16 @@ export class WorkoutStore {
     if (!s) throw new Error('Aucune séance en cours.');
     this.cancelDebounce();
     const endedAt = this.now().toISOString();
-    const sets = normalizeSets(dropUndone ? s.workout.sets.filter((x) => x.done) : s.workout.sets);
-    const workout: Workout = { ...s.workout, sets, status: 'done', ended_at: endedAt, updated_at: endedAt };
+    const tidy = tidyWorkout(dropUndone ? s.workout.sets.filter((x) => x.done) : s.workout.sets, s.workout.groups);
+    const sets = tidy.sets;
+    const workout: Workout = {
+      ...s.workout,
+      sets,
+      ...(s.workout.groups ? { groups: tidy.groups } : {}),
+      status: 'done',
+      ended_at: endedAt,
+      updated_at: endedAt,
+    };
     this.summary = {
       workout,
       exercises: s.exercises,

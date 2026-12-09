@@ -651,8 +651,6 @@
     "side": "Côté {{n}} sur 2",
     "hold": "Tenir {{time}}",
     "holdSides": "Tenir {{time}} de chaque côté",
-    "go": "Lancer le minuteur",
-    "timeLeft": "Temps restant : {{time}}",
     "next": "Étirement suivant",
     "otherSide": "Changer de côté",
     "finish": "Terminer",
