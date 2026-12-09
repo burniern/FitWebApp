@@ -237,6 +237,12 @@ user_preferences + activity_to_target           -- 0 par défaut : l'énergie du
 nutrition_cycling(user_id PK → users, enabled, gap_mode /*preset|custom*/, gap_kcal /*0–1500*/, split /*carbs|proportional*/,
           training_days_source /*program|manual*/, training_days_per_week /*1–6*/, updated_at)
 day_types(user_id → users, date TEXT, type /*training|rest*/, updated_at, PK (user_id, date))  -- choix manuel, prioritaire
+-- Phase 20 (migration 020) : supersets / circuits, programmes maison (docs/ENTRAINEMENT.md)
+workouts          + groups TEXT /*JSON ExerciseGroup[] | NULL*/
+workout_sets      + group_key TEXT /*'A'…'Z' | NULL*/
+workout_templates + groups TEXT NOT NULL DEFAULT '[]'
+programs          + home INTEGER /*0|1 : programme maison au poids du corps*/
+-- calculs partagés : shared/groups.ts (enchaînement, repos), shared/warmup.ts (échauffement), shared/stretches.ts
 ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conservé pour le budget*/, kind TEXT /*photo|program*/, model TEXT, input_tokens, output_tokens, created_at)
 ```
 
