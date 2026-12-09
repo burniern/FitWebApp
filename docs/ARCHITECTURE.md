@@ -237,6 +237,14 @@ user_preferences + activity_to_target           -- 0 par défaut : l'énergie du
 nutrition_cycling(user_id PK → users, enabled, gap_mode /*preset|custom*/, gap_kcal /*0–1500*/, split /*carbs|proportional*/,
           training_days_source /*program|manual*/, training_days_per_week /*1–6*/, updated_at)
 day_types(user_id → users, date TEXT, type /*training|rest*/, updated_at, PK (user_id, date))  -- choix manuel, prioritaire
+-- Phase 21 (migration 021) : santé et données (docs/DONNEES.md, docs/SECURITE.md § 6)
+wellbeing_settings(user_id PK → users, enabled /*1*/, vitals_enabled /*0*/, today_card /*0*/, updated_at)  -- défauts sans ligne
+wellbeing_days(id, user_id → users, date, sleep_min /*0–1440*/, sleep_quality, energy, mood /*1–5*/, steps /*0–150 000*/,
+          resting_hr /*25–220*/, created_at, updated_at, UNIQUE (user_id, date))
+blood_pressure(id, user_id → users, measured_at /*UTC à la minute*/, date /*jour local*/, systolic /*60–260*/, diastolic /*30–160, < sys*/,
+          pulse, note, created_at, UNIQUE (user_id, measured_at))  -- plusieurs mesures par jour
+shortcut_tokens(id, user_id → users, name, token_hash /*SHA-256, unique*/, prefix /*8 car.*/, scopes /*JSON, écriture seule*/,
+          created_at, expires_at, last_used_at, use_count, revoked_at)
 ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conservé pour le budget*/, kind TEXT /*photo|program*/, model TEXT, input_tokens, output_tokens, created_at)
 ```
 
@@ -275,6 +283,9 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Tableau de bord | `GET /api/dashboard?date=` → `Dashboard` (phase 18 : `targets` = objectifs du jour, `training_day` = musculation ou cardio faits/en cours, ou séance prévue (`TRAINING_DAY_SOURCES`), `day_plan` = type retenu, `cardio` = cardio du jour et énergie estimée) |
 | Cardio (phase 18, docs/CARDIO.md) | `GET /api/cardio?activity=&limit=&before=` → `CardioSession[]` · `GET /api/cardio/stats?activity=&weeks=` → `CardioStats` · `GET/PUT/DELETE /api/cardio/:id` (PUT idempotent, renvoie `new_records`) |
 | Jours d'entraînement / de repos (phase 18) | `GET/PUT /api/cycling` → `CyclingResponse` (réglage + plan calculé) · `GET /api/cycling/days?from=&to=` (92 jours au plus) → `DayPlan[]` · `PUT /api/cycling/day {date, type: training\|rest\|auto}` → `DayPlan` ; aucune route à identifiant |
+| Bien-être (phase 21, docs/DONNEES.md) | `GET/PUT /api/wellbeing/settings` → `WellbeingSettings` · `GET /api/wellbeing?from=&to=` → `WellbeingDay[]` · `PUT /api/wellbeing/day {date, …mesures}` (null efface) · `GET /api/blood-pressure?from=&to=` · `POST /api/blood-pressure` → 201 · `DELETE /api/blood-pressure/:id` |
+| Rapport et données (phase 21) | `GET /api/report?from=&to=&sections=` → `HealthReport` (731 jours au plus) · `GET /api/data/export?domain=&from=&to=&sep=` (CSV, réauthentification) · `POST /api/data/import/preview` → `ImportPreview` · `POST /api/data/import` → `ImportResult` (5 Mo, 20 000 lignes, 30/h) |
+| Raccourcis iPhone (phase 21, SECURITE.md § 6) | session : `GET/POST /api/shortcut-tokens` (création : réauthentification, jeton affiché une fois) · `DELETE /api/shortcut-tokens/:id` · **jeton `Authorization: Bearer` uniquement** : `POST /api/shortcuts/water` · `/weight` · `/steps` · `/wellbeing` → `ShortcutResult` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
 Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source de vérité** du contrat front/back.
@@ -298,6 +309,7 @@ Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source 
 4. **Progrès** : poids (graphique + saisie), mensurations, records personnels, progression par exercice, historique nutrition (7/30 jours).
 5. **Profil** : profil & objectifs (recalcul / mode manuel), notifications & rappels, recettes & favoris, à propos (attributions des sources), déconnexion.
 
+Phase 21 (`docs/DONNEES.md`) : onglet *Progrès › Bien-être* (saisie rapide, tension, courbes, moyennes, repères sourcés), carte « Bien-être » facultative sur *Aujourd'hui*, réglages dans *Préférences*, *Profil › Rapport* (`/profil/rapport`) puis feuille imprimable `/rapport` (hors coquille), *Profil › Mes données* (`/profil/donnees` : export CSV, import avec aperçu), *Profil › Raccourcis iPhone* (`/profil/raccourcis` : jetons et guide pas à pas).
 Pages hors onglets : Connexion, Onboarding (assistant en 4 étapes au premier lancement).
 Phase 10 : `/inscription` (libre ou sur code), `/inscription/e-mail`, `/verifier-email#jeton`, `/mot-de-passe-oublie`, `/reinitialiser#jeton` (lien e-mail ; le lien admin reste `/reinitialisation#jeton`), `/legal/:page` (publiques), écran de consentement bloquant, `/soutenir`, `/superadmin` (tableau de bord + Configuration, réglages, utilisateurs, codes d'invitation, audit).
 
@@ -339,3 +351,4 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 | 15 | `phase/15-dons-auto` | dons : table `donations`, statut « Soutien » calculé, webhook Stripe signé, saisie manuelle TWINT/PayPal, « Mon soutien », transparence des coûts (voir `docs/DONS.md`) |
 | 9 | `phase/9-batch-cooking` | plans de batch cooking à partir de vraies recettes (JSON-LD), liste des courses, placard |
 | 6 | `phase/6-finitions` | E2E complets, robustesse, docs finales |
+| 21 | `phase/21-sante-donnees-dev` | bien-être (sommeil, pas, énergie, humeur, FC, tension), rapport imprimable, export CSV, import CSV/JSON/MyFitnessPal/Apple Santé, Raccourcis iPhone (voir `docs/DONNEES.md`) |

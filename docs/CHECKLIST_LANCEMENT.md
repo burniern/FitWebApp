@@ -27,6 +27,7 @@ L'application fonctionne déjà sans les étapes facultatives (marquées *facult
 | 15 | Tests réels sur iPhone | ouverture publique |
 | 16 | Test avec des seniors | ouverture publique |
 | 17 | Ouverture | — |
+| 18 | Raccourcis iPhone et Cloudflare Access | seulement si une application Access couvre le domaine |
 
 ---
 
@@ -231,3 +232,23 @@ Prérequis : étapes 1 à 7 et 11 à 16 terminées.
 4. Surveillez pendant la première semaine : *Statistiques* (inscriptions, coût IA), Healthchecks.io, journal du conteneur ; la capacité du NAS est estimée dans [PERFORMANCE.md](PERFORMANCE.md), et [MIGRATION_SERVEUR.md](MIGRATION_SERVEUR.md) décrit le passage à un serveur si nécessaire.
 
 **Vérification** : une inscription libre (sans code) depuis un appareil extérieur aboutit, e-mail de vérification reçu.
+
+## 18. Raccourcis iPhone et Cloudflare Access (*seulement si Access est actif*)
+
+**Pourquoi** : les Raccourcis iPhone (phase 21, `docs/DONNEES.md` § 6) appellent `POST /api/shortcuts/*` avec un jeton personnel, sans navigateur. Ils ne peuvent pas passer l'écran de connexion de Cloudflare Access. Par défaut (depuis la phase 10), aucune application Access ne protège FitWebApp : **rien à faire**. Cette étape ne concerne que les installations qui ont ajouté une application Access sur le domaine.
+
+**Quoi** : choisir **une** des deux options dans *Cloudflare Zero Trust › Access › Applications* :
+
+1. **Jeton de service (recommandé si Access protège tout le site)** : créez un *Service Token* (*Access › Service Auth*), ajoutez à l'application une règle *Service Auth* qui l'autorise, puis, dans chaque raccourci, ajoutez les en-têtes `CF-Access-Client-Id` et `CF-Access-Client-Secret` en plus de `Authorization: Bearer fwa_…`.
+   - *Avantage* : les requêtes restent filtrées par Cloudflare avant d'atteindre le NAS.
+   - *Inconvénient* : chaque utilisateur doit recevoir et saisir un second secret, commun à tous ; sa révocation coupe les raccourcis de tout le monde ; il expire (renouvellement à planifier). Ne convient qu'à un petit cercle.
+   - Le backend (`CF_ACCESS_*`) accepte alors le JWT émis pour le jeton de service.
+2. **Règle *Bypass* limitée au chemin** : créez une seconde application Access de type *Self-hosted* sur `fit.mondomaine.ch/api/shortcuts/*` avec une politique *Bypass* (Everyone). Le backend doit alors exempter ce chemin de sa propre vérification Access : laissez `CF_ACCESS_TEAM_DOMAIN` / `CF_ACCESS_AUD` vides (cas par défaut), car `CF_ACCESS_EXEMPT_CIDRS` n'exempte que des adresses, pas des chemins.
+   - *Avantage* : aucun secret supplémentaire ; seul le jeton personnel (256 bits, autorisations d'écriture uniquement, expirant, révocable, limité à 30 requêtes / 10 min par jeton et 20 échecs / 15 min par IP) protège ces quatre routes.
+   - *Inconvénient* : ces routes sont exposées à Internet sans filtre Access. Gardez la règle WAF de limitation de débit et ne l'étendez jamais à un autre chemin.
+
+Ne créez **jamais** de *Bypass* sur `/api/*` ni sur `/api/shortcut-tokens` (la gestion des jetons reste derrière la session et la réauthentification).
+
+**Où** : tableau de bord Cloudflare Zero Trust ; dans l'app Raccourcis pour les en-têtes (option 1).
+
+**Vérification** : depuis un iPhone hors du réseau local, un raccourci « eau » répond « 250 ml d'eau ajoutés » ; `curl -X POST https://fit.mondomaine.ch/api/shortcuts/water` sans jeton → 401 (option 2) ou page Access / 403 (option 1) ; `https://fit.mondomaine.ch/api/weights` sans session → 401 ou Access, jamais de données.
