@@ -11,6 +11,7 @@ import { cn } from '../../../lib/cn';
 import { weightText } from '../../../lib/weight';
 import { formatLastPerformance, parseTargetReps, pickLastSet, type ExerciseBlock, type PlanEntry } from '../../../lib/workoutLogic';
 import type { ExerciseInfo } from '../../../lib/workoutStore';
+import { formatRest } from '../hub/labels';
 import { CoachPanel } from './CoachPanel';
 import { SetRow } from './SetRow';
 
@@ -151,7 +152,7 @@ export function ExerciseCard(p: ExerciseCardProps) {
         <p className="px-1.5 pb-2 text-sm font-medium text-accent" data-testid={p.group.chainTo ? 'group-next' : 'group-rest'}>
           {p.group.chainTo
             ? t('group.next', { name: p.group.chainTo })
-            : t('group.restAfter', { rest: formatDuration(p.group.rest_s) })}
+            : t('group.restAfter', { rest: formatRest(p.group.rest_s) })}
         </p>
       )}
       {warmup.length > 0 && p.onAddWarmup && (
