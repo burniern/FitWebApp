@@ -214,7 +214,10 @@ export type AuditEvent =
   | 'donation_recorded' // don enregistré (saisie manuelle ou webhook Stripe)
   | 'donation_linked' // don non rattaché rattaché à un compte par le super admin
   | 'donation_cancelled' // don annulé par le super admin (ne compte plus pour le statut)
-  | 'donation_refunded'; // remboursement Stripe reçu
+  | 'donation_refunded' // remboursement Stripe reçu
+  // Phase 22 (partage avec un coach / un proche ; jamais le nom du destinataire ni les données)
+  | 'share_created'
+  | 'share_revoked';
 
 export interface AuditEntry {
   id: number;
@@ -2369,7 +2372,7 @@ export interface Motivation {
 
 /** Liste de courses manuelle (phase 22), imprimable. Quantités en métrique (g, kg, ml, l) ou en pièces. */
 export type ShoppingUnit = 'g' | 'kg' | 'ml' | 'l' | 'piece';
-export interface ShoppingItem {
+export interface ShoppingListItem {
   id: number;
   label: string;
   quantity: number | null;
@@ -2377,12 +2380,12 @@ export interface ShoppingItem {
   checked: boolean;
   position: number;
 }
-export interface ShoppingItemInput {
+export interface ShoppingListItemInput {
   label: string;
   quantity?: number | null;
   unit?: ShoppingUnit | null;
 }
-export interface ShoppingItemUpdate {
+export interface ShoppingListItemUpdate {
   label?: string;
   quantity?: number | null;
   unit?: ShoppingUnit | null;

@@ -44,7 +44,9 @@
       "donation_recorded": "Don enregistré",
       "donation_linked": "Don rattaché à un compte",
       "donation_cancelled": "Don annulé",
-      "donation_refunded": "Don remboursé (Stripe)"
+      "donation_refunded": "Don remboursé (Stripe)",
+      "share_created": "Partage de données accordé",
+      "share_revoked": "Partage de données révoqué"
     },
     "methods": {
       "passkey": "Passkey",

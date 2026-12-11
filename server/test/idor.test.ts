@@ -106,6 +106,15 @@ interface Ids {
   fast: number;
   fastActive: number;
   photoMemory: number;
+  // Phase 22 (social, partage, liste de courses)
+  carol: string;
+  dave: string;
+  friendRequest: number;
+  group: number;
+  groupInvite: number;
+  challenge: number;
+  share: number;
+  shoppingItem: number;
 }
 
 let ctx: TestContext;
@@ -272,7 +281,40 @@ async function createResourcesOfA(): Promise<Ids> {
   );
   const memory = await ok<Array<{ id: number }>>(A('GET', '/api/photo-memory'));
   await ok(A('PUT', '/api/review/settings', { push_enabled: true, push_time: '07:45' }));
+  // Phase 22 : A (pseudo) est amie de Carol ; demande en attente vers Dave ; groupe avec invitation de Carol ; défi
+  // entre amis ; partage actif avec Carol (coach) ; article de liste de courses.
+  const C = request(ctx.app, await createUserWithSession(ctx.app, { username: 'carol' }));
+  const D = request(ctx.app, await createUserWithSession(ctx.app, { username: 'dave' }));
+  await ok(A('PUT', '/api/social/profile', { pseudo: `${MARK}A` }));
+  await ok(C('PUT', '/api/social/profile', { pseudo: 'Caro_l' }));
+  await ok(D('PUT', '/api/social/profile', { pseudo: 'Davo' }));
+  const carol = (await ok<{ result: { public_id: string } }>(A('POST', '/api/social/search', { pseudo: 'caro_l' }))).result.public_id;
+  const dave = (await ok<{ result: { public_id: string } }>(A('POST', '/api/social/search', { pseudo: 'davo' }))).result.public_id;
+  await ok(A('POST', '/api/social/requests', { public_id: carol }), 201);
+  const incoming = await ok<{ incoming: Array<{ id: number }> }>(C('GET', '/api/social/friends'));
+  await ok(C('POST', `/api/social/requests/${incoming.incoming[0]!.id}/accept`));
+  const toDave = await ok<{ request: { id: number } }>(A('POST', '/api/social/requests', { public_id: dave }), 201);
+  const group = await ok<{ id: number }>(A('POST', '/api/social/groups', { name: `${MARK} groupe` }), 201);
+  await ok(A('POST', `/api/social/groups/${group.id}/invites`, { public_id: carol }), 201);
+  const groupInvite = (await ok<Array<{ id: number }>>(C('GET', '/api/social/group-invites')))[0]!.id;
+  const challenge = await ok<{ id: number }>(
+    A('POST', '/api/social/challenges', {
+      title: `${MARK} défi`, metric: 'workouts', target: 10, start_date: DATE, end_date: '2026-12-20', leaderboard: true, friends: [carol],
+    }),
+    201,
+  );
+  const share = await ok<{ id: number }>(A('POST', '/api/shares', { friend: carol, categories: ['weight', 'training'], expires_on: null }), 201);
+  await ok(C('POST', `/api/shares/${share.id}/accept`));
+  const shoppingItem = await ok<{ id: number }>(A('POST', '/api/shopping/items', { label: `${MARK} pain`, quantity: 1, unit: 'piece' }), 201);
   return {
+    carol,
+    dave,
+    friendRequest: toDave.request.id,
+    group: group.id,
+    groupInvite,
+    challenge: challenge.id,
+    share: share.id,
+    shoppingItem: shoppingItem.id,
     fast: fastDone.id,
     fastActive: fastActive.id,
     photoMemory: memory[0]!.id,
@@ -364,6 +406,16 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
     '/api/fasts',
     '/api/photo-memory',
     '/api/review/settings',
+    '/api/social/profile',
+    '/api/social/friends',
+    '/api/social/groups',
+    `/api/social/groups/${ids.group}`,
+    '/api/social/challenges',
+    `/api/social/challenges/${ids.challenge}`,
+    '/api/shares',
+    `/api/shares/${ids.share}/views`,
+    '/api/shopping/items',
+    '/api/motivation',
   ];
   const out: Record<string, unknown> = {};
   for (const url of urls) {
@@ -376,7 +428,7 @@ async function snapshotOfA(): Promise<Record<string, unknown>> {
   out.invitations = all(ctx.db, 'SELECT * FROM invitations ORDER BY id');
   out.invite_codes = all(ctx.db, 'SELECT * FROM invite_codes ORDER BY id');
   out.email_tokens = all(ctx.db, 'SELECT * FROM email_tokens ORDER BY id');
-  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets', 'fasts', 'photo_corrections', 'review_settings']) {
+  for (const t of ['passkeys', 'auth_sessions', 'push_subscriptions', 'scheduled_pushes', 'user_food_stats', 'user_program_state', 'workout_sets', 'ai_usage', 'batch_library', 'batch_plans', 'batch_slots', 'batch_shopping', 'batch_plan_recipes', 'batch_usage', 'gym_locations', 'gym_equipment', 'exercise_equipment_link', 'exercise_targets', 'fasts', 'photo_corrections', 'review_settings', 'social_profiles', 'blocks', 'group_members', 'challenge_participants', 'shopping_items']) {
     out[t] = all(ctx.db, `SELECT * FROM ${t} WHERE user_id = ? ORDER BY 1, 2`, uid);
   }
   return out;
@@ -495,6 +547,40 @@ const MATRIX: Record<string, Attempt> = {
   'DELETE /api/coach/links/:id': { url: (i) => `/api/coach/links/${i.link}` },
   // Paramètre = exercice personnel de A : inconnu pour B.
   'GET /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}` },
+  // Phase 22 — social : B n'est ni destinataire, ni ami, ni membre, ni participant, ni coach.
+  'POST /api/social/requests/:id/accept': { url: (i) => `/api/social/requests/${i.friendRequest}/accept` },
+  'POST /api/social/requests/:id/decline': { url: (i) => `/api/social/requests/${i.friendRequest}/decline` },
+  'DELETE /api/social/requests/:id': { url: (i) => `/api/social/requests/${i.friendRequest}` },
+  'DELETE /api/social/friends/:publicId': { url: (i) => `/api/social/friends/${i.carol}` },
+  'DELETE /api/social/blocks/:publicId': { url: (i) => `/api/social/blocks/${i.carol}` },
+  'GET /api/social/people/:publicId': { url: (i) => `/api/social/people/${i.carol}` },
+  'GET /api/social/groups/:id': { url: (i) => `/api/social/groups/${i.group}` },
+  'PATCH /api/social/groups/:id': { url: (i) => `/api/social/groups/${i.group}`, body: () => ({ name: 'Piraté' }) },
+  'DELETE /api/social/groups/:id': { url: (i) => `/api/social/groups/${i.group}` },
+  'POST /api/social/groups/:id/invites': { url: (i) => `/api/social/groups/${i.group}/invites`, body: (i) => ({ public_id: i.carol }) },
+  'POST /api/social/groups/:id/leave': { url: (i) => `/api/social/groups/${i.group}/leave` },
+  'DELETE /api/social/groups/:id/members/:publicId': { url: (i) => `/api/social/groups/${i.group}/members/${i.carol}` },
+  'POST /api/social/group-invites/:id/accept': { url: (i) => `/api/social/group-invites/${i.groupInvite}/accept` },
+  'POST /api/social/group-invites/:id/decline': { url: (i) => `/api/social/group-invites/${i.groupInvite}/decline` },
+  'GET /api/social/challenges/:id': { url: (i) => `/api/social/challenges/${i.challenge}` },
+  'DELETE /api/social/challenges/:id': { url: (i) => `/api/social/challenges/${i.challenge}` },
+  'POST /api/social/challenges/:id/join': { url: (i) => `/api/social/challenges/${i.challenge}/join` },
+  'POST /api/social/challenges/:id/leave': { url: (i) => `/api/social/challenges/${i.challenge}/leave` },
+  // Partage : B n'est ni propriétaire ni coach ; les lectures partagées et toute écriture lui répondent 404.
+  'PATCH /api/shares/:id': { url: (i) => `/api/shares/${i.share}`, body: () => ({ categories: ['nutrition'] }) },
+  'DELETE /api/shares/:id': { url: (i) => `/api/shares/${i.share}` },
+  'POST /api/shares/:id/revoke': { url: (i) => `/api/shares/${i.share}/revoke` },
+  'GET /api/shares/:id/views': { url: (i) => `/api/shares/${i.share}/views` },
+  'POST /api/shares/:id/accept': { url: (i) => `/api/shares/${i.share}/accept` },
+  'POST /api/shares/:id/decline': { url: (i) => `/api/shares/${i.share}/decline` },
+  'POST /api/shares/:id/end': { url: (i) => `/api/shares/${i.share}/end` },
+  'GET /api/shared/:id': { url: (i) => `/api/shared/${i.share}` },
+  'GET /api/shared/:id/training': { url: (i) => `/api/shared/${i.share}/training` },
+  'GET /api/shared/:id/nutrition': { url: (i) => `/api/shared/${i.share}/nutrition` },
+  'GET /api/shared/:id/weight': { url: (i) => `/api/shared/${i.share}/weight` },
+  'GET /api/shared/:id/measurements': { url: (i) => `/api/shared/${i.share}/measurements` },
+  'PATCH /api/shopping/items/:id': { url: (i) => `/api/shopping/items/${i.shoppingItem}`, body: () => ({ checked: true }) },
+  'DELETE /api/shopping/items/:id': { url: (i) => `/api/shopping/items/${i.shoppingItem}` },
   'PUT /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}`, body: () => ({ rep_min: 1, rep_max: 2, work_sets: 1 }) },
   'DELETE /api/coach/targets/:exerciseId': { url: (i) => `/api/coach/targets/${i.exercise}` },
 };
@@ -638,6 +724,14 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     expect(await getB('/api/review/settings')).toEqual({ push_enabled: false, push_time: '08:30' });
     expect((await B('DELETE', '/api/photo-memory')).statusCode).toBe(204);
     expect((await A('GET', '/api/photo-memory')).json<unknown[]>()).toHaveLength(1);
+    // Phase 22 : aucune relation, aucun groupe, défi, partage ni article de A ; profil social vierge.
+    expect(await getB('/api/social/profile')).toEqual({ pseudo: null, discoverable: true, show_workouts: true });
+    expect(await getB('/api/social/friends')).toEqual({ friends: [], incoming: [], outgoing: [], blocked: [] });
+    expect(await getB('/api/social/groups')).toEqual([]);
+    expect(await getB('/api/social/group-invites')).toEqual([]);
+    expect(await getB('/api/social/challenges')).toEqual([]);
+    expect(await getB('/api/shares')).toEqual({ given: [], received: [] });
+    expect(await getB('/api/shopping/items')).toEqual([]);
     expect(await getB('/api/batch/plans')).toEqual([]);
     expect(await getB('/api/batch/library')).toEqual([]);
     expect(await getB(`/api/batch/slots?date=${DATE}`)).toEqual([]);

@@ -5,6 +5,7 @@
  */
 import { all, type Db } from '../db/index';
 import { listAudit } from './audit';
+import { exportSocial } from './social';
 import { getUserRow, toAuthUser } from './users';
 
 /** Table → colonnes exportées (`*` : toutes). Filtrage systématique par `user_id`. */
@@ -45,6 +46,7 @@ export const EXPORTED_TABLES: Readonly<Record<string, string>> = {
   fasts: '*',
   review_settings: '*',
   photo_corrections: '*',
+  shopping_items: '*',
   push_subscriptions: 'id, endpoint, user_agent, created_at',
   donations: 'id, source, amount_cents, currency, donated_at, valid_until, status, created_at',
   passkeys: 'id, name, device_type, backed_up, created_at, last_used_at',
@@ -60,6 +62,11 @@ export const EXPORT_EXCLUDED: Readonly<Record<string, string>> = {
   email_tokens: 'jetons à usage unique (liens envoyés par e-mail)',
   audit_log: 'exporté séparément (journal de sécurité)',
   donation_refs: 'références opaques temporaires des liens de don (hachées)',
+  social_profiles: 'exporté dans la section « social » (sans identifiant public)',
+  blocks: 'exporté dans la section « social » (pseudos seulement)',
+  group_members: 'exporté dans la section « social »',
+  challenge_participants: 'exporté dans la section « social »',
+  social_rate: 'compteurs techniques de limitation de débit',
 };
 
 function parseJsonColumns(row: Record<string, unknown>): Record<string, unknown> {
@@ -106,6 +113,8 @@ export function exportAccount(db: Db, userId: number, now: Date, version: string
       health_consent_at: user.health_consent_at,
     },
     data,
+    // Phase 22 : liens sociaux et partages du compte, sans aucune donnée des autres comptes (pseudos seulement).
+    social: exportSocial(db, userId),
     audit: listAudit(db, { userId, limit: 10_000 }),
   };
 }

@@ -31,13 +31,28 @@ import { SHARE_CATEGORIES } from '../../../shared/social';
 import { all, get, run, transaction, type Db } from '../db/index';
 import { badRequest, notFound } from '../errors';
 import { addDaysIso, isoDateSchema, localDate } from './dates';
-import { exerciseNames } from './shareLabels';
-import { userTimeZone } from './preferences';
+import { displayName, getExerciseRow } from './exercises';
+import { userLocale, userTimeZone } from './preferences';
 import { audit } from './audit';
 import { blockedEither, conflict, friendByPublicId, personOf, profileRow, publicIdSchema, requirePseudo } from './social';
 import { consumeSocialRate } from './socialRate';
 
 const shareNotFound = () => notFound('Partage introuvable.');
+
+/** Noms des exercices du propriétaire (catalogue ou personnels), dans la langue du lecteur. */
+function exerciseNames(db: Db, ownerId: number, viewerId: number): (id: string) => string {
+  const lang = userLocale(db, viewerId);
+  const cache = new Map<string, string>();
+  return (id) => {
+    let n = cache.get(id);
+    if (n === undefined) {
+      const row = getExerciseRow(db, ownerId, id);
+      n = row ? displayName(row, lang) : id;
+      cache.set(id, n);
+    }
+    return n;
+  };
+}
 
 const categoriesSchema = z
   .array(z.enum(SHARE_CATEGORIES as [ShareCategory, ...ShareCategory[]], { error: 'Catégorie de partage inconnue.' }), {
@@ -276,7 +291,7 @@ export function sharedTraining(db: Db, me: number, id: number, now: Date, defaul
     owner,
     since,
   );
-  const names = exerciseNames(db, owner);
+  const names = exerciseNames(db, owner, me);
   const out: SharedTraining['workouts'] = workouts.map((w) => {
     const sets = all<{ exercise_id: string; reps: number | null; weight_kg: number | null; duration_s: number | null }>(
       db,

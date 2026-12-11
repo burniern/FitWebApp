@@ -44,7 +44,9 @@
       "donation_recorded": "Spende erfasst",
       "donation_linked": "Spende einem Konto zugeordnet",
       "donation_cancelled": "Spende storniert",
-      "donation_refunded": "Spende zurückerstattet (Stripe)"
+      "donation_refunded": "Spende zurückerstattet (Stripe)",
+      "share_created": "Datenfreigabe erteilt",
+      "share_revoked": "Datenfreigabe widerrufen"
     },
     "methods": {
       "passkey": "Passkey",

@@ -44,7 +44,9 @@
       "donation_recorded": "Donation recorded",
       "donation_linked": "Donation linked to an account",
       "donation_cancelled": "Donation cancelled",
-      "donation_refunded": "Donation refunded (Stripe)"
+      "donation_refunded": "Donation refunded (Stripe)",
+      "share_created": "Data sharing granted",
+      "share_revoked": "Data sharing revoked"
     },
     "methods": {
       "passkey": "Passkey",

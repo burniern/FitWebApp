@@ -44,7 +44,9 @@
       "donation_recorded": "Donazione registrata",
       "donation_linked": "Donazione collegata a un account",
       "donation_cancelled": "Donazione annullata",
-      "donation_refunded": "Donazione rimborsata (Stripe)"
+      "donation_refunded": "Donazione rimborsata (Stripe)",
+      "share_created": "Condivisione dei dati concessa",
+      "share_revoked": "Condivisione dei dati revocata"
     },
     "methods": {
       "passkey": "Passkey",
