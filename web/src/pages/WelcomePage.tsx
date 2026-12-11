@@ -80,7 +80,8 @@ export function WelcomePage() {
           // Évite un aller-retour vers /bienvenue avant le rafraîchissement de la session.
           qc.setQueryData<MeResponse | null>(queryKeys.me, (m) => (m ? { ...m, onboarded: true } : m));
           toast.show(t('welcome.saved'), { variant: 'success' });
-          navigate('/', { replace: true });
+          // Phase 22 : visite guidée courte (si jamais vue), passable à tout moment.
+          navigate('/', { replace: true, state: { tour: true } });
         },
         onError: (e) => toast.show(errorMessage(e), { variant: 'error' }),
       },

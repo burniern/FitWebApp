@@ -12,9 +12,10 @@ import journal from '../locales/fr/journal.json';
 import legal from '../locales/fr/legal.json';
 import profile from '../locales/fr/profile.json';
 import server from '../locales/fr/server.json';
+import social from '../locales/fr/social.json';
 import progress from '../locales/fr/progress.json';
 import today from '../locales/fr/today.json';
 import training from '../locales/fr/training.json';
 
-export const frResources = { common, auth, today, journal, training, coach, progress, profile, batch, admin, legal, errors, server };
+export const frResources = { common, auth, today, journal, training, coach, progress, profile, batch, admin, legal, errors, server, social };
 export type Resources = typeof frResources;

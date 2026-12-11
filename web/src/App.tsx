@@ -55,6 +55,18 @@ const ForgotPasswordPage = lazy(() => emailPages().then((m) => ({ default: m.For
 const EmailResetPage = lazy(() => emailPages().then((m) => ({ default: m.EmailResetPage })));
 const LegalPage = lazy(() => import('./pages/legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 const SupportPage = lazy(() => import('./pages/SupportPage').then((m) => ({ default: m.SupportPage })));
+const social = () => import('./pages/social/routes');
+const FriendsPage = lazy(() => social().then((m) => ({ default: m.FriendsPage })));
+const PersonPage = lazy(() => social().then((m) => ({ default: m.PersonPage })));
+const GroupsPage = lazy(() => social().then((m) => ({ default: m.GroupsPage })));
+const GroupPage = lazy(() => social().then((m) => ({ default: m.GroupPage })));
+const ChallengesPage = lazy(() => social().then((m) => ({ default: m.ChallengesPage })));
+const ChallengeNewPage = lazy(() => social().then((m) => ({ default: m.ChallengeNewPage })));
+const ChallengePage = lazy(() => social().then((m) => ({ default: m.ChallengePage })));
+const SharesPage = lazy(() => social().then((m) => ({ default: m.SharesPage })));
+const SharedViewPage = lazy(() => social().then((m) => ({ default: m.SharedViewPage })));
+const ShoppingListPage = lazy(() => social().then((m) => ({ default: m.ShoppingListPage })));
+const VoicePage = lazy(() => social().then((m) => ({ default: m.VoicePage })));
 const MySupportPage = lazy(() => import('./pages/account/MySupportPage').then((m) => ({ default: m.MySupportPage })));
 
 const lazyPage = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
@@ -175,6 +187,18 @@ export function AppRoutes() {
           <Route path="/superadmin" element={lazyPage(<SuperAdminPage />)} />
           <Route path="/soutenir" element={lazyPage(<SupportPage />)} />
           <Route path="/profil/soutien" element={lazyPage(<MySupportPage />)} />
+          {/* Phase 22 — amis, groupes, défis, partages, liste de courses, saisie vocale. */}
+          <Route path="/profil/amis" element={lazyPage(<FriendsPage />)} />
+          <Route path="/profil/amis/:publicId" element={lazyPage(<PersonPage />)} />
+          <Route path="/profil/groupes" element={lazyPage(<GroupsPage />)} />
+          <Route path="/profil/groupes/:id" element={lazyPage(<GroupPage />)} />
+          <Route path="/profil/defis" element={lazyPage(<ChallengesPage />)} />
+          <Route path="/profil/defis/nouveau" element={lazyPage(<ChallengeNewPage />)} />
+          <Route path="/profil/defis/:id" element={lazyPage(<ChallengePage />)} />
+          <Route path="/profil/partages" element={lazyPage(<SharesPage />)} />
+          <Route path="/partage/:id" element={lazyPage(<SharedViewPage />)} />
+          <Route path="/profil/courses" element={lazyPage(<ShoppingListPage />)} />
+          <Route path="/saisie-vocale" element={lazyPage(<VoicePage />)} />
         </Route>
        </Route>
       </Route>

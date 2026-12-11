@@ -6,6 +6,7 @@ import { useWeeklyReview } from '../../api/nutritionPlus';
 import { Card, ErrorState, MacroBar, PageSpinner } from '../../components';
 import { MoreOptions } from '../../components/food';
 import { IconChevronRight } from '../../components/icons';
+import { MotivationCard } from '../../components/social/MotivationCard';
 import { cn } from '../../lib/cn';
 import { dateFormat, formatDate, formatGrams, formatKcal, formatKg, formatNumber, formatQuantity } from '../../lib/format';
 
@@ -96,6 +97,7 @@ export function ReviewTab() {
           </MoreOptions>
         </div>
       </div>
+      <MotivationCard />
     </div>
   );
 }

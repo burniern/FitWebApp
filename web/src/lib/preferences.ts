@@ -70,6 +70,9 @@ export function defaultPreferences(languages?: readonly string[]): UserPreferenc
     donation_prompts: true,
     fasting: false,
     activity_to_target: false,
+    badges: true,
+    voice_input: false,
+    tour_done: true,
   };
 }
 
@@ -89,6 +92,9 @@ export function normalizePreferences(p: Partial<UserPreferences> | null | undefi
     meals,
     donation_prompts: typeof p.donation_prompts === 'boolean' ? p.donation_prompts : base.donation_prompts,
     activity_to_target: typeof p.activity_to_target === 'boolean' ? p.activity_to_target : base.activity_to_target,
+    badges: typeof p.badges === 'boolean' ? p.badges : base.badges,
+    voice_input: typeof p.voice_input === 'boolean' ? p.voice_input : base.voice_input,
+    tour_done: typeof p.tour_done === 'boolean' ? p.tour_done : base.tour_done,
   };
 }
 

@@ -192,3 +192,34 @@
     bottom: calc(var(--nav-height) + var(--safe-bottom) + 12px);
   }
 }
+
+/*
+ * Phase 22 — impression (liste de courses en grands caractères) : fond blanc, texte noir, navigation et barres
+ * masquées, aucune marge réservée à la barre basse.
+ */
+@media print {
+  @page {
+    margin: 15mm;
+  }
+  html,
+  body {
+    background: #fff !important;
+    color: #000 !important;
+    font-size: 16pt;
+  }
+  nav,
+  [data-testid='bottom-nav'],
+  [data-testid='offline-banner'] {
+    display: none !important;
+  }
+  [data-testid='app-shell'] {
+    padding: 0 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .shopping-print li {
+    break-inside: avoid;
+  }
+}

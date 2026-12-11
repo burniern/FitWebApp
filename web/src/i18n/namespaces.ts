@@ -13,6 +13,7 @@ export const NAMESPACES = [
   'legal',
   'errors',
   'server',
+  'social',
 ] as const;
 export type Namespace = (typeof NAMESPACES)[number];
 

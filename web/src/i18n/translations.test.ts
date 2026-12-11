@@ -63,6 +63,8 @@ const SAME_OK: Record<'it' | 'en', Record<string, string>> = {
     'admin.user.accessTitle': '« E-mail Cloudflare Access » : mêmes mots en italien',
   },
   en: {
+    'social.challenges.participants': '« Participants » : même mot en anglais',
+    'social.shares.category.nutrition': '« Nutrition » : même mot en anglais',
     'training.info.imageAlt': '« position » : même mot en anglais',
     'training.exercises.allMuscles': '« Muscles » : même mot en anglais',
     'training.programs.title': '« Programmes » : orthographe britannique, identique au français',

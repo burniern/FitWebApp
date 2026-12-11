@@ -7,7 +7,7 @@ import { useHealth, useMe, useProfile } from '../api/hooks';
 import { useLogout } from '../api/account';
 import { usePushStatus } from '../api/reminders';
 import { Button, Card, ErrorState, PageHeader, Spinner, useToast, useWideLayout } from '../components';
-import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShield, IconTraining, IconSliders } from '../components/icons';
+import { IconBell, IconChevronRight, IconClose, IconHeart, IconInfo, IconJournal, IconPot, IconProfile, IconShare, IconShield, IconTraining, IconSliders } from '../components/icons';
 import { isAdminRole, ROLE_LABELS } from '../lib/audit';
 import {
   dismissReminder,
@@ -26,7 +26,7 @@ import { PUSH_STATUS_LABELS } from '../lib/push';
 import { ACTIVITY_OPTIONS, formatRate, GOAL_OPTIONS, labelOf, SEX_OPTIONS } from '../lib/profile';
 
 export function ProfilePage() {
-  const { t } = useTranslation(['profile', 'common']);
+  const { t } = useTranslation(['profile', 'common', 'social']);
   const navigate = useNavigate();
   const toast = useToast();
   const me = useMe();
@@ -111,6 +111,40 @@ export function ProfilePage() {
               </ul>
             </nav>
           )}
+
+          <nav aria-label={t('social:profile.nav')} className="overflow-hidden rounded-2xl border border-divider bg-surface">
+            <ul className="divide-y divide-divider">
+              <li>
+                <RowLink to="/profil/amis" icon={<IconProfile size={22} />} label={t('social:friends.title')} detail={t('social:profile.friendsDetail')} testId="profile-friends" />
+              </li>
+              <li>
+                <RowLink to="/profil/defis" icon={<IconTraining size={22} />} label={t('social:challenges.title')} testId="profile-challenges" />
+              </li>
+              <li>
+                <RowLink to="/profil/partages" icon={<IconShare size={22} />} label={t('social:shares.title')} detail={t('social:shares.subtitle')} testId="profile-shares" />
+              </li>
+              <li>
+                <RowLink to="/profil/courses" icon={<IconPot size={22} />} label={t('social:shopping.title')} testId="profile-shopping" />
+              </li>
+              <li>
+                <RowLink to="/saisie-vocale" icon={<IconJournal size={22} />} label={t('social:voice.title')} testId="profile-voice" />
+              </li>
+              <li>
+                <button
+                  type="button"
+                  onClick={() => navigate('/', { state: { tour: 'relaunch' } })}
+                  data-testid="profile-tour"
+                  className="flex min-h-touch-lg w-full items-center gap-3 px-4 py-2 text-start hover:bg-surface2 active:bg-surface2"
+                >
+                  <span className="shrink-0 text-accent">
+                    <IconInfo size={22} />
+                  </span>
+                  <span className="min-w-0 flex-1 font-medium">{t('social:tour.relaunchAction')}</span>
+                  <IconChevronRight size={20} className="shrink-0 text-muted" />
+                </button>
+              </li>
+            </ul>
+          </nav>
 
           <nav aria-label={t('page.supportNav')} className="overflow-hidden rounded-2xl border border-divider bg-surface">
             <ul className="divide-y divide-divider">

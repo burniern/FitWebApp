@@ -15,11 +15,15 @@ export const SEARCH_DEBOUNCE_MS = 400;
 interface SearchTabProps {
   ctx: AddContext;
   onManual: (name: string) => void;
+  /** Recherche préremplie (saisie vocale). */
+  initialQuery?: string;
+  /** Quantité proposée dans la feuille (g), si dictée. */
+  initialQuantity?: number;
 }
 
-export function SearchTab({ ctx, onManual }: SearchTabProps) {
+export function SearchTab({ ctx, onManual, initialQuery = '', initialQuantity }: SearchTabProps) {
   const { t } = useTranslation('journal');
-  const [text, setText] = useState('');
+  const [text, setText] = useState(initialQuery);
   const [scope, setScope] = useState<'all' | 'dishes'>('all');
   const debounced = useDebouncedValue(text.trim(), SEARCH_DEBOUNCE_MS);
   const dishesMode = scope === 'dishes';
@@ -113,6 +117,7 @@ export function SearchTab({ ctx, onManual }: SearchTabProps) {
         date={ctx.date}
         meal={ctx.meal}
         origin={selected?.origin ?? 'search'}
+        initialQuantity={initialQuantity}
         onClose={() => setSelected(null)}
         onAdded={(entry) => ctx.done(t('add.added', { name: entry.name, into: toMealLabel(ctx.meal) }))}
       />

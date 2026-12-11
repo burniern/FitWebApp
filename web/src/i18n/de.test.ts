@@ -58,6 +58,9 @@ const SAME_AS_FRENCH = new Set([
   'admin:sa.donations.sources.twint',
   'admin:sa.donations.sources.paypal',
   'profile:about.version',
+  'social:person.cardio', // « Cardio » : même mot en allemand
+  'social:shared.cardio',
+  'social:tour.steps.profile.title', // « Profil »
   'profile:reminders.days.wed.initial', // M(ittwoch)
   'profile:reminders.days.sat.initial', // S(amstag)
   'training:detail.coach',

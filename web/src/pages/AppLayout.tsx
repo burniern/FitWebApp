@@ -5,6 +5,7 @@ import { AppShell } from '../components/shell/AppShell';
 import { resyncSubscription } from '../lib/push';
 import { BatchWatcher } from '../components/batch/BatchWatcher';
 import { VerifyBanner } from '../components/account/VerifyBanner';
+import { GuidedTour } from '../components/social/GuidedTour';
 
 export function AppLayout() {
   const { pathname } = useLocation();
@@ -22,6 +23,7 @@ export function AppLayout() {
         </ErrorBoundary>
       </AppShell>
       <BatchWatcher />
+      <GuidedTour />
     </>
   );
 }

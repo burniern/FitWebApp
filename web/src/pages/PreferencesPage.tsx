@@ -34,7 +34,7 @@ function timeZones(current: string): string[] {
 /** /profil/preferences : langue, pays, fuseau, unités, thème, confort, repas, cartes de remerciement. */
 
 export function PreferencesPage() {
-  const { t, i18n } = useTranslation(['profile', 'common']);
+  const { t, i18n } = useTranslation(['profile', 'common', 'social']);
   const prefs = usePreferences();
   const save = useSavePreferences();
   const toast = useToast();
@@ -190,6 +190,25 @@ export function PreferencesPage() {
                 onChange={(activity_to_target) => update({ activity_to_target })}
                 label={t('preferences.activityToTarget')}
                 data-testid="pref-activity-to-target"
+              />
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-divider pt-4">
+              <div className="min-w-0">
+                <p className="font-semibold">{t('social:prefs.badges')}</p>
+                <p className="text-sm text-muted">{t('social:prefs.badgesHint')}</p>
+              </div>
+              <Switch checked={prefs.badges} onChange={(badges) => update({ badges })} label={t('social:prefs.badges')} data-testid="pref-badges" />
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-3 border-t border-divider pt-4">
+              <div className="min-w-0">
+                <p className="font-semibold">{t('social:prefs.voice')}</p>
+                <p className="text-sm text-muted">{t('social:prefs.voiceHint')}</p>
+              </div>
+              <Switch
+                checked={prefs.voice_input}
+                onChange={(voice_input) => update({ voice_input })}
+                label={t('social:prefs.voice')}
+                data-testid="pref-voice"
               />
             </div>
           </Card>
