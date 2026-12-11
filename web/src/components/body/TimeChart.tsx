@@ -63,11 +63,15 @@ export function TimeChart<T extends { t: number }>({
             width={40}
           />
           <Tooltip
+            // Infobulle bornée : une date longue (italien, grand confort) passe à la ligne au lieu de sortir de l'écran.
+            wrapperStyle={{ maxWidth: 'min(14rem, calc(100vw - 2rem))' }}
             contentStyle={{
               background: COLORS.surface,
               border: `1px solid ${COLORS.border}`,
               borderRadius: 12,
               color: COLORS.text,
+              whiteSpace: 'normal',
+              overflowWrap: 'anywhere',
             }}
             labelStyle={{ color: COLORS.muted, marginBottom: 4 }}
             labelFormatter={(t) => formatDateWithYear(new Date(Number(t)))}
