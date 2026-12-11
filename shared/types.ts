@@ -2259,8 +2259,8 @@ export interface ChallengeParticipant extends SocialPerson {
 }
 export interface Challenge extends ChallengeSummary {
   participants: ChallengeParticipant[];
-  /** Total des participants (affiché avec ou sans classement). */
-  total: number;
+  /** Total des participants (classement activé seulement ; null sinon : aucune valeur d'autrui déduite). */
+  total: number | null;
   invited_count: number;
 }
 
