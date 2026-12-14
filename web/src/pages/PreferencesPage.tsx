@@ -5,6 +5,7 @@ import { errorMessage } from '../api/client';
 import { useSavePreferences } from '../api/preferences';
 import { Button, Card, Input, NumberField, PageHeader, SegmentedControl, Switch, useToast, useWideLayout } from '../components';
 import { IconPlus, IconTrash } from '../components/icons';
+import { WellbeingPreferences } from '../components/health/WellbeingPreferences';
 import { EssentialDisplayFields, SELECT_CLASS } from '../components/profile/DisplayPreferences';
 import { getFormatLocale } from '../lib/format';
 import { defaultMealLabel } from '../lib/meals';
@@ -31,7 +32,7 @@ function timeZones(current: string): string[] {
   return list.includes(current) ? list : [current, ...list];
 }
 
-/** /profil/preferences : langue, pays, fuseau, unités, thème, confort, repas, cartes de remerciement. */
+/** /profil/preferences : langue, pays, fuseau, unités, thème, confort, repas, bien-être, cartes de remerciement. */
 
 export function PreferencesPage() {
   const { t, i18n } = useTranslation(['profile', 'common']);
@@ -154,6 +155,8 @@ export function PreferencesPage() {
           </Card>
 
           <MealsEditor prefs={prefs} />
+
+          <WellbeingPreferences />
 
           <Card title={t('preferences.sections.other')}>
             <div className="flex items-center justify-between gap-3">

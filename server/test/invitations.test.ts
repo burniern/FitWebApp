@@ -9,6 +9,7 @@ import { all, get, run } from '../src/db/index';
 import { createSession } from '../src/plugins/auth';
 import { base32Decode } from '../src/services/crypto';
 import { bootstrapBanner, createInvitation, createReset, ensureBootstrapInvitation } from '../src/services/invitations';
+import { createShortcutToken } from '../src/services/shortcutTokens';
 import { totpAt } from '../src/services/totp';
 import { STRONG_PASSWORD, advance, createAccount, errorOf, passwordStep, post, totpCode } from './auth.helpers';
 import { makeApp, sessionCookie, type TestContext } from './helpers';
@@ -207,6 +208,7 @@ describe('réinitialisation', () => {
     const alice = await createAccount(ctx, { username: 'alice', role: 'admin' });
     run(ctx.db, "INSERT INTO passkeys (id, user_id, public_key, name, created_at) VALUES ('k', ?, x'00', 'iPhone', 'x')", alice.id);
     const old = createSession(ctx.db, ctx.clock.now, { userId: alice.id, authMethod: 'passkey' });
+    createShortcutToken(ctx.db, alice.id, { name: 'iPhone', scopes: ['water:write'], expiresDays: 30 }, ctx.clock.now);
     const { token, row } = createReset(ctx.db, ctx.clock.now, { userId: alice.id, remove2fa: true, createdBy: null });
     const p = await ctx.app.inject({ url: `/api/reset/${token}` });
     expect(p.json<ResetPreview>()).toEqual({ valid: true, username: 'alice', display_name: 'alice', remove_2fa: true, expires_at: row.expires_at });
@@ -217,6 +219,7 @@ describe('réinitialisation', () => {
     expect(res.json<MeResponse>()).toMatchObject({ needs_2fa_setup: true, user: { totp_enabled: false, passkey_count: 0 } });
     expect((await ctx.app.inject({ url: '/api/auth/me', cookies: { fw_session: old } })).statusCode).toBe(401);
     expect(get(ctx.db, 'SELECT status FROM users WHERE id = ?', alice.id)).toEqual({ status: 'pending' });
+    expect(get(ctx.db, 'SELECT COUNT(*) AS n FROM shortcut_tokens WHERE user_id = ? AND revoked_at IS NULL', alice.id)).toEqual({ n: 0 });
     expect((await post(ctx, '/api/reset/accept', { token, password: 'encore une autre phrase' })).statusCode).toBe(404);
     // Connexion avec le nouveau mot de passe : session restreinte (aucune 2FA).
     const login = await post(ctx, '/api/auth/login', { username: 'alice', password: 'nouvelle phrase secrète' });

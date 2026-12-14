@@ -20,6 +20,7 @@ import { bodyRoutes } from './routes/body';
 import { coachRoutes } from './routes/coach';
 import { cardioRoutes } from './routes/cardio';
 import { cyclingRoutes } from './routes/cycling';
+import { dataRoutes } from './routes/data';
 import { dashboardRoutes } from './routes/dashboard';
 import { diaryRoutes } from './routes/diary';
 import { exerciseRoutes } from './routes/exercises';
@@ -39,7 +40,9 @@ import { reminderRoutes } from './routes/reminders';
 import { fastingRoutes } from './routes/fasting';
 import { photoMemoryRoutes } from './routes/photoMemory';
 import { reviewRoutes } from './routes/review';
+import { shortcutRoutes } from './routes/shortcuts';
 import { templateRoutes } from './routes/templates';
+import { wellbeingRoutes } from './routes/wellbeing';
 import { workoutRoutes } from './routes/workouts';
 import { BatchService } from './services/batchService';
 import { createMailer, type Mailer } from './services/mailer';
@@ -166,6 +169,10 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(reviewRoutes);
   await app.register(fastingRoutes);
   await app.register(photoMemoryRoutes);
+  // Phase 21 : santé et données.
+  await app.register(wellbeingRoutes);
+  await app.register(dataRoutes);
+  await app.register(shortcutRoutes);
 
   await registerStatic(app);
   return app;

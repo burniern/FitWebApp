@@ -40,6 +40,7 @@ import { base32Decode } from '../services/crypto';
 import { passwordPolicyError } from '../services/passwords';
 import { getPreferences, preferencesUpdateSchema, savePreferences } from '../services/preferences';
 import { regenerateRecoveryCodes } from '../services/recoveryCodes';
+import { revokeAllShortcutTokens } from '../services/shortcutTokens';
 import { generateTotpSecret, otpauthUri, verifyTotp } from '../services/totp';
 import {
   DISPLAY_NAME_RE,
@@ -238,7 +239,13 @@ export async function accountRoutes(app: FastifyInstance): Promise<void> {
     const hash = await app.deps.passwords.hash(body.new_password);
     run(db, 'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', hash, nowIso(), user.id);
     const revoked = revokeUserSessions(db, user.id, request.sessionId);
-    audit(db, app.deps.now(), { event: 'password_changed', userId: user.id, ip: request.clientIp, details: { sessions_revoked: revoked } });
+    const tokensRevoked = revokeAllShortcutTokens(db, user.id, nowIso());
+    audit(db, app.deps.now(), {
+      event: 'password_changed',
+      userId: user.id,
+      ip: request.clientIp,
+      details: { sessions_revoked: revoked, shortcuts_revoked: tokensRevoked },
+    });
     return reply.status(204).send();
   });
 

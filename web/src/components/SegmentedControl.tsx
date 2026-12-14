@@ -1,4 +1,4 @@
-import { useRef, type KeyboardEvent } from 'react';
+import { useLayoutEffect, useRef, type KeyboardEvent } from 'react';
 import { cn } from '../lib/cn';
 
 interface SegmentedControlProps<T extends string> {
@@ -12,6 +12,18 @@ interface SegmentedControlProps<T extends string> {
   className?: string;
   /** 'tabs' (onglets) ou 'radio' (choix exclusif dans un formulaire). */
   kind?: 'tabs' | 'radio';
+  /**
+   * Une seule ligne qui défile horizontalement (nombreux onglets sur iPhone) au lieu de passer à la ligne : pas de
+   * barre de défilement visible, l'option choisie est ramenée dans la vue au chargement et à chaque changement.
+   */
+  scrollable?: boolean;
+}
+
+/** Défilement horizontal qui rend entièrement visible l'enfant [left, right] d'un conteneur [scrollLeft, +width]. */
+export function scrollLeftToReveal(scrollLeft: number, width: number, left: number, right: number, margin = 8): number {
+  if (left - margin < scrollLeft) return Math.max(0, left - margin);
+  if (right + margin > scrollLeft + width) return right + margin - width;
+  return scrollLeft;
 }
 
 /** Index visé par une touche de navigation (flèches avec bouclage, Début, Fin), sinon null. */
@@ -39,13 +51,24 @@ export function SegmentedControl<T extends string>({
   size = 'md',
   className,
   kind = 'tabs',
+  scrollable = false,
 }: SegmentedControlProps<T>) {
   const tabs = kind === 'tabs';
   const refs = useRef<Array<HTMLButtonElement | null>>([]);
+  const listRef = useRef<HTMLDivElement | null>(null);
   const activeIndex = Math.max(
     0,
     options.findIndex((o) => o.value === value),
   );
+
+  // Option choisie toujours visible dans la ligne défilante (sans scrollIntoView, qui ferait aussi défiler la page).
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const button = refs.current[activeIndex];
+    if (!scrollable || !list || !button) return;
+    const next = scrollLeftToReveal(list.scrollLeft, list.clientWidth, button.offsetLeft, button.offsetLeft + button.offsetWidth);
+    if (next !== list.scrollLeft) list.scrollLeft = next;
+  }, [scrollable, activeIndex, options.length]);
 
   const onKeyDown = (e: KeyboardEvent<HTMLButtonElement>, index: number) => {
     const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
@@ -59,7 +82,18 @@ export function SegmentedControl<T extends string>({
   };
 
   return (
-    <div role={tabs ? 'tablist' : 'radiogroup'} aria-label={ariaLabel} data-segmented="" className={cn('flex flex-wrap rounded-xl bg-surface2 p-1', className)}>
+    <div
+      ref={listRef}
+      role={tabs ? 'tablist' : 'radiogroup'}
+      aria-label={ariaLabel}
+      data-segmented=""
+      data-scrollable={scrollable ? '' : undefined}
+      className={cn(
+        'rounded-xl bg-surface2 p-1',
+        scrollable ? 'no-scrollbar relative flex max-w-full flex-nowrap overflow-x-auto overscroll-x-contain' : 'flex flex-wrap',
+        className,
+      )}
+    >
       {options.map((o, i) => {
         const active = o.value === value;
         return (
@@ -77,7 +111,8 @@ export function SegmentedControl<T extends string>({
             onClick={() => onChange(o.value)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              'min-w-min flex-1 basis-0 break-words rounded-lg px-2 py-1 font-semibold transition-colors',
+              'rounded-lg py-1 font-semibold transition-colors',
+              scrollable ? 'shrink-0 grow whitespace-nowrap px-4' : 'min-w-min flex-1 basis-0 break-words px-2',
               size === 'md' ? 'min-h-touch text-base' : 'min-h-touch text-sm',
               active ? 'bg-surface text-accent shadow shadow-black/30' : 'text-muted active:text-text',
             )}

@@ -11,6 +11,7 @@ import { SIGNUP_REFUSED_MESSAGE } from '../src/routes/signup';
 import { canonicalEmail, ipPrefix, isDisposableEmail, normalizeEmail } from '../src/services/emailAddress';
 import { verifyEmailMail } from '../src/services/emailTemplates';
 import { createInviteCode } from '../src/services/inviteCodes';
+import { createShortcutToken } from '../src/services/shortcutTokens';
 import { purgeUnverifiedAccounts } from '../src/services/maintenance';
 import { DisabledMailer, LogMailer, MailerError, RESEND_ENDPOINT, ResendMailer, createMailer } from '../src/services/mailer';
 import { saveSettings, getSettings } from '../src/services/platformSettings';
@@ -272,6 +273,7 @@ describe('mot de passe oublié par e-mail', () => {
     ctx = await makeApp(EMAILS);
     const a = await createAccount(ctx, { username: 'alice', email: 'alice@example.ch' });
     const old = await loginFull(ctx, a);
+    createShortcutToken(ctx.db, a.id, { name: 'iPhone', scopes: ['water:write'], expiresDays: 30 }, ctx.clock.now);
     expect((await post(ctx, '/api/auth/password/forgot', { email: 'inconnu@example.ch' })).statusCode).toBe(204);
     expect(ctx.mailer.sent).toEqual([]);
     expect((await post(ctx, '/api/auth/password/forgot', { email: 'ALICE@example.ch' })).statusCode).toBe(204);
@@ -283,6 +285,8 @@ describe('mot de passe oublié par e-mail', () => {
     expect(res.statusCode, res.body).toBe(200);
     expect(res.json()).toEqual({ status: 'password_reset' });
     expect(res.cookies.find((c) => c.name === 'fw_session')).toBeUndefined();
+    // Jetons des Raccourcis révoqués comme les sessions (phase 21).
+    expect(get(ctx.db, 'SELECT COUNT(*) AS n FROM shortcut_tokens WHERE user_id = ? AND revoked_at IS NULL', a.id)).toEqual({ n: 0 });
     expect((await ctx.app.inject({ url: '/api/auth/me', cookies: { fw_session: old } })).statusCode).toBe(401);
     expect((await post(ctx, '/api/auth/password/reset', { token, password: 'encore une autre phrase' })).statusCode).toBe(404);
     // Connexion par e-mail avec le nouveau mot de passe : la 2FA reste exigée.
