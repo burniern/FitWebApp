@@ -23,6 +23,7 @@ import {
   type InvitationRow,
 } from '../services/invitations';
 import { passwordPolicyError } from '../services/passwords';
+import { revokeAllShortcutTokens } from '../services/shortcutTokens';
 import { fromLocaleTag, signupTimeZone } from '../services/preferences';
 import {
   activateIfReady,
@@ -227,6 +228,8 @@ export async function invitationRoutes(app: FastifyInstance): Promise<void> {
       if (passwordHash) run(db, 'UPDATE users SET password_hash = ?, updated_at = ? WHERE id = ?', passwordHash, iso, user.id);
       if (reset.remove_2fa === 1) removeSecondFactors(app, user.id);
       revokeUserSessions(db, user.id);
+      // Reprise du compte : les jetons des Raccourcis sont révoqués comme les sessions.
+      revokeAllShortcutTokens(db, user.id, iso);
       const after = getUserRow(db, user.id)!;
       if (needsSecondFactorSetup(db, after) && after.status === 'active') {
         run(db, "UPDATE users SET status = 'pending', updated_at = ? WHERE id = ?", iso, user.id);

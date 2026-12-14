@@ -46,7 +46,11 @@
       "donation_cancelled": "Donazione annullata",
       "donation_refunded": "Donazione rimborsata (Stripe)",
       "share_created": "Condivisione dei dati concessa",
-      "share_revoked": "Condivisione dei dati revocata"
+      "share_revoked": "Condivisione dei dati revocata",
+      "shortcut_token_created": "Token di Comando Rapido creato",
+      "shortcut_token_revoked": "Token di Comando Rapido revocato",
+      "shortcut_used": "Comando Rapido utilizzato",
+      "data_imported": "Dati importati"
     },
     "methods": {
       "passkey": "Passkey",
@@ -97,7 +101,19 @@
       "amount_cents": "Importo (centesimi)",
       "currency": "Valuta",
       "previous": "Stato precedente",
-      "supporter_months": "Durata dello stato (mesi)"
+      "supporter_months": "Durata dello stato (mesi)",
+      "scopes": "Autorizzazioni",
+      "scope": "Autorizzazione",
+      "allowed": "Consentito",
+      "id": "Identificativo",
+      "format": "Formato file",
+      "domain": "Ambito",
+      "rows": "Righe",
+      "kind": "Tipo di dati",
+      "imported": "Aggiunte",
+      "replaced": "Sostituite",
+      "skipped": "Ignorate",
+      "errors": "Errori"
     },
     "values": {
       "method": {

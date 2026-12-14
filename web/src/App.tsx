@@ -68,6 +68,11 @@ const SharedViewPage = lazy(() => social().then((m) => ({ default: m.SharedViewP
 const ShoppingListPage = lazy(() => social().then((m) => ({ default: m.ShoppingListPage })));
 const VoicePage = lazy(() => social().then((m) => ({ default: m.VoicePage })));
 const MySupportPage = lazy(() => import('./pages/account/MySupportPage').then((m) => ({ default: m.MySupportPage })));
+// Santé et données (phase 21) : rapport, import / export, Raccourcis.
+const ReportPage = lazy(() => import('./pages/health/ReportPage').then((m) => ({ default: m.ReportPage })));
+const ReportPrintPage = lazy(() => import('./pages/health/ReportPrintPage').then((m) => ({ default: m.ReportPrintPage })));
+const DataPage = lazy(() => import('./pages/health/DataPage').then((m) => ({ default: m.DataPage })));
+const ShortcutsPage = lazy(() => import('./pages/health/ShortcutsPage').then((m) => ({ default: m.ShortcutsPage })));
 
 const lazyPage = (node: ReactNode) => <Suspense fallback={<PageSpinner />}>{node}</Suspense>;
 
@@ -150,6 +155,8 @@ export function AppRoutes() {
         <Route path="/journal/ajouter" element={<AddFoodPage />} />
         <Route path="/entrainement/seance" element={<SessionPage />} />
         <Route path="/entrainement/seance/:id/resume" element={<SummaryPage />} />
+        {/* Rapport imprimable : hors de la coquille (ni navigation ni en-tête à l'impression). */}
+        <Route path="/rapport" element={lazyPage(<ReportPrintPage />)} />
         <Route element={<AppLayout />}>
           <Route index element={<TodayPage />} />
           <Route path="/journal" element={<JournalPage />} />
@@ -199,6 +206,9 @@ export function AppRoutes() {
           <Route path="/partage/:id" element={lazyPage(<SharedViewPage />)} />
           <Route path="/profil/courses" element={lazyPage(<ShoppingListPage />)} />
           <Route path="/saisie-vocale" element={lazyPage(<VoicePage />)} />
+          <Route path="/profil/rapport" element={lazyPage(<ReportPage />)} />
+          <Route path="/profil/donnees" element={lazyPage(<DataPage />)} />
+          <Route path="/profil/raccourcis" element={lazyPage(<ShortcutsPage />)} />
         </Route>
        </Route>
       </Route>

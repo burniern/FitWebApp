@@ -188,6 +188,13 @@ export const ERROR_MESSAGES = {
   shared_range_too_long: 'Période : 31 jours au plus.',
   shopping_full: 'Liste de courses pleine (300 articles au plus).',
   quantity_too_large: 'Quantité trop grande.',
+  // ── Santé et données (phase 21) ──
+  bp_not_found: 'Mesure de tension introuvable.',
+  shortcut_token_not_found: 'Jeton introuvable.',
+  shortcut_max_tokens: '{{max}} jetons actifs au maximum : révoquez-en un d’abord.',
+  import_kind_missing: 'Type de données à importer manquant ou inconnu.',
+  import_too_large: 'Fichier trop volumineux (5 Mo au maximum).',
+  diastolic_below_systolic: 'La tension diastolique doit être inférieure à la systolique.',
 
   // ── Requêtes ──
   csrf: 'Requête refusée par la protection anti-falsification (CSRF).',

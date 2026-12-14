@@ -252,7 +252,14 @@
     "activity": "Activity",
     "targetsManual": "Manual targets",
     "targetsAuto": "Automatic targets",
-    "photoMemory": "Remembered photo corrections"
+    "photoMemory": "Remembered photo corrections",
+    "dataNav": "Health and data",
+    "report": "Printable report",
+    "reportDetail": "Doctor, coach",
+    "data": "Import and export",
+    "dataDetail": "CSV, MyFitnessPal, Apple Health",
+    "shortcuts": "iPhone Shortcuts",
+    "shortcutsDetail": "Access tokens"
   },
   "goals": {
     "previewError": "Unable to calculate"

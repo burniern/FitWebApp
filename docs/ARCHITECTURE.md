@@ -252,6 +252,14 @@ workout_sets      + group_key TEXT /*'A'…'Z' | NULL*/
 workout_templates + groups TEXT NOT NULL DEFAULT '[]'
 programs          + home INTEGER /*0|1 : programme maison au poids du corps*/
 -- calculs partagés : shared/groups.ts (enchaînement, repos), shared/warmup.ts (échauffement), shared/stretches.ts
+-- Phase 21 (migration 021) : santé et données (docs/DONNEES.md, docs/SECURITE.md § 6)
+wellbeing_settings(user_id PK → users, enabled /*1*/, vitals_enabled /*0*/, today_card /*0*/, updated_at)  -- défauts sans ligne
+wellbeing_days(id, user_id → users, date, sleep_min /*0–1440*/, sleep_quality, energy, mood /*1–5*/, steps /*0–150 000*/,
+          resting_hr /*25–220*/, created_at, updated_at, UNIQUE (user_id, date))
+blood_pressure(id, user_id → users, measured_at /*UTC à la minute*/, date /*jour local*/, systolic /*60–260*/, diastolic /*30–160, < sys*/,
+          pulse, note, created_at, UNIQUE (user_id, measured_at))  -- plusieurs mesures par jour
+shortcut_tokens(id, user_id → users, name, token_hash /*SHA-256, unique*/, prefix /*8 car.*/, scopes /*JSON, écriture seule*/,
+          created_at, expires_at, last_used_at, use_count, revoked_at)
 ai_usage(id INTEGER PK, user_id → users ON DELETE SET NULL /*phase 10 : conservé pour le budget*/, kind TEXT /*photo|program*/, model TEXT, input_tokens, output_tokens, created_at)
 ```
 
@@ -292,6 +300,9 @@ Codes d'erreur notables : `UNAUTHORIZED`, `VALIDATION`, `NOT_FOUND` (y compris r
 | Jours d'entraînement / de repos (phase 18) | `GET/PUT /api/cycling` → `CyclingResponse` (réglage + plan calculé) · `GET /api/cycling/days?from=&to=` (92 jours au plus) → `DayPlan[]` · `PUT /api/cycling/day {date, type: training\|rest\|auto}` → `DayPlan` ; aucune route à identifiant |
 | Nutrition + (phase 19) | `POST /api/diary/copy {from_date, from_meal?, to_date, to_meal?}` (repas ou journée, J+7 au plus, idempotente) · `GET /api/diary/:date/shortcuts` (« Comme hier », habituel) · `GET /api/foods/dishes?q=` (plats Ciqual + base suisse) · `GET /api/review/week?start=` → `WeeklyReview` · `GET/PUT /api/review/settings` · `GET/POST /api/fasts` (201 créé, 200 rejeu du même `client_id`) · `PUT/DELETE /api/fasts/:id` · `POST /api/fasts/:id/end` · `GET /api/photo-memory` · `POST /api/photo-memory/learn` · `DELETE /api/photo-memory/:id` · `DELETE /api/photo-memory` ; l'analyse photo applique la mémoire |
 | Social, partage coach, courses (phase 22, `docs/SOCIAL.md`) | `GET/PUT /api/social/profile` · `POST /api/social/search` (pseudo exact) · `GET /api/social/friends` · demandes, blocages, `GET /api/social/people/:publicId` · groupes `/api/social/groups[/:id]` · défis `/api/social/challenges[/:id]` · partages `/api/shares[/:id]` (créer, révoquer, consultations, accepter, arrêter) · lecture coach `GET /api/shared/:id[/training|nutrition|weight|measurements]` (GET seulement) · `GET /api/motivation` · `/api/shopping/items[/:id]`, `POST /api/shopping/clear`, `POST /api/shopping/from-recipe` |
+| Bien-être (phase 21, docs/DONNEES.md) | `GET/PUT /api/wellbeing/settings` → `WellbeingSettings` · `GET /api/wellbeing?from=&to=` → `WellbeingDay[]` · `PUT /api/wellbeing/day {date, …mesures}` (null efface) · `GET /api/blood-pressure?from=&to=` · `POST /api/blood-pressure` → 201 · `DELETE /api/blood-pressure/:id` |
+| Rapport et données (phase 21) | `GET /api/report?from=&to=&sections=` → `HealthReport` (731 jours au plus) · `GET /api/data/export?domain=&from=&to=&sep=` (CSV, réauthentification) · `POST /api/data/import/preview` → `ImportPreview` · `POST /api/data/import` → `ImportResult` (5 Mo, 20 000 lignes, 30/h) |
+| Raccourcis iPhone (phase 21, SECURITE.md § 6) | session : `GET/POST /api/shortcut-tokens` (création : réauthentification, jeton affiché une fois) · `DELETE /api/shortcut-tokens/:id` · **jeton `Authorization: Bearer` uniquement** : `POST /api/shortcuts/water` · `/weight` · `/steps` · `/wellbeing` → `ShortcutResult` |
 | Médias | `GET /media/exercises/<id>/<n>.jpg` (servi depuis `DATA_DIR/exercises`) |
 
 Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source de vérité** du contrat front/back.
@@ -315,6 +326,7 @@ Les types exacts (requêtes/réponses) sont dans `shared/types.ts` — **source 
 4. **Progrès** : poids (graphique + saisie), mensurations, records personnels, progression par exercice, historique nutrition (7/30 jours).
 5. **Profil** : profil & objectifs (recalcul / mode manuel), notifications & rappels, recettes & favoris, à propos (attributions des sources), déconnexion.
 
+Phase 21 (`docs/DONNEES.md`) : onglet *Progrès › Bien-être* (saisie rapide, tension, courbes, moyennes, repères sourcés), carte « Bien-être » facultative sur *Aujourd'hui*, réglages dans *Préférences*, *Profil › Rapport* (`/profil/rapport`) puis feuille imprimable `/rapport` (hors coquille), *Profil › Mes données* (`/profil/donnees` : export CSV, import avec aperçu), *Profil › Raccourcis iPhone* (`/profil/raccourcis` : jetons et guide pas à pas).
 Pages hors onglets : Connexion, Onboarding (assistant en 4 étapes au premier lancement).
 Phase 10 : `/inscription` (libre ou sur code), `/inscription/e-mail`, `/verifier-email#jeton`, `/mot-de-passe-oublie`, `/reinitialiser#jeton` (lien e-mail ; le lien admin reste `/reinitialisation#jeton`), `/legal/:page` (publiques), écran de consentement bloquant, `/soutenir`, `/superadmin` (tableau de bord + Configuration, réglages, utilisateurs, codes d'invitation, audit).
 
@@ -358,5 +370,6 @@ Design : thème sombre (`#0B0D10` fond, `#151920` cartes), accent **vert-lime `#
 | 15 | `phase/15-dons-auto` | dons : table `donations`, statut « Soutien » calculé, webhook Stripe signé, saisie manuelle TWINT/PayPal, « Mon soutien », transparence des coûts (voir `docs/DONS.md`) |
 | 9 | `phase/9-batch-cooking` | plans de batch cooking à partir de vraies recettes (JSON-LD), liste des courses, placard |
 | 19 | `phase/19-nutrition-plus-dev` | copie de repas / journée et raccourcis, bilan hebdomadaire, jeûne intermittent, plats Ciqual + portions menuCH, mémoire des corrections photo |
-| 22 | `phase/22-social-accessibilite-dev` | pseudo, amis, blocage, groupes, défis, partage en lecture seule avec un coach (journal des consultations), régularité et badges, saisie vocale analysée sans IA, liste de courses imprimable, visite guidée, barre basse en icônes à 200 % (migration 022, `docs/SOCIAL.md`) |
 | 6 | `phase/6-finitions` | E2E complets, robustesse, docs finales |
+| 21 | `phase/21-sante-donnees-dev` | bien-être (sommeil, pas, énergie, humeur, FC, tension), rapport imprimable, export CSV, import CSV/JSON/MyFitnessPal/Apple Santé, Raccourcis iPhone (voir `docs/DONNEES.md`) |
+| 22 | `phase/22-social-accessibilite-dev` | pseudo, amis, blocage, groupes, défis, partage en lecture seule avec un coach (journal des consultations), régularité et badges, saisie vocale analysée sans IA, liste de courses imprimable, visite guidée, barre basse en icônes à 200 % (migration 022, `docs/SOCIAL.md`) |
