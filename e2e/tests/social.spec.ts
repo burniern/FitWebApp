@@ -312,7 +312,8 @@ test('visite guidée après l’accueil, passable et relançable depuis le Profi
   }
 });
 
-test('barre basse avec le texte du système à 200 % : icônes seules, rien ne déborde', async ({ browser }) => {
+test('barre basse avec le texte du système à 200 % : icônes seules, rien ne déborde', async ({ browser, browserName }) => {
+  test.skip(browserName !== 'chromium', 'La taille de police du navigateur se règle par CDP, disponible seulement sous Chromium.');
   const alice = await person(browser);
   try {
     const a = alice.page;
