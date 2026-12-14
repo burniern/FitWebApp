@@ -197,10 +197,23 @@ export const useShopping = () =>
   useQuery<ShoppingListItem[]>({ queryKey: socialKeys.shopping, queryFn: () => api<ShoppingListItem[]>('GET', '/api/shopping/items') });
 export const useAddShoppingItem = () =>
   useShoppingMutation((input: ShoppingListItemInput) => api<ShoppingListItem>('POST', '/api/shopping/items', input));
-export const useUpdateShoppingItem = () =>
-  useShoppingMutation(({ id, update }: { id: number; update: ShoppingListItemUpdate }) =>
-    api<ShoppingListItem>('PATCH', `/api/shopping/items/${id}`, update),
-  );
+/** Mise à jour optimiste (case cochée immédiatement, retour arrière en cas d'erreur). */
+export function useUpdateShoppingItem() {
+  const qc = useQueryClient();
+  return useMutation<ShoppingListItem, unknown, { id: number; update: ShoppingListItemUpdate }, { previous?: ShoppingListItem[] }>({
+    mutationFn: ({ id, update }) => api<ShoppingListItem>('PATCH', `/api/shopping/items/${id}`, update),
+    onMutate: async ({ id, update }) => {
+      await qc.cancelQueries({ queryKey: socialKeys.shopping });
+      const previous = qc.getQueryData<ShoppingListItem[]>(socialKeys.shopping);
+      qc.setQueryData<ShoppingListItem[]>(socialKeys.shopping, (list) => list?.map((i) => (i.id === id ? { ...i, ...update } : i)));
+      return { previous };
+    },
+    onError: (_e, _v, ctx) => {
+      if (ctx?.previous) qc.setQueryData(socialKeys.shopping, ctx.previous);
+    },
+    onSettled: () => void qc.invalidateQueries({ queryKey: socialKeys.shopping }),
+  });
+}
 export const useDeleteShoppingItem = () => useShoppingMutation((id: number) => api<void>('DELETE', `/api/shopping/items/${id}`));
 export const useClearShopping = () =>
   useShoppingMutation((checkedOnly: boolean) => api<void>('POST', '/api/shopping/clear', { checked_only: checkedOnly }));

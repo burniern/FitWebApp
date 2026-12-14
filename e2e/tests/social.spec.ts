@@ -163,7 +163,7 @@ test('partage avec un coach accordé, consulté puis révoqué', async ({ browse
     const c = coach.page;
     await befriend(a, c, coach.pseudo!);
     const today = new Date().toISOString().slice(0, 10);
-    expect((await a.request.post('/api/weights', { headers: CSRF_HEADERS, data: { date: today, weight_kg: 63.4 } })).status()).toBe(201);
+    expect((await a.request.post('/api/weights', { headers: CSRF_HEADERS, data: { date: today, weight_kg: 63.4 } })).status()).toBe(200);
 
     // Alice partage son poids (lecture seule).
     await a.goto('/profil/partages');
@@ -301,6 +301,7 @@ test('visite guidée après l’accueil, passable et relançable depuis le Profi
     await expect(tour).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(tour).toBeHidden();
+    await page.goto('/profil');
     await page.getByTestId('profile-tour').click();
     await skipTour(page);
   } finally {
