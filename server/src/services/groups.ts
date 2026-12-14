@@ -119,9 +119,10 @@ export function getGroup(db: Db, me: number, id: number, now: Date, defaultTz: s
           id,
         )
       : [];
-  const challenges = all<{ id: number }>(db, 'SELECT id FROM challenges WHERE group_id = ? ORDER BY start_date DESC, id DESC', id).map(
-    (c) => challengeSummary(db, me, c.id, now, defaultTz),
-  );
+  // Défis du groupe, sauf ceux d'un compte bloqué dans un sens ou dans l'autre (comme dans listChallenges).
+  const challenges = all<{ id: number; owner_id: number }>(db, 'SELECT id, owner_id FROM challenges WHERE group_id = ? ORDER BY start_date DESC, id DESC', id)
+    .filter((c) => c.owner_id === me || !blockedEither(db, me, c.owner_id))
+    .map((c) => challengeSummary(db, me, c.id, now, defaultTz));
   return { ...summary(db, me, g), members, pending, challenges };
 }
 

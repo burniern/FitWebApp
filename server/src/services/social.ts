@@ -99,7 +99,10 @@ const PSEUDO_MESSAGES = {
 
 /** Met à jour le profil social (pseudo unique, insensible à la casse ; changement limité à 10 par jour). */
 export function updateProfile(db: Db, userId: number, input: z.infer<typeof socialProfileSchema>, now: Date): SocialProfile {
-  return transaction(db, () => {
+  // Un pseudo déjà pris doit consommer le quota (10 par jour) : sinon le 409 de l'unicité deviendrait un oracle
+  // d'existence illimité (pseudos non trouvables ou ayant bloqué compris). Le conflit est donc levé après la
+  // validation de la transaction, qui enregistre la consommation.
+  const result = transaction(db, (): SocialProfile | 'taken' => {
     const row = ensureProfile(db, userId, now);
     let pseudo = row.pseudo;
     let canonical = row.pseudo_canonical;
@@ -112,7 +115,7 @@ export function updateProfile(db: Db, userId: number, input: z.infer<typeof soci
       if (canonical !== row.pseudo_canonical) {
         consumeSocialRate(db, userId, 'pseudo', now);
         const taken = get(db, 'SELECT 1 FROM social_profiles WHERE pseudo_canonical = ? AND user_id <> ?', canonical, userId);
-        if (taken) throw conflict('Ce pseudo est déjà pris.');
+        if (taken) return 'taken';
       }
     }
     run(
@@ -128,6 +131,8 @@ export function updateProfile(db: Db, userId: number, input: z.infer<typeof soci
     );
     return toSocialProfile(profileRow(db, userId)!);
   });
+  if (result === 'taken') throw conflict('Ce pseudo est déjà pris.');
+  return result;
 }
 
 /** Pseudo obligatoire pour les actions sociales sortantes (recherche, demandes, groupes, défis, partages). */
@@ -372,8 +377,9 @@ export function removeFriend(db: Db, me: number, publicId: string, now: Date): v
 }
 
 /**
- * Bloque un compte : amitié retirée, demandes et invitations de groupe entre les deux supprimées, partages révoqués
- * dans les deux sens, invitations à des défis retirées. Le compte bloqué n'en est pas informé.
+ * Bloque un compte : amitié retirée, mes demandes et les invitations de groupe entre les deux supprimées, ses demandes
+ * passées « muted » (toujours « en attente » chez lui), partages révoqués dans les deux sens, invitations à des défis
+ * retirées. Le compte bloqué n'en est pas informé.
  */
 export function blockPerson(db: Db, me: number, publicId: string, now: Date): void {
   transaction(db, () => {
@@ -384,7 +390,10 @@ export function blockPerson(db: Db, me: number, publicId: string, now: Date): vo
     run(db, 'INSERT OR IGNORE INTO blocks (user_id, blocked_id, created_at) VALUES (?, ?, ?)', me, other, iso);
     const [x, y] = pair(me, other);
     run(db, 'DELETE FROM friendships WHERE user_a = ? AND user_b = ?', x, y);
-    run(db, 'DELETE FROM friend_requests WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', me, other, other, me);
+    // Mes demandes vers lui : supprimées. Les siennes vers moi : passées « muted » (jamais délivrées, toujours
+    // « en attente » chez lui) pour ne pas lui révéler le blocage ; effacées au déblocage.
+    run(db, 'DELETE FROM friend_requests WHERE from_id = ? AND to_id = ?', me, other);
+    run(db, "UPDATE friend_requests SET status = 'muted', updated_at = ? WHERE from_id = ? AND to_id = ?", iso, other, me);
     run(db, 'DELETE FROM group_invites WHERE (from_id = ? AND to_id = ?) OR (from_id = ? AND to_id = ?)', me, other, other, me);
     // Invitations à des défis créés par l'autre compte (et inversement) : retirées.
     run(

@@ -73,6 +73,14 @@ describe('pseudo', () => {
     expect((await D('PUT', '/api/social/profile', { pseudo: 'Dav_e', user_id: 1 })).statusCode).toBe(400);
     expect(await json(D('PUT', '/api/social/profile', { pseudo: '  Dav_e ' }))).toEqual({ pseudo: 'Dav_e', discoverable: true, show_workouts: true });
   });
+  it('pseudo déjà pris : le 409 consomme le quota de changements (pas d’oracle d’existence illimité)', async () => {
+    const D = await user('dave');
+    // Pseudo d'un compte non trouvable : le 409 est inévitable (unicité) mais limité à 10 essais par jour.
+    await json(C('PUT', '/api/social/profile', { discoverable: false }));
+    for (let i = 0; i < 10; i++) expect((await D('PUT', '/api/social/profile', { pseudo: 'caroline' })).statusCode).toBe(409);
+    expect((await D('PUT', '/api/social/profile', { pseudo: 'caroline' })).statusCode).toBe(429);
+    expect((await D('PUT', '/api/social/profile', { pseudo: 'Libre_42' })).statusCode).toBe(429);
+  });
   it('sans pseudo : pas de recherche, ni demande, ni groupe', async () => {
     const D = await user('dave');
     expect((await D('POST', '/api/social/search', { pseudo: 'Alicia' })).statusCode).toBe(409);
@@ -201,6 +209,31 @@ describe('blocage', () => {
     // A ne peut pas lui écrire tant qu'il est bloqué.
     expect((await A('POST', '/api/social/requests', { public_id: publicIdOf('Bobby') })).statusCode).toBe(409);
     // Déblocage : la demande envoyée pendant le blocage n'apparaît pas.
+    await json(A('DELETE', `/api/social/blocks/${publicIdOf('Bobby')}`), 204);
+    expect((await json<FriendsOverview>(A('GET', '/api/social/friends'))).incoming).toEqual([]);
+  });
+  it('blocage silencieux : la demande en attente du bloqué reste « en attente » chez lui, jamais délivrée', async () => {
+    const sent = await json<{ request: { id: number } }>(B('POST', '/api/social/requests', { public_id: publicIdOf('Alicia') }), 201);
+    const before = await json<FriendsOverview>(B('GET', '/api/social/friends'));
+    await json(A('POST', '/api/social/blocks', { public_id: publicIdOf('Bobby') }), 204);
+    // Rien ne change pour le bloqué : même vue qu'avant le blocage.
+    expect(await json<FriendsOverview>(B('GET', '/api/social/friends'))).toEqual(before);
+    expect((await json<FriendsOverview>(A('GET', '/api/social/friends'))).incoming).toEqual([]);
+    expect((await A('POST', `/api/social/requests/${sent.request.id}/accept`)).statusCode).toBe(404);
+    // Renvoi : même réponse, toujours non délivrée ; recherche du bloqueur : réponse identique à un inconnu.
+    await json(B('POST', '/api/social/requests', { public_id: publicIdOf('Alicia') }), 201);
+    expect((await json<SocialSearchResponse>(B('POST', '/api/social/search', { pseudo: 'Alicia' }))).result).toBeNull();
+    expect((await json<FriendsOverview>(A('GET', '/api/social/friends'))).incoming).toEqual([]);
+    // Défi, invitation de groupe, partage vers le bloqueur : impossibles (pas amis) → 404.
+    expect((await B('POST', '/api/shares', { friend: publicIdOf('Alicia'), categories: ['weight'], expires_on: null })).statusCode).toBe(404);
+    const g = await json<{ id: number }>(B('POST', '/api/social/groups', { name: 'G' }), 201);
+    expect((await B('POST', `/api/social/groups/${g.id}/invites`, { public_id: publicIdOf('Alicia') })).statusCode).toBe(404);
+    const ch = await B('POST', '/api/social/challenges', {
+      title: 'T', metric: 'workouts', target: null, start_date: '2026-12-01', end_date: '2026-12-10', leaderboard: true,
+      friends: [publicIdOf('Alicia')],
+    });
+    expect(ch.statusCode).toBe(404);
+    // Déblocage : la demande « muted » est effacée, jamais délivrée.
     await json(A('DELETE', `/api/social/blocks/${publicIdOf('Bobby')}`), 204);
     expect((await json<FriendsOverview>(A('GET', '/api/social/friends'))).incoming).toEqual([]);
   });
