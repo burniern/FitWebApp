@@ -245,7 +245,10 @@ test('liste de courses imprimable en grands caractères', async ({ browser }) =>
       await expect(a.getByTestId(`shopping-item-${label}`)).toBeVisible();
     }
     await expect(a.getByTestId('shopping-item-Pommes')).toContainText('6 pièces');
-    await a.getByTestId('shopping-item-Pommes').getByRole('checkbox').check();
+    // Case contrôlée mise à jour de façon optimiste après un micro-délai : on clique puis on attend l'état.
+    const pommes = a.getByTestId('shopping-item-Pommes').getByRole('checkbox');
+    await pommes.click();
+    await expect(pommes).toBeChecked();
     await expect(a.getByTestId('shopping-clear-checked')).toBeVisible();
 
     await a.emulateMedia({ media: 'print' });
