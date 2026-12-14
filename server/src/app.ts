@@ -40,6 +40,8 @@ import { reminderRoutes } from './routes/reminders';
 import { fastingRoutes } from './routes/fasting';
 import { photoMemoryRoutes } from './routes/photoMemory';
 import { reviewRoutes } from './routes/review';
+import { shareRoutes } from './routes/shares';
+import { socialRoutes } from './routes/social';
 import { shortcutRoutes } from './routes/shortcuts';
 import { templateRoutes } from './routes/templates';
 import { wellbeingRoutes } from './routes/wellbeing';
@@ -169,6 +171,8 @@ export async function buildApp(opts: BuildAppOptions): Promise<FastifyInstance> 
   await app.register(reviewRoutes);
   await app.register(fastingRoutes);
   await app.register(photoMemoryRoutes);
+  await app.register(socialRoutes);
+  await app.register(shareRoutes);
   // Phase 21 : santé et données.
   await app.register(wellbeingRoutes);
   await app.register(dataRoutes);

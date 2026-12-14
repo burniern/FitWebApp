@@ -62,17 +62,27 @@ export function useWideLayout(enabled = true): void {
   }, [set, enabled]);
 }
 
+/** Taille de police racine à partir de laquelle la barre basse n'affiche plus que les icônes. */
+export const COMPACT_NAV_ROOT_PX = 24;
+
 /** Barre de navigation basse à 5 onglets (respecte safe-area-inset-bottom). */
 export function BottomNav() {
   const { t } = useTranslation();
   const list = useRef<HTMLUListElement>(null);
+  // Phase 22 : texte du système très agrandi (≥ 150 %, racine ≥ 24 px) → icônes seules, libellés réservés aux
+  // lecteurs d'écran : rien ne déborde ni ne se coupe sur un iPhone de 390 px, même à 200 %.
+  const [compact, setCompact] = useState(false);
   // Hauteur réelle de la barre (libellés sur deux lignes en grand confort ou avec un texte agrandi) : l'espace réservé
   // sous le contenu (`pb-nav`) et sous les barres collantes suit, le bas d'une page longue n'est jamais masqué.
   useLayoutEffect(() => {
     const el = list.current;
     const root = document.documentElement;
+    setCompact(parseFloat(getComputedStyle(root).fontSize) >= COMPACT_NAV_ROOT_PX);
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const update = () => root.style.setProperty('--nav-height', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+    const update = () => {
+      root.style.setProperty('--nav-height', `${Math.ceil(el.getBoundingClientRect().height)}px`);
+      setCompact(parseFloat(getComputedStyle(root).fontSize) >= COMPACT_NAV_ROOT_PX);
+    };
     update();
     const ro = new ResizeObserver(update);
     ro.observe(el);
@@ -87,6 +97,7 @@ export function BottomNav() {
       className="pb-safe fixed inset-x-0 bottom-0 z-30 border-t border-divider bg-bg/95 backdrop-blur"
       style={{ paddingLeft: 'var(--safe-left)', paddingRight: 'var(--safe-right)' }}
       data-testid="bottom-nav"
+      data-compact={compact ? 'true' : undefined}
     >
       <ul ref={list} className="mx-auto flex max-w-lg items-stretch" style={{ minHeight: 'var(--nav-base)' }}>
         {SECTIONS.map(({ to, label, testId, Icon, end }) => (
@@ -102,8 +113,8 @@ export function BottomNav() {
                 )
               }
             >
-              <Icon size={24} />
-              <span className="line-clamp-2 max-w-full hyphens-auto break-words text-center leading-tight">
+              <Icon size={compact ? 28 : 24} />
+              <span className={compact ? 'sr-only' : 'line-clamp-2 max-w-full hyphens-auto break-words text-center leading-tight'}>
                 {t(`nav.${label}`)}
               </span>
             </NavLink>

@@ -62,6 +62,9 @@ export function preferencesFixture(overrides: Partial<UserPreferences> = {}): Us
     donation_prompts: true,
     fasting: false,
     activity_to_target: false,
+    badges: true,
+    voice_input: false,
+    tour_done: true,
     ...overrides,
   };
 }

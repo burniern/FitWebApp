@@ -195,6 +195,7 @@
 
 /*
  * Rapport imprimable (phase 21, /rapport) : feuille blanche, texte noir, gros caractères, quel que soit le thème.
+ * Impression (phase 21 rapport, phase 22 liste de courses en grands caractères) : navigation et barres masquées.
  * « Imprimer / Enregistrer en PDF » passe par le navigateur (aucun service externe, aucune bibliothèque).
  */
 .report-sheet {
@@ -243,6 +244,21 @@
     background: #fff !important;
     color: #111 !important;
     font-size: 12.5pt !important;
+  }
+  nav,
+  [data-testid='bottom-nav'],
+  [data-testid='offline-banner'] {
+    display: none !important;
+  }
+  [data-testid='app-shell'] {
+    padding: 0 !important;
+  }
+  main {
+    max-width: none !important;
+    padding: 0 !important;
+  }
+  .shopping-print li {
+    break-inside: avoid;
   }
   .no-print {
     display: none !important;

@@ -45,6 +45,8 @@
       "donation_linked": "Donation linked to an account",
       "donation_cancelled": "Donation cancelled",
       "donation_refunded": "Donation refunded (Stripe)",
+      "share_created": "Data sharing granted",
+      "share_revoked": "Data sharing revoked",
       "shortcut_token_created": "Shortcut token created",
       "shortcut_token_revoked": "Shortcut token revoked",
       "shortcut_used": "Shortcut used",

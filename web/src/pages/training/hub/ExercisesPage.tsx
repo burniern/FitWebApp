@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { isApiError } from '../../../api/client';
 import { metaLabel, useExerciseMeta, useExerciseSearch } from '../../../api/training';
@@ -15,7 +15,9 @@ const SELECT =
 /** `/entrainement/exercices` : bibliothèque (recherche, filtres, « Charger plus ») ; grille sur tablette et PC. */
 export function ExercisesPage() {
   const { t } = useTranslation(['training', 'common']);
-  const [q, setQ] = useState('');
+  const [params] = useSearchParams();
+  // Saisie vocale (phase 22) : recherche préremplie par `?q=`.
+  const [q, setQ] = useState(() => (params.get('q') ?? '').slice(0, 80));
   const [muscle, setMuscle] = useState('');
   const [equipment, setEquipment] = useState('');
   const [category, setCategory] = useState('');

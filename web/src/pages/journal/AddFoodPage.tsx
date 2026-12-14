@@ -56,6 +56,10 @@ export function AddFoodPage() {
   const rawMeal = params.get('repas');
   const meal: MealKey = isMealKey(rawMeal) ? rawMeal : mealForTime();
 
+  // Saisie vocale (phase 22) : recherche et quantité préremplies (`?q=…&quantite=…`), toujours confirmées ici.
+  const initialQuery = (params.get('q') ?? '').slice(0, 80);
+  const rawQty = Number(params.get('quantite'));
+  const initialQuantity = Number.isFinite(rawQty) && rawQty > 0 && rawQty <= 5000 ? rawQty : undefined;
   const [tab, setTab] = useState<TabId>('search');
   const [manualPrefill, setManualPrefill] = useState<ManualPrefill | null>(null);
 
@@ -146,7 +150,7 @@ export function AddFoodPage() {
               onSelect={setTab}
             />
           )}
-          {activeTab === 'search' && <SearchTab ctx={ctx} onManual={(name) => goManual({ name })} />}
+          {activeTab === 'search' && <SearchTab ctx={ctx} onManual={(name) => goManual({ name })} initialQuery={initialQuery} initialQuantity={initialQuantity} />}
           {activeTab === 'scan' && <ScanTab ctx={ctx} onCreate={(barcode) => goManual({ barcode, saveAsFood: true })} />}
           {activeTab === 'photo' &&
             (photoDisabled ? (

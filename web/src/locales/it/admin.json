@@ -45,6 +45,8 @@
       "donation_linked": "Donazione collegata a un account",
       "donation_cancelled": "Donazione annullata",
       "donation_refunded": "Donazione rimborsata (Stripe)",
+      "share_created": "Condivisione dei dati concessa",
+      "share_revoked": "Condivisione dei dati revocata",
       "shortcut_token_created": "Token di Comando Rapido creato",
       "shortcut_token_revoked": "Token di Comando Rapido revocato",
       "shortcut_used": "Comando Rapido utilizzato",

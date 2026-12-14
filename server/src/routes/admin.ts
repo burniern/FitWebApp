@@ -47,6 +47,7 @@ const AUDIT_EVENTS: readonly AuditEvent[] = [
   'signup_rejected', 'email_verified', 'email_change_requested', 'email_changed', 'password_reset_requested',
   'consent_accepted', 'supporter_changed', 'platform_settings_changed', 'invite_code_created', 'invite_code_revoked',
   'account_purged', 'donation_recorded', 'donation_linked', 'donation_cancelled', 'donation_refunded',
+  'share_created', 'share_revoked',
 ];
 
 const userIdParams = z.object({ id: z.coerce.number().int().positive() }).strict();

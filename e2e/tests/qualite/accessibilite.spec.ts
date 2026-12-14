@@ -68,7 +68,10 @@ async function overlaps(page: Page): Promise<string[]> {
       if (el.matches('input, select, textarea')) continue;
       const fs = parseFloat(getComputedStyle(el).fontSize);
       const longWord = (el.textContent ?? '').split(/\s+/).some((w) => w.length >= 6);
-      if (longWord && r.width < 3 * fs && r.height > 2.5 * fs) out.push(`<${el.tagName.toLowerCase()}> « ${(el.textContent ?? '').trim().slice(0, 30)} » écrasé (${Math.round(r.width)} px de large)`);
+      // La boîte qui contient le texte doit elle aussi être étroite : un libellé de deux mots courts qui passe
+      // normalement à la ligne dans une rangée large (« Saisie / vocale ») n'est pas une colonne écrasée.
+      const box = (el.parentElement ?? el).getBoundingClientRect();
+      if (longWord && r.width < 3 * fs && r.height > 2.5 * fs && box.width < 3 * fs) out.push(`<${el.tagName.toLowerCase()}> « ${(el.textContent ?? '').trim().slice(0, 30)} » écrasé (${Math.round(r.width)} px de large)`);
     }
     for (let i = 0; i < leaves.length; i++) {
       for (let j = i + 1; j < leaves.length; j++) {

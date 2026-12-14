@@ -39,6 +39,8 @@ export const MIGRATED = [
   'pages/account',
   'pages/legal',
   'pages/batch',
+  // Phase 22 — social, partages, liste de courses, saisie vocale.
+  'pages/social',
   // Phase 21 — santé et données (rapport, import / export, Raccourcis).
   'pages/health',
 ];
