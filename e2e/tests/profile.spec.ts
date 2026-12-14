@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { birthDateForAge, daysAgoISO, digitsOnly, login } from './helpers';
+import { birthDateForAge, daysAgoISO, digitsOnly, login, skipTour } from './helpers';
 
 /**
  * Phase 2 : onboarding, objectifs, pesées, mensurations, objectifs manuels.
@@ -53,6 +53,7 @@ test.describe('Profil et suivi corporel', () => {
 
     await page.getByTestId('onb-finish').click();
     await expect(page).toHaveURL(/\/$/);
+    await skipTour(page);
     await expect(nav).toBeVisible();
     expect(digitsOnly(await page.getByTestId('targets-kcal').textContent())).toBe('2210');
     // Le poids saisi est devenu la pesée du jour.

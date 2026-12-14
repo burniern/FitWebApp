@@ -519,4 +519,13 @@ export async function completeOnboarding(page: Page): Promise<void> {
   await expect(page.getByTestId('onb-summary-kcal')).toBeVisible();
   await page.getByTestId('onb-finish').click();
   await expect(page).toHaveURL(/\/$/);
+  await skipTour(page);
+}
+
+/** Phase 22 : la visite guidée s'ouvre après l'accueil (compte neuf) ; on la passe. */
+export async function skipTour(page: Page): Promise<void> {
+  const skip = page.getByTestId('tour-skip');
+  await expect(skip).toBeVisible();
+  await skip.click();
+  await expect(page.getByTestId('guided-tour')).toBeHidden();
 }
