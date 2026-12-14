@@ -22,6 +22,7 @@ import { AppError, badRequest, notFound } from '../errors';
 import { currentUser, optionalSession, revokeUserSessions, startSession } from '../plugins/auth';
 import { audit } from '../services/audit';
 import { recordAuthFailure, throwIfLimited } from '../services/authFlow';
+import { revokeAllShortcutTokens } from '../services/shortcutTokens';
 import { localDate } from '../services/dates';
 import { canonicalEmail, emailSchema, ipPrefix, isDisposableEmail } from '../services/emailAddress';
 import { emailChangedMail, resetPasswordMail, signupExistingMail, verifyEmailMail } from '../services/emailTemplates';
@@ -349,6 +350,8 @@ export async function signupRoutes(app: FastifyInstance): Promise<void> {
       }
       run(db, "UPDATE email_tokens SET used_at = ? WHERE user_id = ? AND purpose = 'reset' AND used_at IS NULL", iso, user.id);
       revokeUserSessions(db, user.id);
+      // Reprise du compte : les jetons des Raccourcis sont révoqués comme les sessions.
+      revokeAllShortcutTokens(db, user.id, iso);
       activateIfReady(db, user.id, iso);
     });
     audit(db, app.deps.now(), {

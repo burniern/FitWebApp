@@ -139,9 +139,10 @@ function weightRow(ctx: Ctx, raw: Raw): WeightRow {
   const date = dateOf(ctx, raw);
   let kg = numberOf(raw, 'weight_kg', 30, 300);
   if (kg === null) {
-    const lb = numberOf(raw, 'weight_lb', 66, 660);
+    // 66,2 à 661 lb : 30 à 300 kg après conversion (bornes de la saisie en kg).
+    const lb = numberOf(raw, 'weight_lb', 66.2, 661);
     if (lb === null) fail('required', { field: 'weight_kg' });
-    kg = round(lb! * 0.45359237, 2);
+    kg = Math.min(300, round(lb! * 0.45359237, 2));
   }
   return { kind: 'weights', date, weight_kg: kg, note: textOf(raw, 'note', 200) };
 }

@@ -372,6 +372,6 @@
       "wellbeing": "sleep_min, sleep_quality, energy, mood (1 bis 5), resting_hr, systolic und diastolic zusammen, pulse; Datum freiwillig."
     },
     "access": "Ist Ihre Instanz durch Cloudflare Access geschützt, muss die Administration /api/shortcuts/ freigeben (siehe Installationsanleitung).",
-    "safety": "Der Kurzbefehl kann nur Daten hinzufügen: Er liest nie Ihre Informationen. Widerrufen Sie das Token, wenn das iPhone verloren geht."
+    "safety": "Der Kurzbefehl kann nur Daten hinzufügen: Er liest nie Ihre Informationen. Widerrufen Sie das Token, wenn das iPhone verloren geht. Wenn Sie Ihr Passwort ändern, werden alle Ihre Tokens widerrufen."
   }
 }

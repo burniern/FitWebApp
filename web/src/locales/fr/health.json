@@ -372,6 +372,6 @@
       "wellbeing": "sleep_min, sleep_quality, energy, mood (1 à 5), resting_hr, systolic et diastolic ensemble, pulse ; date facultative."
     },
     "access": "Si votre instance est protégée par Cloudflare Access, l’administrateur doit autoriser /api/shortcuts/ (voir la documentation d’installation).",
-    "safety": "Le Raccourci ne peut qu’ajouter des données : il ne lit jamais vos informations. Révoquez le jeton si l’iPhone est perdu."
+    "safety": "Le Raccourci ne peut qu’ajouter des données : il ne lit jamais vos informations. Révoquez le jeton si l’iPhone est perdu. Changer votre mot de passe révoque tous vos jetons."
   }
 }

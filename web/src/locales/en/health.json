@@ -372,6 +372,6 @@
       "wellbeing": "sleep_min, sleep_quality, energy, mood (1 to 5), resting_hr, systolic and diastolic together, pulse; optional date."
     },
     "access": "If your instance is protected by Cloudflare Access, the administrator must allow /api/shortcuts/ (see the installation documentation).",
-    "safety": "The Shortcut can only add data: it never reads your information. Revoke the token if the iPhone is lost."
+    "safety": "The Shortcut can only add data: it never reads your information. Revoke the token if the iPhone is lost. Changing your password revokes all your tokens."
   }
 }

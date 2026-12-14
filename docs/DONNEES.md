@@ -61,7 +61,7 @@ Aucune colonne `user_id` ou `id` n'est lue : tout est rattaché au compte de la 
 
 - **Séparateur** : `;` ou `,`, détecté automatiquement. Les guillemets `"` suivent la RFC 4180, et les BOM sont acceptés.
 - **Nombres** : `72,5`, `72.5`, `1'234`, `1 234,5` et `1,234.5` sont tous acceptés. Une virgule seule, sans point, est lue comme une virgule décimale.
-- **Dates** : ISO `2026-12-31` (une heure peut suivre), ou européennes `31.12.2026`, `31/12/2026`, `31-12-2026`. Le format américain `MM/JJ/AAAA` est **refusé**, car il est ambigu.
+- **Dates** : ISO `2026-12-31` (une heure peut suivre), ou européennes `31.12.2026`, `31/12/2026`, `31-12-2026`. Une date avec `/` est **toujours lue jour d'abord** (`JJ/MM/AAAA`) : le format américain `MM/JJ/AAAA` n'est pas pris en charge ; il est refusé quand le jour dépasse 12, mais `03/04/2026` serait lu « 3 avril ». Vérifiez les dates dans l'aperçu ou préférez l'ISO.
 - **Instants (tension)** : ISO 8601 avec fuseau, format Apple `2026-12-01 07:30:00 +0100`, ou date et heure locale sans fuseau (interprétée dans le fuseau du compte, changements d'heure compris).
 - **En-têtes** : la casse, les accents, les espaces et les parenthèses sont ignorés. Alias acceptés :
   - `date` : `day`, `jour`, `datum`, `data`.
@@ -165,7 +165,7 @@ Les Raccourcis permettent d'envoyer une valeur en un geste (Siri, écran d'accue
 3. Choisissez la durée de validité (30, 90, 180 ou 365 jours).
 4. Confirmez votre identité.
 
-Le jeton (`fwa_…`) **n'est affiché qu'une fois** : copiez-le aussitôt. La liste montre ensuite son début, sa date d'expiration et sa dernière utilisation, et permet de le révoquer.
+Le jeton (`fwa_…`) **n'est affiché qu'une fois** : copiez-le aussitôt. La liste montre ensuite son début, sa date d'expiration et sa dernière utilisation, et permet de le révoquer. Changer ou réinitialiser le mot de passe **révoque tous les jetons** du compte : recréez-les ensuite.
 
 ### 6.2 Points d'accès
 
@@ -174,11 +174,11 @@ Toutes les requêtes sont des `POST`. Elles portent l'en-tête `Authorization: B
 | Chemin | Autorisation | Corps |
 |---|---|---|
 | `/api/shortcuts/water` | `water:write` | `{"ml": 250}` ou `{"fl_oz": 8}` (1–3000 ml) |
-| `/api/shortcuts/weight` | `weight:write` | `{"kg": 74.2}` ou `{"lb": 163.6}`, `date` facultative |
+| `/api/shortcuts/weight` | `weight:write` | `{"kg": 74.2}` ou `{"lb": 163.6}` (30–300 kg), pesée du jour (remplace celle du jour) |
 | `/api/shortcuts/steps` | `steps:write` | `{"steps": 8234}`, `date` facultative |
 | `/api/shortcuts/wellbeing` | `wellbeing:write` | `sleep_min`, `sleep_quality`, `energy`, `mood`, `resting_hr`, `systolic` + `diastolic`, `pulse`, `date` facultative |
 
-`date` vaut aujourd'hui par défaut et remonte au plus 7 jours en arrière. Les nombres décimaux envoyés par Raccourcis (« 8234.0 ») sont arrondis.
+Pour les pas et le bien-être, `date` vaut aujourd'hui par défaut et remonte au plus 7 jours en arrière. Les nombres décimaux envoyés par Raccourcis (« 8234.0 ») sont arrondis.
 
 La réponse `{"ok": true, "message": "…"}` est rédigée dans la langue et les unités du compte, prête à être affichée par l'action « Afficher le résultat ».
 

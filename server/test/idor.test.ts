@@ -895,10 +895,30 @@ describe('IDOR : B ne peut ni lire, ni modifier, ni supprimer les ressources de 
     const forged = await ctx.app.inject({ method: 'POST', url: '/api/shortcuts/water', headers: bearer, payload: { ml: 250, user_id: uidB } });
     expect(forged.statusCode).toBe(400);
     // Le jeton n'ouvre aucune route de session (lecture comprise).
-    for (const url of ['/api/weights', '/api/wellbeing', '/api/auth/me', '/api/shortcut-tokens', `/api/diary/${DATE}`]) {
+    for (const url of [
+      '/api/weights',
+      '/api/wellbeing',
+      '/api/blood-pressure',
+      '/api/auth/me',
+      '/api/shortcut-tokens',
+      `/api/diary/${DATE}`,
+      '/api/account/export',
+      '/api/data/export?domain=weights',
+      '/api/report?from=2026-11-01&to=2026-11-30&sections=weight',
+      '/api/admin/users',
+      '/api/admin/audit',
+    ]) {
       expect((await ctx.app.inject({ method: 'GET', url, headers: bearer })).statusCode, url).toBe(401);
     }
     expect((await ctx.app.inject({ method: 'POST', url: '/api/diary/water', headers: bearer, payload: { date: DATE, ml: 100 } })).statusCode).toBe(401);
+    // Ni création de jeton, ni import, ni écriture de session avec le jeton seul.
+    for (const [url, payload] of [
+      ['/api/shortcut-tokens', { name: 'x', scopes: ['water:write'], expires_days: 30 }],
+      ['/api/data/import', { source: 'csv', kind: 'weights', content: 'date;weight_kg\n2026-11-30;80' }],
+      ['/api/blood-pressure', { measured_at: '2026-11-30T08:00:00Z', systolic: 120, diastolic: 80 }],
+    ] as const) {
+      expect((await ctx.app.inject({ method: 'POST', url, headers: bearer, payload })).statusCode, url).toBe(401);
+    }
     // B ne peut pas révoquer le jeton de A ; le jeton reste valable.
     expect((await B('DELETE', `/api/shortcut-tokens/${ids.shortcutToken}`)).statusCode).toBe(404);
     expect((await ctx.app.inject({ method: 'POST', url: '/api/shortcuts/steps', headers: bearer, payload: { steps: 5000 } })).statusCode).toBe(200);

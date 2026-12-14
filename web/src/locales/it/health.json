@@ -372,6 +372,6 @@
       "wellbeing": "sleep_min, sleep_quality, energy, mood (da 1 a 5), resting_hr, systolic e diastolic insieme, pulse; data facoltativa."
     },
     "access": "Se la Sua istanza è protetta da Cloudflare Access, l’amministrazione deve autorizzare /api/shortcuts/ (vedere la documentazione d’installazione).",
-    "safety": "Il Comando Rapido può solo aggiungere dati: non legge mai le Sue informazioni. Revochi il token se perde l’iPhone."
+    "safety": "Il Comando Rapido può solo aggiungere dati: non legge mai le Sue informazioni. Revochi il token se perde l’iPhone. Se cambia la password, tutti i Suoi token vengono revocati."
   }
 }

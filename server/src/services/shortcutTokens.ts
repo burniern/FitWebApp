@@ -146,6 +146,14 @@ export function authenticateShortcutToken(db: Db, token: string, now: Date, lega
   return { tokenId: row.id, userId: row.user_id, scopes: parseScopes(row.scopes), locale: row.locale };
 }
 
+/**
+ * Révoque tous les jetons actifs du compte (changement ou réinitialisation du mot de passe : un jeton créé par une
+ * personne qui connaissait l'ancien mot de passe ne doit pas survivre à la reprise du compte). Renvoie le nombre révoqué.
+ */
+export function revokeAllShortcutTokens(db: Db, userId: number, nowIso: string): number {
+  return run(db, 'UPDATE shortcut_tokens SET revoked_at = ? WHERE user_id = ? AND revoked_at IS NULL', nowIso, userId).changes;
+}
+
 export function markTokenUsed(db: Db, tokenId: number, nowIso: string): void {
   run(db, 'UPDATE shortcut_tokens SET last_used_at = ?, use_count = use_count + 1 WHERE id = ?', nowIso, tokenId);
 }

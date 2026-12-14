@@ -140,6 +140,9 @@ describe('import CSV FitWebApp', () => {
     const r = await commit({ source: 'csv', kind: 'weights', content: 'date,weight_lb\n2026-11-01,"176,4"\n2026-11-02,175.5' });
     expect(r.imported).toBe(2);
     expect(all(ctx.db, 'SELECT weight_kg FROM weights WHERE user_id = ? ORDER BY date', uid)).toEqual([{ weight_kg: 80.01 }, { weight_kg: 79.61 }]);
+    // 66 lb = 29,94 kg : sous la borne de 30 kg de la saisie, ligne refusée.
+    const low = await commit({ source: 'csv', kind: 'weights', content: 'date,weight_lb\n2026-11-03,66' });
+    expect(low).toMatchObject({ imported: 0, errors: 1 });
   });
 
   it('mensurations, bien-être (compléter sans écraser), tension, journal', async () => {

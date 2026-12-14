@@ -183,6 +183,19 @@ describe('appels des Raccourcis', () => {
     expect((await ctx.app.inject({ method: 'GET', url: '/api/shortcuts/water', headers: { authorization: `Bearer ${token}` } })).statusCode).not.toBe(200);
   });
 
+  it('changement du mot de passe : tous les jetons actifs sont révoqués (reprise du compte)', async () => {
+    const { token } = await createToken(['water:write'], 30);
+    const { token: other } = await createToken(['steps:write'], 90);
+    expect((await call('/api/shortcuts/water', token, { ml: 250 })).statusCode).toBe(200);
+    const res = await A('POST', '/api/account/password', { current_password: 'x', new_password: 'une nouvelle phrase solide' });
+    expect(res.statusCode, res.body).toBe(204);
+    expect((await call('/api/shortcuts/water', token, { ml: 250 })).statusCode).toBe(401);
+    expect((await call('/api/shortcuts/steps', other, { steps: 1000 })).statusCode).toBe(401);
+    expect(get(ctx.db, 'SELECT COUNT(*) AS n FROM shortcut_tokens WHERE user_id = ? AND revoked_at IS NULL', uid)).toEqual({ n: 0 });
+    const details = get<{ details: string }>(ctx.db, "SELECT details FROM audit_log WHERE event = 'password_changed'")!.details;
+    expect(JSON.parse(details)).toMatchObject({ shortcuts_revoked: 2 });
+  });
+
   it('compte désactivé ou consentement retiré → 401', async () => {
     const { token } = await createToken(['water:write'], 30);
     run(ctx.db, "UPDATE users SET status = 'disabled' WHERE id = ?", uid);
@@ -199,6 +212,8 @@ describe('appels des Raccourcis', () => {
       ['/api/shortcuts/water', { ml: 250, fl_oz: 8 }],
       ['/api/shortcuts/water', { ml: '250' }],
       ['/api/shortcuts/weight', { kg: 10 }],
+      // 66 lb = 29,94 kg : sous la borne de 30 kg de la saisie en kg.
+      ['/api/shortcuts/weight', { lb: 66 }],
       ['/api/shortcuts/weight', { kg: 70, user_id: 2 }],
       ['/api/shortcuts/steps', { steps: -1 }],
       ['/api/shortcuts/steps', { steps: 1000, date: '2026-12-02' }],

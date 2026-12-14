@@ -80,7 +80,8 @@ const waterSchema = z.union([
 
 const weightSchema = z.union([
   z.object({ kg: finite('Poids').min(30, 'Poids : minimum 30 kg.').max(300, 'Poids : maximum 300 kg.') }).strict(),
-  z.object({ lb: finite('Poids').min(66, 'Poids : minimum 66 lb.').max(660, 'Poids : maximum 660 lb.') }).strict(),
+  // 66,2 lb = 30,03 kg : mêmes bornes que la saisie en kg (30 à 300 kg) après conversion.
+  z.object({ lb: finite('Poids').min(66.2, 'Poids : minimum 66,2 lb.').max(661, 'Poids : maximum 661 lb.') }).strict(),
 ], { error: 'Indiquez « kg » ou « lb ».' });
 
 /** Jour visé : aujourd'hui par défaut, au plus 7 jours en arrière (fuseau du compte). */
